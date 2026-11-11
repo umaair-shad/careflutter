@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
@@ -143,9 +146,58 @@ class CgVisitDetailScreen extends ConsumerStatefulWidget {
 class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   bool _busy = false;
 
+  /// Live-location sharing while EN_ROUTE: a periodic GPS post to the backend,
+  /// which derives the customer's ETA. Null when not sharing.
+  Timer? _shareTimer;
+
+  /// Guards the one-time reconcile for a status that is already resolved on the
+  /// first build (the listener only fires on subsequent changes).
+  bool _syncedInitial = false;
+
   String get _id => widget.visitId;
 
   void _refresh() => ref.invalidate(cgVisitDetailProvider(_id));
+
+  /// Begins posting the caregiver's position every ~12s (idempotent), firing an
+  /// immediate fix so the customer's ETA appears without waiting a full tick.
+  void _startSharing() {
+    if (_shareTimer != null) return;
+    _postLocation();
+    _shareTimer =
+        Timer.periodic(const Duration(seconds: 12), (_) => _postLocation());
+  }
+
+  void _stopSharing() {
+    _shareTimer?.cancel();
+    _shareTimer = null;
+  }
+
+  /// Sharing is on only while EN_ROUTE; any other (known) status turns it off.
+  void _syncSharing(VisitStatus? status) {
+    if (status == VisitStatus.enRoute) {
+      _startSharing();
+    } else if (status != null) {
+      _stopSharing();
+    }
+  }
+
+  Future<void> _postLocation() async {
+    final loc = await ref.read(locationServiceProvider).current();
+    if (loc == null || !mounted) return;
+    try {
+      await ref
+          .read(caregiverApiProvider)
+          .postVisitLocation(_id, loc.lat, loc.lng);
+    } on ApiError {
+      // Transient (e.g. a race on leaving EN_ROUTE); the next tick retries.
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopSharing();
+    super.dispose();
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -162,6 +214,9 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   Future<void> _enRoute() => _run(() async {
         await ref.read(caregiverApiProvider).enRoute(_id);
         if (!mounted) return;
+        // Start sharing straight away (immediate fix) — the reload below will
+        // also keep it running via the status listener.
+        _startSharing();
         _refresh();
         AppToast.show(context, "You're on your way");
       });
@@ -220,6 +275,21 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(cgVisitDetailProvider(_id));
+    // Drive live-location sharing off the visit status: on while EN_ROUTE, off
+    // for any other (known) status. The listener handles status transitions;
+    // the one-time block below covers a status already resolved at first build.
+    // The timer is cancelled in dispose.
+    ref.listen<AsyncValue<CaregiverVisitDetail>>(
+      cgVisitDetailProvider(_id),
+      (prev, next) => _syncSharing(next.value?.visit.status),
+    );
+    final initialStatus = async.value?.visit.status;
+    if (initialStatus != null && !_syncedInitial) {
+      _syncedInitial = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncSharing(initialStatus);
+      });
+    }
     return AppScreen(
       title: 'Visit details',
       showBack: true,
@@ -277,6 +347,10 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             title: 'Status',
             child: _StepTracker(status: v.status, history: detail.statusHistory),
           ),
+          if (v.status == VisitStatus.enRoute) ...[
+            const SizedBox(height: Space.md),
+            const _LiveShareChip(),
+          ],
         ] else ...[
           const SizedBox(height: Space.lg),
           _NoticeCard(
@@ -923,6 +997,39 @@ class _NoticeCard extends StatelessWidget {
                 variant: TypeVariant.small, color: c.feedback('danger700')),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A subtle pill shown while EN_ROUTE, signalling that the caregiver's position
+/// is being streamed to the customer for the live ETA.
+class _LiveShareChip extends StatelessWidget {
+  const _LiveShareChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: c.accent(50),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: c.accent(200)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.navigation, size: 13, color: c.accent(700)),
+            const SizedBox(width: 6),
+            AppText('Sharing live location',
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.semibold,
+                color: c.accent(700)),
+          ],
+        ),
       ),
     );
   }

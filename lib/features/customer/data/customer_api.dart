@@ -19,6 +19,7 @@ import '../domain/profile.dart';
 import '../domain/review.dart';
 import '../domain/safety.dart';
 import '../domain/visit.dart';
+import '../domain/visit_location.dart';
 
 /// Thin client over the customer-facing endpoints. Mirrors
 /// `carenative/src/api/customer/api.ts`: one method per backend route, each
@@ -304,6 +305,17 @@ class CustomerApi {
         final res =
             await _dio.get<Map<String, dynamic>>('/customer/visits/$id');
         return CustomerVisitDetail.fromJson(res.data!);
+      });
+
+  /// GET /customer/visits/:id/location — the caregiver's last live fix (or a
+  /// fallback estimate) while EN_ROUTE. Returns null when the body is null
+  /// (caregiver not EN_ROUTE / no fix available).
+  Future<VisitLocationFix?> getVisitLocation(String id) => _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/customer/visits/$id/location',
+        );
+        final data = res.data;
+        return data == null ? null : VisitLocationFix.fromJson(data);
       });
 
   /// POST /customer/visits/:id/review

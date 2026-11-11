@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
+import '../../../core/realtime/realtime_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
@@ -16,6 +19,7 @@ import '../data/customer_providers.dart';
 import '../domain/medical_order.dart';
 import '../domain/review.dart';
 import '../domain/visit.dart';
+import '../domain/visit_location.dart';
 
 /// GET /customer/visits/:id, keyed by visit id.
 final visitDetailProvider =
@@ -162,9 +166,11 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         ),
         const SizedBox(height: Space.xl),
         if (onTheWay && lat != null && lng != null && lat != 0 && lng != 0) ...[
-          _Section(
-            title: 'On the way',
-            child: MapEmbed(lat: lat, lng: lng, height: 180),
+          _OnTheWaySection(
+            visitId: widget.visitId,
+            status: v.status,
+            addrLat: lat,
+            addrLng: lng,
           ),
           const SizedBox(height: Space.lg),
         ],
@@ -237,6 +243,163 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         ],
         SizedBox(height: MediaQuery.of(context).padding.bottom),
       ],
+    );
+  }
+}
+
+/// The live "on the way" panel: a map that tracks the caregiver's position and,
+/// while EN_ROUTE, a prominent ETA banner. Seeds the latest fix from
+/// `GET /customer/visits/:id/location`, then live-updates from the
+/// `visit.location` socket event scoped to this visit.
+class _OnTheWaySection extends ConsumerStatefulWidget {
+  const _OnTheWaySection({
+    required this.visitId,
+    required this.status,
+    required this.addrLat,
+    required this.addrLng,
+  });
+
+  final String visitId;
+  final String status;
+  final double addrLat;
+  final double addrLng;
+
+  @override
+  ConsumerState<_OnTheWaySection> createState() => _OnTheWaySectionState();
+}
+
+class _OnTheWaySectionState extends ConsumerState<_OnTheWaySection> {
+  VisitLocationFix? _fix;
+  StreamSubscription<RealtimeEvent>? _sub;
+
+  bool get _enRoute => widget.status == 'EN_ROUTE';
+
+  @override
+  void initState() {
+    super.initState();
+    _seed();
+    _sub = ref.read(realtimeServiceProvider).events.listen(_onEvent);
+  }
+
+  /// One pull on open so the map/ETA show immediately (REST fallback), without
+  /// clobbering any newer live fix that may have arrived meanwhile.
+  Future<void> _seed() async {
+    try {
+      final fix =
+          await ref.read(customerApiProvider).getVisitLocation(widget.visitId);
+      if (!mounted || fix == null) return;
+      if (_fix == null || fix.at.isAfter(_fix!.at)) {
+        setState(() => _fix = fix);
+      }
+    } catch (_) {
+      // No fix / caregiver not EN_ROUTE → just show the plain address map.
+    }
+  }
+
+  void _onEvent(RealtimeEvent e) {
+    if (e.event != 'visit.location') return;
+    final data = e.data;
+    if (data is! Map || data['visitId'] != widget.visitId) return;
+    final fix = VisitLocationFix.fromJson(Map<String, dynamic>.from(data));
+    if (!mounted) return;
+    setState(() => _fix = fix);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fix = _fix;
+    final hasFix = fix != null && fix.lat != 0 && fix.lng != 0;
+    return _Section(
+      title: 'On the way',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_enRoute) ...[
+            _EtaBanner(eta: fix?.etaMinutes, estimate: fix?.estimate ?? false),
+            const SizedBox(height: Space.md),
+          ],
+          if (hasFix)
+            MapEmbed(
+              lat: fix.lat,
+              lng: fix.lng,
+              destLat: widget.addrLat,
+              destLng: widget.addrLng,
+              height: 180,
+            )
+          else
+            MapEmbed(lat: widget.addrLat, lng: widget.addrLng, height: 180),
+        ],
+      ),
+    );
+  }
+}
+
+/// A prominent "Arrives in ~X min" banner. Falls back to a plain "On the way"
+/// line when no ETA is available yet; phrases a fallback estimate as "about".
+class _EtaBanner extends StatelessWidget {
+  const _EtaBanner({required this.eta, required this.estimate});
+  final int? eta;
+  final bool estimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final String label;
+    if (eta == null) {
+      label = 'On the way';
+    } else if (estimate) {
+      label = 'Arrives in about $eta min';
+    } else {
+      label = 'Arrives in ~$eta min';
+    }
+    return Container(
+      padding:
+          const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+      decoration: BoxDecoration(
+        color: c.accent(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.accent(200)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.accent(100),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(LucideIcons.navigation, color: c.accent(700), size: 18),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(label,
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.bold,
+                    color: c.accent(700)),
+                AppText(
+                  eta == null
+                      ? 'Your caregiver is heading to you.'
+                      : 'Your caregiver is on the way.',
+                  variant: TypeVariant.caption,
+                  color: c.accent(600),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

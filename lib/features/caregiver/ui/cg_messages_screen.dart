@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/widgets/app_screen.dart';
-import '../../../shared/widgets/states.dart';
+import '../../chat/ui/conversations_list.dart';
 
-/// Conversations (P3 - being built).
+/// Conversations inbox for the caregiver.
 class CgMessagesScreen extends ConsumerWidget {
   const CgMessagesScreen({super.key});
 
@@ -13,13 +12,8 @@ class CgMessagesScreen extends ConsumerWidget {
     return const AppScreen(
       title: 'Messages',
       scroll: false,
-      child: Center(
-        child: EmptyView(
-          icon: LucideIcons.wrench,
-          title: 'Messages',
-          text: 'This screen is coming together.',
-        ),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: 12),
+      child: ConversationsList(),
     );
   }
 }

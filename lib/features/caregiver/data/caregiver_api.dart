@@ -263,6 +263,13 @@ class CaregiverApi {
         return Visit.fromJson(res.data!);
       });
 
+  /// POST /caregiver/visits/:id/location — share a live GPS fix while EN_ROUTE.
+  /// The server caches it, derives an ETA, and pushes `visit.location` to the
+  /// customer. Rejected unless the visit is EN_ROUTE.
+  Future<void> postVisitLocation(String id, double lat, double lng) => _call(
+      () => _dio.post('/caregiver/visits/$id/location',
+          data: {'lat': lat, 'lng': lng}));
+
   /// POST /caregiver/visits/:id/check-in-otp — code is SMSed to the customer.
   Future<CheckInOtpResult> checkInOtp(String id) => _call(() async {
         final res = await _dio.post<Map<String, dynamic>>(

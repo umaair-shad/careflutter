@@ -29,6 +29,7 @@ import '../features/caregiver/ui/cg_profile_screen.dart';
 import '../features/caregiver/ui/cg_visit_detail_screen.dart';
 import '../features/caregiver/ui/earnings_screen.dart';
 import '../features/caregiver/ui/reports_screen.dart';
+import '../features/chat/ui/chat_thread_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 
 const _authRoutes = {'/welcome', '/login', '/signup'};
@@ -48,7 +49,7 @@ String? authRedirect({
     return '/welcome';
   }
   // Shared signed-in routes (either role).
-  if (location == '/settings') return null;
+  if (location == '/settings' || location.startsWith('/chat')) return null;
   final home = state.role == AppRole.customer ? '/customer' : '/caregiver';
   // Allow nested detail routes under the role's home (e.g. /customer/book/..).
   if (location == home || location.startsWith('$home/')) return null;
@@ -160,6 +161,13 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
           path: '/caregiver/notifications',
           builder: (c, s) => const CgNotificationsScreen()),
+      GoRoute(
+        path: '/chat/thread/:counterpartUserId',
+        builder: (c, s) => ChatThreadScreen(
+          counterpartUserId: s.pathParameters['counterpartUserId']!,
+          counterpartName: s.extra as String?,
+        ),
+      ),
       GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
     ],
   );
