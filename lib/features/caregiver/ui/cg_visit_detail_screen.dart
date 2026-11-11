@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -565,6 +566,8 @@ class _PatientCard extends StatelessWidget {
       _relationLabel(patient.relationship),
       if (address.city.isNotEmpty) address.city,
     ].join(' · ');
+    final lat = double.tryParse(address.latitude);
+    final lng = double.tryParse(address.longitude);
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -620,6 +623,19 @@ class _PatientCard extends StatelessWidget {
                       maxLines: 3),
                 ),
               ],
+            ),
+          ],
+          if (lat != null && lng != null && lat != 0 && lng != 0) ...[
+            const SizedBox(height: Space.md),
+            MapEmbed(lat: lat, lng: lng, height: 160),
+            const SizedBox(height: Space.md),
+            AppButton(
+              label: 'Navigate',
+              icon: LucideIcons.navigation,
+              variant: ButtonVariant.secondary,
+              block: true,
+              // TODO(url_launcher): open geo: intent for turn-by-turn navigation.
+              onPressed: () => AppToast.show(context, 'Opening maps…'),
             ),
           ],
           if ((patient.medicalContext ?? '').isNotEmpty) ...[

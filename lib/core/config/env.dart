@@ -24,6 +24,12 @@ class Env {
   static String get apiBaseUrl =>
       _define.isNotEmpty ? _define : (kReleaseMode ? _prodDefault : _devDefault);
 
+  /// Origin for the Socket.IO gateway — the API base with the `/api/v1`
+  /// (or `/api/v1/`) suffix stripped. The realtime gateway runs on the default
+  /// namespace/path at the host root.
+  static String get apiOrigin =>
+      apiBaseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
+
   /// Whether this is a release build.
   static bool get isRelease => kReleaseMode;
 }

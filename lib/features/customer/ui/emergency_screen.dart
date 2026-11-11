@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
 import '../domain/address.dart';
 import '../domain/caregiver_directory.dart';
@@ -66,6 +69,29 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
   String? _patientId;
   String? _addressId;
   Specialty? _specialty;
+
+  /// A live GPS fix. When captured it becomes the origin for the nearby search
+  /// (an SOS "find care at my exact spot"), overriding the saved address coords.
+  double? _gpsLat;
+  double? _gpsLng;
+  bool _locating = false;
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    final loc = await ref.read(locationServiceProvider).current(
+      onError: (f) {
+        if (mounted) AppToast.show(context, f.message, error: true);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (loc != null) {
+        _gpsLat = loc.lat;
+        _gpsLng = loc.lng;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -137,8 +163,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
       (a) => a.id == _addressId,
       orElse: () => addresses.first,
     );
-    final lat = double.tryParse(selectedAddress.latitude);
-    final lng = double.tryParse(selectedAddress.longitude);
+    // A captured GPS fix wins over the saved address coordinates.
+    final lat = _gpsLat ?? double.tryParse(selectedAddress.latitude);
+    final lng = _gpsLng ?? double.tryParse(selectedAddress.longitude);
 
     return ListView(
       children: [
@@ -162,11 +189,30 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
             for (final a in addresses)
               _PickChip(
                 label: a.label?.isNotEmpty == true ? a.label! : a.city,
-                selected: selectedAddress.id == a.id,
-                onTap: () => setState(() => _addressId = a.id),
+                selected: _gpsLat == null && selectedAddress.id == a.id,
+                onTap: () => setState(() {
+                  _addressId = a.id;
+                  _gpsLat = null;
+                  _gpsLng = null;
+                }),
               ),
           ],
         ),
+        const SizedBox(height: Space.md),
+        AppButton(
+          label: _gpsLat == null
+              ? 'Use my current location'
+              : 'Searching from your location',
+          icon: LucideIcons.locateFixed,
+          variant: ButtonVariant.secondary,
+          block: true,
+          loading: _locating,
+          onPressed: _locating ? null : _useCurrentLocation,
+        ),
+        if (_gpsLat != null && _gpsLng != null) ...[
+          const SizedBox(height: Space.md),
+          MapEmbed(lat: _gpsLat!, lng: _gpsLng!, height: 160),
+        ],
         const SizedBox(height: Space.lg),
         _SelectorSection(
           title: 'Service',

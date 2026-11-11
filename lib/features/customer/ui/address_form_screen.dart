@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -10,6 +11,7 @@ import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
 import '../domain/address.dart';
@@ -55,6 +57,29 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   String? _lineError;
   String? _cityError;
   bool _saving = false;
+  bool _locating = false;
+
+  double? get _coordLat => double.tryParse(_lat.text.trim());
+  double? get _coordLng => double.tryParse(_lng.text.trim());
+
+  /// Capture a single GPS fix and drop it into the lat/lng controllers (the
+  /// values the API is given), updating the inline map preview.
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    final loc = await ref.read(locationServiceProvider).current(
+      onError: (f) {
+        if (mounted) AppToast.show(context, f.message, error: true);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (loc != null) {
+        _lat.text = loc.lat.toStringAsFixed(6);
+        _lng.text = loc.lng.toStringAsFixed(6);
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -165,34 +190,34 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             }),
           ),
           const SizedBox(height: Space.lg),
-          // TODO(P2 maps): replace these two fields with a map pin picker.
+          // Coordinates are captured from the device GPS (and shown on the map
+          // preview); the raw values ride in the hidden _lat/_lng controllers.
           AppText('Location (optional)',
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
               color: c.textMuted),
           const SizedBox(height: Space.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: AppTextField(
-                  hint: 'Latitude',
-                  controller: _lat,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      signed: true, decimal: true),
-                ),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: AppTextField(
-                  hint: 'Longitude',
-                  controller: _lng,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      signed: true, decimal: true),
-                ),
-              ),
-            ],
+          AppButton(
+            label: (_coordLat != null && _coordLng != null)
+                ? 'Update current location'
+                : 'Use my current location',
+            icon: LucideIcons.locateFixed,
+            variant: ButtonVariant.secondary,
+            block: true,
+            loading: _locating,
+            onPressed: _locating ? null : _useCurrentLocation,
           ),
+          if (_coordLat != null && _coordLng != null) ...[
+            const SizedBox(height: Space.md),
+            MapEmbed(lat: _coordLat!, lng: _coordLng!, height: 170),
+            const SizedBox(height: Space.xs),
+            AppText(
+              'Pinned at ${_coordLat!.toStringAsFixed(5)}, '
+              '${_coordLng!.toStringAsFixed(5)}',
+              variant: TypeVariant.caption,
+              color: c.textMuted,
+            ),
+          ],
           const SizedBox(height: Space.xl),
           AppButton(
             label: editing ? 'Save changes' : 'Add address',

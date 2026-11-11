@@ -12,6 +12,7 @@ import 'core/i18n/messages_provider.dart';
 import 'core/i18n/settings_controller.dart';
 import 'core/network/dio_client.dart';
 import 'core/session/secure_storage.dart';
+import 'core/session/session_providers.dart';
 import 'core/session/session_store.dart';
 import 'features/auth/data/auth_api.dart';
 import 'features/auth/data/auth_repository.dart';
@@ -55,6 +56,8 @@ Future<void> main() async {
         authRepositoryProvider.overrideWithValue(repository),
         customerDioProvider.overrideWithValue(customerDio),
         caregiverDioProvider.overrideWithValue(caregiverDio),
+        customerSessionStoreProvider.overrideWithValue(customerStore),
+        caregiverSessionStoreProvider.overrideWithValue(caregiverStore),
       ],
       child: const CareSaathApp(),
     ),

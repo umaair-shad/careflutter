@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/i18n/settings_controller.dart';
 import '../core/push/push_providers.dart';
+import '../core/realtime/realtime_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/state/auth_controller.dart';
 import 'router.dart';
@@ -39,6 +40,8 @@ class _CareSaathAppState extends ConsumerState<CareSaathApp> {
     final router = ref.watch(routerProvider);
     // Register/unregister this device for FCM as the signed-in role changes.
     wirePushLifecycle(ref);
+    // Open/close the realtime socket with the session.
+    wireRealtimeLifecycle(ref);
 
     return MaterialApp.router(
       title: 'CareSaath',

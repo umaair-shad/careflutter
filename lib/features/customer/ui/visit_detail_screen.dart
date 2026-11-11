@@ -9,6 +9,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -145,6 +146,10 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     final b = detail.booking.booking;
     final completed = v.status == 'COMPLETED';
     final cancelled = v.status == 'CANCELLED';
+    final addr = detail.booking.address;
+    final lat = double.tryParse(addr.latitude);
+    final lng = double.tryParse(addr.longitude);
+    final onTheWay = v.status == 'EN_ROUTE' || v.status == 'CHECKED_IN';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -156,6 +161,13 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           status: v.status,
         ),
         const SizedBox(height: Space.xl),
+        if (onTheWay && lat != null && lng != null && lat != 0 && lng != 0) ...[
+          _Section(
+            title: 'On the way',
+            child: MapEmbed(lat: lat, lng: lng, height: 180),
+          ),
+          const SizedBox(height: Space.lg),
+        ],
         if (cancelled)
           _NoticeCard(
             icon: LucideIcons.circleX,
