@@ -1,7 +1,10 @@
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -77,6 +80,12 @@ class _CaregiverOnboardingScreenState
   bool _submitted = false;
   bool _saving = false;
 
+  /// Uploaded verification documents, newest wins per type.
+  final List<CaregiverDocument> _docs = [];
+
+  /// The document type currently uploading (shows an inline spinner), or null.
+  DocType? _uploadingDoc;
+
   @override
   void initState() {
     super.initState();
@@ -133,6 +142,91 @@ class _CaregiverOnboardingScreenState
       _specialtyError == null &&
       _rateError == null &&
       _cityError == null;
+
+  /// Pick an image or PDF for [type] and upload it to /caregiver/documents.
+  Future<void> _addDocument(DocType type) async {
+    if (_uploadingDoc != null) return;
+    final picked = await _pickFile();
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingDoc = type);
+    try {
+      final file = MultipartFile.fromBytes(
+        picked.bytes,
+        filename: picked.name,
+        contentType: DioMediaType.parse(picked.mime),
+      );
+      final doc = await ref.read(caregiverApiProvider).uploadDocument(file, type);
+      if (!mounted) return;
+      setState(() {
+        _uploadingDoc = null;
+        _docs
+          ..removeWhere((d) => d.type == type)
+          ..add(doc);
+      });
+      AppToast.show(context, '${_docLabel(type)} uploaded');
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingDoc = null);
+      AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _uploadingDoc = null);
+      AppToast.show(context, "Couldn't upload that file", error: true);
+    }
+  }
+
+  /// Lets the caregiver choose a photo or a PDF, returning its bytes + metadata.
+  Future<({List<int> bytes, String name, String mime})?> _pickFile() async {
+    final source = await showModalBottomSheet<_DocSource>(
+      context: context,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: Space.md),
+            ListTile(
+              leading: const Icon(LucideIcons.image),
+              title: const AppText('Choose a photo'),
+              onTap: () => Navigator.of(ctx).pop(_DocSource.image),
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.fileText),
+              title: const AppText('Choose a PDF or file'),
+              onTap: () => Navigator.of(ctx).pop(_DocSource.file),
+            ),
+            const SizedBox(height: Space.sm),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return null;
+    try {
+      if (source == _DocSource.image) {
+        final x = await ImagePicker()
+            .pickImage(source: ImageSource.gallery, imageQuality: 85);
+        if (x == null) return null;
+        final bytes = await x.readAsBytes();
+        return (bytes: bytes, name: x.name, mime: x.mimeType ?? _guessMime(x.name));
+      } else {
+        final f = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+        );
+        if (f == null) return null;
+        final bytes = await f.readAsBytes();
+        return (bytes: bytes, name: f.name, mime: _guessMime(f.name));
+      }
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, "Couldn't open that file", error: true);
+      }
+      return null;
+    }
+  }
 
   Future<void> _submit() async {
     setState(() => _submitted = true);
@@ -289,36 +383,10 @@ class _CaregiverOnboardingScreenState
             keyboardType: TextInputType.multiline,
           ),
           const SizedBox(height: Space.xl),
-          // Document upload is a later phase; show a disabled placeholder.
-          // TODO(P3 upload): capture license / CNIC / certificate images.
-          Opacity(
-            opacity: 0.6,
-            child: Container(
-              padding: const EdgeInsets.all(Space.lg),
-              decoration: BoxDecoration(
-                color: c.surfaceMuted,
-                borderRadius: BorderRadius.circular(Radii.lg),
-                border: Border.all(color: c.border),
-              ),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.upload, color: c.textMuted, size: 20),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText('Upload documents',
-                            weight: AppFontWeight.semibold),
-                        const SizedBox(height: 2),
-                        AppText('Available soon — add this after submitting.',
-                            variant: TypeVariant.caption, color: c.textMuted),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _DocsSection(
+            docs: _docs,
+            uploading: _uploadingDoc,
+            onUpload: _addDocument,
           ),
           const SizedBox(height: Space.xl),
           AppButton(
@@ -336,6 +404,177 @@ class _CaregiverOnboardingScreenState
             align: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+}
+
+enum _DocSource { image, file }
+
+String _docLabel(DocType type) => switch (type) {
+      DocType.license => 'Medical license',
+      DocType.cnicCopy => 'CNIC copy',
+      DocType.certificate => 'Certificate',
+      DocType.other => 'Document',
+    };
+
+String _guessMime(String filename) {
+  final dot = filename.lastIndexOf('.');
+  final ext = dot == -1 ? '' : filename.substring(dot + 1).toLowerCase();
+  return switch (ext) {
+    'pdf' => 'application/pdf',
+    'png' => 'image/png',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'webp' => 'image/webp',
+    'heic' => 'image/heic',
+    _ => 'application/octet-stream',
+  };
+}
+
+/// The verification-documents uploader: a short hint plus a row per document
+/// type (license, CNIC) that picks an image/PDF and uploads it.
+class _DocsSection extends StatelessWidget {
+  const _DocsSection({
+    required this.docs,
+    required this.uploading,
+    required this.onUpload,
+  });
+
+  final List<CaregiverDocument> docs;
+  final DocType? uploading;
+  final ValueChanged<DocType> onUpload;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    const types = [DocType.license, DocType.cnicCopy];
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.upload, color: c.brand(600), size: 20),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText('Verification documents',
+                        weight: AppFontWeight.bold),
+                    const SizedBox(height: 2),
+                    AppText(
+                        'Upload a clear photo or PDF of each document. This '
+                        'speeds up your review.',
+                        variant: TypeVariant.caption, color: c.textMuted),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          for (var i = 0; i < types.length; i++) ...[
+            if (i > 0) const SizedBox(height: Space.sm),
+            _DocRow(
+              type: types[i],
+              uploaded: _found(types[i]),
+              busy: uploading == types[i],
+              enabled: uploading == null,
+              onTap: () => onUpload(types[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  CaregiverDocument? _found(DocType type) {
+    for (final d in docs) {
+      if (d.type == type) return d;
+    }
+    return null;
+  }
+}
+
+class _DocRow extends StatelessWidget {
+  const _DocRow({
+    required this.type,
+    required this.uploaded,
+    required this.busy,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final DocType type;
+  final CaregiverDocument? uploaded;
+  final bool busy;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final done = uploaded != null;
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: done ? c.feedback('success50') : c.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(
+              color: done ? c.feedback('success200') : c.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: done ? c.feedback('success50') : c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.sm)),
+              child: Icon(
+                  done ? LucideIcons.check : LucideIcons.idCard,
+                  size: 18,
+                  color: done ? c.feedback('success700') : c.brand(700)),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(_docLabel(type),
+                      weight: AppFontWeight.semibold, maxLines: 1),
+                  const SizedBox(height: 2),
+                  AppText(
+                      done ? 'Uploaded · tap to replace' : 'Tap to upload',
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                      maxLines: 1),
+                ],
+              ),
+            ),
+            if (busy)
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.2, color: c.brand(700)),
+              )
+            else
+              Icon(done ? LucideIcons.refreshCw : LucideIcons.plus,
+                  size: 18, color: c.textMuted),
+          ],
+        ),
       ),
     );
   }

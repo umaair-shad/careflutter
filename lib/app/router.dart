@@ -15,6 +15,7 @@ import '../features/customer/ui/book_screen.dart';
 import '../features/customer/ui/booking_detail_screen.dart';
 import '../features/customer/ui/caregiver_profile_screen.dart';
 import '../features/customer/ui/customer_shell.dart';
+import '../features/customer/ui/disputes_screen.dart';
 import '../features/customer/ui/edit_profile_screen.dart';
 import '../features/customer/ui/emergency_screen.dart';
 import '../features/customer/ui/notifications_screen.dart';
@@ -31,6 +32,7 @@ import '../features/caregiver/ui/earnings_screen.dart';
 import '../features/caregiver/ui/reports_screen.dart';
 import '../features/chat/ui/chat_thread_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
+import '../features/support/ui/help_screen.dart';
 
 const _authRoutes = {'/welcome', '/login', '/signup'};
 
@@ -49,7 +51,11 @@ String? authRedirect({
     return '/welcome';
   }
   // Shared signed-in routes (either role).
-  if (location == '/settings' || location.startsWith('/chat')) return null;
+  if (location == '/settings' ||
+      location == '/help' ||
+      location.startsWith('/chat')) {
+    return null;
+  }
   final home = state.role == AppRole.customer ? '/customer' : '/caregiver';
   // Allow nested detail routes under the role's home (e.g. /customer/book/..).
   if (location == home || location.startsWith('$home/')) return null;
@@ -169,6 +175,10 @@ GoRouter buildRouter(Ref ref) {
         ),
       ),
       GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
+      GoRoute(
+          path: '/customer/disputes',
+          builder: (c, s) => const DisputesScreen()),
+      GoRoute(path: '/help', builder: (c, s) => const HelpScreen()),
     ],
   );
 }

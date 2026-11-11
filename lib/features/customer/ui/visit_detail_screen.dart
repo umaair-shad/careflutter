@@ -12,6 +12,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -118,8 +119,16 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
   }
 
   void _safety() {
-    // TODO(route): open the safety / SOS flow.
-    AppToast.show(context, 'Safety & SOS coming soon');
+    final c = context.care;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _SafetySheet(visitId: widget.visitId),
+    );
   }
 
   void _call() {
@@ -483,6 +492,217 @@ Future<int?> _showStarPicker(BuildContext context) {
       );
     },
   );
+}
+
+/// The Safety & SOS sheet: an optional note and a prominent red Send SOS action
+/// that confirms, calls POST /sos, then shows who was notified.
+class _SafetySheet extends ConsumerStatefulWidget {
+  const _SafetySheet({required this.visitId});
+  final String visitId;
+
+  @override
+  ConsumerState<_SafetySheet> createState() => _SafetySheetState();
+}
+
+class _SafetySheetState extends ConsumerState<_SafetySheet> {
+  final _note = TextEditingController();
+  bool _sending = false;
+  ({int admins, int contacts})? _sent;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final c = context.care;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: c.surface,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+        title: AppText('Send an SOS?',
+            variant: TypeVariant.lead, weight: AppFontWeight.bold),
+        content: AppText(
+          'This alerts the CareSaath safety team and your emergency contacts '
+          'about this visit right away. Only use it in a real emergency.',
+          color: c.textMuted,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: AppText('Cancel',
+                weight: AppFontWeight.semibold, color: c.textMuted),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: AppText('Send SOS',
+                weight: AppFontWeight.bold, color: c.feedback('danger700')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _sending = true);
+    final note = _note.text.trim();
+    try {
+      final res = await ref.read(customerApiProvider).sos(
+            visitId: widget.visitId,
+            note: note.isEmpty ? null : note,
+          );
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _sent = (admins: res.notifiedAdmins, contacts: res.notifiedContacts);
+      });
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    final sent = _sent;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+              if (sent != null)
+                _SosSuccess(admins: sent.admins, contacts: sent.contacts)
+              else ...[
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.dangerSoft,
+                        borderRadius: BorderRadius.circular(Radii.md),
+                      ),
+                      child: Icon(LucideIcons.siren,
+                          color: c.feedback('danger700'), size: 24),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppText('Safety & SOS',
+                              variant: TypeVariant.title,
+                              weight: AppFontWeight.bold),
+                          const SizedBox(height: 2),
+                          AppText(
+                              'Alert our team and your emergency contacts.',
+                              variant: TypeVariant.small, color: c.textMuted),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.lg),
+                AppTextField(
+                  label: 'Add a note (optional)',
+                  hint: "What's happening? (optional)",
+                  controller: _note,
+                  keyboardType: TextInputType.multiline,
+                ),
+                const SizedBox(height: Space.xl),
+                AppButton(
+                  label: 'Send SOS',
+                  icon: LucideIcons.siren,
+                  variant: ButtonVariant.danger,
+                  block: true,
+                  loading: _sending,
+                  onPressed: _sending ? null : _send,
+                ),
+                const SizedBox(height: Space.sm),
+                AppText(
+                  'Use only in a real emergency.',
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                  align: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SosSuccess extends StatelessWidget {
+  const _SosSuccess({required this.admins, required this.contacts});
+  final int admins;
+  final int contacts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final parts = <String>[
+      if (admins > 0) 'our safety team',
+      if (contacts > 0)
+        '$contacts emergency contact${contacts == 1 ? '' : 's'}',
+    ];
+    final who = parts.isEmpty
+        ? 'our safety team'
+        : parts.length == 1
+            ? parts.first
+            : '${parts.first} and ${parts.last}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: c.feedback('success50'), shape: BoxShape.circle),
+          child: Icon(LucideIcons.shieldCheck,
+              color: c.feedback('success700'), size: 28),
+        ),
+        const SizedBox(height: Space.md),
+        AppText('Help is on the way',
+            variant: TypeVariant.title,
+            weight: AppFontWeight.bold,
+            align: TextAlign.center),
+        const SizedBox(height: Space.xs),
+        AppText('We notified $who. Stay where you are if it is safe to do so.',
+            color: c.textMuted, align: TextAlign.center),
+        const SizedBox(height: Space.xl),
+        AppButton(
+          label: 'Done',
+          block: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
 }
 
 class _HeaderCard extends StatelessWidget {

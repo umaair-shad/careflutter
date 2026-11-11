@@ -8,6 +8,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
@@ -16,6 +17,15 @@ import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 import '../domain/refs.dart';
 import '../domain/visit.dart';
+import 'visit_detail_screen.dart' show visitDetailProvider;
+
+/// Time windows offered when rescheduling a visit (mirrors book_screen).
+const _rescheduleSlots = [
+  (label: 'Morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
+  (label: 'Midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
+  (label: 'Afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
+  (label: 'Evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
+];
 
 /// GET /customer/bookings/:id, keyed by booking id.
 final bookingDetailProvider =
@@ -166,9 +176,28 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
   }
 
-  void _reschedule() {
-    // TODO(route): open the reschedule flow.
-    AppToast.show(context, 'Reschedule coming soon');
+  Future<void> _reschedule(BookingDetail detail) async {
+    final reschedulable = detail.visits
+        .where((v) => v.status == 'REQUESTED' || v.status == 'CONFIRMED')
+        .toList();
+    if (reschedulable.isEmpty) {
+      AppToast.show(context, 'No upcoming visit to reschedule', error: true);
+      return;
+    }
+    final c = context.care;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _RescheduleSheet(
+        bookingId: widget.bookingId,
+        visits: reschedulable,
+        onDone: widget.onChanged,
+      ),
+    );
   }
 
   @override
@@ -293,7 +322,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
             variant: ButtonVariant.secondary,
             icon: LucideIcons.calendar,
             block: true,
-            onPressed: _cancelling ? null : _reschedule,
+            onPressed: _cancelling ? null : () => _reschedule(detail),
           ),
           const SizedBox(height: Space.md),
           AppButton(
@@ -753,6 +782,186 @@ class _MutedCard extends StatelessWidget {
         border: Border.all(color: c.border),
       ),
       child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
+    );
+  }
+}
+
+/// Bottom sheet that reschedules a visit: pick the visit (if more than one is
+/// reschedulable), a new date and a time window, then PATCH the booking.
+class _RescheduleSheet extends ConsumerStatefulWidget {
+  const _RescheduleSheet({
+    required this.bookingId,
+    required this.visits,
+    this.onDone,
+  });
+
+  final String bookingId;
+  final List<Visit> visits;
+  final VoidCallback? onDone;
+
+  @override
+  ConsumerState<_RescheduleSheet> createState() => _RescheduleSheetState();
+}
+
+class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
+  late String _visitId = widget.visits.first.id;
+  DateTime? _date;
+  int _slot = 0;
+  bool _saving = false;
+  bool _submitted = false;
+
+  String? get _dateError => _date == null ? 'Pick a new date' : null;
+
+  Future<void> _submit() async {
+    setState(() => _submitted = true);
+    if (_dateError != null) return;
+    setState(() => _saving = true);
+    final d = _date!;
+    final ymd =
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    try {
+      await ref.read(customerApiProvider).rescheduleBooking(
+            widget.bookingId,
+            RescheduleInput(
+              visitId: _visitId,
+              newDate: ymd,
+              timeWindowStart: _rescheduleSlots[_slot].start,
+              timeWindowEnd: _rescheduleSlots[_slot].end,
+            ),
+          );
+      if (!mounted) return;
+      ref.invalidate(bookingDetailProvider(widget.bookingId));
+      ref.invalidate(customerBookingsProvider);
+      ref.invalidate(visitDetailProvider(_visitId));
+      Navigator.of(context).pop();
+      AppToast.show(context, 'Visit rescheduled');
+      widget.onDone?.call();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    final multi = widget.visits.length > 1;
+    final today = DateTime.now();
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+              AppText('Reschedule visit',
+                  variant: TypeVariant.title, weight: AppFontWeight.bold),
+              const SizedBox(height: Space.xs),
+              AppText('Pick a new date and time. Your caregiver is notified.',
+                  variant: TypeVariant.small, color: c.textMuted),
+              const SizedBox(height: Space.lg),
+              if (multi) ...[
+                AppSelectField<String>(
+                  label: 'Which visit?',
+                  title: 'Select a visit',
+                  icon: LucideIcons.calendarDays,
+                  value: _visitId,
+                  options: [
+                    for (final v in widget.visits)
+                      (
+                        value: v.id,
+                        label:
+                            '${_fmtDate(v.scheduledDate)} · ${v.timeWindowStart}–${v.timeWindowEnd}'
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _visitId = v),
+                ),
+                const SizedBox(height: Space.lg),
+              ],
+              AppDateField(
+                label: 'New date',
+                value: _date,
+                firstDate: DateTime(today.year, today.month, today.day),
+                lastDate: DateTime(today.year + 1, today.month, today.day),
+                errorText: _submitted ? _dateError : null,
+                onChanged: (d) => setState(() => _date = d),
+              ),
+              const SizedBox(height: Space.lg),
+              AppText('Time window',
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.semibold,
+                  color: c.textMuted),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  for (var i = 0; i < _rescheduleSlots.length; i++)
+                    GestureDetector(
+                      onTap: () => setState(() => _slot = i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: Space.lg, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: _slot == i ? c.brand(50) : c.surface,
+                          borderRadius: BorderRadius.circular(Radii.md),
+                          border: Border.all(
+                              color: _slot == i ? c.brand(400) : c.border,
+                              width: _slot == i ? 2 : 1),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_rescheduleSlots[i].icon,
+                                size: 18, color: c.brand(700)),
+                            const SizedBox(width: Space.sm),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppText(_rescheduleSlots[i].label,
+                                    variant: TypeVariant.small,
+                                    weight: AppFontWeight.bold),
+                                AppText(
+                                    '${_rescheduleSlots[i].start}–${_rescheduleSlots[i].end}',
+                                    variant: TypeVariant.caption,
+                                    color: c.textMuted),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.xl),
+              AppButton(
+                label: 'Confirm new time',
+                icon: LucideIcons.calendarCheck,
+                block: true,
+                loading: _saving,
+                onPressed: _saving ? null : _submit,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

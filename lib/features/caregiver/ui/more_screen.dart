@@ -8,7 +8,6 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 
 /// Caregiver menu: profile summary, navigation rows, and sign out.
@@ -100,6 +99,10 @@ class MoreScreen extends ConsumerWidget {
                 icon: LucideIcons.settings,
                 label: 'Settings',
                 onTap: () => context.push('/settings')),
+            _MenuRow(
+                icon: LucideIcons.circleHelp,
+                label: 'Help & support',
+                onTap: () => context.push('/help')),
           ]),
           const SizedBox(height: Space.xl),
           AppButton(
@@ -113,10 +116,6 @@ class MoreScreen extends ConsumerWidget {
       ),
     );
   }
-
-  // TODO(route): wire each row to its caregiver destination.
-  void _soon(BuildContext context) =>
-      AppToast.show(context, 'Coming soon');
 }
 
 class _MenuGroup extends StatelessWidget {

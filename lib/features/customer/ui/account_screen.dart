@@ -9,7 +9,6 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 
 class AccountScreen extends ConsumerWidget {
@@ -68,7 +67,7 @@ class AccountScreen extends ConsumerWidget {
             _MenuRow(icon: LucideIcons.users, label: 'My patients', onTap: () => context.push('/customer/patients')),
             _MenuRow(icon: LucideIcons.mapPin, label: 'Saved addresses', onTap: () => context.push('/customer/addresses')),
             _MenuRow(icon: LucideIcons.wallet, label: 'Payments', onTap: () => context.push('/customer/payments')),
-            _MenuRow(icon: LucideIcons.gavel, label: 'Disputes', onTap: () => _soon(context)),
+            _MenuRow(icon: LucideIcons.gavel, label: 'Disputes', onTap: () => context.push('/customer/disputes')),
           ]),
           const SizedBox(height: Space.md),
           _MenuGroup(children: [
@@ -85,7 +84,7 @@ class AccountScreen extends ConsumerWidget {
                   locale == AppLocale.en ? AppLocale.ur : AppLocale.en),
             ),
             _MenuRow(icon: LucideIcons.settings, label: 'Settings', onTap: () => context.push('/settings')),
-            _MenuRow(icon: LucideIcons.circleHelp, label: 'Help & support', onTap: () => _soon(context)),
+            _MenuRow(icon: LucideIcons.circleHelp, label: 'Help & support', onTap: () => context.push('/help')),
           ]),
           const SizedBox(height: Space.xl),
           AppButton(
@@ -98,9 +97,6 @@ class AccountScreen extends ConsumerWidget {
       ),
     );
   }
-
-  void _soon(BuildContext context) =>
-      AppToast.show(context, 'Coming soon');
 }
 
 class _MenuGroup extends StatelessWidget {

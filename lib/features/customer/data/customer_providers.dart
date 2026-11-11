@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
+import '../domain/dispute.dart';
 import '../domain/patient.dart';
 import 'customer_api.dart';
 
@@ -40,6 +41,12 @@ final customerPatientsProvider =
 final customerAddressesProvider =
     FutureProvider.autoDispose<List<Address>>((ref) async {
   return ref.watch(customerApiProvider).listAddresses();
+});
+
+/// The customer's disputes (most recent first), used by the Disputes screen.
+final customerDisputesProvider =
+    FutureProvider.autoDispose<List<DisputeRow>>((ref) async {
+  return ref.watch(customerApiProvider).listDisputes();
 });
 
 /// Unread PUSH notification count for the bell badge.

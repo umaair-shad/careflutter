@@ -20,7 +20,6 @@ import '../domain/address.dart';
 ///
 /// RN uses a Google-map pin picker to capture latitude/longitude; here those
 /// are plain optional text fields.
-// TODO(P2 maps): map pin picker to set latitude/longitude from a dropped pin.
 class AddressFormScreen extends ConsumerStatefulWidget {
   const AddressFormScreen({super.key, this.existing, this.onDone});
 

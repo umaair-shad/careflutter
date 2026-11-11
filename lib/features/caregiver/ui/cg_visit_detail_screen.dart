@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -89,6 +90,23 @@ String _fmtDateTime(String iso) {
   final mm = local.minute.toString().padLeft(2, '0');
   final ap = local.hour < 12 ? 'AM' : 'PM';
   return '${local.day} ${_months[local.month - 1]}, $h12:$mm $ap';
+}
+
+/// Opens the device's maps app with turn-by-turn directions to [lat],[lng].
+/// Falls back to a toast if no maps app can handle the request.
+Future<void> _openMaps(BuildContext context, double lat, double lng) async {
+  final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
+  try {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) {
+      AppToast.show(context, "Couldn't open maps", error: true);
+    }
+  } catch (_) {
+    if (context.mounted) {
+      AppToast.show(context, "Couldn't open maps", error: true);
+    }
+  }
 }
 
 ({Color bg, Color fg, String label}) _chip(BuildContext ctx, VisitStatus s) {
@@ -724,8 +742,7 @@ class _PatientCard extends StatelessWidget {
               icon: LucideIcons.navigation,
               variant: ButtonVariant.secondary,
               block: true,
-              // TODO(url_launcher): open geo: intent for turn-by-turn navigation.
-              onPressed: () => AppToast.show(context, 'Opening maps…'),
+              onPressed: () => _openMaps(context, lat, lng),
             ),
           ],
           if ((patient.medicalContext ?? '').isNotEmpty) ...[

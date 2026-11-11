@@ -11,7 +11,6 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/hero_band.dart';
 import '../../../shared/widgets/states.dart';
-import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
@@ -535,8 +534,7 @@ class _EarningsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return PressScale(
-      // TODO(route to earnings)
-      onTap: () {},
+      onTap: () => context.push('/caregiver/earnings'),
       scale: 0.99,
       child: Container(
         padding: const EdgeInsets.all(Space.lg),
