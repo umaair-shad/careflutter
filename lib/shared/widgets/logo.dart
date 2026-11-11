@@ -103,28 +103,49 @@ class Wordmark extends StatelessWidget {
   }
 }
 
-/// Global loader: the still mark, wordmark, and a small spinner.
-class BrandLoader extends StatelessWidget {
+/// Global loader: the brand mark gently pulsing, with the wordmark. Calmer and
+/// more premium than a spinner — used for full-screen / app-level waits.
+class BrandLoader extends StatefulWidget {
   const BrandLoader({super.key, this.fullScreen = true});
   final bool fullScreen;
+
+  @override
+  State<BrandLoader> createState() => _BrandLoaderState();
+}
+
+class _BrandLoaderState extends State<BrandLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final content = Column(
       mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const LogoMark(size: 64),
-        const SizedBox(height: 16),
-        const Wordmark(size: 20),
-        const SizedBox(height: 16),
-        CircularProgressIndicator(color: c.brand(600)),
+        ScaleTransition(
+          scale: Tween(begin: 0.94, end: 1.06).animate(
+              CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+          child: FadeTransition(
+            opacity: Tween(begin: 0.75, end: 1.0).animate(_c),
+            child: const LogoMark(size: 60),
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Wordmark(size: 19),
       ],
     );
-    if (!fullScreen) return Center(child: content);
-    return ColoredBox(
-      color: c.bg,
-      child: Center(child: content),
-    );
+    if (!widget.fullScreen) return Center(child: content);
+    return ColoredBox(color: c.bg, child: Center(child: content));
   }
 }

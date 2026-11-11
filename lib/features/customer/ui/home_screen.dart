@@ -252,8 +252,8 @@ class _EmergencyCard extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                   color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
-              child: const Icon(Icons.e_mobiledata_rounded,
-                  color: Colors.white, size: 0),
+              child: const Icon(Icons.emergency_rounded,
+                  color: Colors.white, size: 22),
             ),
             const SizedBox(width: Space.md),
             Expanded(
