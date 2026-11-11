@@ -1,0 +1,170 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/i18n/settings_controller.dart' show sharedPreferencesProvider;
+import '../../../core/network/api_error.dart';
+import '../../../core/session/jwt.dart';
+import '../../../core/session/session_store.dart';
+import '../data/auth_repository.dart';
+import '../domain/app_role.dart';
+import '../domain/caregiver_stage.dart';
+import '../domain/me.dart';
+
+const _roleKey = 'caresaath.app.role';
+const _lastRoleKey = 'caresaath.app.lastRole';
+
+/// Repository of auth APIs + session stores (override in `main` and tests).
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => throw UnimplementedError('override authRepositoryProvider'),
+);
+
+/// Message shown when an ADMIN tries to sign in (admins use the web console).
+/// The app overrides this with a translated string.
+final adminBlockedMessageProvider =
+    Provider<String>((ref) => 'Admins use the web console.');
+
+@immutable
+class AuthState {
+  const AuthState({
+    this.booting = true,
+    this.bootError,
+    this.role,
+    this.me,
+  });
+
+  final bool booting;
+  final Object? bootError;
+  final AppRole? role;
+  final Me? me;
+
+  CaregiverStage? get caregiverStage =>
+      role == AppRole.caregiver && me != null ? me!.caregiverStage : null;
+
+  AuthState copyWith({
+    bool? booting,
+    Object? bootError,
+    AppRole? role,
+    Me? me,
+    bool clearError = false,
+    bool clearSession = false,
+  }) =>
+      AuthState(
+        booting: booting ?? this.booting,
+        bootError: clearError ? null : (bootError ?? this.bootError),
+        role: clearSession ? null : (role ?? this.role),
+        me: clearSession ? null : (me ?? this.me),
+      );
+}
+
+/// Auth state machine, ported from `carenative/src/auth/AuthContext.tsx`.
+class AuthController extends Notifier<AuthState> {
+  AuthRepository get _repo => ref.read(authRepositoryProvider);
+  SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
+
+  @override
+  AuthState build() => const AuthState(booting: true);
+
+  void _clearAll() {
+    _repo.customerStore.clear();
+    _repo.caregiverStore.clear();
+    _prefs.remove(_roleKey);
+  }
+
+  /// Restore the last session on launch. Only a 401/403 ends the session;
+  /// offline / timeout / 5xx keep it and surface a boot error for retry.
+  Future<void> boot() async {
+    state = state.copyWith(booting: true, clearError: true);
+    final saved = _prefs.getString(_roleKey);
+    try {
+      if (saved == 'customer' && _repo.customerStore.get() != null) {
+        final me = await _repo.customerApi.getMe(AppRole.customer);
+        state = AuthState(booting: false, role: AppRole.customer, me: me);
+      } else if (saved == 'caregiver' && _repo.caregiverStore.get() != null) {
+        final me = await _repo.caregiverApi.getMe(AppRole.caregiver);
+        state = AuthState(booting: false, role: AppRole.caregiver, me: me);
+      } else {
+        state = const AuthState(booting: false);
+      }
+    } on ApiError catch (e) {
+      if (e.status == 401 || e.status == 403) {
+        _clearAll();
+        state = const AuthState(booting: false);
+      } else {
+        state = AuthState(booting: false, bootError: e);
+      }
+    }
+  }
+
+  void retryBoot() {
+    boot();
+  }
+
+  /// Verify the login OTP and open the app for the number's role. Returns an
+  /// error message to show, or null on success. Hard errors (network) throw.
+  Future<String?> signIn(String phone, String code, {AppRole? intent}) async {
+    final tokens = await _repo.authApi.otpVerify(phone, code);
+    final claimed = decodeToken(tokens.accessToken)?['role'];
+    if (claimed == 'ADMIN') {
+      // Admins use the web console: revoke and stay signed out.
+      await _repo.authApi.logout(tokens.refreshToken).catchError((_) {});
+      return ref.read(adminBlockedMessageProvider);
+    }
+    final role = (claimed == 'CAREGIVER' || intent == AppRole.caregiver)
+        ? AppRole.caregiver
+        : AppRole.customer;
+    await _finishSignIn(role, phone, tokens.accessToken, tokens.refreshToken);
+    return null;
+  }
+
+  /// Complete a new account: verify the signup OTP and open the chosen role.
+  Future<String?> signUp(String phone, String code, AppRole role) async {
+    final tokens = await _repo.authApi.signupVerify(phone, code);
+    await _finishSignIn(role, phone, tokens.accessToken, tokens.refreshToken);
+    return null;
+  }
+
+  Future<void> _finishSignIn(
+      AppRole role, String phone, String access, String refresh) async {
+    await _repo
+        .storeFor(role)
+        .set(Session(accessToken: access, refreshToken: refresh, phone: phone));
+    final me = await _repo.apiFor(role).getMe(role);
+    await _prefs.setString(_roleKey, role.name);
+    await _prefs.setString(_lastRoleKey, role.name);
+    state = AuthState(booting: false, role: role, me: me);
+  }
+
+  Future<void> signOut() async {
+    final role = state.role;
+    final refresh = role != null ? _repo.storeFor(role).get()?.refreshToken : null;
+    // TODO(P4): unregister push device before clearing the session.
+    _clearAll();
+    state = const AuthState(booting: false);
+    if (role != null && refresh != null) {
+      await _repo.apiFor(role).logout(refresh).catchError((_) {});
+    }
+  }
+
+  /// Re-read /me (after registering, or to check verification status).
+  Future<void> reloadMe() async {
+    final role = state.role;
+    if (role == null) return;
+    if (role == AppRole.caregiver) {
+      // After /caregiver/register the access token still says CUSTOMER; refresh.
+      final s = _repo.caregiverStore.get();
+      if (s != null) {
+        try {
+          final t = await _repo.authApi.refresh(s.refreshToken);
+          await _repo.caregiverStore.set(
+            s.copyWith(accessToken: t.accessToken, refreshToken: t.refreshToken),
+          );
+        } catch (_) {/* keep going; getMe below will surface real failures */}
+      }
+    }
+    final me = await _repo.apiFor(role).getMe(role);
+    state = state.copyWith(me: me);
+  }
+}
+
+final authControllerProvider =
+    NotifierProvider<AuthController, AuthState>(AuthController.new);
