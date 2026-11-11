@@ -50,6 +50,7 @@ class MapEmbed extends StatefulWidget {
 class _MapEmbedState extends State<MapEmbed> {
   late WebViewController _controller;
   bool _loading = true;
+  bool? _dark;
 
   @override
   void initState() {
@@ -63,8 +64,17 @@ class _MapEmbedState extends State<MapEmbed> {
             if (mounted) setState(() => _loading = false);
           },
         ),
-      )
-      ..loadRequest(Uri.parse(_url));
+      );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (dark != _dark) {
+      _dark = dark;
+      _load();
+    }
   }
 
   String get _url => MapEmbed.urlFor(
@@ -75,6 +85,23 @@ class _MapEmbedState extends State<MapEmbed> {
         zoom: widget.zoom,
       );
 
+  void _load() {
+    setState(() => _loading = true);
+    if (_dark == true) {
+      // Google's embed has no dark style; invert the bright map and rotate the
+      // hue back so it reads as a proper dark map instead of a white glare.
+      _controller.loadHtmlString('''
+<!doctype html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>html,body{margin:0;height:100%;background:#0D1312;overflow:hidden}
+iframe{border:0;width:100%;height:100%;
+filter:invert(92%) hue-rotate(180deg) brightness(.95) contrast(.9)}</style>
+</head><body><iframe src="$_url" loading="lazy"></iframe></body></html>''');
+    } else {
+      _controller.loadRequest(Uri.parse(_url));
+    }
+  }
+
   @override
   void didUpdateWidget(covariant MapEmbed old) {
     super.didUpdateWidget(old);
@@ -82,8 +109,7 @@ class _MapEmbedState extends State<MapEmbed> {
         old.lng != widget.lng ||
         old.destLat != widget.destLat ||
         old.destLng != widget.destLng) {
-      setState(() => _loading = true);
-      _controller.loadRequest(Uri.parse(_url));
+      _load();
     }
   }
 
