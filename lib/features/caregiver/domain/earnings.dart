@@ -1,0 +1,182 @@
+import 'enums.dart';
+
+/// A masked payout account (`PayoutAccount` in core.ts).
+class PayoutAccount {
+  const PayoutAccount({
+    required this.id,
+    required this.caregiverId,
+    required this.type,
+    required this.provider,
+    required this.accountTitle,
+    required this.accountNumber,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String caregiverId;
+  final PayoutAccountType type;
+  final String provider;
+  final String accountTitle;
+
+  /// Masked by the API, e.g. "******4321".
+  final String accountNumber;
+  final String createdAt;
+  final String updatedAt;
+
+  factory PayoutAccount.fromJson(Map<String, dynamic> j) => PayoutAccount(
+        id: j['id'] as String,
+        caregiverId: j['caregiverId'] as String,
+        type: PayoutAccountType.fromWire(j['type'] as String),
+        provider: j['provider'] as String,
+        accountTitle: j['accountTitle'] as String,
+        accountNumber: j['accountNumber'] as String,
+        createdAt: j['createdAt'] as String,
+        updatedAt: j['updatedAt'] as String,
+      );
+}
+
+/// A payout request row (`PayoutRequestRow` in caregiver.ts). Amount is paisa.
+class PayoutRequestRow {
+  const PayoutRequestRow({
+    required this.id,
+    required this.caregiverId,
+    required this.payoutAccountId,
+    required this.amount,
+    required this.status,
+    required this.requestedAt,
+    required this.processedAt,
+    required this.transferredAt,
+    required this.caregiverConfirmedAt,
+    required this.issueReportedAt,
+    required this.issueNote,
+  });
+
+  final String id;
+  final String caregiverId;
+  final String payoutAccountId;
+  final int amount;
+  final PayoutStatus status;
+  final String requestedAt;
+  final String? processedAt;
+  final String? transferredAt;
+  final String? caregiverConfirmedAt;
+
+  /// Set when the caregiver reports a TRANSFERRED payout as not received.
+  final String? issueReportedAt;
+  final String? issueNote;
+
+  factory PayoutRequestRow.fromJson(Map<String, dynamic> j) => PayoutRequestRow(
+        id: j['id'] as String,
+        caregiverId: j['caregiverId'] as String,
+        payoutAccountId: j['payoutAccountId'] as String,
+        amount: j['amount'] as int,
+        status: PayoutStatus.fromWire(j['status'] as String),
+        requestedAt: j['requestedAt'] as String,
+        processedAt: j['processedAt'] as String?,
+        transferredAt: j['transferredAt'] as String?,
+        caregiverConfirmedAt: j['caregiverConfirmedAt'] as String?,
+        issueReportedAt: j['issueReportedAt'] as String?,
+        issueNote: j['issueNote'] as String?,
+      );
+}
+
+/// GET /caregiver/payouts item — a payout request with its account
+/// (`CaregiverPayoutRequest`).
+class CaregiverPayoutRequest {
+  const CaregiverPayoutRequest({
+    required this.request,
+    required this.payoutAccount,
+  });
+
+  final PayoutRequestRow request;
+  final PayoutAccount payoutAccount;
+
+  factory CaregiverPayoutRequest.fromJson(Map<String, dynamic> j) =>
+      CaregiverPayoutRequest(
+        request: PayoutRequestRow.fromJson(j),
+        payoutAccount:
+            PayoutAccount.fromJson(j['payoutAccount'] as Map<String, dynamic>),
+      );
+}
+
+/// GET /caregiver/earnings (`Earnings`). All money fields are integer paisa.
+class Earnings {
+  const Earnings({
+    required this.availableAmount,
+    required this.availableCount,
+    required this.pendingAmount,
+    required this.pendingCount,
+    required this.lifetimeEarnings,
+    required this.lifetimeCommission,
+    required this.lifetimeVisits,
+    required this.recentPayoutRequests,
+  });
+
+  final int availableAmount;
+  final int availableCount;
+  final int pendingAmount;
+  final int pendingCount;
+  final int lifetimeEarnings;
+  final int lifetimeCommission;
+  final int lifetimeVisits;
+  final List<PayoutRequestRow> recentPayoutRequests;
+
+  factory Earnings.fromJson(Map<String, dynamic> j) => Earnings(
+        availableAmount: j['availableAmount'] as int? ?? 0,
+        availableCount: j['availableCount'] as int? ?? 0,
+        pendingAmount: j['pendingAmount'] as int? ?? 0,
+        pendingCount: j['pendingCount'] as int? ?? 0,
+        lifetimeEarnings: j['lifetimeEarnings'] as int? ?? 0,
+        lifetimeCommission: j['lifetimeCommission'] as int? ?? 0,
+        lifetimeVisits: j['lifetimeVisits'] as int? ?? 0,
+        recentPayoutRequests:
+            ((j['recentPayoutRequests'] as List<dynamic>?) ?? const [])
+                .map((e) => PayoutRequestRow.fromJson(e as Map<String, dynamic>))
+                .toList(),
+      );
+}
+
+/// POST /caregiver/payout-accounts body (`PayoutAccountInput`).
+class PayoutAccountInput {
+  const PayoutAccountInput({
+    required this.type,
+    required this.provider,
+    required this.accountTitle,
+    required this.accountNumber,
+  });
+
+  final PayoutAccountType type;
+  final String provider;
+  final String accountTitle;
+  final String accountNumber;
+
+  Map<String, dynamic> toJson() => {
+        'type': type.wire,
+        'provider': provider,
+        'accountTitle': accountTitle,
+        'accountNumber': accountNumber,
+      };
+}
+
+/// PATCH /caregiver/payout-accounts/:id body — a partial [PayoutAccountInput].
+class UpdatePayoutAccountInput {
+  const UpdatePayoutAccountInput({
+    this.type,
+    this.provider,
+    this.accountTitle,
+    this.accountNumber,
+  });
+
+  final PayoutAccountType? type;
+  final String? provider;
+  final String? accountTitle;
+  final String? accountNumber;
+
+  Map<String, dynamic> toJson() => {
+        if (type != null) 'type': type!.wire,
+        if (provider != null) 'provider': provider,
+        if (accountTitle != null) 'accountTitle': accountTitle,
+        if (accountNumber != null) 'accountNumber': accountNumber,
+      };
+}

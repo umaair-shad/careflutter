@@ -1,0 +1,538 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import '../../../core/network/api_error.dart';
+import '../../auth/domain/me.dart';
+import '../domain/address.dart';
+import '../domain/booking.dart';
+import '../domain/caregiver_directory.dart';
+import '../domain/customer_enums.dart';
+import '../domain/dispute.dart';
+import '../domain/documents.dart';
+import '../domain/medical_order.dart';
+import '../domain/notification.dart';
+import '../domain/pagination.dart';
+import '../domain/patient.dart';
+import '../domain/payment.dart';
+import '../domain/profile.dart';
+import '../domain/review.dart';
+import '../domain/safety.dart';
+import '../domain/visit.dart';
+
+/// Thin client over the customer-facing endpoints. Mirrors
+/// `carenative/src/api/customer/api.ts`: one method per backend route, each
+/// wrapped in [_call] so a [DioException] surfaces as an [ApiError] (the same
+/// pattern as `AuthApi`).
+///
+/// Paths are relative to the Dio base URL (which already ends in `/api/v1`), so
+/// they match the RN `http` client exactly. This Dio must be bound to the
+/// customer session.
+class CustomerApi {
+  CustomerApi(this._dio);
+  final Dio _dio;
+
+  // ---- Identity ------------------------------------------------------------
+
+  /// GET /customer/me
+  Future<Me> getMe() => _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>('/customer/me');
+        return Me.fromJson(res.data!);
+      });
+
+  /// PATCH /customer/me
+  Future<UpdatedProfile> updateMe(UpdateProfileInput dto) => _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/customer/me',
+          data: dto.toJson(),
+        );
+        return UpdatedProfile.fromJson(res.data!);
+      });
+
+  // ---- Emergency contacts --------------------------------------------------
+
+  /// GET /customer/emergency-contacts
+  Future<List<EmergencyContact>> listEmergencyContacts() => _call(() async {
+        final res = await _dio
+            .get<List<dynamic>>('/customer/emergency-contacts');
+        return _list(res.data, EmergencyContact.fromJson);
+      });
+
+  /// POST /customer/emergency-contacts
+  Future<EmergencyContact> addEmergencyContact({
+    required String name,
+    required String phone,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/emergency-contacts',
+          data: {'name': name, 'phone': phone},
+        );
+        return EmergencyContact.fromJson(res.data!);
+      });
+
+  /// DELETE /customer/emergency-contacts/:id
+  Future<void> removeEmergencyContact(String id) =>
+      _call(() => _dio.delete('/customer/emergency-contacts/$id'));
+
+  // ---- Patients ------------------------------------------------------------
+
+  /// GET /customer/patients
+  Future<List<PatientProfile>> listPatients() => _call(() async {
+        final res = await _dio.get<List<dynamic>>('/customer/patients');
+        return _list(res.data, PatientProfile.fromJson);
+      });
+
+  /// GET /customer/patients/:id
+  Future<PatientProfile> getPatient(String id) => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/customer/patients/$id');
+        return PatientProfile.fromJson(res.data!);
+      });
+
+  /// POST /customer/patients
+  Future<PatientProfile> createPatient(PatientInput dto) => _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/patients',
+          data: dto.toJson(),
+        );
+        return PatientProfile.fromJson(res.data!);
+      });
+
+  /// PATCH /customer/patients/:id
+  Future<PatientProfile> updatePatient(String id, PatientInput dto) =>
+      _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/customer/patients/$id',
+          data: dto.toJson(),
+        );
+        return PatientProfile.fromJson(res.data!);
+      });
+
+  /// DELETE /customer/patients/:id
+  Future<void> removePatient(String id) =>
+      _call(() => _dio.delete('/customer/patients/$id'));
+
+  // ---- Addresses -----------------------------------------------------------
+
+  /// GET /customer/addresses
+  Future<List<Address>> listAddresses() => _call(() async {
+        final res = await _dio.get<List<dynamic>>('/customer/addresses');
+        return _list(res.data, Address.fromJson);
+      });
+
+  /// GET /customer/addresses/:id
+  Future<Address> getAddress(String id) => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/customer/addresses/$id');
+        return Address.fromJson(res.data!);
+      });
+
+  /// POST /customer/addresses
+  Future<Address> createAddress(AddressInput dto) => _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/addresses',
+          data: dto.toJson(),
+        );
+        return Address.fromJson(res.data!);
+      });
+
+  /// PATCH /customer/addresses/:id
+  Future<Address> updateAddress(String id, AddressInput dto) =>
+      _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/customer/addresses/$id',
+          data: dto.toJson(),
+        );
+        return Address.fromJson(res.data!);
+      });
+
+  /// DELETE /customer/addresses/:id
+  Future<void> removeAddress(String id) =>
+      _call(() => _dio.delete('/customer/addresses/$id'));
+
+  // ---- Public caregiver directory -----------------------------------------
+
+  /// GET /caregivers?specialty=&city=&page=&limit=
+  Future<Paginated<CaregiverSearchItem>> searchCaregivers({
+    int? page,
+    int? limit,
+    Specialty? specialty,
+    String? city,
+  }) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/caregivers',
+          queryParameters: _query({
+            'page': page,
+            'limit': limit,
+            'specialty': specialty?.wire,
+            'city': city,
+          }),
+        );
+        return Paginated.fromJson(res.data!, CaregiverSearchItem.fromJson);
+      });
+
+  /// GET /caregivers/:id
+  Future<PublicCaregiver> getCaregiver(String id) => _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>('/caregivers/$id');
+        return PublicCaregiver.fromJson(res.data!);
+      });
+
+  /// GET /caregivers/nearby?lat&lng&specialty — nearby-now (emergency) search.
+  Future<Paginated<NearbyCaregiver>> caregiversNearby(
+    double lat,
+    double lng, {
+    Specialty? specialty,
+  }) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/caregivers/nearby',
+          queryParameters: _query({
+            'lat': lat,
+            'lng': lng,
+            'limit': 20,
+            'specialty': specialty?.wire,
+          }),
+        );
+        return Paginated.fromJson(res.data!, NearbyCaregiver.fromJson);
+      });
+
+  /// GET /promos/quote?code=&caregiverId=
+  Future<PromoQuote> promoQuote(String code, String caregiverId) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/promos/quote',
+          queryParameters: {'code': code, 'caregiverId': caregiverId},
+        );
+        return PromoQuote.fromJson(res.data!);
+      });
+
+  // ---- Bookings ------------------------------------------------------------
+
+  /// POST /customer/bookings
+  Future<BookingDetail> createBooking(CreateBookingInput dto) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/bookings',
+          data: dto.toJson(),
+        );
+        return BookingDetail.fromJson(res.data!);
+      });
+
+  /// GET /customer/bookings?status=&page=&limit=
+  Future<Paginated<CustomerBookingListItem>> listBookings({
+    int? page,
+    int? limit,
+    BookingStatus? status,
+  }) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/customer/bookings',
+          queryParameters: _query({
+            'page': page,
+            'limit': limit,
+            'status': status?.wire,
+          }),
+        );
+        return Paginated.fromJson(
+            res.data!, CustomerBookingListItem.fromJson);
+      });
+
+  /// GET /customer/bookings/:id
+  Future<BookingDetail> getBooking(String id) => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/customer/bookings/$id');
+        return BookingDetail.fromJson(res.data!);
+      });
+
+  /// PATCH /customer/bookings/:id/cancel
+  Future<BookingDetail> cancelBooking(String id, {String? reason}) =>
+      _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/customer/bookings/$id/cancel',
+          data: reason != null ? {'reason': reason} : <String, dynamic>{},
+        );
+        return BookingDetail.fromJson(res.data!);
+      });
+
+  /// PATCH /customer/bookings/:id/reschedule
+  Future<Visit> rescheduleBooking(String id, RescheduleInput dto) =>
+      _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/customer/bookings/$id/reschedule',
+          data: dto.toJson(),
+        );
+        return Visit.fromJson(res.data!);
+      });
+
+  /// POST /customer/bookings/:id/prescriptions (multipart: file)
+  Future<UploadedPrescription> uploadPrescription(
+    String id, {
+    required List<int> bytes,
+    required String filename,
+    required String contentType,
+  }) =>
+      _call(() async {
+        final form = FormData.fromMap({
+          'file': MultipartFile.fromBytes(
+            bytes,
+            filename: filename,
+            contentType: DioMediaType.parse(contentType),
+          ),
+        });
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/bookings/$id/prescriptions',
+          data: form,
+        );
+        return UploadedPrescription.fromJson(res.data!);
+      });
+
+  /// GET /customer/bookings/:id/prescriptions/:documentId
+  Future<DocumentUrl> prescriptionUrl(String id, String documentId) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/customer/bookings/$id/prescriptions/$documentId',
+        );
+        return DocumentUrl.fromJson(res.data!);
+      });
+
+  // ---- Visits --------------------------------------------------------------
+
+  /// GET /customer/visits/:id
+  Future<CustomerVisitDetail> getVisit(String id) => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/customer/visits/$id');
+        return CustomerVisitDetail.fromJson(res.data!);
+      });
+
+  /// POST /customer/visits/:id/review
+  Future<Review> reviewVisit(String id, ReviewInput dto) => _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/visits/$id/review',
+          data: dto.toJson(),
+        );
+        return Review.fromJson(res.data!);
+      });
+
+  /// POST /customer/visits/:id/safety-reports
+  Future<SafetyIncidentRow> reportVisitSafety(
+    String id, {
+    required String description,
+    IncidentPriority? priority,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/visits/$id/safety-reports',
+          data: {
+            'description': description,
+            if (priority != null) 'priority': priority.wire,
+          },
+        );
+        return SafetyIncidentRow.fromJson(res.data!);
+      });
+
+  /// POST /sos
+  Future<SosResult> sos({required String visitId, String? note}) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/sos',
+          data: {
+            'visitId': visitId,
+            'note': ?note,
+          },
+        );
+        return SosResult.fromJson(res.data!);
+      });
+
+  /// GET /customer/visits/:id/medical-orders
+  Future<List<MedicalOrder>> visitMedicalOrders(String id) => _call(() async {
+        final res = await _dio.get<List<dynamic>>(
+          '/customer/visits/$id/medical-orders',
+        );
+        return _list(res.data, MedicalOrder.fromJson);
+      });
+
+  /// GET /customer/visits/:id/medical-orders/:orderId/pdf — raw PDF bytes.
+  Future<Uint8List> medicalOrderPdf(String id, String orderId) =>
+      _call(() async {
+        final res = await _dio.get<List<int>>(
+          '/customer/visits/$id/medical-orders/$orderId/pdf',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return Uint8List.fromList(res.data ?? const []);
+      });
+
+  // ---- Payments ------------------------------------------------------------
+
+  /// POST /customer/payments. CASH returns the bare payment; a gateway method
+  /// returns the payment plus a checkout URL.
+  Future<InitiatePaymentResult> initiatePayment({
+    required String visitId,
+    required PaymentMethod method,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/payments',
+          data: {'visitId': visitId, 'method': method.wire},
+        );
+        return InitiatePaymentResult.fromJson(res.data!);
+      });
+
+  /// POST /customer/payments/:id/confirm-cash
+  Future<CustomerPayment> confirmCash(String id, {String? note}) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/payments/$id/confirm-cash',
+          data: note != null ? {'note': note} : <String, dynamic>{},
+        );
+        return CustomerPayment.fromJson(res.data!);
+      });
+
+  /// POST /customer/payments/:id/confirm-stripe
+  Future<CustomerPaymentWithVisit> confirmStripe(String id) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/payments/$id/confirm-stripe',
+        );
+        return CustomerPaymentWithVisit.fromJson(res.data!);
+      });
+
+  /// GET /customer/payments/:id/receipt — raw PDF bytes (PAID only).
+  Future<Uint8List> paymentReceipt(String id) => _call(() async {
+        final res = await _dio.get<List<int>>(
+          '/customer/payments/$id/receipt',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return Uint8List.fromList(res.data ?? const []);
+      });
+
+  /// GET /customer/payments?status=&page=&limit=
+  Future<Paginated<CustomerPaymentWithVisit>> listPayments({
+    int? page,
+    int? limit,
+    PaymentStatus? status,
+  }) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/customer/payments',
+          queryParameters: _query({
+            'page': page,
+            'limit': limit,
+            'status': status?.wire,
+          }),
+        );
+        return Paginated.fromJson(
+            res.data!, CustomerPaymentWithVisit.fromJson);
+      });
+
+  /// GET /customer/payments/:id
+  Future<CustomerPaymentWithVisit> getPayment(String id) => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/customer/payments/$id');
+        return CustomerPaymentWithVisit.fromJson(res.data!);
+      });
+
+  /// PATCH /customer/payments/:id/cancel
+  Future<CustomerPayment> cancelPayment(String id) => _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/customer/payments/$id/cancel',
+          data: <String, dynamic>{},
+        );
+        return CustomerPayment.fromJson(res.data!);
+      });
+
+  // ---- Disputes ------------------------------------------------------------
+
+  /// GET /disputes
+  Future<List<DisputeRow>> listDisputes() => _call(() async {
+        final res = await _dio.get<List<dynamic>>('/disputes');
+        return _list(res.data, DisputeRow.fromJson);
+      });
+
+  /// POST /disputes
+  Future<DisputeRow> raiseDispute({
+    required String visitId,
+    required String description,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/disputes',
+          data: {'visitId': visitId, 'description': description},
+        );
+        return DisputeRow.fromJson(res.data!);
+      });
+
+  // ---- Notifications -------------------------------------------------------
+
+  /// GET /notifications?channel=&unread=&page=&limit=
+  Future<Paginated<AppNotification>> listNotifications({
+    int? page,
+    int? limit,
+    String? channel,
+    bool? unread,
+  }) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/notifications',
+          queryParameters: _query({
+            'page': page,
+            'limit': limit,
+            'channel': channel,
+            'unread': unread,
+          }),
+        );
+        return Paginated.fromJson(res.data!, AppNotification.fromJson);
+      });
+
+  /// POST /notifications/read — returns the number of rows updated.
+  Future<int> markNotificationsRead({List<String>? ids, String? before}) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/notifications/read',
+          data: {
+            'ids': ?ids,
+            'before': ?before,
+          },
+        );
+        return (res.data?['updated'] as num?)?.toInt() ?? 0;
+      });
+
+  // ---- Helpers -------------------------------------------------------------
+
+  List<T> _list<T>(
+    List<dynamic>? data,
+    T Function(Map<String, dynamic>) item,
+  ) =>
+      (data ?? const [])
+          .map((e) => item(e as Map<String, dynamic>))
+          .toList(growable: false);
+
+  /// Drops null / empty-string query values, mirroring the RN `buildUrl`.
+  Map<String, dynamic> _query(Map<String, dynamic> raw) {
+    final out = <String, dynamic>{};
+    raw.forEach((k, v) {
+      if (v != null && v != '') out[k] = v;
+    });
+    return out;
+  }
+
+  Future<T> _call<T>(Future<T> Function() fn) async {
+    try {
+      return await fn();
+    } on DioException catch (e) {
+      final err = e.error;
+      if (err is ApiError) throw err;
+      throw ApiError(e.response?.statusCode ?? 0, _message(e));
+    }
+  }
+
+  String _message(DioException e) {
+    final data = e.response?.data;
+    if (data is Map && data['message'] != null) {
+      final m = data['message'];
+      return m is List ? m.join(', ') : m.toString();
+    }
+    return e.message ?? kNetworkErrorMessage;
+  }
+}
