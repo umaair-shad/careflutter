@@ -4,25 +4,33 @@ import '../../../core/theme/spacing.dart';
 import '../../../shared/widgets/content_width.dart';
 import '../../../shared/widgets/hero_band.dart';
 
-/// Shared layout for the auth screens: a teal [HeroBand] on top, the form
-/// vertically centered in the remaining space (so short forms don't leave the
-/// bottom empty), and an optional pinned footer. Content is centered in a
-/// phone-width column on larger screens.
+/// Shared layout for the auth screens: a tall teal [HeroBand] scaled to the
+/// screen, the form top-anchored in a sheet below it, and a pinned footer CTA
+/// in the thumb zone. Content is centered in a phone-width column on larger
+/// screens.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
     required this.hero,
     required this.body,
     this.footer,
+    this.heroFraction = 0.32,
   });
 
   final Widget hero;
   final Widget body;
   final Widget? footer;
 
+  /// Banner height as a fraction of the screen height (bounded to a sensible
+  /// min/max), so the banner reads well on tall and short screens alike.
+  final double heroFraction;
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final screenH = MediaQuery.sizeOf(context).height;
+    final bannerH = (screenH * heroFraction).clamp(190.0, 320.0);
+
     return Scaffold(
       backgroundColor: c.bg,
       resizeToAvoidBottomInset: true,
@@ -30,11 +38,11 @@ class AuthScaffold extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HeroBand(
-            child: ContentWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [hero],
+            minHeight: bannerH,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
+                child: SizedBox(width: double.infinity, child: hero),
               ),
             ),
           ),
@@ -44,12 +52,11 @@ class AuthScaffold extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: cons.maxHeight),
                   child: ContentWidth(
-                    alignment: Alignment.center,
+                    alignment: Alignment.topCenter,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                           Space.lg, Space.xl, Space.lg, Space.lg),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [body],
                       ),

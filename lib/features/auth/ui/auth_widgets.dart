@@ -24,7 +24,7 @@ class AuthHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         SizedBox(
           height: 48,
@@ -37,22 +37,25 @@ class AuthHero extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: Space.lg),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: Column(
-            key: ValueKey(title),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppText(title,
-                  variant: TypeVariant.h1,
-                  weight: AppFontWeight.extrabold,
-                  color: Colors.white),
-              if (subtitle != null) ...[
-                const SizedBox(height: Space.sm),
-                AppText(subtitle!, color: CareColors.brandFixed(100)),
+        Padding(
+          padding: const EdgeInsets.only(top: Space.lg),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: Column(
+              key: ValueKey(title),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(title,
+                    variant: TypeVariant.h1,
+                    weight: AppFontWeight.extrabold,
+                    color: Colors.white),
+                if (subtitle != null) ...[
+                  const SizedBox(height: Space.sm),
+                  AppText(subtitle!, color: CareColors.brandFixed(100)),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

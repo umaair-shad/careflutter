@@ -10,29 +10,37 @@ class HeroBand extends StatelessWidget {
     required this.child,
     this.overlap = 0,
     this.padding = const EdgeInsets.symmetric(horizontal: Space.xl),
+    this.minHeight,
   });
 
   final Widget child;
   final double overlap;
   final EdgeInsets padding;
 
+  /// Fixed band height (incl. the status-bar inset). Lets the banner scale to
+  /// the screen on auth/onboarding pages; null sizes to content (Welcome).
+  final double? minHeight;
+
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        padding.left,
+        topInset + Space.lg,
+        padding.right,
+        Space.xxl + overlap,
+      ),
+      child: child,
+    );
+    final painted = CustomPaint(painter: _HeartBandPainter(), child: content);
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      child: CustomPaint(
-        painter: _HeartBandPainter(),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            padding.left,
-            topInset + Space.lg,
-            padding.right,
-            Space.xxl + overlap,
-          ),
-          child: child,
-        ),
-      ),
+      // A fixed height lets the child fill the band (e.g. a spaceBetween column
+      // with nav at top and title at bottom); null sizes to content.
+      child: minHeight == null
+          ? painted
+          : SizedBox(height: minHeight, child: painted),
     );
   }
 }
