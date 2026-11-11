@@ -1,0 +1,171 @@
+import 'dart:io';
+import 'package:dio/dio.dart';
+import '../session/jwt.dart';
+import '../session/session_store.dart';
+import 'api_error.dart';
+
+/// Dio interceptor replicating the RN token-refresh contract
+/// (`carenative/src/api/http.ts`):
+///
+/// * Preemptively refreshes an expired/near-expiry access token before non-auth
+///   requests, sharing one in-flight refresh across concurrent requests.
+/// * Reactively refreshes once on an auth-token 401 and retries.
+/// * Business 401s (check-in / checkout / OTP / webhook) are passed through.
+/// * Network / timeout / 5xx on refresh keep the session; only 401/403 clears it.
+///
+/// Errors surface as [DioException] with `.error` set to an [ApiError].
+class AuthInterceptor extends Interceptor {
+  AuthInterceptor(this.store, this.refreshDio);
+
+  final SessionStore store;
+  /// A separate Dio (no auth interceptor) used only for `/auth/refresh`.
+  final Dio refreshDio;
+
+  Future<bool>? _refreshing;
+
+  /// 401 messages that are business validation errors, not auth-token failures.
+  static final _business401 = RegExp(r'check[-_]?in|checkout|otp|webhook',
+      caseSensitive: false);
+
+  static bool _isAuthTokenError(int status, String message) =>
+      status == 401 && !_business401.hasMatch(message);
+
+  @override
+  Future<void> onRequest(
+      RequestOptions options, RequestInterceptorHandler handler) async {
+    options.headers['ngrok-skip-browser-warning'] = '1';
+    if (options.data is FormData) {
+      options.sendTimeout = const Duration(seconds: 60);
+      options.receiveTimeout = const Duration(seconds: 60);
+    }
+
+    final isAuthPath = options.path.startsWith('/auth/');
+    if (!isAuthPath) {
+      final s = store.get();
+      if (s != null && isTokenExpired(s.accessToken, skewSeconds: 30)) {
+        await _refresh();
+      }
+    }
+    final token = store.get()?.accessToken;
+    if (token != null) options.headers['Authorization'] = 'Bearer $token';
+    handler.next(options);
+  }
+
+  @override
+  Future<void> onError(
+      DioException err, ErrorInterceptorHandler handler) async {
+    final ro = err.requestOptions;
+    if (_isConnectionError(err)) {
+      return handler.reject(err.copyWith(error: networkError));
+    }
+
+    final status = err.response?.statusCode ?? 0;
+    final message = _messageOf(err.response);
+    final canRetry = status == 401 &&
+        store.get()?.refreshToken != null &&
+        !ro.path.startsWith('/auth/') &&
+        ro.extra['__retried'] != true;
+
+    if (canRetry && _isAuthTokenError(status, message)) {
+      final ok = await _refresh();
+      if (ok) {
+        try {
+          final retried = await _retry(ro);
+          return handler.resolve(retried);
+        } on DioException catch (e) {
+          return handler.reject(e.copyWith(error: _toApiError(e)));
+        }
+      }
+      // Refresh failed. If the store was cleared (true 401/403), surface the
+      // auth error; otherwise it was a network/5xx blip — keep session, report
+      // a network error (never log the user out on a blip).
+      if (store.get() == null) {
+        return handler.reject(err.copyWith(error: ApiError(status, message)));
+      }
+      return handler.reject(err.copyWith(error: networkError));
+    }
+
+    // Business 401 or any other error.
+    return handler.reject(err.copyWith(error: ApiError(status, message)));
+  }
+
+  Future<Response<dynamic>> _retry(RequestOptions ro) {
+    final token = store.get()?.accessToken;
+    final headers = Map<String, dynamic>.from(ro.headers);
+    if (token != null) headers['Authorization'] = 'Bearer $token';
+    return refreshDio.fetch(ro.copyWith(
+      headers: headers,
+      extra: {...ro.extra, '__retried': true},
+    ));
+  }
+
+  Future<bool> _refresh() {
+    return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  }
+
+  Future<bool> _doRefresh() async {
+    final current = store.get();
+    if (current == null) return false;
+    try {
+      final res = await refreshDio.post<dynamic>(
+        '/auth/refresh',
+        data: {'refreshToken': current.refreshToken},
+        options: Options(
+          headers: {'ngrok-skip-browser-warning': '1'},
+          receiveTimeout: const Duration(seconds: 45),
+          sendTimeout: const Duration(seconds: 45),
+        ),
+      );
+      final data = res.data;
+      if (data is Map &&
+          data['accessToken'] is String &&
+          data['refreshToken'] is String) {
+        await store.set(current.copyWith(
+          accessToken: data['accessToken'] as String,
+          refreshToken: data['refreshToken'] as String,
+        ));
+        return true;
+      }
+      return false;
+    } on DioException catch (e) {
+      final s = e.response?.statusCode;
+      // ONLY an explicit rejection clears the session. Network / timeout / 5xx
+      // keep it, so a blip or cold start never logs the user out.
+      if (s == 401 || s == 403) {
+        // Another request may have rotated it meanwhile.
+        if (store.get()?.refreshToken == current.refreshToken) {
+          await store.clear();
+        }
+      }
+      return false;
+    }
+  }
+
+  ApiError _toApiError(DioException e) =>
+      _isConnectionError(e) ? networkError : ApiError(e.response?.statusCode ?? 0, _messageOf(e.response));
+
+  static bool _isConnectionError(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+        return true;
+      case DioExceptionType.unknown:
+        return e.error is SocketException;
+      default:
+        return false;
+    }
+  }
+
+  /// Parses the NestJS AllExceptionsFilter shape: `{ message: string | string[] }`.
+  static String _messageOf(Response<dynamic>? res) {
+    final data = res?.data;
+    if (data is Map) {
+      final m = data['message'];
+      if (m is List) return m.join(', ');
+      if (m is String && m.isNotEmpty) return m;
+    }
+    return res?.statusMessage ?? 'Request failed';
+  }
+}

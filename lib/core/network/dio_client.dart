@@ -1,0 +1,30 @@
+import 'package:dio/dio.dart';
+import '../config/env.dart';
+import '../session/session_store.dart';
+import 'auth_interceptor.dart';
+
+/// Builds a [Dio] bound to one role's [SessionStore], with the auth/token-refresh
+/// interceptor wired in. `adapter` is for tests (a fake HTTP adapter).
+Dio createDio(SessionStore store, {HttpClientAdapter? adapter}) {
+  final base = BaseOptions(
+    baseUrl: Env.apiBaseUrl,
+    connectTimeout: const Duration(seconds: 25),
+    receiveTimeout: const Duration(seconds: 25),
+    sendTimeout: const Duration(seconds: 25),
+    contentType: Headers.jsonContentType,
+    headers: const {'ngrok-skip-browser-warning': '1'},
+  );
+
+  final dio = Dio(base);
+  // Separate client for /auth/refresh so refreshing never re-enters the
+  // auth interceptor (no recursion).
+  final refreshDio = Dio(base);
+
+  if (adapter != null) {
+    dio.httpClientAdapter = adapter;
+    refreshDio.httpClientAdapter = adapter;
+  }
+
+  dio.interceptors.add(AuthInterceptor(store, refreshDio));
+  return dio;
+}
