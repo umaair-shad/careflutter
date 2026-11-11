@@ -127,9 +127,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       hero: AuthHero(
         title: title,
         subtitle: subtitle,
-        badge: _otpStep ? 'Security verification' : 'Instant passwordless login',
+        badge: _otpStep ? 'Verify your number' : 'Care at your doorstep',
         badgeIcon:
-            _otpStep ? LucideIcons.shieldCheck : LucideIcons.zap,
+            _otpStep ? LucideIcons.shieldCheck : LucideIcons.heartHandshake,
         onBack: () {
           if (_otpStep) {
             setState(() => _otpStep = false);
@@ -151,6 +151,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
+        AppText('Enter your mobile number',
+            variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
+        const SizedBox(height: Space.xs),
+        AppText('We’ll text you a one-time code to confirm it’s you.',
+            variant: TypeVariant.small, color: c.textMuted),
+        const SizedBox(height: Space.xl),
         AppTextField(
           label: t('shared.login.stepPhone'),
           hint: '03xx xxxxxxx',
