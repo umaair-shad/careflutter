@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -33,9 +34,22 @@ class AddressFormScreen extends ConsumerStatefulWidget {
 class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   late final TextEditingController _label;
   late final TextEditingController _line;
-  late final TextEditingController _city;
   late final TextEditingController _lat;
   late final TextEditingController _lng;
+  String? _city;
+
+  static const _cities = [
+    'Lahore',
+    'Karachi',
+    'Islamabad',
+    'Rawalpindi',
+    'Faisalabad',
+    'Multan',
+    'Peshawar',
+    'Quetta',
+    'Hyderabad',
+    'Gujranwala',
+  ];
 
   String? _lineError;
   String? _cityError;
@@ -47,7 +61,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     final e = widget.existing;
     _label = TextEditingController(text: e?.label ?? '');
     _line = TextEditingController(text: e?.addressLine ?? '');
-    _city = TextEditingController(text: e?.city ?? '');
+    _city = (e?.city == null || e!.city.isEmpty) ? null : e.city;
     _lat = TextEditingController(text: e?.latitude ?? '');
     _lng = TextEditingController(text: e?.longitude ?? '');
   }
@@ -56,7 +70,6 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   void dispose() {
     _label.dispose();
     _line.dispose();
-    _city.dispose();
     _lat.dispose();
     _lng.dispose();
     super.dispose();
@@ -64,7 +77,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
 
   Future<void> _save() async {
     final line = _line.text.trim();
-    final city = _city.text.trim();
+    final city = _city?.trim() ?? '';
     if (line.isEmpty || city.isEmpty) {
       setState(() {
         _lineError = line.isEmpty ? 'Address line is required.' : null;
@@ -136,15 +149,19 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             },
           ),
           const SizedBox(height: Space.lg),
-          AppTextField(
+          AppSelectField<String>(
             label: 'City',
-            hint: 'City',
-            controller: _city,
-            textInputAction: TextInputAction.next,
+            value: _city,
+            placeholder: 'Select a city',
+            title: 'City',
             errorText: _cityError,
-            onChanged: (_) {
-              if (_cityError != null) setState(() => _cityError = null);
-            },
+            options: [
+              for (final city in _cities) (value: city, label: city),
+            ],
+            onChanged: (v) => setState(() {
+              _city = v;
+              _cityError = null;
+            }),
           ),
           const SizedBox(height: Space.lg),
           // TODO(P2 maps): replace these two fields with a map pin picker.

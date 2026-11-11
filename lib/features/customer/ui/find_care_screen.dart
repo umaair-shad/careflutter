@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
@@ -193,8 +194,8 @@ class _CaregiverCard extends StatelessWidget {
   String _specialtyLabel(String s) => switch (s) {
         'NURSING' => 'Registered Nurse',
         'PHYSIOTHERAPY' => 'Physiotherapist',
-        'POST_SURGERY_CARE' => 'Post-surgery care',
-        'ELDERLY_CARE' => 'Elderly care',
+        'POST_SURGERY_CARE' => 'Post-surgery & recovery care',
+        'ELDERLY_CARE' => 'Elderly care attendant',
         'DOCTOR' => 'Doctor',
         _ => s,
       };
@@ -203,7 +204,7 @@ class _CaregiverCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final name = item.user.fullName.isEmpty ? 'Caregiver' : item.user.fullName;
-    final initials = name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0]).join().toUpperCase();
+    final exp = item.experienceYears ?? 0;
     return PressScale(
       onTap: () => context.push('/customer/caregiver/${item.id}'),
       scale: 0.99,
@@ -211,54 +212,38 @@ class _CaregiverCard extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
           border: Border.all(color: c.border),
+          boxShadow: Shadows.card(dark: c.isDark),
         ),
         child: Row(
           children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: c.brand(100),
-                borderRadius: BorderRadius.circular(Radii.md),
-                image: item.photoUrl != null
-                    ? DecorationImage(
-                        image: NetworkImage(item.photoUrl!), fit: BoxFit.cover)
-                    : null,
-              ),
-              alignment: Alignment.center,
-              child: item.photoUrl == null
-                  ? AppText(initials,
-                      weight: AppFontWeight.bold, color: c.brand(800))
-                  : null,
-            ),
+            _Avatar(name: name, photoUrl: item.photoUrl, size: 58),
             const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(name, weight: AppFontWeight.bold, maxLines: 1),
+                  AppText(name,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(_specialtyLabel(item.specialty),
                       variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Space.sm),
                   Row(
                     children: [
-                      Icon(Icons.star_rounded, size: 15, color: c.accent(500)),
+                      _MetaChip(
+                        icon: LucideIcons.briefcase,
+                        label: '$exp year${exp == 1 ? '' : 's'}',
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Icon(Icons.star_rounded, size: 16, color: c.accent(500)),
                       const SizedBox(width: 3),
                       AppText(item.ratingAverage,
                           variant: TypeVariant.small, weight: AppFontWeight.bold),
-                      AppText(' (${item.ratingCount})',
-                          variant: TypeVariant.small, color: c.textMuted),
-                      const Spacer(),
-                      AppText('Rs ${(item.ratePerVisit / 100).round()}',
-                          variant: TypeVariant.small,
-                          weight: AppFontWeight.bold,
-                          color: c.brand(700)),
-                      AppText('/visit',
-                          variant: TypeVariant.caption, color: c.textMuted),
                     ],
                   ),
                 ],
@@ -267,6 +252,91 @@ class _CaregiverCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A small rounded chip for a caregiver stat (e.g. experience).
+class _MetaChip extends StatelessWidget {
+  const _MetaChip({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.surfaceMuted,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: c.textMuted),
+          const SizedBox(width: 5),
+          AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.semibold,
+              color: c.text),
+        ],
+      ),
+    );
+  }
+}
+
+/// Circular caregiver avatar: the uploaded photo, or colourful initials (a tint
+/// chosen deterministically from the theme so the list reads lively).
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name, this.photoUrl, this.size = 56});
+  final String name;
+  final String? photoUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0])
+        .join()
+        .toUpperCase();
+    if (photoUrl != null && photoUrl!.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          photoUrl!,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) =>
+              _initials(c, initials, size),
+        ),
+      );
+    }
+    return _initials(c, initials, size);
+  }
+
+  Widget _initials(dynamic c, String initials, double size) {
+    final palettes = <(Color, Color)>[
+      (c.brand(100), c.brand(700)),
+      (c.accent(100), c.accent(700)),
+      (c.feedback('info50'), c.feedback('info600')),
+      (c.feedback('success50'), c.feedback('success600')),
+      (c.brand(50), c.brand(800)),
+    ];
+    final p = palettes[name.hashCode.abs() % palettes.length];
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: p.$1, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: AppText(initials,
+          variant: TypeVariant.lead, weight: AppFontWeight.bold, color: p.$2),
     );
   }
 }

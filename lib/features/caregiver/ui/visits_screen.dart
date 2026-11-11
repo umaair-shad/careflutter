@@ -1,22 +1,258 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
+import '../data/caregiver_providers.dart';
+import '../domain/enums.dart';
+import '../domain/visit.dart';
 
-/// Scheduled visits (P3 - being built).
+/// GET /caregiver/visits — the caregiver's scheduled visits.
+final caregiverVisitsProvider =
+    FutureProvider.autoDispose<List<CaregiverVisitListItem>>((ref) async {
+  final page = await ref.watch(caregiverApiProvider).listVisits(limit: 100);
+  return page.items;
+});
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Terminal statuses sort into the "Past" section; everything else is upcoming.
+bool _isPast(VisitStatus s) =>
+    s == VisitStatus.completed ||
+    s == VisitStatus.cancelled ||
+    s == VisitStatus.declined;
+
+({Color bg, Color fg, String label}) _statusChip(
+    BuildContext ctx, VisitStatus s) {
+  final c = ctx.care;
+  switch (s) {
+    case VisitStatus.completed:
+      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+    case VisitStatus.inProgress:
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: 'In progress'
+      );
+    case VisitStatus.checkedIn:
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: 'Checked in'
+      );
+    case VisitStatus.checkedOut:
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: 'Checked out'
+      );
+    case VisitStatus.enRoute:
+      return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+    case VisitStatus.confirmed:
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: 'Confirmed'
+      );
+    case VisitStatus.cancelled:
+      return (
+        bg: c.dangerSoft,
+        fg: c.feedback('danger700'),
+        label: 'Cancelled'
+      );
+    case VisitStatus.declined:
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Declined');
+    case VisitStatus.requested:
+      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+  }
+}
+
+/// Scheduled visits, split into upcoming and past. Tapping a card asks the host
+/// to open the visit detail via [onOpenVisit] (routing is wired by the shell).
 class VisitsScreen extends ConsumerWidget {
-  const VisitsScreen({super.key});
+  const VisitsScreen({super.key, this.onOpenVisit});
+
+  /// Called with the tapped visit id. Null until the caregiver router is wired.
+  final ValueChanged<String>? onOpenVisit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const AppScreen(
+    final async = ref.watch(caregiverVisitsProvider);
+    return AppScreen(
       title: 'Visits',
       scroll: false,
-      child: Center(
-        child: EmptyView(
-          icon: Icons.build_rounded,
-          title: 'Visits',
-          text: 'This screen is coming together.',
+      child: async.when(
+        loading: () => ListView(
+          children: List.generate(
+            4,
+            (_) => const Padding(
+              padding: EdgeInsets.only(bottom: Space.md),
+              child: Skeleton(height: 96),
+            ),
+          ),
+        ),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(caregiverVisitsProvider),
+        ),
+        data: (items) {
+          if (items.isEmpty) {
+            return const Center(
+              child: EmptyView(
+                icon: Icons.event_available_rounded,
+                title: 'No visits yet',
+                text: 'Your scheduled visits will appear here.',
+              ),
+            );
+          }
+
+          final upcoming = [
+            for (final it in items)
+              if (!_isPast(it.visit.status)) it,
+          ]..sort((a, b) =>
+              a.visit.scheduledDate.compareTo(b.visit.scheduledDate));
+          final past = [
+            for (final it in items)
+              if (_isPast(it.visit.status)) it,
+          ]..sort((a, b) =>
+              b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(caregiverVisitsProvider),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: Space.xl),
+              children: [
+                if (upcoming.isNotEmpty) ...[
+                  const SectionHeader(title: 'Upcoming'),
+                  for (final it in upcoming) ...[
+                    _VisitCard(item: it, onOpenVisit: onOpenVisit),
+                    const SizedBox(height: Space.md),
+                  ],
+                ],
+                if (past.isNotEmpty) ...[
+                  if (upcoming.isNotEmpty) const SizedBox(height: Space.md),
+                  const SectionHeader(title: 'Past'),
+                  for (final it in past) ...[
+                    _VisitCard(item: it, onOpenVisit: onOpenVisit),
+                    const SizedBox(height: Space.md),
+                  ],
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _VisitCard extends StatelessWidget {
+  const _VisitCard({required this.item, this.onOpenVisit});
+  final CaregiverVisitListItem item;
+  final ValueChanged<String>? onOpenVisit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final v = item.visit;
+    final st = _statusChip(context, v.status);
+    final date = DateTime.tryParse(v.scheduledDate);
+    final day = date?.day.toString() ?? '--';
+    final mon = date != null ? _months[date.month - 1] : '';
+    final name = item.patient.name.isEmpty ? 'Patient' : item.patient.name;
+
+    return PressScale(
+      scale: 0.99,
+      onTap: () {
+        // TODO(route): push the caregiver visit detail for v.id.
+        onOpenVisit?.call(v.id);
+      },
+      child: Container(
+        padding: const EdgeInsets.all(Space.lg),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppText(day,
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(700),
+                      numeric: true),
+                  AppText(mon,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: c.brand(600)),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppText(name,
+                            weight: AppFontWeight.bold, maxLines: 1),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                            color: st.bg,
+                            borderRadius: BorderRadius.circular(999)),
+                        child: AppText(st.label,
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color: st.fg),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.schedule_rounded, size: 15, color: c.textMuted),
+                      const SizedBox(width: 6),
+                      AppText('${v.timeWindowStart} – ${v.timeWindowEnd}',
+                          variant: TypeVariant.small, color: c.textMuted),
+                      const SizedBox(width: Space.md),
+                      Icon(Icons.place_rounded, size: 15, color: c.textMuted),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: AppText(item.address.city,
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                            maxLines: 1),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

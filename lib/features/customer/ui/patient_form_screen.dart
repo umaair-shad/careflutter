@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -30,10 +31,10 @@ class PatientFormScreen extends ConsumerStatefulWidget {
 
 class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
   late final TextEditingController _name;
-  late final TextEditingController _dob;
-  late final TextEditingController _gender;
   late final TextEditingController _medical;
   late PatientRelation _relationship;
+  DateTime? _dob;
+  String? _gender;
 
   String? _nameError;
   bool _saving = false;
@@ -43,18 +44,18 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
     super.initState();
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
-    _dob = TextEditingController(text: e?.dateOfBirth ?? '');
-    _gender = TextEditingController(text: e?.gender ?? '');
     _medical = TextEditingController(text: e?.medicalContext ?? '');
     _relationship =
         PatientRelation.from(e?.relationship) ?? PatientRelation.self;
+    final dob = e?.dateOfBirth;
+    _dob = (dob == null || dob.isEmpty) ? null : DateTime.tryParse(dob);
+    final gender = e?.gender;
+    _gender = (gender == null || gender.isEmpty) ? null : gender;
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _dob.dispose();
-    _gender.dispose();
     _medical.dispose();
     super.dispose();
   }
@@ -75,11 +76,19 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
       return v.isEmpty ? null : v;
     }
 
+    String? dobStr() {
+      final d = _dob;
+      if (d == null) return null;
+      final mm = d.month.toString().padLeft(2, '0');
+      final dd = d.day.toString().padLeft(2, '0');
+      return '${d.year}-$mm-$dd';
+    }
+
     final input = PatientInput(
       name: name,
       relationship: _relationship,
-      dateOfBirth: opt(_dob),
-      gender: opt(_gender),
+      dateOfBirth: dobStr(),
+      gender: _gender,
       medicalContext: opt(_medical),
     );
 
@@ -138,19 +147,25 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
             ],
           ),
           const SizedBox(height: Space.lg),
-          AppTextField(
+          AppDateField(
             label: 'Date of birth',
-            hint: 'YYYY-MM-DD',
-            controller: _dob,
-            keyboardType: TextInputType.datetime,
-            textInputAction: TextInputAction.next,
+            value: _dob,
+            placeholder: 'Select a date',
+            lastDate: DateTime.now(),
+            onChanged: (d) => setState(() => _dob = d),
           ),
           const SizedBox(height: Space.lg),
-          AppTextField(
+          AppSelectField<String>(
             label: 'Gender',
-            hint: 'Optional',
-            controller: _gender,
-            textInputAction: TextInputAction.next,
+            value: _gender,
+            placeholder: 'Optional',
+            title: 'Gender',
+            options: const [
+              (value: 'MALE', label: 'Male'),
+              (value: 'FEMALE', label: 'Female'),
+              (value: 'OTHER', label: 'Other'),
+            ],
+            onChanged: (v) => setState(() => _gender = v),
           ),
           const SizedBox(height: Space.lg),
           AppTextField(

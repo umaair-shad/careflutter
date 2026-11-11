@@ -107,14 +107,19 @@ class _OtpFieldState extends State<OtpField>
       separatorBuilder: (_) => const SizedBox(width: Space.sm),
     );
 
-    return AnimatedBuilder(
-      animation: _shake,
-      builder: (_, child) {
-        final t = _shake.value;
-        final dx = t == 0 ? 0.0 : math.sin(t * math.pi * 4) * 8 * (1 - t);
-        return Transform.translate(offset: Offset(dx, 0), child: child);
-      },
-      child: pinput,
+    // pinput needs a Material ancestor (for selection/ink); the auth body isn't
+    // wrapped in one, so provide a transparent Material here.
+    return Material(
+      type: MaterialType.transparency,
+      child: AnimatedBuilder(
+        animation: _shake,
+        builder: (_, child) {
+          final t = _shake.value;
+          final dx = t == 0 ? 0.0 : math.sin(t * math.pi * 4) * 8 * (1 - t);
+          return Transform.translate(offset: Offset(dx, 0), child: child);
+        },
+        child: pinput,
+      ),
     );
   }
 }
