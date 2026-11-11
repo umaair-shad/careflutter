@@ -51,14 +51,20 @@ class AuthScaffold extends StatelessWidget {
               builder: (context, cons) => SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: cons.maxHeight),
-                  child: ContentWidth(
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                          Space.lg, Space.xl, Space.lg, Space.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [body],
+                  // The auth screens have no ambient Material; Pinput (OTP) and
+                  // other material widgets need one. A transparent Material over
+                  // the whole form body provides it without changing visuals.
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ContentWidth(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            Space.lg, Space.xl, Space.lg, Space.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [body],
+                        ),
                       ),
                     ),
                   ),
