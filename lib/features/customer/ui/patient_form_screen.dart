@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -177,7 +178,7 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
           const SizedBox(height: Space.xl),
           AppButton(
             label: editing ? 'Save changes' : 'Add patient',
-            icon: Icons.check_rounded,
+            icon: LucideIcons.check,
             block: true,
             loading: _saving,
             onPressed: _saving ? null : _save,

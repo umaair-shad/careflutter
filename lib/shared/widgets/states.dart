@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/network/api_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/spacing.dart';
@@ -76,7 +77,7 @@ class EmptyView extends StatelessWidget {
     super.key,
     required this.title,
     this.text,
-    this.icon = Icons.inbox_rounded,
+    this.icon = LucideIcons.inbox,
     this.action,
   });
   final String title;
@@ -134,7 +135,7 @@ class ErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.cloud_off_rounded, color: c.textMuted, size: 40),
+          Icon(LucideIcons.cloudOff, color: c.textMuted, size: 40),
           const SizedBox(height: Space.md),
           AppText(msg, color: c.textMuted, align: TextAlign.center),
           if (onRetry != null) ...[
@@ -142,7 +143,7 @@ class ErrorView extends StatelessWidget {
             AppButton(
                 label: 'Try again',
                 variant: ButtonVariant.secondary,
-                icon: Icons.refresh_rounded,
+                icon: LucideIcons.refreshCw,
                 onPressed: onRetry),
           ],
         ],

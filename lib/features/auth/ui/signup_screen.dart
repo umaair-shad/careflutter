@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -133,7 +134,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ? 'Sent to ${PkPhone.format(_e164 ?? '')}'
             : null,
         badge: _otpStep ? 'Security verification' : 'Create your account',
-        badgeIcon: _otpStep ? Icons.verified_user_rounded : Icons.person_add_alt_1_rounded,
+        badgeIcon: _otpStep ? LucideIcons.shieldCheck : LucideIcons.userPlus,
         onBack: () => _otpStep
             ? setState(() => _otpStep = false)
             : (context.canPop() ? context.pop() : context.go('/welcome')),
@@ -272,8 +273,8 @@ class _RolePill extends StatelessWidget {
           children: [
             Icon(
                 caregiver
-                    ? Icons.volunteer_activism_rounded
-                    : Icons.medical_services_rounded,
+                    ? LucideIcons.heartHandshake
+                    : LucideIcons.stethoscope,
                 size: 15,
                 color: tint),
             const SizedBox(width: 6),
@@ -314,7 +315,7 @@ class _TermsCheck extends StatelessWidget {
                   color: value ? c.brand(700) : c.borderStrong, width: 1.5),
             ),
             child: value
-                ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                ? const Icon(LucideIcons.check, size: 15, color: Colors.white)
                 : null,
           ),
           const SizedBox(width: Space.sm),

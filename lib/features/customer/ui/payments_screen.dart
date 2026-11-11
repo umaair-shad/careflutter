@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -84,7 +85,7 @@ class PaymentsScreen extends ConsumerWidget {
           if (items.isEmpty) {
             return const Center(
               child: EmptyView(
-                icon: Icons.receipt_long_rounded,
+                icon: LucideIcons.receipt,
                 title: 'No payments yet',
                 text: 'Payments for your visits will appear here.',
               ),
@@ -216,7 +217,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                 decoration: BoxDecoration(
                     color: c.brand(50),
                     borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(Icons.payments_rounded, color: c.brand(700), size: 22),
+                child: Icon(LucideIcons.wallet, color: c.brand(700), size: 22),
               ),
               const SizedBox(width: Space.md),
               Expanded(
@@ -268,7 +269,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
             AppButton(
               label: canConfirmCash ? 'Confirm cash payment' : 'Confirm payment',
               variant: ButtonVariant.success,
-              icon: Icons.check_circle_rounded,
+              icon: LucideIcons.circleCheck,
               block: true,
               loading: _busy,
               onPressed: _busy ? null : () => _confirm(canConfirmCash),

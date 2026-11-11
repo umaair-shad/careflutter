@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -40,7 +41,7 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                 child: TextButton.icon(
                   onPressed: () =>
                       ref.read(authControllerProvider.notifier).signOut(),
-                  icon: Icon(Icons.logout_rounded, size: 18, color: c.textMuted),
+                  icon: Icon(LucideIcons.logOut, size: 18, color: c.textMuted),
                   label: AppText('Sign out', color: c.textMuted),
                 ),
               ),
@@ -50,7 +51,7 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                 height: 92,
                 decoration:
                     BoxDecoration(color: c.accent(50), shape: BoxShape.circle),
-                child: Icon(Icons.hourglass_top_rounded,
+                child: Icon(LucideIcons.hourglass,
                     color: c.accent(600), size: 44),
               ),
               const SizedBox(height: Space.xl),
@@ -67,7 +68,7 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
               const Spacer(),
               AppButton(
                 label: 'Check status',
-                icon: Icons.refresh_rounded,
+                icon: LucideIcons.refreshCw,
                 block: true,
                 loading: _checking,
                 onPressed: _check,

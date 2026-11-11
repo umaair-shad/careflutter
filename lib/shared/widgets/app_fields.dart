@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/care_colors.dart';
 import '../../core/theme/spacing.dart';
@@ -66,7 +67,7 @@ class _TapField extends StatelessWidget {
                     maxLines: 1,
                   ),
                 ),
-                Icon(Icons.expand_more_rounded, color: c.textMuted, size: 20),
+                Icon(LucideIcons.chevronDown, color: c.textMuted, size: 20),
               ],
             ),
           ),
@@ -150,7 +151,7 @@ class AppSelectField<T> extends StatelessWidget {
                               : AppFontWeight.regular,
                           color: o.value == value ? c.brand(700) : c.text),
                       trailing: o.value == value
-                          ? Icon(Icons.check_rounded, color: c.brand(700))
+                          ? Icon(LucideIcons.check, color: c.brand(700))
                           : null,
                       onTap: () => Navigator.of(ctx).pop(o.value),
                     ),
@@ -222,7 +223,7 @@ class AppDateField extends StatelessWidget {
       label: label,
       valueText: v == null ? null : '${v.day} ${_months[v.month - 1]} ${v.year}',
       placeholder: placeholder,
-      icon: Icons.calendar_today_rounded,
+      icon: LucideIcons.calendar,
       errorText: errorText,
       onTap: () => _open(context),
     );

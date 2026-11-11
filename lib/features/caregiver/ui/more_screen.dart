@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -75,30 +76,30 @@ class MoreScreen extends ConsumerWidget {
             _MenuRow(
                 icon: LucideIcons.wallet,
                 label: 'Earnings',
-                onTap: () => _soon(context)),
+                onTap: () => context.push('/caregiver/earnings')),
             _MenuRow(
                 icon: LucideIcons.calendarClock,
                 label: 'Availability',
-                onTap: () => _soon(context)),
+                onTap: () => context.push('/caregiver/availability')),
             _MenuRow(
                 icon: LucideIcons.userRound,
                 label: 'My profile',
-                onTap: () => _soon(context)),
+                onTap: () => context.push('/caregiver/profile')),
           ]),
           const SizedBox(height: Space.md),
           _MenuGroup(children: [
             _MenuRow(
                 icon: LucideIcons.fileText,
                 label: 'Reports',
-                onTap: () => _soon(context)),
+                onTap: () => context.push('/caregiver/reports')),
             _MenuRow(
                 icon: LucideIcons.bell,
                 label: 'Notifications',
-                onTap: () => _soon(context)),
+                onTap: () => context.push('/caregiver/notifications')),
             _MenuRow(
                 icon: LucideIcons.settings,
                 label: 'Settings',
-                onTap: () => _soon(context)),
+                onTap: () => context.push('/settings')),
           ]),
           const SizedBox(height: Space.xl),
           AppButton(

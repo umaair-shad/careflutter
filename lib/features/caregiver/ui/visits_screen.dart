@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -106,7 +108,7 @@ class VisitsScreen extends ConsumerWidget {
           if (items.isEmpty) {
             return const Center(
               child: EmptyView(
-                icon: Icons.event_available_rounded,
+                icon: LucideIcons.calendarCheck,
                 title: 'No visits yet',
                 text: 'Your scheduled visits will appear here.',
               ),
@@ -170,10 +172,7 @@ class _VisitCard extends StatelessWidget {
 
     return PressScale(
       scale: 0.99,
-      onTap: () {
-        // TODO(route): push the caregiver visit detail for v.id.
-        onOpenVisit?.call(v.id);
-      },
+      onTap: () => context.push('/caregiver/visit/${v.id}'),
       child: Container(
         padding: const EdgeInsets.all(Space.lg),
         decoration: BoxDecoration(
@@ -234,12 +233,12 @@ class _VisitCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.schedule_rounded, size: 15, color: c.textMuted),
+                      Icon(LucideIcons.clock, size: 15, color: c.textMuted),
                       const SizedBox(width: 6),
                       AppText('${v.timeWindowStart} – ${v.timeWindowEnd}',
                           variant: TypeVariant.small, color: c.textMuted),
                       const SizedBox(width: Space.md),
-                      Icon(Icons.place_rounded, size: 15, color: c.textMuted),
+                      Icon(LucideIcons.mapPin, size: 15, color: c.textMuted),
                       const SizedBox(width: 6),
                       Flexible(
                         child: AppText(item.address.city,

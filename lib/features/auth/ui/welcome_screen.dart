@@ -228,7 +228,7 @@ class _TrustPill extends StatelessWidget {
             margin: const EdgeInsets.only(top: 1),
             decoration: BoxDecoration(
                 color: CareColors.accentFixed(400), shape: BoxShape.circle),
-            child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
+            child: const Icon(LucideIcons.check, size: 12, color: Colors.white),
           ),
           const SizedBox(width: Space.sm),
           Flexible(

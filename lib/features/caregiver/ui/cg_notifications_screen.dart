@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/caregiver_providers.dart';
+import '../domain/notification.dart';
+
+/// GET /notifications — the caregiver's delivered notifications, newest first.
+final caregiverNotificationsProvider =
+    FutureProvider.autoDispose<List<AppNotification>>((ref) async {
+  final res = await ref.watch(caregiverApiProvider).notifications(limit: 50);
+  return res.items;
+});
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Relative-ish timestamp: "Just now", "3h ago", or a date for older items.
+String _fmtWhen(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  final local = d.toLocal();
+  final diff = DateTime.now().difference(local);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  return '${local.day} ${_months[local.month - 1]} ${local.year}';
+}
+
+/// Falls back to a readable label when the server sends no copy for an event.
+String _titleFor(AppNotification n) {
+  final t = n.title;
+  if (t != null && t.trim().isNotEmpty) return t;
+  final words = n.event
+      .toLowerCase()
+      .split(RegExp(r'[._]+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return 'Notification';
+  return words.first[0].toUpperCase() + words.first.substring(1) +
+      (words.length > 1 ? ' ${words.sublist(1).join(' ')}' : '');
+}
+
+/// The caregiver's notifications with a "Mark all read" action and
+/// pull-to-refresh. Unread rows carry a brand dot.
+class CgNotificationsScreen extends ConsumerStatefulWidget {
+  const CgNotificationsScreen({super.key});
+
+  @override
+  ConsumerState<CgNotificationsScreen> createState() =>
+      _CgNotificationsScreenState();
+}
+
+class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
+  bool _marking = false;
+
+  Future<void> _markAllRead() async {
+    setState(() => _marking = true);
+    try {
+      await ref.read(caregiverApiProvider).markNotificationsRead();
+      if (!mounted) return;
+      ref.invalidate(caregiverNotificationsProvider);
+      AppToast.show(context, 'All caught up');
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _marking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(caregiverNotificationsProvider);
+    // NOTE: AppNotification exposes `readAt` (null while unread) rather than an
+    // `isRead` getter; unread is derived as `readAt == null`.
+    final hasUnread =
+        async.asData?.value.any((n) => n.readAt == null) ?? false;
+
+    return AppScreen(
+      title: 'Notifications',
+      showBack: true,
+      scroll: false,
+      trailing: hasUnread
+          ? _MarkAllAction(
+              busy: _marking,
+              onTap: _marking ? null : _markAllRead,
+            )
+          : null,
+      child: async.when(
+        loading: () => ListView(
+          children: List.generate(
+            6,
+            (_) => const Padding(
+              padding: EdgeInsets.only(bottom: Space.md),
+              child: Skeleton(height: 84),
+            ),
+          ),
+        ),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(caregiverNotificationsProvider),
+        ),
+        data: (items) {
+          if (items.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: () async =>
+                  ref.invalidate(caregiverNotificationsProvider),
+              child: ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  EmptyView(
+                    icon: LucideIcons.bell,
+                    title: 'No notifications',
+                    text: 'Updates about your visits will appear here.',
+                  ),
+                ],
+              ),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async =>
+                ref.invalidate(caregiverNotificationsProvider),
+            child: ListView.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: Space.md),
+              itemBuilder: (_, i) => _NotificationCard(item: items[i]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({required this.item});
+  final AppNotification item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final unread = item.readAt == null;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: unread ? c.brand(50) : c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: unread ? c.brand(100) : c.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(Radii.md),
+                border: Border.all(color: c.border)),
+            child:
+                Icon(LucideIcons.bell, size: 20, color: c.brand(700)),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppText(_titleFor(item),
+                          weight: AppFontWeight.bold, maxLines: 1),
+                    ),
+                    if (unread) ...[
+                      const SizedBox(width: Space.sm),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration:
+                            BoxDecoration(color: c.brand(600), shape: BoxShape.circle),
+                      ),
+                    ],
+                  ],
+                ),
+                if (item.body != null && item.body!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  AppText(item.body!,
+                      variant: TypeVariant.small, color: c.textMuted, maxLines: 3),
+                ],
+                const SizedBox(height: Space.xs),
+                AppText(_fmtWhen(item.sentAt ?? item.createdAt),
+                    variant: TypeVariant.caption, color: c.textMuted),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MarkAllAction extends StatelessWidget {
+  const _MarkAllAction({required this.busy, required this.onTap});
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: Space.md, vertical: Space.sm),
+        child: AppText(busy ? 'Marking…' : 'Mark all read',
+            variant: TypeVariant.small,
+            weight: AppFontWeight.bold,
+            color: c.brand(700)),
+      ),
+    );
+  }
+}

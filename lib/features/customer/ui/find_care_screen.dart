@@ -99,7 +99,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                   if (list.isEmpty) {
                     return const Center(
                       child: EmptyView(
-                        icon: Icons.search_off_rounded,
+                        icon: LucideIcons.searchX,
                         title: 'No caregivers found',
                         text: 'Try a different specialty.',
                       ),
@@ -240,7 +240,7 @@ class _CaregiverCard extends StatelessWidget {
                         label: '$exp year${exp == 1 ? '' : 's'}',
                       ),
                       const SizedBox(width: Space.sm),
-                      Icon(Icons.star_rounded, size: 16, color: c.accent(500)),
+                      Icon(LucideIcons.star, size: 16, color: c.accent(500)),
                       const SizedBox(width: 3),
                       AppText(item.ratingAverage,
                           variant: TypeVariant.small, weight: AppFontWeight.bold),

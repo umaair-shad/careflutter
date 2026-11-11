@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -59,7 +60,7 @@ class BookingsScreen extends ConsumerWidget {
           if (items.isEmpty) {
             return const Center(
               child: EmptyView(
-                icon: Icons.event_note_rounded,
+                icon: LucideIcons.calendarClock,
                 title: 'No bookings yet',
                 text: 'Your care bookings will appear here.',
               ),
@@ -108,7 +109,7 @@ class _BookingCard extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                       color: c.brand(50), borderRadius: BorderRadius.circular(Radii.md)),
-                  child: Icon(Icons.medical_services_rounded,
+                  child: Icon(LucideIcons.stethoscope,
                       color: c.brand(700), size: 22),
                 ),
                 const SizedBox(width: Space.md),
@@ -131,7 +132,7 @@ class _BookingCard extends StatelessWidget {
             const SizedBox(height: Space.md),
             Row(
               children: [
-                Icon(Icons.event_rounded, size: 16, color: c.textMuted),
+                Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
                 const SizedBox(width: 6),
                 AppText('${_date(b.startDate)} · ${b.timeWindowStart}–${b.timeWindowEnd}',
                     variant: TypeVariant.small, color: c.textMuted),

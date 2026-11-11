@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -92,7 +93,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           if (items.isEmpty) {
             return const Center(
               child: EmptyView(
-                icon: Icons.notifications_none_rounded,
+                icon: LucideIcons.bell,
                 title: 'No notifications',
                 text: 'Updates about your bookings will appear here.',
               ),
@@ -141,7 +142,7 @@ class _NotificationCard extends StatelessWidget {
                 decoration: BoxDecoration(
                     color: c.brand(100),
                     borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(Icons.notifications_rounded,
+                child: Icon(LucideIcons.bell,
                     size: 20, color: c.brand(700)),
               ),
               if (unread)

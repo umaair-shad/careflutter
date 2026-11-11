@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -126,7 +127,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
       trailing: IconButton(
         tooltip: 'Safety & SOS',
         onPressed: _safety,
-        icon: Icon(Icons.emergency_rounded, color: context.care.danger),
+        icon: Icon(LucideIcons.siren, color: context.care.danger),
       ),
       child: async.when(
         loading: () => const _VisitSkeleton(),
@@ -157,7 +158,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         const SizedBox(height: Space.xl),
         if (cancelled)
           _NoticeCard(
-            icon: Icons.cancel_rounded,
+            icon: LucideIcons.circleX,
             text: 'This visit was cancelled.',
           )
         else
@@ -169,7 +170,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         _Section(
           title: 'Caregiver',
           child: _Tile(
-            icon: Icons.health_and_safety_rounded,
+            icon: LucideIcons.shieldPlus,
             title: _specialtyLabel(b.serviceType),
             subtitle: 'Your caregiver',
           ),
@@ -178,7 +179,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         _Section(
           title: 'Patient',
           child: _Tile(
-            icon: Icons.person_rounded,
+            icon: LucideIcons.user,
             title: detail.booking.patient.name.isEmpty
                 ? 'Patient'
                 : detail.booking.patient.name,
@@ -206,14 +207,14 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
                 : Column(
                     children: [
                       _MutedCard(
-                        icon: Icons.star_outline_rounded,
+                        icon: LucideIcons.star,
                         text: 'How was this visit? Your feedback helps other '
                             'families.',
                       ),
                       const SizedBox(height: Space.md),
                       AppButton(
                         label: 'Rate visit',
-                        icon: Icons.star_rounded,
+                        icon: LucideIcons.star,
                         block: true,
                         loading: _submitting,
                         onPressed: _submitting ? null : _rate,
@@ -258,8 +259,8 @@ Future<int?> _showStarPicker(BuildContext context) {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Icon(
                           i <= rating
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
+                              ? LucideIcons.star
+                              : LucideIcons.star,
                           color: i <= rating ? c.accent(500) : c.borderStrong,
                           size: 36,
                         ),
@@ -359,11 +360,11 @@ class _HeaderCard extends StatelessWidget {
           const SizedBox(height: Space.md),
           Row(
             children: [
-              Icon(Icons.event_rounded, size: 16, color: c.textMuted),
+              Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
               const SizedBox(width: 6),
               AppText(date, variant: TypeVariant.small, color: c.textMuted),
               const SizedBox(width: Space.md),
-              Icon(Icons.schedule_rounded, size: 16, color: c.textMuted),
+              Icon(LucideIcons.clock, size: 16, color: c.textMuted),
               const SizedBox(width: 6),
               AppText(time, variant: TypeVariant.small, color: c.textMuted),
             ],
@@ -467,7 +468,7 @@ class _StepRow extends StatelessWidget {
                     border: Border.all(color: ringColor, width: 2),
                   ),
                   child: done
-                      ? const Icon(Icons.check_rounded,
+                      ? const Icon(LucideIcons.check,
                           size: 11, color: Colors.white)
                       : null,
                 ),
@@ -634,8 +635,8 @@ class _ReviewCard extends StatelessWidget {
               for (var i = 1; i <= 5; i++)
                 Icon(
                   i <= review.rating
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
+                      ? LucideIcons.star
+                      : LucideIcons.star,
                   color: i <= review.rating ? c.accent(500) : c.borderStrong,
                   size: 20,
                 ),
@@ -725,7 +726,7 @@ class _OrderCard extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
-                      child: Icon(Icons.medication_rounded,
+                      child: Icon(LucideIcons.pill,
                           size: 15, color: c.brand(600)),
                     ),
                     Expanded(
@@ -760,7 +761,7 @@ class _OrderCard extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
-                      child: Icon(Icons.science_rounded,
+                      child: Icon(LucideIcons.flaskConical,
                           size: 15, color: c.accent(600)),
                     ),
                     Expanded(

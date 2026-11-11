@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/states.dart';
@@ -14,7 +15,7 @@ class MessagesScreen extends ConsumerWidget {
       scroll: false,
       child: Center(
         child: EmptyView(
-          icon: Icons.chat_bubble_outline_rounded,
+          icon: LucideIcons.messageSquare,
           title: 'No conversations yet',
           text: 'Chat with your caregiver opens here once a visit is booked.',
         ),

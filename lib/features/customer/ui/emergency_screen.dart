@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -120,12 +121,12 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
     if (addresses.isEmpty) {
       return Center(
         child: EmptyView(
-          icon: Icons.add_location_alt_rounded,
+          icon: LucideIcons.mapPinPlus,
           title: 'Add a location first',
           text: 'We need an address to find caregivers near you.',
           action: AppButton(
             label: 'Add address',
-            icon: Icons.add_rounded,
+            icon: LucideIcons.plus,
             onPressed: widget.onAddAddress,
           ),
         ),
@@ -183,12 +184,12 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
           Padding(
             padding: const EdgeInsets.only(top: Space.xl),
             child: EmptyView(
-              icon: Icons.wrong_location_rounded,
+              icon: LucideIcons.mapPinOff,
               title: 'This address has no location',
               text: 'Add an address with a pinned location to search nearby.',
               action: AppButton(
                 label: 'Add address',
-                icon: Icons.add_rounded,
+                icon: LucideIcons.plus,
                 onPressed: widget.onAddAddress,
               ),
             ),
@@ -234,7 +235,7 @@ class _DisclaimerBanner extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
                 color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
-            child: const Icon(Icons.emergency_rounded,
+            child: const Icon(LucideIcons.siren,
                 color: Colors.white, size: 20),
           ),
           const SizedBox(width: Space.md),
@@ -336,7 +337,7 @@ class _AddChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.add_rounded, size: 16, color: c.brand(700)),
+          Icon(LucideIcons.plus, size: 16, color: c.brand(700)),
           const SizedBox(width: 2),
           AppText(label,
               variant: TypeVariant.small,
@@ -381,7 +382,7 @@ class _NearbyResults extends ConsumerWidget {
           return const Padding(
             padding: EdgeInsets.only(top: Space.xl),
             child: EmptyView(
-              icon: Icons.person_search_rounded,
+              icon: LucideIcons.userSearch,
               title: 'No caregivers nearby',
               text: 'Try a different service or address.',
             ),
@@ -481,14 +482,14 @@ class _NearbyCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.near_me_rounded,
+                        Icon(LucideIcons.navigation,
                             size: 14, color: c.brand(600)),
                         const SizedBox(width: 4),
                         AppText(_distance(item.distanceMeters),
                             variant: TypeVariant.small,
                             weight: AppFontWeight.semibold),
                         const SizedBox(width: Space.md),
-                        Icon(Icons.schedule_rounded,
+                        Icon(LucideIcons.clock,
                             size: 14, color: c.textMuted),
                         const SizedBox(width: 4),
                         AppText('${item.etaMinutes.round()} min',
@@ -503,7 +504,7 @@ class _NearbyCard extends StatelessWidget {
           const SizedBox(height: Space.md),
           AppButton(
             label: 'Book now',
-            icon: Icons.bolt_rounded,
+            icon: LucideIcons.zap,
             block: true,
             // TODO(route to Book): caregiversNearby is read-only; the host
             // wires the booking flow through [onBook].

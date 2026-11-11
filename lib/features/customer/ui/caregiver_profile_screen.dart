@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
@@ -106,14 +107,14 @@ class _TopBar extends StatelessWidget {
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(Icons.arrow_back_rounded, color: c.text),
+            icon: Icon(LucideIcons.arrowLeft, color: c.text),
           ),
           const Spacer(),
           AppText('Caregiver', weight: AppFontWeight.bold),
           const Spacer(),
           IconButton(
             onPressed: () {},
-            icon: Icon(Icons.favorite_border_rounded, color: c.text),
+            icon: Icon(LucideIcons.heart, color: c.text),
           ),
         ],
       ),
@@ -252,7 +253,7 @@ class _LicenseCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.verified_rounded, color: c.brand(700), size: 28),
+          Icon(LucideIcons.badgeCheck, color: c.brand(700), size: 28),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
@@ -291,7 +292,7 @@ class _BookBar extends StatelessWidget {
           padding: const EdgeInsets.all(Space.lg),
           child: AppButton(
             label: 'Book this caregiver',
-            icon: Icons.calendar_month_rounded,
+            icon: LucideIcons.calendarDays,
             block: true,
             onPressed: onBook == null ? null : () => onBook!(cg),
           ),

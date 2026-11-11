@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/i18n/settings_controller.dart';
@@ -64,33 +65,33 @@ class AccountScreen extends ConsumerWidget {
           ),
           const SizedBox(height: Space.lg),
           _MenuGroup(children: [
-            _MenuRow(icon: Icons.people_alt_rounded, label: 'My patients', onTap: () => context.push('/customer/patients')),
-            _MenuRow(icon: Icons.location_on_rounded, label: 'Saved addresses', onTap: () => context.push('/customer/addresses')),
-            _MenuRow(icon: Icons.payments_rounded, label: 'Payments', onTap: () => context.push('/customer/payments')),
-            _MenuRow(icon: Icons.gavel_rounded, label: 'Disputes', onTap: () => _soon(context)),
+            _MenuRow(icon: LucideIcons.users, label: 'My patients', onTap: () => context.push('/customer/patients')),
+            _MenuRow(icon: LucideIcons.mapPin, label: 'Saved addresses', onTap: () => context.push('/customer/addresses')),
+            _MenuRow(icon: LucideIcons.wallet, label: 'Payments', onTap: () => context.push('/customer/payments')),
+            _MenuRow(icon: LucideIcons.gavel, label: 'Disputes', onTap: () => _soon(context)),
           ]),
           const SizedBox(height: Space.md),
           _MenuGroup(children: [
             _MenuRow(
-                icon: Icons.person_rounded,
+                icon: LucideIcons.user,
                 label: 'Edit profile',
                 onTap: () => context.push('/customer/edit-profile')),
             _MenuRow(
-              icon: Icons.language_rounded,
+              icon: LucideIcons.globe,
               label: 'Language',
               trailing: AppText(locale == AppLocale.en ? 'English' : 'اردو',
                   variant: TypeVariant.small, color: c.textMuted),
               onTap: () => ref.read(settingsProvider.notifier).setLocale(
                   locale == AppLocale.en ? AppLocale.ur : AppLocale.en),
             ),
-            _MenuRow(icon: Icons.settings_rounded, label: 'Settings', onTap: () => _soon(context)),
-            _MenuRow(icon: Icons.help_outline_rounded, label: 'Help & support', onTap: () => _soon(context)),
+            _MenuRow(icon: LucideIcons.settings, label: 'Settings', onTap: () => context.push('/settings')),
+            _MenuRow(icon: LucideIcons.circleHelp, label: 'Help & support', onTap: () => _soon(context)),
           ]),
           const SizedBox(height: Space.xl),
           AppButton(
             label: 'Sign out',
             variant: ButtonVariant.dangerOutline,
-            icon: Icons.logout_rounded,
+            icon: LucideIcons.logOut,
             onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
           ),
         ],
@@ -156,7 +157,7 @@ class _MenuRow extends StatelessWidget {
             const SizedBox(width: Space.md),
             Expanded(child: AppText(label, weight: AppFontWeight.semibold)),
             if (trailing != null) ...[trailing!, const SizedBox(width: Space.sm)],
-            Icon(Icons.chevron_right_rounded, color: c.textMuted, size: 20),
+            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
           ],
         ),
       ),

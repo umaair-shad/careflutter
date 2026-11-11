@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,7 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         subtitle: subtitle,
         badge: _otpStep ? 'Security verification' : 'Instant passwordless login',
         badgeIcon:
-            _otpStep ? Icons.verified_user_rounded : Icons.bolt_rounded,
+            _otpStep ? LucideIcons.shieldCheck : LucideIcons.zap,
         onBack: () {
           if (_otpStep) {
             setState(() => _otpStep = false);
@@ -168,7 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: Space.sm),
         Row(
           children: [
-            Icon(Icons.lock_outline_rounded, size: 15, color: c.textMuted),
+            Icon(LucideIcons.lock, size: 15, color: c.textMuted),
             const SizedBox(width: 6),
             Expanded(
               child: AppText(t('customerA.login.footerNote'),

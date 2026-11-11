@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -121,7 +122,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           const SizedBox(height: Space.xxl),
           AppButton(
             label: 'Save changes',
-            icon: Icons.check_rounded,
+            icon: LucideIcons.check,
             block: true,
             loading: _saving,
             onPressed: _saving ? null : _save,

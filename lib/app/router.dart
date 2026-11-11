@@ -22,7 +22,14 @@ import '../features/customer/ui/patient_form_screen.dart';
 import '../features/customer/ui/patients_screen.dart';
 import '../features/customer/ui/payments_screen.dart';
 import '../features/customer/ui/visit_detail_screen.dart';
+import '../features/caregiver/ui/availability_screen.dart';
 import '../features/caregiver/ui/caregiver_root.dart';
+import '../features/caregiver/ui/cg_notifications_screen.dart';
+import '../features/caregiver/ui/cg_profile_screen.dart';
+import '../features/caregiver/ui/cg_visit_detail_screen.dart';
+import '../features/caregiver/ui/earnings_screen.dart';
+import '../features/caregiver/ui/reports_screen.dart';
+import '../features/settings/ui/settings_screen.dart';
 
 const _authRoutes = {'/welcome', '/login', '/signup'};
 
@@ -40,6 +47,8 @@ String? authRedirect({
     if (_authRoutes.contains(location)) return null;
     return '/welcome';
   }
+  // Shared signed-in routes (either role).
+  if (location == '/settings') return null;
   final home = state.role == AppRole.customer ? '/customer' : '/caregiver';
   // Allow nested detail routes under the role's home (e.g. /customer/book/..).
   if (location == home || location.startsWith('$home/')) return null;
@@ -134,6 +143,24 @@ GoRouter buildRouter(Ref ref) {
         ),
       ),
       GoRoute(path: '/caregiver', builder: (c, s) => const CaregiverRoot()),
+      GoRoute(
+        path: '/caregiver/visit/:id',
+        builder: (c, s) => CgVisitDetailScreen(visitId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+          path: '/caregiver/earnings',
+          builder: (c, s) => const EarningsScreen()),
+      GoRoute(
+          path: '/caregiver/availability',
+          builder: (c, s) => const AvailabilityScreen()),
+      GoRoute(
+          path: '/caregiver/profile', builder: (c, s) => const CgProfileScreen()),
+      GoRoute(
+          path: '/caregiver/reports', builder: (c, s) => const ReportsScreen()),
+      GoRoute(
+          path: '/caregiver/notifications',
+          builder: (c, s) => const CgNotificationsScreen()),
+      GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
     ],
   );
 }

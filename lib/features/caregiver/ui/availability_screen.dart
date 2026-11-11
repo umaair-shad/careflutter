@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_fields.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/caregiver_providers.dart';
+import '../domain/availability.dart';
+
+/// GET /caregiver/availability — the caregiver's weekly rules and blocks.
+final caregiverAvailabilityProvider =
+    FutureProvider.autoDispose<Availability>((ref) async {
+  return ref.watch(caregiverApiProvider).getAvailability();
+});
+
+/// Display order Mon..Sun, mapped to the API's `dayOfWeek` (0 = Sunday).
+const _days = <({int dow, String label})>[
+  (dow: 1, label: 'Monday'),
+  (dow: 2, label: 'Tuesday'),
+  (dow: 3, label: 'Wednesday'),
+  (dow: 4, label: 'Thursday'),
+  (dow: 5, label: 'Friday'),
+  (dow: 6, label: 'Saturday'),
+  (dow: 0, label: 'Sunday'),
+];
+
+/// Half-hour time slots, "00:00".."23:30".
+final List<({String value, String label})> _timeSlots = () {
+  final out = <({String value, String label})>[];
+  for (var h = 0; h < 24; h++) {
+    for (final m in const [0, 30]) {
+      final hh = h.toString().padLeft(2, '0');
+      final mm = m.toString().padLeft(2, '0');
+      out.add((value: '$hh:$mm', label: _pretty(h, m)));
+    }
+  }
+  return out;
+}();
+
+String _pretty(int h, int m) {
+  final period = h < 12 ? 'AM' : 'PM';
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  final mm = m.toString().padLeft(2, '0');
+  return '$h12:$mm $period';
+}
+
+/// Weekly availability editor. 7 day rows (toggle + time window) plus an
+/// "Available now" switch. Clean and calm, matching the customer screens.
+class AvailabilityScreen extends ConsumerWidget {
+  const AvailabilityScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(caregiverAvailabilityProvider);
+    return AppScreen(
+      title: 'Availability',
+      showBack: true,
+      child: async.when(
+        loading: () => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: const [
+            Skeleton(height: 76),
+            SizedBox(height: Space.lg),
+            Skeleton(height: 280),
+          ],
+        ),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(caregiverAvailabilityProvider),
+        ),
+        data: (availability) => _AvailabilityEditor(initial: availability),
+      ),
+    );
+  }
+}
+
+class _DayState {
+  _DayState({required this.on, required this.start, required this.end});
+  bool on;
+  String start;
+  String end;
+}
+
+class _AvailabilityEditor extends ConsumerStatefulWidget {
+  const _AvailabilityEditor({required this.initial});
+  final Availability initial;
+
+  @override
+  ConsumerState<_AvailabilityEditor> createState() => _AvailabilityEditorState();
+}
+
+class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
+  late final Map<int, _DayState> _state;
+  bool _availableNow = false;
+  bool _saving = false;
+  bool _togglingNow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _state = {
+      for (final d in _days) d.dow: _DayState(on: false, start: '09:00', end: '17:00'),
+    };
+    for (final r in widget.initial.rules) {
+      final s = _state[r.dayOfWeek];
+      if (s != null) {
+        s.on = true;
+        s.start = r.startTime;
+        s.end = r.endTime;
+      }
+    }
+    // TODO: GET /caregiver/availability does not return the accepting-immediate
+    // flag (it lives on MyCaregiverProfile). Seed optimistically; the switch is
+    // authoritative once toggled.
+  }
+
+  Future<void> _toggleNow(bool v) async {
+    setState(() {
+      _availableNow = v;
+      _togglingNow = true;
+    });
+    try {
+      final res = await ref.read(caregiverApiProvider).setAvailableNow(v);
+      if (!mounted) return;
+      setState(() => _availableNow = res.acceptingImmediate);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _availableNow = !v);
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _togglingNow = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final rules = <AvailabilityRuleInput>[];
+    for (final d in _days) {
+      final s = _state[d.dow]!;
+      if (!s.on) continue;
+      if (_minutes(s.end) <= _minutes(s.start)) {
+        AppToast.show(context,
+            '${d.label}: end time must be after the start time',
+            error: true);
+        return;
+      }
+      rules.add(AvailabilityRuleInput(
+          dayOfWeek: d.dow, startTime: s.start, endTime: s.end));
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(caregiverApiProvider).putAvailability(rules);
+      if (!mounted) return;
+      ref.invalidate(caregiverAvailabilityProvider);
+      AppToast.show(context, 'Availability saved');
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  int _minutes(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return 0;
+    return (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Available now.
+        Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: Space.lg, vertical: Space.md),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.lg),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: c.liveSoft,
+                    borderRadius: BorderRadius.circular(Radii.md)),
+                child: Icon(LucideIcons.zap, color: c.accent(600), size: 22),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText('Available now', weight: AppFontWeight.bold),
+                    const SizedBox(height: 2),
+                    AppText('Accept immediate (ASAP) requests',
+                        variant: TypeVariant.small, color: c.textMuted),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _availableNow,
+                activeThumbColor: c.brand(700),
+                onChanged: _togglingNow ? null : _toggleNow,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.xl),
+        const SectionHeader(title: 'Weekly hours'),
+        Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.lg),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < _days.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: c.border),
+                _DayRow(
+                  label: _days[i].label,
+                  state: _state[_days[i].dow]!,
+                  onChanged: () => setState(() {}),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.xxl),
+        AppButton(
+          label: 'Save availability',
+          icon: LucideIcons.check,
+          block: true,
+          loading: _saving,
+          onPressed: _saving ? null : _save,
+        ),
+      ],
+    );
+  }
+}
+
+class _DayRow extends StatelessWidget {
+  const _DayRow(
+      {required this.label, required this.state, required this.onChanged});
+  final String label;
+  final _DayState state;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.lg, vertical: Space.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: AppText(label,
+                    weight: AppFontWeight.semibold,
+                    color: state.on ? c.text : c.textMuted),
+              ),
+              AppText(state.on ? 'Available' : 'Off',
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  color: state.on ? c.brand(700) : c.textMuted),
+              const SizedBox(width: Space.sm),
+              Switch(
+                value: state.on,
+                activeThumbColor: c.brand(700),
+                onChanged: (v) {
+                  state.on = v;
+                  onChanged();
+                },
+              ),
+            ],
+          ),
+          if (state.on) ...[
+            const SizedBox(height: Space.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: AppSelectField<String>(
+                    value: state.start,
+                    title: 'Start time',
+                    icon: LucideIcons.clock,
+                    options: _timeSlots,
+                    onChanged: (v) {
+                      state.start = v;
+                      onChanged();
+                    },
+                  ),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: AppSelectField<String>(
+                    value: state.end,
+                    title: 'End time',
+                    icon: LucideIcons.clock,
+                    options: _timeSlots,
+                    onChanged: (v) {
+                      state.end = v;
+                      onChanged();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.sm),
+          ],
+        ],
+      ),
+    );
+  }
+}

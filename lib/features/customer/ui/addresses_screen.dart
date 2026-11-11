@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -33,7 +34,7 @@ class AddressesScreen extends ConsumerWidget {
       trailing: IconButton(
         tooltip: 'Add address',
         onPressed: onAddAddress, // TODO(route)
-        icon: Icon(Icons.add_location_alt_rounded, color: c.brand(700)),
+        icon: Icon(LucideIcons.mapPinPlus, color: c.brand(700)),
       ),
       child: async.when(
         loading: () => ListView(
@@ -51,12 +52,12 @@ class AddressesScreen extends ConsumerWidget {
           if (addresses.isEmpty) {
             return Center(
               child: EmptyView(
-                icon: Icons.location_off_rounded,
+                icon: LucideIcons.mapPinOff,
                 title: 'No saved addresses',
                 text: 'Save where you want care delivered.',
                 action: AppButton(
                   label: 'Add address',
-                  icon: Icons.add_rounded,
+                  icon: LucideIcons.plus,
                   onPressed: onAddAddress, // TODO(route)
                 ),
               ),
@@ -113,7 +114,7 @@ class _AddressCard extends StatelessWidget {
                 color: c.brand(50),
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              child: Icon(Icons.location_on_rounded,
+              child: Icon(LucideIcons.mapPin,
                   color: c.brand(700), size: 22),
             ),
             const SizedBox(width: Space.md),
@@ -140,7 +141,7 @@ class _AddressCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Space.sm),
-            Icon(Icons.chevron_right_rounded, color: c.textMuted, size: 20),
+            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -60,7 +61,7 @@ class PatientsScreen extends ConsumerWidget {
       trailing: IconButton(
         tooltip: 'Add patient',
         onPressed: onAddPatient, // TODO(route)
-        icon: Icon(Icons.person_add_alt_1_rounded, color: c.brand(700)),
+        icon: Icon(LucideIcons.userPlus, color: c.brand(700)),
       ),
       child: async.when(
         loading: () => ListView(
@@ -78,12 +79,12 @@ class PatientsScreen extends ConsumerWidget {
           if (patients.isEmpty) {
             return Center(
               child: EmptyView(
-                icon: Icons.people_alt_rounded,
+                icon: LucideIcons.users,
                 title: 'No patients yet',
                 text: 'Add the people you book care for.',
                 action: AppButton(
                   label: 'Add patient',
-                  icon: Icons.add_rounded,
+                  icon: LucideIcons.plus,
                   onPressed: onAddPatient, // TODO(route)
                 ),
               ),
@@ -160,7 +161,7 @@ class _PatientCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.textMuted, size: 20),
+            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
           ],
         ),
       ),

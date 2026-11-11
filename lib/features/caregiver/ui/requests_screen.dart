@@ -90,7 +90,7 @@ class RequestsScreen extends ConsumerWidget {
             onRefresh: () async => ref.invalidate(_requestsProvider),
             child: ListView.separated(
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: Space.md),
+              separatorBuilder: (_, _) => const SizedBox(height: Space.md),
               itemBuilder: (_, i) => _RequestCard(item: items[i]),
             ),
           );

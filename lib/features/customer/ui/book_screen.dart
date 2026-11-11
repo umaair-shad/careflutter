@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -13,10 +14,10 @@ import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 
 const _slots = [
-  (label: 'Morning', start: '09:00', end: '11:00', icon: Icons.wb_twilight_rounded),
-  (label: 'Midday', start: '11:00', end: '13:00', icon: Icons.light_mode_rounded),
-  (label: 'Afternoon', start: '14:00', end: '16:00', icon: Icons.wb_sunny_rounded),
-  (label: 'Evening', start: '17:00', end: '19:00', icon: Icons.nights_stay_rounded),
+  (label: 'Morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
+  (label: 'Midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
+  (label: 'Afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
+  (label: 'Evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
 ];
 
 /// Create a single-visit booking for a caregiver: patient, address, date, time.
@@ -100,7 +101,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   data: (list) => list.isEmpty
                       ? _AddPrompt(
                           label: 'Add a patient',
-                          icon: Icons.person_add_alt_1_rounded,
+                          icon: LucideIcons.userPlus,
                           onTap: widget.onAddPatient)
                       : _ChoiceWrap(
                           options: [
@@ -120,7 +121,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   data: (list) => list.isEmpty
                       ? _AddPrompt(
                           label: 'Add an address',
-                          icon: Icons.add_location_alt_rounded,
+                          icon: LucideIcons.mapPinPlus,
                           onTap: widget.onAddAddress)
                       : _ChoiceColumn(
                           options: [
@@ -234,7 +235,7 @@ class _ChoiceColumn extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.location_on_rounded,
+                    Icon(LucideIcons.mapPin,
                         size: 20, color: c.brand(700)),
                     const SizedBox(width: Space.md),
                     Expanded(
@@ -251,7 +252,7 @@ class _ChoiceColumn extends StatelessWidget {
                       ),
                     ),
                     if (selected == o.id)
-                      Icon(Icons.check_circle_rounded, color: c.brand(700), size: 20),
+                      Icon(LucideIcons.circleCheck, color: c.brand(700), size: 20),
                   ],
                 ),
               ),

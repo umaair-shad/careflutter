@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -207,25 +208,25 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           title: 'Schedule',
           child: _InfoCard(rows: [
             _InfoRow(
-              icon: Icons.event_rounded,
+              icon: LucideIcons.calendar,
               label: 'Dates',
               value: b.startDate == b.endDate
                   ? _fmtDate(b.startDate)
                   : '${_fmtDate(b.startDate)} – ${_fmtDate(b.endDate)}',
             ),
             _InfoRow(
-              icon: Icons.schedule_rounded,
+              icon: LucideIcons.clock,
               label: 'Time window',
               value: '${_fmtTime(b.timeWindowStart)} – ${_fmtTime(b.timeWindowEnd)}',
             ),
             _InfoRow(
-              icon: Icons.repeat_rounded,
+              icon: LucideIcons.repeat,
               label: 'Type',
               value: b.type == 'RECURRING' ? 'Recurring' : 'Single visit',
             ),
             if (b.recurrenceRule != null)
               _InfoRow(
-                icon: Icons.calendar_view_week_rounded,
+                icon: LucideIcons.calendarDays,
                 label: 'Days',
                 value: b.recurrenceRule!.weekdays
                     .map((d) => _weekdayNames[(d - 1).clamp(0, 6)])
@@ -290,7 +291,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           AppButton(
             label: 'Reschedule',
             variant: ButtonVariant.secondary,
-            icon: Icons.edit_calendar_rounded,
+            icon: LucideIcons.calendar,
             block: true,
             onPressed: _cancelling ? null : _reschedule,
           ),
@@ -298,7 +299,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           AppButton(
             label: 'Cancel booking',
             variant: ButtonVariant.dangerOutline,
-            icon: Icons.close_rounded,
+            icon: LucideIcons.x,
             block: true,
             loading: _cancelling,
             onPressed: _cancelling ? null : _cancel,
@@ -338,7 +339,7 @@ class _SummaryCard extends StatelessWidget {
                 decoration: BoxDecoration(
                     color: c.brand(50),
                     borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(Icons.medical_services_rounded,
+                child: Icon(LucideIcons.stethoscope,
                     color: c.brand(700), size: 24),
               ),
               const SizedBox(width: Space.md),
@@ -487,7 +488,7 @@ class _PatientCard extends StatelessWidget {
     final c = context.care;
     final rel = patient.relationship;
     return _Tile(
-      leading: Icon(Icons.person_rounded, color: c.brand(700), size: 22),
+      leading: Icon(LucideIcons.user, color: c.brand(700), size: 22),
       title: patient.name.isEmpty ? 'Patient' : patient.name,
       subtitle: rel == null || rel.isEmpty
           ? null
@@ -508,7 +509,7 @@ class _AddressCard extends StatelessWidget {
     final heading = (label != null && label!.isNotEmpty) ? label! : city;
     final sub = line.isEmpty ? city : '$line, $city';
     return _Tile(
-      leading: Icon(Icons.location_on_rounded, color: c.brand(700), size: 22),
+      leading: Icon(LucideIcons.mapPin, color: c.brand(700), size: 22),
       title: heading,
       subtitle: sub,
     );
@@ -523,7 +524,7 @@ class _CaregiverCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return _Tile(
-      leading: Icon(Icons.health_and_safety_rounded, color: c.brand(700), size: 22),
+      leading: Icon(LucideIcons.shieldPlus, color: c.brand(700), size: 22),
       title: _specialtyLabel(caregiver.specialty),
       subtitle: 'Assigned caregiver',
     );
@@ -645,7 +646,7 @@ class _VisitTile extends StatelessWidget {
               ),
             ),
             if (onTap != null)
-              Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              Icon(LucideIcons.chevronRight, color: c.textMuted),
           ],
         ),
       ),
@@ -687,7 +688,7 @@ class _PrescriptionTile extends StatelessWidget {
             decoration: BoxDecoration(
                 color: c.accent(50),
                 borderRadius: BorderRadius.circular(Radii.md)),
-            child: Icon(Icons.description_rounded,
+            child: Icon(LucideIcons.fileText,
                 color: c.accent(600), size: 20),
           ),
           const SizedBox(width: Space.md),
@@ -725,7 +726,7 @@ class _NoticeCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, color: c.feedback('danger700'), size: 20),
+          Icon(LucideIcons.info, color: c.feedback('danger700'), size: 20),
           const SizedBox(width: Space.md),
           Expanded(
             child: AppText(text,

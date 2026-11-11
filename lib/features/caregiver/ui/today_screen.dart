@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
@@ -243,8 +244,7 @@ class _BellButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PressScale(
-      // TODO(route to notifications)
-      onTap: () => AppToast.show(context, 'Notifications are coming soon'),
+      onTap: () => context.push('/caregiver/notifications'),
       child: Container(
         width: 44,
         height: 44,
@@ -265,8 +265,7 @@ class _ActiveVisitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return PressScale(
-      // TODO(route to visit)
-      onTap: () {},
+      onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
       scale: 0.99,
       child: Container(
         padding: const EdgeInsets.all(Space.lg),
@@ -402,8 +401,7 @@ class _VisitRow extends StatelessWidget {
     final c = context.care;
     final st = _visitStatus(context, item.visit.status);
     return PressScale(
-      // TODO(route to visit)
-      onTap: () {},
+      onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
       scale: 0.99,
       child: Padding(
         padding: const EdgeInsets.all(Space.lg),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/states.dart';
@@ -14,7 +15,7 @@ class CgMessagesScreen extends ConsumerWidget {
       scroll: false,
       child: Center(
         child: EmptyView(
-          icon: Icons.build_rounded,
+          icon: LucideIcons.wrench,
           title: 'Messages',
           text: 'This screen is coming together.',
         ),

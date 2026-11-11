@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -183,7 +184,7 @@ class _EarningsBody extends ConsumerWidget {
               AppButton(
                 label: 'Request payout',
                 variant: ButtonVariant.secondary,
-                icon: Icons.account_balance_wallet_rounded,
+                icon: LucideIcons.wallet,
                 block: true,
                 onPressed: () => _requestPayout(context, ref, accounts),
               ),
@@ -198,7 +199,7 @@ class _EarningsBody extends ConsumerWidget {
               child: _StatCard(
                 label: 'Total earned',
                 value: _rupees(earnings.lifetimeEarnings),
-                icon: Icons.trending_up_rounded,
+                icon: LucideIcons.trendingUp,
               ),
             ),
             const SizedBox(width: Space.md),
@@ -206,7 +207,7 @@ class _EarningsBody extends ConsumerWidget {
               child: _StatCard(
                 label: 'Pending',
                 value: _rupees(earnings.pendingAmount),
-                icon: Icons.schedule_rounded,
+                icon: LucideIcons.clock,
               ),
             ),
           ],
@@ -218,7 +219,7 @@ class _EarningsBody extends ConsumerWidget {
           title: 'Payout accounts',
           action: _TextAction(
             label: 'Add account',
-            icon: Icons.add_rounded,
+            icon: LucideIcons.plus,
             onTap: () => _addAccount(context, ref),
           ),
         ),
@@ -231,7 +232,7 @@ class _EarningsBody extends ConsumerWidget {
           data: (items) {
             if (items.isEmpty) {
               return _InfoCard(
-                icon: Icons.account_balance_rounded,
+                icon: LucideIcons.landmark,
                 text: 'No payout accounts yet. Add one to withdraw earnings.',
               );
             }
@@ -258,7 +259,7 @@ class _EarningsBody extends ConsumerWidget {
               data: (items) {
                 if (items.isEmpty) {
                   return _InfoCard(
-                    icon: Icons.receipt_long_rounded,
+                    icon: LucideIcons.receipt,
                     text: 'Your payout requests will appear here.',
                   );
                 }
@@ -339,8 +340,8 @@ class _AccountCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(Radii.md)),
             child: Icon(
                 isBank
-                    ? Icons.account_balance_rounded
-                    : Icons.smartphone_rounded,
+                    ? LucideIcons.landmark
+                    : LucideIcons.smartphone,
                 color: c.brand(700),
                 size: 22),
           ),
