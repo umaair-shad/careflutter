@@ -72,8 +72,8 @@ class _HeartBandPainter extends CustomPainter {
       ..cubicTo(31.5, 32.5, 37, 27.8, 37, 22.4)
       ..cubicTo(37, 18.6, 34.2, 16.2, 31, 16.2)
       ..cubicTo(28, 16.2, 25.4, 18, 24, 20.8);
-    canvas.drawPath(left, Paint.from(stroke)..color = Colors.white.withOpacity(0.07));
-    canvas.drawPath(right, Paint.from(stroke)..color = _accent.withOpacity(0.16));
+    canvas.drawPath(left, Paint.from(stroke)..color = Colors.white.withValues(alpha: 0.07));
+    canvas.drawPath(right, Paint.from(stroke)..color = _accent.withValues(alpha: 0.16));
     canvas.restore();
   }
 

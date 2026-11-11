@@ -9,17 +9,20 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/phone.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
-import '../../../shared/widgets/hero_band.dart';
-import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/otp_field.dart';
-import '../data/auth_repository.dart';
 import '../domain/app_role.dart';
 import '../state/auth_controller.dart';
+import 'auth_scaffold.dart';
+import 'auth_widgets.dart';
 
-/// Create an account: name/email + phone, then OTP. Ported from RN `SignupScreen`.
+final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+/// Create an account: name/email + phone, then OTP. Ported from RN `SignupScreen`
+/// with inline validation and a thumb-zone CTA.
 class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
 
@@ -32,8 +35,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   bool _otpStep = false;
+  String _code = '';
   String? _e164;
   String? _error;
+  String? _nameError;
+  String? _emailError;
+  String? _phoneError;
   bool _loading = false;
 
   AppRole get _role {
@@ -49,18 +56,26 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    setState(() => _error = null);
+  bool _validate() {
+    final name = _name.text.trim();
+    final email = _email.text.trim();
     final e164 = PkPhone.toE164(_phone.text);
-    if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'Please enter your name');
-      return;
-    }
-    if (e164 == null) {
-      setState(() => _error = 'Enter a valid mobile number');
-      return;
-    }
-    setState(() => _loading = true);
+    setState(() {
+      _nameError = name.isEmpty ? 'Please enter your name' : null;
+      _emailError =
+          email.isNotEmpty && !_emailRe.hasMatch(email) ? 'Enter a valid email' : null;
+      _phoneError = e164 == null ? 'Enter a valid mobile number' : null;
+    });
+    return _nameError == null && _emailError == null && _phoneError == null;
+  }
+
+  Future<void> _submit() async {
+    if (!_validate()) return;
+    final e164 = PkPhone.toE164(_phone.text)!;
+    setState(() {
+      _error = null;
+      _loading = true;
+    });
     try {
       await ref.read(authRepositoryProvider).authApi.signup(
             phone: e164,
@@ -71,6 +86,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       setState(() {
         _e164 = e164;
         _otpStep = true;
+        _code = '';
         _loading = false;
       });
     } on ApiError catch (e) {
@@ -81,14 +97,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     }
   }
 
-  Future<void> _verify(String code) async {
-    if (_e164 == null || code.length != 6) return;
+  Future<void> _verify([String? code]) async {
+    final value = code ?? _code;
+    if (_e164 == null || value.length != 6) return;
     setState(() {
       _error = null;
       _loading = true;
     });
     try {
-      await ref.read(authControllerProvider.notifier).signUp(_e164!, code, _role);
+      await ref.read(authControllerProvider.notifier).signUp(_e164!, value, _role);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -98,80 +115,73 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
+    final c = context.care;
     final roleLabel = _role == AppRole.caregiver
         ? t('mobile.welcome.caregiverTitle')
         : t('mobile.welcome.customerTitle');
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          HeroBand(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => _otpStep
-                          ? setState(() => _otpStep = false)
-                          : (context.canPop() ? context.pop() : context.go('/welcome')),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                    ),
-                    const Spacer(),
-                    const LogoMark(size: 36, variant: LogoVariant.onDark),
-                  ],
-                ),
-                const SizedBox(height: Space.sm),
-                AppText(
-                  _otpStep ? t('shared.login.checkPhone') : t('mobile.login.newAccount'),
-                  variant: TypeVariant.h1,
-                  weight: AppFontWeight.extrabold,
-                  color: Colors.white,
-                ),
-                const SizedBox(height: Space.sm),
-                AppText(roleLabel, color: CareColors.brandFixed(100)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Space.lg),
-              child: _otpStep ? _otpBody(t, c) : _formBody(t, c),
-            ),
-          ),
-        ],
+    return AuthScaffold(
+      hero: AuthHero(
+        title: _otpStep ? t('shared.login.checkPhone') : t('mobile.login.newAccount'),
+        subtitle: _otpStep
+            ? 'Sent to ${PkPhone.format(_e164 ?? '')}'
+            : null,
+        onBack: () => _otpStep
+            ? setState(() => _otpStep = false)
+            : (context.canPop() ? context.pop() : context.go('/welcome')),
       ),
+      body: _otpStep ? _otpBody(t, c) : _formBody(t, c, roleLabel),
+      footer: _otpStep ? _otpFooter(t, c) : _formFooter(t, c),
     );
   }
 
-  Widget _formBody(t, CareColors c) {
+  Widget _formBody(dynamic t, CareColors c, String roleLabel) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppTextField(
-            label: 'Full name',
-            controller: _name,
-            autofocus: true,
-            onChanged: (_) => setState(() => _error = null)),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: staggered([
+        _RolePill(label: roleLabel, caregiver: _role == AppRole.caregiver),
         const SizedBox(height: Space.lg),
         AppTextField(
-            label: 'Email (optional)',
-            controller: _email,
-            keyboardType: TextInputType.emailAddress),
+          label: 'Full name',
+          hint: 'e.g. Sara Khan',
+          controller: _name,
+          autofocus: true,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() => _nameError = null),
+          errorText: _nameError,
+        ),
+        const SizedBox(height: Space.lg),
+        AppTextField(
+          label: 'Email (optional)',
+          hint: 'you@example.com',
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() => _emailError = null),
+          errorText: _emailError,
+        ),
         const SizedBox(height: Space.lg),
         AppTextField(
           label: t('shared.login.stepPhone'),
           hint: '03xx xxxxxxx',
           controller: _phone,
           keyboardType: TextInputType.phone,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          errorText: _error,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(11),
+          ],
+          onChanged: (_) => setState(() => _phoneError = null),
+          errorText: _phoneError,
         ),
-        const SizedBox(height: Space.xl),
+      ]),
+    );
+  }
+
+  Widget _formFooter(dynamic t, CareColors c) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         AppButton(
           label: t('shared.login.sendCode'),
           block: true,
@@ -179,33 +189,86 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           onPressed: _submit,
         ),
         const SizedBox(height: Space.sm),
-        Center(
-          child: TextButton(
-            onPressed: () => context.go('/login', extra: _role),
-            child: AppText('Already have an account? Sign in',
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-                color: c.brand(700)),
-          ),
+        TextButton(
+          onPressed: () => context.go('/login', extra: _role),
+          child: AppText('Already have an account? Sign in',
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: c.brand(700)),
         ),
+        const TermsNote(),
       ],
     );
   }
 
-  Widget _otpBody(t, CareColors c) {
+  Widget _otpBody(dynamic t, CareColors c) {
     return Column(
-      children: [
-        OtpField(length: 6, onCompleted: _verify, onChanged: (_) => setState(() => _error = null)),
-        if (_error != null) ...[
-          const SizedBox(height: Space.sm),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: staggered([
+        OtpField(
+          length: 6,
+          hasError: _error != null,
+          onChanged: (v) => setState(() {
+            _code = v;
+            _error = null;
+          }),
+          onCompleted: _verify,
+        ),
+        const SizedBox(height: Space.lg),
+        if (_error != null)
           AppText(_error!,
               variant: TypeVariant.small,
               color: c.feedback('danger700'),
               align: TextAlign.center),
-        ],
-        const SizedBox(height: Space.xl),
-        if (_loading) const CircularProgressIndicator(),
-      ],
+      ]),
+    );
+  }
+
+  Widget _otpFooter(dynamic t, CareColors c) {
+    return AppButton(
+      label: t('shared.login.verify'),
+      block: true,
+      loading: _loading,
+      onPressed: _code.length == 6 ? () => _verify() : null,
+    );
+  }
+}
+
+class _RolePill extends StatelessWidget {
+  const _RolePill({required this.label, required this.caregiver});
+  final String label;
+  final bool caregiver;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final tint = caregiver ? c.accent(600) : c.brand(700);
+    final bg = caregiver ? c.accent(50) : c.brand(50);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+                caregiver
+                    ? Icons.volunteer_activism_rounded
+                    : Icons.medical_services_rounded,
+                size: 15,
+                color: tint),
+            const SizedBox(width: 6),
+            AppText(label,
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: tint),
+          ],
+        ),
+      ),
     );
   }
 }

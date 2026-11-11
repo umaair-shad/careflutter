@@ -11,10 +11,16 @@ import 'app_text.dart';
 enum ButtonVariant { primary, secondary, ghost, danger, dangerOutline, success, live }
 
 class _VariantStyle {
-  const _VariantStyle(this.bg, this.fg, {this.border});
+  const _VariantStyle(this.bg, this.fg, {this.border, this.gradientTop, this.glow});
   final Color bg;
   final Color fg;
   final Color? border;
+
+  /// Lighter top stop for a subtle vertical gradient on filled buttons.
+  final Color? gradientTop;
+
+  /// Soft colored shadow under filled buttons.
+  final Color? glow;
 }
 
 /// Primary action button, ported from RN `Button` in `ui.tsx`. One height for
@@ -42,20 +48,24 @@ class AppButton extends ConsumerWidget {
   _VariantStyle _style(CareColors c) {
     switch (variant) {
       case ButtonVariant.primary:
-        return _VariantStyle(c.primary, c.onPrimary);
+        return _VariantStyle(c.primary, c.onPrimary,
+            gradientTop: c.brand(600), glow: c.primary);
       case ButtonVariant.secondary:
         return _VariantStyle(c.surface, c.text, border: c.borderStrong);
       case ButtonVariant.ghost:
         return _VariantStyle(Colors.transparent, c.primaryText);
       case ButtonVariant.danger:
-        return _VariantStyle(c.danger, const Color(0xFFFFFFFF));
+        return _VariantStyle(c.danger, const Color(0xFFFFFFFF),
+            gradientTop: c.feedback('danger500'), glow: c.danger);
       case ButtonVariant.dangerOutline:
         return _VariantStyle(c.dangerSoft, c.feedback('danger700'),
             border: c.feedback('danger200'));
       case ButtonVariant.success:
-        return _VariantStyle(c.feedback('success600'), const Color(0xFFFFFFFF));
+        return _VariantStyle(c.feedback('success600'), const Color(0xFFFFFFFF),
+            gradientTop: c.feedback('success600'), glow: c.feedback('success600'));
       case ButtonVariant.live:
-        return _VariantStyle(c.live, c.brand(950));
+        return _VariantStyle(c.live, c.brand(950),
+            gradientTop: c.accent(400), glow: c.accent(400));
     }
   }
 

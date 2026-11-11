@@ -10,18 +10,18 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/phone.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
-import '../../../shared/widgets/hero_band.dart';
-import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/otp_field.dart';
-import '../data/auth_repository.dart';
 import '../domain/app_role.dart';
 import '../state/auth_controller.dart';
+import 'auth_scaffold.dart';
+import 'auth_widgets.dart';
 
 /// Phone number + 6-digit OTP, no password (FR-C1 / FR-CG1). Ported from RN
-/// `LoginScreen`.
+/// `LoginScreen`, with inline validation and a thumb-zone CTA.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -32,6 +32,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phone = TextEditingController();
   bool _otpStep = false;
+  String _code = '';
   String? _e164;
   String? _error;
   bool _loading = false;
@@ -42,6 +43,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final extra = GoRouterState.of(context).extra;
     return extra is AppRole ? extra : null;
   }
+
+  bool get _phoneValid => PkPhone.isValid(_phone.text);
 
   @override
   void dispose() {
@@ -55,23 +58,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_resendIn <= 1) t.cancel();
-      setState(() => _resendIn = (_resendIn - 1).clamp(0, 30));
+      if (mounted) setState(() => _resendIn = (_resendIn - 1).clamp(0, 30));
     });
   }
 
   Future<void> _sendCode() async {
-    setState(() => _error = null);
     final e164 = PkPhone.toE164(_phone.text);
     if (e164 == null) {
-      setState(() => _error = 'Enter a valid mobile number');
+      setState(() => _error = 'Enter a valid Pakistani mobile number (03xx xxxxxxx)');
       return;
     }
-    setState(() => _loading = true);
+    setState(() {
+      _error = null;
+      _loading = true;
+    });
     try {
       await ref.read(authRepositoryProvider).authApi.otpRequest(e164);
       setState(() {
         _e164 = e164;
         _otpStep = true;
+        _code = '';
         _loading = false;
       });
       _startResend();
@@ -83,8 +89,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _verify(String code) async {
-    if (_e164 == null || code.length != 6) return;
+  Future<void> _verify([String? code]) async {
+    final value = code ?? _code;
+    if (_e164 == null || value.length != 6) return;
     setState(() {
       _error = null;
       _loading = true;
@@ -92,8 +99,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final msg = await ref
           .read(authControllerProvider.notifier)
-          .signIn(_e164!, code, intent: _intent);
-      // On success the router redirect swaps to the role app.
+          .signIn(_e164!, value, intent: _intent);
       if (msg != null && mounted) setState(() => _error = msg);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -104,185 +110,214 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
+    final c = context.care;
     final joining = _intent == AppRole.caregiver;
     final title = _otpStep
         ? t('shared.login.checkPhone')
         : joining
             ? t('mobile.login.caregiverTitle')
             : t('mobile.login.title');
+    final subtitle = _otpStep
+        ? 'Sent to ${PkPhone.format(_e164 ?? '')}'
+        : t('mobile.login.description');
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          HeroBand(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _CircleButton(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () {
-                        if (_otpStep) {
-                          setState(() => _otpStep = false);
-                        } else if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.go('/welcome');
-                        }
-                      },
-                    ),
-                    const Spacer(),
-                    const LogoMark(size: 36, variant: LogoVariant.onDark),
-                  ],
-                ),
-                const SizedBox(height: Space.lg),
-                AppText(title,
-                    variant: TypeVariant.h1,
-                    weight: AppFontWeight.extrabold,
-                    color: Colors.white),
-                const SizedBox(height: Space.sm),
-                AppText(
-                  _otpStep
-                      ? '${t('shared.login.stepVerify')} · ${PkPhone.format(_e164 ?? '')}'
-                      : t('mobile.login.description'),
-                  color: CareColors.brandFixed(100),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Space.lg),
-              child: _otpStep ? _otpBody(t, c) : _phoneBody(t, c),
-            ),
-          ),
-        ],
+    return AuthScaffold(
+      hero: AuthHero(
+        title: title,
+        subtitle: subtitle,
+        onBack: () {
+          if (_otpStep) {
+            setState(() => _otpStep = false);
+          } else if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/welcome');
+          }
+        },
       ),
+      body: _otpStep ? _otpBody(t, c) : _phoneBody(t, c),
+      footer: _otpStep ? _otpFooter(t, c) : _phoneFooter(t, c),
     );
   }
 
-  Widget _phoneBody(t, CareColors c) {
+  // ---- phone step ----------------------------------------------------------
+
+  Widget _phoneBody(dynamic t, CareColors c) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: staggered([
         AppTextField(
           label: t('shared.login.stepPhone'),
           hint: '03xx xxxxxxx',
           controller: _phone,
           keyboardType: TextInputType.phone,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(11),
+          ],
           autofocus: true,
           onChanged: (_) => setState(() => _error = null),
           onSubmitted: (_) => _sendCode(),
           errorText: _error,
-          prefix: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: Space.md),
-            child: Center(widthFactor: 1, child: Text('🇵🇰 +92')),
-          ),
+          prefix: _FlagPrefix(),
         ),
         const SizedBox(height: Space.sm),
-        AppText(t('customerA.login.footerNote'),
-            variant: TypeVariant.small, color: c.textMuted),
-        const SizedBox(height: Space.xl),
+        Row(
+          children: [
+            Icon(Icons.lock_outline_rounded, size: 15, color: c.textMuted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: AppText(t('customerA.login.footerNote'),
+                  variant: TypeVariant.small, color: c.textMuted),
+            ),
+          ],
+        ),
+      ]),
+    );
+  }
+
+  Widget _phoneFooter(dynamic t, CareColors c) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         AppButton(
           label: t('shared.login.sendCode'),
           block: true,
           loading: _loading,
-          onPressed: _phone.text.isEmpty ? null : _sendCode,
+          onPressed: _phoneValid ? _sendCode : null,
         ),
         const SizedBox(height: Space.sm),
-        Center(
-          child: TextButton(
-            onPressed: () => context.push('/signup',
-                extra: _intent ?? AppRole.customer),
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                    text: '${t('mobile.login.newHere')} ',
-                    style: TextStyle(
-                        color: c.textMuted, fontFamily: 'PlusJakartaSans')),
-                TextSpan(
-                    text: t('mobile.login.createAccount'),
-                    style: TextStyle(
-                        color: c.brand(700),
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'PlusJakartaSans')),
-              ]),
-            ),
+        TextButton(
+          onPressed: () =>
+              context.push('/signup', extra: _intent ?? AppRole.customer),
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: '${t('mobile.login.newHere')} ',
+                  style: TextStyle(
+                      color: c.textMuted, fontFamily: kFontFamily)),
+              TextSpan(
+                  text: t('mobile.login.createAccount'),
+                  style: TextStyle(
+                      color: c.brand(700),
+                      fontWeight: FontWeight.w700,
+                      fontFamily: kFontFamily)),
+            ]),
           ),
         ),
+        const TermsNote(),
       ],
     );
   }
 
-  Widget _otpBody(t, CareColors c) {
+  // ---- otp step ------------------------------------------------------------
+
+  Widget _otpBody(dynamic t, CareColors c) {
     return Column(
-      children: [
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: staggered([
         OtpField(
           length: 6,
+          hasError: _error != null,
+          onChanged: (v) => setState(() {
+            _code = v;
+            _error = null;
+          }),
           onCompleted: _verify,
-          onChanged: (_) => setState(() => _error = null),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: Space.sm),
+        const SizedBox(height: Space.lg),
+        if (_error != null)
           AppText(_error!,
               variant: TypeVariant.small,
               color: c.feedback('danger700'),
               align: TextAlign.center),
-        ],
-        const SizedBox(height: Space.lg),
-        if (_resendIn > 0)
-          AppText(
-            t('shared.login.resendIn', {'time': '0:${_resendIn.toString().padLeft(2, '0')}'}),
-            variant: TypeVariant.small,
-            color: c.textMuted,
-          )
-        else
-          TextButton(
-            onPressed: _sendCode,
-            child: AppText(t('shared.login.resend'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.brand(700)),
-          ),
-        const SizedBox(height: Space.xl),
+        const SizedBox(height: Space.sm),
+        _ResendRow(
+          seconds: _resendIn,
+          onResend: _sendCode,
+          t: t,
+        ),
+      ]),
+    );
+  }
+
+  Widget _otpFooter(dynamic t, CareColors c) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         AppButton(
           label: t('shared.login.verify'),
           block: true,
           loading: _loading,
-          onPressed: () {
-            // The OTP field auto-verifies on the 6th digit; this is a fallback.
-          },
+          onPressed: _code.length == 6 ? () => _verify() : null,
+        ),
+        const SizedBox(height: Space.xs),
+        TextButton(
+          onPressed: () => setState(() => _otpStep = false),
+          child: AppText(t('mobile.login.editNumber'),
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: c.brand(700)),
         ),
       ],
     );
   }
 }
 
-class _CircleButton extends StatelessWidget {
-  const _CircleButton({required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
+class _FlagPrefix extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: Space.md, right: Space.sm),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('🇵🇰', style: TextStyle(fontSize: 18)),
+          const SizedBox(width: 6),
+          AppText('+92',
+              weight: AppFontWeight.semibold, color: context.care.text),
+          const SizedBox(width: 4),
+          Container(width: 1, height: 22, color: context.care.border),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResendRow extends StatelessWidget {
+  const _ResendRow(
+      {required this.seconds, required this.onResend, required this.t});
+  final int seconds;
+  final VoidCallback onResend;
+  final dynamic t;
 
   @override
   Widget build(BuildContext context) {
-    return InkResponse(
-      onTap: onTap,
-      radius: 24,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.12),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: Colors.white, size: 24),
-      ),
+    final c = context.care;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        AppText(t('shared.login.didntGet'),
+            variant: TypeVariant.small, color: c.textMuted),
+        const SizedBox(width: Space.sm),
+        if (seconds > 0)
+          AppText(
+            t('shared.login.resendIn',
+                {'time': '0:${seconds.toString().padLeft(2, '0')}'}),
+            variant: TypeVariant.small,
+            weight: AppFontWeight.semibold,
+            color: c.textMuted,
+          )
+        else
+          GestureDetector(
+            onTap: onResend,
+            child: AppText(t('shared.login.resend'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: c.brand(700)),
+          ),
+      ],
     );
   }
 }

@@ -14,7 +14,7 @@ class Shadows {
   /// Resting card elevation (subtle).
   static List<BoxShadow> card({required bool dark}) => [
         BoxShadow(
-          color: (dark ? _darkBase : _lightBase).withOpacity(0.06),
+          color: (dark ? _darkBase : _lightBase).withValues(alpha: 0.06),
           blurRadius: 6,
           offset: const Offset(0, 2),
         ),
@@ -23,7 +23,7 @@ class Shadows {
   /// Popover / sheet elevation (pronounced).
   static List<BoxShadow> pop({required bool dark}) => [
         BoxShadow(
-          color: (dark ? _darkBase : _lightBase).withOpacity(0.18),
+          color: (dark ? _darkBase : _lightBase).withValues(alpha: 0.18),
           blurRadius: 18,
           offset: const Offset(0, 8),
         ),

@@ -73,7 +73,7 @@ String formatIcu(String src, [Values values = const {}, num? hash]) {
         final pick = options['=$n'] ?? options[_pluralCategory(n)] ?? options['other'] ?? '';
         out.write(formatIcu(pick, values, n));
       } else if (kind == 'select') {
-        final pick = options['${raw}'] ?? options['other'] ?? '';
+        final pick = options['$raw'] ?? options['other'] ?? '';
         out.write(formatIcu(pick, values, hash));
       } else {
         out.write(raw == null ? '' : raw.toString());

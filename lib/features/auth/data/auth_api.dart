@@ -23,7 +23,7 @@ class AuthApi {
           data: {
             'phone': phone,
             'code': code,
-            if (audience != null) 'audience': audience,
+            'audience': ?audience,
           },
         );
         return TokenPair.fromJson(res.data!);

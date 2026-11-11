@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/router.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
@@ -190,7 +189,7 @@ class _SlideArt extends StatelessWidget {
                 height: r * 2,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(r == 60.0 ? 0.10 : 0.06),
+                  color: Colors.white.withValues(alpha: r == 60.0 ? 0.10 : 0.06),
                 ),
               ),
             Container(

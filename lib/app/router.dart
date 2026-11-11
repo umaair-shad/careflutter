@@ -37,7 +37,7 @@ String? authRedirect({
 /// signed-in destinations are placeholders.
 GoRouter buildRouter(Ref ref) {
   final refresh = ValueNotifier<int>(0);
-  ref.listen(authControllerProvider, (_, __) => refresh.value++);
+  ref.listen(authControllerProvider, (_, _) => refresh.value++);
   final prefs = ref.read(sharedPreferencesProvider);
 
   return GoRouter(
