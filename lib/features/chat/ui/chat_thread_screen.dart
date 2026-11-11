@@ -389,8 +389,10 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             tooltip: 'Call',
             icon: Icon(LucideIcons.phone, color: c.primaryText),
             onPressed: () {
-              // TODO(calling): start voice call
-              AppToast.show(context, 'Starting call…');
+              // A call is scoped to a visit, but a chat conversation only
+              // carries bookingIds (no visitId), so there's nothing cheap to
+              // resolve here — point the user at the visit screen instead.
+              AppToast.show(context, 'Start a call from the visit screen');
             },
           ),
         ],

@@ -15,6 +15,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../calling/call_controller.dart';
 import '../data/customer_providers.dart';
 import '../domain/medical_order.dart';
 import '../domain/review.dart';
@@ -121,6 +122,14 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     AppToast.show(context, 'Safety & SOS coming soon');
   }
 
+  void _call() {
+    // Audio call to the caregiver; the server resolves the callee from the
+    // visit's other participant, so only the visitId is needed.
+    ref
+        .read(callControllerProvider.notifier)
+        .startCall(widget.visitId, peerName: 'Caregiver');
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(visitDetailProvider(widget.visitId));
@@ -129,10 +138,20 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
-      trailing: IconButton(
-        tooltip: 'Safety & SOS',
-        onPressed: _safety,
-        icon: Icon(LucideIcons.siren, color: context.care.danger),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Call caregiver',
+            onPressed: _call,
+            icon: Icon(LucideIcons.phone, color: context.care.primaryText),
+          ),
+          IconButton(
+            tooltip: 'Safety & SOS',
+            onPressed: _safety,
+            icon: Icon(LucideIcons.siren, color: context.care.danger),
+          ),
+        ],
       ),
       child: async.when(
         loading: () => const _VisitSkeleton(),

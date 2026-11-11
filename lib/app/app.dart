@@ -6,6 +6,8 @@ import '../core/push/push_providers.dart';
 import '../core/realtime/realtime_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/state/auth_controller.dart';
+import '../features/calling/call_controller.dart';
+import '../features/calling/ui/call_screen.dart';
 import 'router.dart';
 
 /// The router, rebuilt once per app and refreshed on auth changes.
@@ -53,8 +55,34 @@ class _CareSaathAppState extends ConsumerState<CareSaathApp> {
       builder: (context, child) => Directionality(
         textDirection:
             settings.isRTL ? TextDirection.rtl : TextDirection.ltr,
-        child: child!,
+        child: _CallOverlayHost(child: child!),
       ),
+    );
+  }
+}
+
+/// Mounts the full-screen [CallScreen] above the whole app whenever a voice call
+/// is in any non-idle phase (incoming / outgoing / connecting / active / ended).
+/// A [Consumer] keeps the rebuild scoped to the call phase so the rest of the app
+/// is untouched; the existing [Directionality] wrapper stays above this.
+class _CallOverlayHost extends StatelessWidget {
+  const _CallOverlayHost({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        Consumer(
+          builder: (context, ref, _) {
+            final phase =
+                ref.watch(callControllerProvider.select((s) => s.phase));
+            if (phase == CallPhase.idle) return const SizedBox.shrink();
+            return const Positioned.fill(child: CallScreen());
+          },
+        ),
+      ],
     );
   }
 }

@@ -18,6 +18,7 @@ import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../calling/call_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
@@ -258,6 +259,16 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         AppToast.show(context, 'Visit note saved');
       });
 
+  void _call() {
+    // Audio call to the customer; the server resolves the callee from the
+    // visit's other participant. Use the customer's name when loaded.
+    final name = ref.read(cgVisitDetailProvider(_id)).value?.customer.fullName;
+    ref.read(callControllerProvider.notifier).startCall(
+          _id,
+          peerName: (name == null || name.isEmpty) ? 'Customer' : name,
+        );
+  }
+
   Future<void> _openPrescription(PrescriptionDocument doc) async {
     try {
       final link = await ref
@@ -295,6 +306,11 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
+      trailing: IconButton(
+        tooltip: 'Call customer',
+        onPressed: _call,
+        icon: Icon(LucideIcons.phone, color: context.care.primaryText),
+      ),
       child: async.when(
         loading: () => const _DetailSkeleton(),
         error: (e, _) => ErrorView(error: e, onRetry: _refresh),
