@@ -6,8 +6,9 @@ plugins {
 
 android {
     namespace = "com.caresaath.caresaath"
-    // flutter_webrtc (and recent AndroidX libs) require compileSdk 36.
-    compileSdk = 36
+    // flutter_webrtc + permission_handler (and recent AndroidX libs) require
+    // compileSdk 37 (android-37 SDK is installed).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
