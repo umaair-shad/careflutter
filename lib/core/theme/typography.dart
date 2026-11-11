@@ -1,7 +1,7 @@
-/// Type scale ported from `carenative/src/theme/index.ts`.
-///
-/// Ratio ~1.2 so steps read as distinct on small screens. A global text-scale
-/// multiplier (small/medium/large) is applied by the text widget, not here.
+// Type scale ported from `carenative/src/theme/index.ts`.
+//
+// Ratio ~1.2 so steps read as distinct on small screens. A global text-scale
+// multiplier (small/medium/large) is applied by the text widget, not here.
 
 enum TypeVariant { caption, small, body, lead, title, h2, h1, display }
 

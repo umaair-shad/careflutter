@@ -1,4 +1,4 @@
-/// Design tokens ported from `carenative/src/theme/index.ts`.
+// Design tokens ported from `carenative/src/theme/index.ts`.
 
 /// 4-pt spacing scale.
 class Space {

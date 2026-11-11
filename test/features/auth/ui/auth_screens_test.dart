@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:caresaath/core/i18n/messages.dart';
+import 'package:caresaath/core/i18n/messages_provider.dart';
+import 'package:caresaath/core/i18n/settings_controller.dart';
+import 'package:caresaath/core/theme/app_theme.dart';
+import 'package:caresaath/core/session/secure_storage.dart';
+import 'package:caresaath/core/session/session_store.dart';
+import 'package:caresaath/features/auth/data/auth_api.dart';
+import 'package:caresaath/features/auth/data/auth_repository.dart';
+import 'package:caresaath/features/auth/domain/app_role.dart';
+import 'package:caresaath/features/auth/domain/me.dart';
+import 'package:caresaath/features/auth/domain/token_pair.dart';
+import 'package:caresaath/features/auth/state/auth_controller.dart';
+import 'package:caresaath/features/auth/ui/login_screen.dart';
+import 'package:caresaath/features/auth/ui/welcome_screen.dart';
+import 'package:caresaath/shared/widgets/otp_field.dart';
+
+class MockAuthApi extends Mock implements AuthApi {}
+
+class _Kv implements SecureKv {
+  final m = <String, String>{};
+  @override
+  Future<String?> read(String k) async => m[k];
+  @override
+  Future<void> write(String k, String v) async => m[k] = v;
+  @override
+  Future<void> delete(String k) async => m.remove(k);
+}
+
+String _seg(Map<String, dynamic> m) =>
+    base64Url.encode(utf8.encode(json.encode(m))).replaceAll('=', '');
+String jwtCustomer() =>
+    'h.${_seg({'sub': 'u', 'role': 'CUSTOMER', 'exp': 9999999999})}.s';
+
+Future<ProviderContainer> buildScope(MockAuthApi api) async {
+  SharedPreferences.setMockInitialValues({});
+  final sp = await SharedPreferences.getInstance();
+  final messages = await loadMessages();
+  final cs = await SessionStore.create('c', kv: _Kv());
+  final gs = await SessionStore.create('g', kv: _Kv());
+  final repo = AuthRepository(
+    customerApi: api,
+    caregiverApi: api,
+    customerStore: cs,
+    caregiverStore: gs,
+  );
+  return ProviderContainer(overrides: [
+    sharedPreferencesProvider.overrideWithValue(sp),
+    messagesProvider.overrideWithValue(messages),
+    authRepositoryProvider.overrideWithValue(repo),
+  ]);
+}
+
+Widget appWith(ProviderContainer c, GoRouter router) {
+  return UncontrolledProviderScope(
+    container: c,
+    child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+  );
+}
+
+void main() {
+  setUpAll(() => registerFallbackValue(AppRole.customer));
+
+  testWidgets('Welcome shows both role choices and opens signup', (tester) async {
+    final api = MockAuthApi();
+    final c = await buildScope(api);
+    final router = GoRouter(initialLocation: '/welcome', routes: [
+      GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
+      GoRoute(
+          path: '/signup',
+          builder: (_, __) => const Scaffold(body: Text('SIGNUP PAGE'))),
+    ]);
+    await tester.pumpWidget(appWith(c, router));
+    await tester.pumpAndSettle();
+
+    expect(find.text('I need care'), findsOneWidget);
+    expect(find.text('I give care'), findsOneWidget);
+
+    await tester.tap(find.text('I need care'));
+    await tester.pumpAndSettle();
+    expect(find.text('SIGNUP PAGE'), findsOneWidget);
+  });
+
+  testWidgets('Login sends an OTP then verifies the code', (tester) async {
+    final api = MockAuthApi();
+    when(() => api.otpRequest(any())).thenAnswer((_) async {});
+    when(() => api.otpVerify(any(), any())).thenAnswer(
+        (_) async => TokenPair(accessToken: jwtCustomer(), refreshToken: 'r'));
+    when(() => api.getMe(AppRole.customer)).thenAnswer((_) async => const Me(
+        id: 'u', phone: '+92', role: 'CUSTOMER', fullName: 'Sara'));
+
+    final c = await buildScope(api);
+    final router = GoRouter(initialLocation: '/login', routes: [
+      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(
+          path: '/customer',
+          builder: (_, __) => const Scaffold(body: Text('HOME'))),
+    ]);
+    await tester.pumpWidget(appWith(c, router));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '3001110013');
+    await tester.tap(find.text('Send verification code'));
+    await tester.pumpAndSettle();
+    verify(() => api.otpRequest('+923001110013')).called(1);
+
+    // Now on the OTP step.
+    expect(find.byType(OtpField), findsOneWidget);
+    await tester.enterText(find.byType(OtpField), '123456');
+    await tester.pumpAndSettle();
+    verify(() => api.otpVerify('+923001110013', '123456')).called(1);
+  });
+}
