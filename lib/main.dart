@@ -12,6 +12,8 @@ import 'core/session/session_store.dart';
 import 'features/auth/data/auth_api.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/state/auth_controller.dart';
+import 'features/customer/data/customer_providers.dart';
+import 'features/caregiver/data/caregiver_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,9 +28,13 @@ Future<void> main() async {
   final caregiverStore =
       await SessionStore.create(SessionStore.caregiverKey, kv: kv);
 
+  // One token-refreshing Dio per role, shared by that role's auth + feature API.
+  final customerDio = createDio(customerStore);
+  final caregiverDio = createDio(caregiverStore);
+
   final repository = AuthRepository(
-    customerApi: AuthApi(createDio(customerStore)),
-    caregiverApi: AuthApi(createDio(caregiverStore)),
+    customerApi: AuthApi(customerDio),
+    caregiverApi: AuthApi(caregiverDio),
     customerStore: customerStore,
     caregiverStore: caregiverStore,
   );
@@ -39,6 +45,8 @@ Future<void> main() async {
         sharedPreferencesProvider.overrideWithValue(prefs),
         messagesProvider.overrideWithValue(messages),
         authRepositoryProvider.overrideWithValue(repository),
+        customerDioProvider.overrideWithValue(customerDio),
+        caregiverDioProvider.overrideWithValue(caregiverDio),
       ],
       child: const CareSaathApp(),
     ),

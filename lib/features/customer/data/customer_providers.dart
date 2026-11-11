@@ -1,0 +1,44 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../domain/booking.dart';
+import '../domain/patient.dart';
+import 'customer_api.dart';
+
+/// Selected bottom-nav tab in the customer shell (0=Home…4=Account), so any
+/// screen can switch tabs (e.g. Home's search shortcut → Find Care).
+class CustomerTab extends Notifier<int> {
+  @override
+  int build() => 0;
+  void select(int index) => state = index;
+}
+
+final customerTabProvider = NotifierProvider<CustomerTab, int>(CustomerTab.new);
+
+/// The customer-bound token-refreshing Dio (overridden in `main`).
+final customerDioProvider = Provider<Dio>(
+  (ref) => throw UnimplementedError('override customerDioProvider'),
+);
+
+final customerApiProvider =
+    Provider<CustomerApi>((ref) => CustomerApi(ref.read(customerDioProvider)));
+
+/// All of the customer's bookings (most recent first), used by Home + Bookings.
+final customerBookingsProvider =
+    FutureProvider.autoDispose<List<CustomerBookingListItem>>((ref) async {
+  final res = await ref.watch(customerApiProvider).listBookings(limit: 50);
+  return res.items;
+});
+
+/// The customer's patient profiles.
+final customerPatientsProvider =
+    FutureProvider.autoDispose<List<PatientProfile>>((ref) async {
+  return ref.watch(customerApiProvider).listPatients();
+});
+
+/// Unread PUSH notification count for the bell badge.
+final customerUnreadCountProvider =
+    FutureProvider.autoDispose<int>((ref) async {
+  final res =
+      await ref.watch(customerApiProvider).listNotifications(limit: 50);
+  return res.items.where((n) => !n.isRead).length;
+});

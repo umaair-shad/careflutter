@@ -4,19 +4,15 @@ import 'package:caresaath/features/auth/domain/app_role.dart';
 import 'package:caresaath/features/auth/state/auth_controller.dart';
 
 void main() {
-  String? r(AuthState s, {bool introSeen = true, String location = '/'}) =>
-      authRedirect(state: s, introSeen: introSeen, location: location);
+  String? r(AuthState s, {String location = '/'}) =>
+      authRedirect(state: s, location: location);
 
   test('booting redirects to splash', () {
     expect(r(const AuthState(booting: true)), '/splash');
   });
 
-  test('signed out, intro not seen -> intro', () {
-    expect(r(const AuthState(booting: false), introSeen: false), '/intro');
-  });
-
-  test('signed out, intro seen -> welcome', () {
-    expect(r(const AuthState(booting: false), introSeen: true), '/welcome');
+  test('signed out -> welcome (role choice)', () {
+    expect(r(const AuthState(booting: false)), '/welcome');
   });
 
   test('customer -> /customer', () {
@@ -28,10 +24,7 @@ void main() {
   });
 
   test('no redirect when already on an allowed auth route while signed out', () {
-    expect(
-      r(const AuthState(booting: false), location: '/login'),
-      isNull,
-    );
+    expect(r(const AuthState(booting: false), location: '/login'), isNull);
   });
 
   test('no redirect when already home', () {

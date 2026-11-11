@@ -219,10 +219,12 @@ class _TrustPill extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 18,
             height: 18,
+            margin: const EdgeInsets.only(top: 1),
             decoration: BoxDecoration(
                 color: CareColors.accentFixed(400), shape: BoxShape.circle),
             child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
@@ -233,7 +235,7 @@ class _TrustPill extends StatelessWidget {
                 variant: TypeVariant.small,
                 weight: AppFontWeight.semibold,
                 color: CareColors.brandFixed(100),
-                maxLines: 1),
+                maxLines: 3),
           ),
         ],
       ),
