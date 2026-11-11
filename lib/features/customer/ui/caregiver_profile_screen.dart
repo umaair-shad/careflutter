@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
@@ -37,7 +38,9 @@ class CaregiverProfileScreen extends ConsumerWidget {
     final c = context.care;
     final async = ref.watch(caregiverProfileProvider(caregiverId));
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: c.isDark ? kLightStatusBar : kDarkStatusBar,
+      child: Scaffold(
       backgroundColor: c.bg,
       body: async.when(
         loading: () => const Center(child: _ProfileSkeleton()),
@@ -87,6 +90,7 @@ class CaregiverProfileScreen extends ConsumerWidget {
           );
         },
       ),
+    ),
     );
   }
 }

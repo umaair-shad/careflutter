@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
+import 'core/theme/app_theme.dart';
 import 'core/firebase/firebase_init.dart';
 import 'core/i18n/messages.dart';
 import 'core/i18n/messages_provider.dart';
@@ -17,6 +19,9 @@ import 'features/caregiver/data/caregiver_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Default to dark status-bar icons (most screens are light); teal banners
+  // override to light via AnnotatedRegion.
+  SystemChrome.setSystemUIOverlayStyle(kDarkStatusBar);
   await initFirebase();
 
   final prefs = await SharedPreferences.getInstance();

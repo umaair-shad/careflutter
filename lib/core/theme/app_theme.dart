@@ -1,7 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'care_colors.dart';
 import 'spacing.dart';
 import 'typography.dart';
+
+/// Dark status-bar icons (battery/time) for light screens.
+const SystemUiOverlayStyle kDarkStatusBar = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark, // Android
+  statusBarBrightness: Brightness.light, // iOS
+);
+
+/// Light status-bar icons for the teal brand banner.
+const SystemUiOverlayStyle kLightStatusBar = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+);
 
 /// Builds [ThemeData] for light and dark schemes, each carrying a [CareColors]
 /// extension, the Plus Jakarta text theme, and component defaults tuned to the
@@ -45,6 +60,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: text.titleLarge,
+        systemOverlayStyle: c.isDark ? kLightStatusBar : kDarkStatusBar,
       ),
       cardTheme: CardThemeData(
         color: c.surface,

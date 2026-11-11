@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/spacing.dart';
 import '../../core/theme/typography.dart';
@@ -31,20 +32,24 @@ class AppScreen extends StatelessWidget {
 
     final body = Padding(padding: padding, child: child);
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: hasHeader
-          ? AppBar(
-              automaticallyImplyLeading: showBack,
-              title: title != null
-                  ? AppText(title!,
-                      variant: TypeVariant.title, weight: AppFontWeight.bold)
-                  : null,
-              actions: trailing != null ? [trailing!] : null,
-            )
-          : null,
-      body: SafeArea(
-        child: scroll ? SingleChildScrollView(child: body) : body,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: c.isDark ? kLightStatusBar : kDarkStatusBar,
+      child: Scaffold(
+        backgroundColor: c.bg,
+        appBar: hasHeader
+            ? AppBar(
+                automaticallyImplyLeading: showBack,
+                systemOverlayStyle: c.isDark ? kLightStatusBar : kDarkStatusBar,
+                title: title != null
+                    ? AppText(title!,
+                        variant: TypeVariant.title, weight: AppFontWeight.bold)
+                    : null,
+                actions: trailing != null ? [trailing!] : null,
+              )
+            : null,
+        body: SafeArea(
+          child: scroll ? SingleChildScrollView(child: body) : body,
+        ),
       ),
     );
   }

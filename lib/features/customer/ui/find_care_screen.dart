@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -41,7 +42,9 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
     final c = context.care;
     final async = ref.watch(_searchProvider(_specialty));
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: c.isDark ? kLightStatusBar : kDarkStatusBar,
+      child: Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
         child: Column(
@@ -113,6 +116,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }
