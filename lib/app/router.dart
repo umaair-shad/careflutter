@@ -8,7 +8,21 @@ import '../features/auth/ui/login_screen.dart';
 import '../features/auth/ui/signup_screen.dart';
 import '../features/auth/ui/splash_screen.dart';
 import '../features/auth/ui/welcome_screen.dart';
+import '../features/customer/domain/address.dart';
+import '../features/customer/domain/patient.dart';
+import '../features/customer/ui/address_form_screen.dart';
+import '../features/customer/ui/addresses_screen.dart';
+import '../features/customer/ui/book_screen.dart';
+import '../features/customer/ui/booking_detail_screen.dart';
+import '../features/customer/ui/caregiver_profile_screen.dart';
 import '../features/customer/ui/customer_shell.dart';
+import '../features/customer/ui/edit_profile_screen.dart';
+import '../features/customer/ui/emergency_screen.dart';
+import '../features/customer/ui/notifications_screen.dart';
+import '../features/customer/ui/patient_form_screen.dart';
+import '../features/customer/ui/patients_screen.dart';
+import '../features/customer/ui/payments_screen.dart';
+import '../features/customer/ui/visit_detail_screen.dart';
 
 const _authRoutes = {'/welcome', '/login', '/signup'};
 
@@ -27,7 +41,9 @@ String? authRedirect({
     return '/welcome';
   }
   final home = state.role == AppRole.customer ? '/customer' : '/caregiver';
-  return location == home ? null : home;
+  // Allow nested detail routes under the role's home (e.g. /customer/book/..).
+  if (location == home || location.startsWith('$home/')) return null;
+  return home;
 }
 
 /// Builds the app router. The caregiver tree is filled in P3; here its signed-in
@@ -49,6 +65,74 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/signup', builder: (c, s) => const SignupScreen()),
       GoRoute(path: '/customer', builder: (c, s) => const CustomerShell()),
+      GoRoute(
+        path: '/customer/caregiver/:id',
+        builder: (c, s) => CaregiverProfileScreen(
+          caregiverId: s.pathParameters['id']!,
+          onBook: (cg) => c.push('/customer/book/${cg.id}', extra: cg.ratePerVisit),
+        ),
+      ),
+      GoRoute(
+        path: '/customer/book/:id',
+        builder: (c, s) => BookScreen(
+          caregiverId: s.pathParameters['id']!,
+          ratePerVisit: s.extra as int?,
+          onAddPatient: () => c.push('/customer/patient-form'),
+          onAddAddress: () => c.push('/customer/address-form'),
+          onBooked: () => c.go('/customer'),
+        ),
+      ),
+      GoRoute(
+        path: '/customer/booking/:id',
+        builder: (c, s) => BookingDetailScreen(
+          bookingId: s.pathParameters['id']!,
+          onOpenVisit: (vid) => c.push('/customer/visit/$vid'),
+        ),
+      ),
+      GoRoute(
+        path: '/customer/visit/:id',
+        builder: (c, s) => VisitDetailScreen(visitId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/customer/patients',
+        builder: (c, s) => PatientsScreen(
+          onAddPatient: () => c.push('/customer/patient-form'),
+        ),
+      ),
+      GoRoute(
+        path: '/customer/patient-form',
+        builder: (c, s) => PatientFormScreen(
+            existing: s.extra as PatientProfile?, onDone: () => c.pop()),
+      ),
+      GoRoute(
+        path: '/customer/addresses',
+        builder: (c, s) => AddressesScreen(
+          onAddAddress: () => c.push('/customer/address-form'),
+        ),
+      ),
+      GoRoute(
+        path: '/customer/address-form',
+        builder: (c, s) => AddressFormScreen(
+            existing: s.extra as Address?, onDone: () => c.pop()),
+      ),
+      GoRoute(
+          path: '/customer/payments', builder: (c, s) => const PaymentsScreen()),
+      GoRoute(
+          path: '/customer/notifications',
+          builder: (c, s) => const NotificationsScreen()),
+      GoRoute(
+        path: '/customer/edit-profile',
+        builder: (c, s) => EditProfileScreen(onDone: () => c.pop()),
+      ),
+      GoRoute(
+        path: '/customer/emergency',
+        builder: (c, s) => EmergencyScreen(
+          onBook: (nc) => c.push('/customer/book/${nc.caregiver.id}',
+              extra: nc.caregiver.ratePerVisit),
+          onAddAddress: () => c.push('/customer/address-form'),
+          onAddPatient: () => c.push('/customer/patient-form'),
+        ),
+      ),
       GoRoute(path: '/caregiver', builder: (c, s) => const RoleHomePlaceholder()),
     ],
   );

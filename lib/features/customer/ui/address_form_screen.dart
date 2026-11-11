@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/customer_providers.dart';
+import '../domain/address.dart';
+
+/// Create or edit an address. Mirrors RN `AddressFormScreen`.
+///
+/// RN uses a Google-map pin picker to capture latitude/longitude; here those
+/// are plain optional text fields.
+// TODO(P2 maps): map pin picker to set latitude/longitude from a dropped pin.
+class AddressFormScreen extends ConsumerStatefulWidget {
+  const AddressFormScreen({super.key, this.existing, this.onDone});
+
+  /// When present, the form edits this address; otherwise it creates one.
+  final Address? existing;
+
+  /// Called after a successful save.
+  final VoidCallback? onDone;
+
+  @override
+  ConsumerState<AddressFormScreen> createState() => _AddressFormScreenState();
+}
+
+class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
+  late final TextEditingController _label;
+  late final TextEditingController _line;
+  late final TextEditingController _city;
+  late final TextEditingController _lat;
+  late final TextEditingController _lng;
+
+  String? _lineError;
+  String? _cityError;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _label = TextEditingController(text: e?.label ?? '');
+    _line = TextEditingController(text: e?.addressLine ?? '');
+    _city = TextEditingController(text: e?.city ?? '');
+    _lat = TextEditingController(text: e?.latitude ?? '');
+    _lng = TextEditingController(text: e?.longitude ?? '');
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _line.dispose();
+    _city.dispose();
+    _lat.dispose();
+    _lng.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final line = _line.text.trim();
+    final city = _city.text.trim();
+    if (line.isEmpty || city.isEmpty) {
+      setState(() {
+        _lineError = line.isEmpty ? 'Address line is required.' : null;
+        _cityError = city.isEmpty ? 'City is required.' : null;
+      });
+      return;
+    }
+    setState(() {
+      _lineError = null;
+      _cityError = null;
+      _saving = true;
+    });
+
+    final label = _label.text.trim();
+    final input = AddressInput(
+      label: label.isEmpty ? null : label,
+      addressLine: line,
+      city: city,
+      latitude: _lat.text.trim(),
+      longitude: _lng.text.trim(),
+    );
+
+    final api = ref.read(customerApiProvider);
+    try {
+      if (widget.existing != null) {
+        await api.updateAddress(widget.existing!.id, input);
+      } else {
+        await api.createAddress(input);
+      }
+      if (!mounted) return;
+      ref.invalidate(customerAddressesProvider);
+      AppToast.show(context, 'Address saved');
+      widget.onDone?.call();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final editing = widget.existing != null;
+
+    return AppScreen(
+      title: editing ? 'Edit address' : 'Add address',
+      showBack: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            label: 'Label',
+            hint: 'Home, Office… (optional)',
+            controller: _label,
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: Space.lg),
+          AppTextField(
+            label: 'Address line',
+            hint: 'House, street, area',
+            controller: _line,
+            keyboardType: TextInputType.streetAddress,
+            textInputAction: TextInputAction.next,
+            errorText: _lineError,
+            onChanged: (_) {
+              if (_lineError != null) setState(() => _lineError = null);
+            },
+          ),
+          const SizedBox(height: Space.lg),
+          AppTextField(
+            label: 'City',
+            hint: 'City',
+            controller: _city,
+            textInputAction: TextInputAction.next,
+            errorText: _cityError,
+            onChanged: (_) {
+              if (_cityError != null) setState(() => _cityError = null);
+            },
+          ),
+          const SizedBox(height: Space.lg),
+          // TODO(P2 maps): replace these two fields with a map pin picker.
+          AppText('Location (optional)',
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: c.textMuted),
+          const SizedBox(height: Space.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: AppTextField(
+                  hint: 'Latitude',
+                  controller: _lat,
+                  keyboardType: const TextInputType.numberWithOptions(
+                      signed: true, decimal: true),
+                ),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: AppTextField(
+                  hint: 'Longitude',
+                  controller: _lng,
+                  keyboardType: const TextInputType.numberWithOptions(
+                      signed: true, decimal: true),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.xl),
+          AppButton(
+            label: editing ? 'Save changes' : 'Add address',
+            icon: Icons.check_rounded,
+            block: true,
+            loading: _saving,
+            onPressed: _saving ? null : _save,
+          ),
+        ],
+      ),
+    );
+  }
+}

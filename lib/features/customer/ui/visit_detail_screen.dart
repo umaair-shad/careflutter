@@ -1,0 +1,865 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/shadows.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/customer_providers.dart';
+import '../domain/medical_order.dart';
+import '../domain/review.dart';
+import '../domain/visit.dart';
+
+/// GET /customer/visits/:id, keyed by visit id.
+final visitDetailProvider =
+    FutureProvider.autoDispose.family<CustomerVisitDetail, String>((ref, id) {
+  return ref.watch(customerApiProvider).getVisit(id);
+});
+
+/// GET /customer/visits/:id/medical-orders, keyed by visit id.
+final visitMedicalOrdersProvider =
+    FutureProvider.autoDispose.family<List<MedicalOrder>, String>((ref, id) {
+  return ref.watch(customerApiProvider).visitMedicalOrders(id);
+});
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// The ordered visit lifecycle used by the step tracker.
+const List<(String, String)> _trackerSteps = [
+  ('REQUESTED', 'Requested'),
+  ('CONFIRMED', 'Confirmed'),
+  ('EN_ROUTE', 'En route'),
+  ('CHECKED_IN', 'Checked in'),
+  ('IN_PROGRESS', 'In progress'),
+  ('COMPLETED', 'Completed'),
+];
+
+String _serviceLabel(String s) => switch (s) {
+      'NURSING' => 'Nursing',
+      'PHYSIOTHERAPY' => 'Physiotherapy',
+      'POST_SURGERY_CARE' => 'Post-surgery care',
+      'ELDERLY_CARE' => 'Elderly care',
+      'DOCTOR' => 'Doctor visit',
+      _ => s,
+    };
+
+String _specialtyLabel(String s) => switch (s) {
+      'NURSING' => 'Registered Nurse',
+      'PHYSIOTHERAPY' => 'Physiotherapist',
+      'POST_SURGERY_CARE' => 'Post-surgery care',
+      'ELDERLY_CARE' => 'Elderly care attendant',
+      'DOCTOR' => 'Doctor',
+      _ => s,
+    };
+
+String _fmtDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return '${d.day} ${_months[d.month - 1]} ${d.year}';
+}
+
+String _fmtDateTime(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  final local = d.toLocal();
+  final h12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final mm = local.minute.toString().padLeft(2, '0');
+  final ap = local.hour < 12 ? 'AM' : 'PM';
+  return '${local.day} ${_months[local.month - 1]}, $h12:$mm $ap';
+}
+
+/// Full detail for a single visit: a vertical status tracker, the caregiver and
+/// schedule, the post-visit note, the doctor's medical orders, plus rate-visit
+/// and safety actions. Ported from RN `VisitDetailScreen`.
+class VisitDetailScreen extends ConsumerStatefulWidget {
+  const VisitDetailScreen({super.key, required this.visitId});
+
+  final String visitId;
+
+  @override
+  ConsumerState<VisitDetailScreen> createState() => _VisitDetailScreenState();
+}
+
+class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
+  bool _submitting = false;
+
+  Future<void> _rate() async {
+    final rating = await _showStarPicker(context);
+    if (rating == null) return;
+    setState(() => _submitting = true);
+    try {
+      await ref
+          .read(customerApiProvider)
+          .reviewVisit(widget.visitId, ReviewInput(rating: rating));
+      if (!mounted) return;
+      ref.invalidate(visitDetailProvider(widget.visitId));
+      AppToast.show(context, 'Thanks for your review');
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _safety() {
+    // TODO(route): open the safety / SOS flow.
+    AppToast.show(context, 'Safety & SOS coming soon');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(visitDetailProvider(widget.visitId));
+    return AppScreen(
+      title: 'Visit details',
+      showBack: true,
+      scroll: false,
+      padding: EdgeInsets.zero,
+      trailing: IconButton(
+        tooltip: 'Safety & SOS',
+        onPressed: _safety,
+        icon: Icon(Icons.emergency_rounded, color: context.care.danger),
+      ),
+      child: async.when(
+        loading: () => const _VisitSkeleton(),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(visitDetailProvider(widget.visitId)),
+        ),
+        data: (detail) => _content(context, detail),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, CustomerVisitDetail detail) {
+    final v = detail.visit;
+    final b = detail.booking.booking;
+    final completed = v.status == 'COMPLETED';
+    final cancelled = v.status == 'CANCELLED';
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
+      children: [
+        _HeaderCard(
+          service: _serviceLabel(b.serviceType),
+          date: _fmtDate(v.scheduledDate),
+          time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
+          status: v.status,
+        ),
+        const SizedBox(height: Space.xl),
+        if (cancelled)
+          _NoticeCard(
+            icon: Icons.cancel_rounded,
+            text: 'This visit was cancelled.',
+          )
+        else
+          _Section(
+            title: 'Status',
+            child: _StepTracker(visit: v, history: detail.statusHistory),
+          ),
+        const SizedBox(height: Space.lg),
+        _Section(
+          title: 'Caregiver',
+          child: _Tile(
+            icon: Icons.health_and_safety_rounded,
+            title: _specialtyLabel(b.serviceType),
+            subtitle: 'Your caregiver',
+          ),
+        ),
+        const SizedBox(height: Space.lg),
+        _Section(
+          title: 'Patient',
+          child: _Tile(
+            icon: Icons.person_rounded,
+            title: detail.booking.patient.name.isEmpty
+                ? 'Patient'
+                : detail.booking.patient.name,
+            subtitle: detail.booking.address.city,
+          ),
+        ),
+        if (detail.note != null) ...[
+          const SizedBox(height: Space.lg),
+          _Section(
+            title: 'Visit notes',
+            child: _NoteCard(
+              summary: detail.note!.summary,
+              submittedAt: detail.note!.submittedAt,
+            ),
+          ),
+        ],
+        const SizedBox(height: Space.lg),
+        _MedicalOrders(visitId: widget.visitId),
+        if (completed) ...[
+          const SizedBox(height: Space.lg),
+          _Section(
+            title: 'Your review',
+            child: detail.review != null
+                ? _ReviewCard(review: detail.review!)
+                : Column(
+                    children: [
+                      _MutedCard(
+                        icon: Icons.star_outline_rounded,
+                        text: 'How was this visit? Your feedback helps other '
+                            'families.',
+                      ),
+                      const SizedBox(height: Space.md),
+                      AppButton(
+                        label: 'Rate visit',
+                        icon: Icons.star_rounded,
+                        block: true,
+                        loading: _submitting,
+                        onPressed: _submitting ? null : _rate,
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+        SizedBox(height: MediaQuery.of(context).padding.bottom),
+      ],
+    );
+  }
+}
+
+Future<int?> _showStarPicker(BuildContext context) {
+  final c = context.care;
+  return showDialog<int>(
+    context: context,
+    builder: (dialogCtx) {
+      var rating = 0;
+      return StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: c.surface,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+          title: AppText('Rate this visit',
+              variant: TypeVariant.lead, weight: AppFontWeight.bold),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppText('Tap a star to rate.',
+                  variant: TypeVariant.small, color: c.textMuted),
+              const SizedBox(height: Space.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    GestureDetector(
+                      onTap: () => setLocal(() => rating = i),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(
+                          i <= rating
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          color: i <= rating ? c.accent(500) : c.borderStrong,
+                          size: 36,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: AppText('Cancel',
+                  weight: AppFontWeight.semibold, color: c.textMuted),
+            ),
+            TextButton(
+              onPressed: rating == 0
+                  ? null
+                  : () => Navigator.of(dialogCtx).pop(rating),
+              child: AppText('Submit',
+                  weight: AppFontWeight.bold,
+                  color: rating == 0 ? c.textMuted : c.brand(700)),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard({
+    required this.service,
+    required this.date,
+    required this.time,
+    required this.status,
+  });
+  final String service;
+  final String date;
+  final String time;
+  final String status;
+
+  ({Color bg, Color fg, String label}) _chip(BuildContext ctx) {
+    final c = ctx.care;
+    switch (status) {
+      case 'COMPLETED':
+        return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      case 'IN_PROGRESS':
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'In progress');
+      case 'CHECKED_IN':
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Checked in');
+      case 'EN_ROUTE':
+        return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+      case 'CONFIRMED':
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Confirmed');
+      case 'CANCELLED':
+        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+      default:
+        return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final st = _chip(context);
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+        boxShadow: Shadows.card(dark: c.isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: AppText(service,
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.bold,
+                    maxLines: 2),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: st.bg, borderRadius: BorderRadius.circular(999)),
+                child: AppText(st.label,
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: st.fg),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              Icon(Icons.event_rounded, size: 16, color: c.textMuted),
+              const SizedBox(width: 6),
+              AppText(date, variant: TypeVariant.small, color: c.textMuted),
+              const SizedBox(width: Space.md),
+              Icon(Icons.schedule_rounded, size: 16, color: c.textMuted),
+              const SizedBox(width: 6),
+              AppText(time, variant: TypeVariant.small, color: c.textMuted),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepTracker extends StatelessWidget {
+  const _StepTracker({required this.visit, required this.history});
+  final Visit visit;
+  final List<VisitStatusHistory> history;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final times = <String, String>{};
+    for (final h in history) {
+      times[h.toStatus] = h.at;
+    }
+    final currentIndex =
+        _trackerSteps.indexWhere((s) => s.$1 == visit.status);
+
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < _trackerSteps.length; i++)
+            _StepRow(
+              label: _trackerSteps[i].$2,
+              at: times[_trackerSteps[i].$1],
+              isFirst: i == 0,
+              isLast: i == _trackerSteps.length - 1,
+              done: currentIndex >= 0 && i < currentIndex ||
+                  times.containsKey(_trackerSteps[i].$1),
+              active: i == currentIndex,
+              nextDone: currentIndex >= 0 && i < currentIndex ||
+                  (i + 1 < _trackerSteps.length &&
+                      times.containsKey(_trackerSteps[i + 1].$1)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.label,
+    required this.at,
+    required this.isFirst,
+    required this.isLast,
+    required this.done,
+    required this.active,
+    required this.nextDone,
+  });
+  final String label;
+  final String? at;
+  final bool isFirst;
+  final bool isLast;
+  final bool done;
+  final bool active;
+  final bool nextDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final reached = done || active;
+    final dotColor = reached ? c.brand(700) : c.surface;
+    final ringColor = reached ? c.brand(700) : c.borderStrong;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 26,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: isFirst
+                        ? Colors.transparent
+                        : (done || active ? c.brand(700) : c.border),
+                  ),
+                ),
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ringColor, width: 2),
+                  ),
+                  child: done
+                      ? const Icon(Icons.check_rounded,
+                          size: 11, color: Colors.white)
+                      : null,
+                ),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: isLast
+                        ? Colors.transparent
+                        : (nextDone ? c.brand(700) : c.border),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppText(label,
+                      weight: active || done
+                          ? AppFontWeight.bold
+                          : AppFontWeight.medium,
+                      color: reached ? c.text : c.textMuted),
+                  if (at != null)
+                    AppText(_fmtDateTime(at!),
+                        variant: TypeVariant.caption, color: c.textMuted),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: Space.sm),
+          child: AppText(title,
+              variant: TypeVariant.small,
+              weight: AppFontWeight.bold,
+              color: c.textMuted),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.icon, required this.title, this.subtitle});
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md)),
+            child: Icon(icon, color: c.brand(700), size: 22),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(title, weight: AppFontWeight.bold, maxLines: 1),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  AppText(subtitle!,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 2),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.summary, required this.submittedAt});
+  final String summary;
+  final String submittedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppText(summary, color: c.text),
+          if (submittedAt.isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            AppText(_fmtDateTime(submittedAt),
+                variant: TypeVariant.caption, color: c.textMuted),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.review});
+  final Review review;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (var i = 1; i <= 5; i++)
+                Icon(
+                  i <= review.rating
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  color: i <= review.rating ? c.accent(500) : c.borderStrong,
+                  size: 20,
+                ),
+            ],
+          ),
+          if ((review.comment ?? '').isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            AppText(review.comment!, color: c.textMuted),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MedicalOrders extends ConsumerWidget {
+  const _MedicalOrders({required this.visitId});
+  final String visitId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(visitMedicalOrdersProvider(visitId));
+    return async.when(
+      loading: () => const _Section(
+        title: 'Medical orders',
+        child: Skeleton(height: 72),
+      ),
+      // A visit with no orders (or an unauthorized/absent endpoint) simply
+      // shows nothing rather than an error block.
+      error: (_, _) => const SizedBox.shrink(),
+      data: (orders) {
+        if (orders.isEmpty) return const SizedBox.shrink();
+        return _Section(
+          title: 'Medical orders · ${orders.length}',
+          child: Column(
+            children: [
+              for (var i = 0; i < orders.length; i++) ...[
+                if (i > 0) const SizedBox(height: Space.sm),
+                _OrderCard(order: orders[i]),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({required this.order});
+  final MedicalOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if ((order.diagnosis ?? '').isNotEmpty) ...[
+            AppText('Diagnosis',
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.textMuted),
+            const SizedBox(height: 2),
+            AppText(order.diagnosis!, weight: AppFontWeight.semibold),
+          ],
+          if (order.medicines.isNotEmpty) ...[
+            if ((order.diagnosis ?? '').isNotEmpty)
+              const SizedBox(height: Space.md),
+            AppText('Medicines',
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.textMuted),
+            const SizedBox(height: Space.xs),
+            for (final m in order.medicines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, right: Space.sm),
+                      child: Icon(Icons.medication_rounded,
+                          size: 15, color: c.brand(600)),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(m.name, weight: AppFontWeight.semibold, maxLines: 2),
+                          if (_medSub(m).isNotEmpty)
+                            AppText(_medSub(m),
+                                variant: TypeVariant.caption,
+                                color: c.textMuted,
+                                maxLines: 2),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (order.labTests.isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            AppText('Lab tests',
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.textMuted),
+            const SizedBox(height: Space.xs),
+            for (final t in order.labTests)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, right: Space.sm),
+                      child: Icon(Icons.science_rounded,
+                          size: 15, color: c.accent(600)),
+                    ),
+                    Expanded(
+                      child: AppText(
+                        (t.instructions ?? '').isEmpty
+                            ? t.name
+                            : '${t.name} — ${t.instructions}',
+                        variant: TypeVariant.small,
+                        maxLines: 3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _medSub(Medicine m) {
+    final parts = <String>[
+      if ((m.dosage ?? '').isNotEmpty) m.dosage!,
+      if ((m.frequency ?? '').isNotEmpty) m.frequency!,
+      if ((m.duration ?? '').isNotEmpty) m.duration!,
+    ];
+    return parts.join(' · ');
+  }
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.dangerSoft,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.feedback('danger200')),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: c.feedback('danger700'), size: 20),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(text,
+                variant: TypeVariant.small, color: c.feedback('danger700')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MutedCard extends StatelessWidget {
+  const _MutedCard({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: c.brand(600), size: 20),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(text, variant: TypeVariant.small, color: c.brand(800)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitSkeleton extends StatelessWidget {
+  const _VisitSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(Space.lg),
+      children: const [
+        Skeleton(height: 96),
+        SizedBox(height: Space.xl),
+        Skeleton(height: 220),
+        SizedBox(height: Space.lg),
+        Skeleton(height: 72),
+      ],
+    );
+  }
+}

@@ -1,0 +1,536 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../data/customer_providers.dart';
+import '../domain/address.dart';
+import '../domain/caregiver_directory.dart';
+import '../domain/customer_enums.dart';
+import '../domain/patient.dart';
+
+/// Safety disclaimer, hardcoded from `mobileCustomer.emergency.disclaimer`.
+const _disclaimer =
+    'For a life-threatening emergency, call 1122 or go to the nearest hospital. '
+    'CareSaath connects you with nearby caregivers but is not an emergency '
+    'response service.';
+
+const _specialtyLabels = <Specialty?, String>{
+  null: 'All',
+  Specialty.nursing: 'Nursing',
+  Specialty.physiotherapy: 'Physiotherapy',
+  Specialty.postSurgeryCare: 'Post-surgery',
+  Specialty.elderlyCare: 'Elderly',
+};
+
+final _addressesProvider =
+    FutureProvider.autoDispose<List<Address>>((ref) async {
+  return ref.watch(customerApiProvider).listAddresses();
+});
+
+typedef _NearbyKey = ({double lat, double lng, Specialty? specialty});
+
+final _nearbyProvider = FutureProvider.autoDispose
+    .family<List<NearbyCaregiver>, _NearbyKey>((ref, key) async {
+  final res = await ref
+      .watch(customerApiProvider)
+      .caregiversNearby(key.lat, key.lng, specialty: key.specialty);
+  return res.items;
+});
+
+/// "Need care now" — nearby caregivers for the selected patient and address.
+/// Mirrors the RN `EmergencyScreen`. Booking a nearby caregiver is routed by the
+/// host via [onBook]; [onAddAddress] / [onAddPatient] open the respective flows.
+class EmergencyScreen extends ConsumerStatefulWidget {
+  const EmergencyScreen({
+    super.key,
+    this.onBook,
+    this.onAddAddress,
+    this.onAddPatient,
+  });
+
+  final void Function(NearbyCaregiver caregiver)? onBook;
+  final VoidCallback? onAddAddress;
+  final VoidCallback? onAddPatient;
+
+  @override
+  ConsumerState<EmergencyScreen> createState() => _EmergencyScreenState();
+}
+
+class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
+  String? _patientId;
+  String? _addressId;
+  Specialty? _specialty;
+
+  @override
+  Widget build(BuildContext context) {
+    final patientsAsync = ref.watch(customerPatientsProvider);
+    final addressesAsync = ref.watch(_addressesProvider);
+
+    return AppScreen(
+      title: 'Need care now',
+      showBack: true,
+      scroll: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _DisclaimerBanner(),
+          const SizedBox(height: Space.lg),
+          Expanded(
+            child: _combine(patientsAsync, addressesAsync),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _combine(
+    AsyncValue<List<PatientProfile>> patientsAsync,
+    AsyncValue<List<Address>> addressesAsync,
+  ) {
+    if (patientsAsync.isLoading || addressesAsync.isLoading) {
+      return ListView(
+        children: List.generate(
+          4,
+          (_) => const Padding(
+            padding: EdgeInsets.only(bottom: Space.md),
+            child: Skeleton(height: 90),
+          ),
+        ),
+      );
+    }
+    final error = patientsAsync.error ?? addressesAsync.error;
+    if (error != null) {
+      return ErrorView(
+        error: error,
+        onRetry: () {
+          ref.invalidate(customerPatientsProvider);
+          ref.invalidate(_addressesProvider);
+        },
+      );
+    }
+
+    final patients = patientsAsync.value ?? const <PatientProfile>[];
+    final addresses = addressesAsync.value ?? const <Address>[];
+
+    if (addresses.isEmpty) {
+      return Center(
+        child: EmptyView(
+          icon: Icons.add_location_alt_rounded,
+          title: 'Add a location first',
+          text: 'We need an address to find caregivers near you.',
+          action: AppButton(
+            label: 'Add address',
+            icon: Icons.add_rounded,
+            onPressed: widget.onAddAddress,
+          ),
+        ),
+      );
+    }
+
+    final selectedAddress = addresses.firstWhere(
+      (a) => a.id == _addressId,
+      orElse: () => addresses.first,
+    );
+    final lat = double.tryParse(selectedAddress.latitude);
+    final lng = double.tryParse(selectedAddress.longitude);
+
+    return ListView(
+      children: [
+        _SelectorSection(
+          title: 'Patient',
+          trailing: _AddChip(label: 'Add', onTap: widget.onAddPatient),
+          emptyText: patients.isEmpty ? 'No patients yet' : null,
+          children: [
+            for (final p in patients)
+              _PickChip(
+                label: p.name.isEmpty ? 'Patient' : p.name,
+                selected: _selectedPatientId(patients) == p.id,
+                onTap: () => setState(() => _patientId = p.id),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        _SelectorSection(
+          title: 'Address',
+          children: [
+            for (final a in addresses)
+              _PickChip(
+                label: a.label?.isNotEmpty == true ? a.label! : a.city,
+                selected: selectedAddress.id == a.id,
+                onTap: () => setState(() => _addressId = a.id),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        _SelectorSection(
+          title: 'Service',
+          children: [
+            for (final entry in _specialtyLabels.entries)
+              _PickChip(
+                label: entry.value,
+                selected: _specialty == entry.key,
+                onTap: () => setState(() => _specialty = entry.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        if (lat == null || lng == null)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.xl),
+            child: EmptyView(
+              icon: Icons.wrong_location_rounded,
+              title: 'This address has no location',
+              text: 'Add an address with a pinned location to search nearby.',
+              action: AppButton(
+                label: 'Add address',
+                icon: Icons.add_rounded,
+                onPressed: widget.onAddAddress,
+              ),
+            ),
+          )
+        else
+          _NearbyResults(
+            lat: lat,
+            lng: lng,
+            specialty: _specialty,
+            onBook: widget.onBook,
+          ),
+      ],
+    );
+  }
+
+  String? _selectedPatientId(List<PatientProfile> patients) {
+    if (patients.isEmpty) return null;
+    if (_patientId != null && patients.any((p) => p.id == _patientId)) {
+      return _patientId;
+    }
+    return patients.first.id;
+  }
+}
+
+class _DisclaimerBanner extends StatelessWidget {
+  const _DisclaimerBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.dangerSoft,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.feedback('danger200')),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+                color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
+            child: const Icon(Icons.emergency_rounded,
+                color: Colors.white, size: 20),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(_disclaimer,
+                variant: TypeVariant.small,
+                color: c.feedback('danger700')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectorSection extends StatelessWidget {
+  const _SelectorSection({
+    required this.title,
+    required this.children,
+    this.trailing,
+    this.emptyText,
+  });
+  final String title;
+  final List<Widget> children;
+  final Widget? trailing;
+  final String? emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: AppText(title,
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.bold,
+                  color: c.textMuted),
+            ),
+            ?trailing,
+          ],
+        ),
+        const SizedBox(height: Space.sm),
+        if (emptyText != null)
+          AppText(emptyText!,
+              variant: TypeVariant.small, color: c.textMuted)
+        else
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: children,
+          ),
+      ],
+    );
+  }
+}
+
+class _PickChip extends StatelessWidget {
+  const _PickChip(
+      {required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding:
+            const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+        decoration: BoxDecoration(
+          color: selected ? c.brand(700) : c.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: selected ? c.brand(700) : c.border),
+        ),
+        child: AppText(label,
+            variant: TypeVariant.small,
+            weight: AppFontWeight.semibold,
+            color: selected ? Colors.white : c.text),
+      ),
+    );
+  }
+}
+
+class _AddChip extends StatelessWidget {
+  const _AddChip({required this.label, this.onTap});
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.add_rounded, size: 16, color: c.brand(700)),
+          const SizedBox(width: 2),
+          AppText(label,
+              variant: TypeVariant.small,
+              weight: AppFontWeight.bold,
+              color: c.brand(700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _NearbyResults extends ConsumerWidget {
+  const _NearbyResults({
+    required this.lat,
+    required this.lng,
+    required this.specialty,
+    required this.onBook,
+  });
+  final double lat;
+  final double lng;
+  final Specialty? specialty;
+  final void Function(NearbyCaregiver caregiver)? onBook;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (lat: lat, lng: lng, specialty: specialty);
+    final async = ref.watch(_nearbyProvider(key));
+    return async.when(
+      loading: () => Column(
+        children: List.generate(
+          3,
+          (_) => const Padding(
+            padding: EdgeInsets.only(bottom: Space.md),
+            child: Skeleton(height: 96),
+          ),
+        ),
+      ),
+      error: (e, _) =>
+          ErrorView(error: e, onRetry: () => ref.invalidate(_nearbyProvider(key))),
+      data: (items) {
+        if (items.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.only(top: Space.xl),
+            child: EmptyView(
+              icon: Icons.person_search_rounded,
+              title: 'No caregivers nearby',
+              text: 'Try a different service or address.',
+            ),
+          );
+        }
+        return Column(
+          children: [
+            for (final n in items) ...[
+              _NearbyCard(item: n, onBook: onBook),
+              const SizedBox(height: Space.md),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _NearbyCard extends StatelessWidget {
+  const _NearbyCard({required this.item, required this.onBook});
+  final NearbyCaregiver item;
+  final void Function(NearbyCaregiver caregiver)? onBook;
+
+  String _specialtyLabel(String s) => switch (s) {
+        'NURSING' => 'Registered Nurse',
+        'PHYSIOTHERAPY' => 'Physiotherapist',
+        'POST_SURGERY_CARE' => 'Post-surgery care',
+        'ELDERLY_CARE' => 'Elderly care',
+        'DOCTOR' => 'Doctor',
+        _ => s,
+      };
+
+  String _distance(num m) =>
+      m >= 1000 ? '${(m / 1000).toStringAsFixed(1)} km' : '${m.round()} m';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final cg = item.caregiver;
+    final name = cg.user.fullName.isEmpty ? 'Caregiver' : cg.user.fullName;
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((w) => w[0])
+        .join()
+        .toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: c.brand(100),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  image: cg.photoUrl != null
+                      ? DecorationImage(
+                          image: NetworkImage(cg.photoUrl!), fit: BoxFit.cover)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: cg.photoUrl == null
+                    ? AppText(initials,
+                        weight: AppFontWeight.bold, color: c.brand(800))
+                    : null,
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppText(name,
+                              weight: AppFontWeight.bold, maxLines: 1),
+                        ),
+                        if (item.availableNow) const _AvailableBadge(),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    AppText(_specialtyLabel(cg.specialty),
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 1),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(Icons.near_me_rounded,
+                            size: 14, color: c.brand(600)),
+                        const SizedBox(width: 4),
+                        AppText(_distance(item.distanceMeters),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.semibold),
+                        const SizedBox(width: Space.md),
+                        Icon(Icons.schedule_rounded,
+                            size: 14, color: c.textMuted),
+                        const SizedBox(width: 4),
+                        AppText('${item.etaMinutes.round()} min',
+                            variant: TypeVariant.small, color: c.textMuted),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: 'Book now',
+            icon: Icons.bolt_rounded,
+            block: true,
+            // TODO(route to Book): caregiversNearby is read-only; the host
+            // wires the booking flow through [onBook].
+            onPressed: onBook == null ? null : () => onBook!(item),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AvailableBadge extends StatelessWidget {
+  const _AvailableBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: c.feedback('success50'),
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: AppText('Available now',
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.bold,
+          color: c.feedback('success700')),
+    );
+  }
+}

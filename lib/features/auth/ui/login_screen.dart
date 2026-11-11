@@ -126,6 +126,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       hero: AuthHero(
         title: title,
         subtitle: subtitle,
+        badge: _otpStep ? 'Security verification' : 'Instant passwordless login',
+        badgeIcon:
+            _otpStep ? Icons.verified_user_rounded : Icons.bolt_rounded,
         onBack: () {
           if (_otpStep) {
             setState(() => _otpStep = false);

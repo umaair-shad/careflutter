@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -88,7 +89,7 @@ class _BookingCard extends StatelessWidget {
     final b = item.booking;
     final st = _status(context, b.status);
     return PressScale(
-      onTap: () {},
+      onTap: () => context.push('/customer/booking/${b.id}'),
       scale: 0.99,
       child: Container(
         padding: const EdgeInsets.all(Space.lg),

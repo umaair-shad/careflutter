@@ -1,0 +1,776 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/shadows.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/customer_providers.dart';
+import '../domain/booking.dart';
+import '../domain/refs.dart';
+import '../domain/visit.dart';
+
+/// GET /customer/bookings/:id, keyed by booking id.
+final bookingDetailProvider =
+    FutureProvider.autoDispose.family<BookingDetail, String>((ref, id) {
+  return ref.watch(customerApiProvider).getBooking(id);
+});
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+const _weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+String _serviceLabel(String s) => switch (s) {
+      'NURSING' => 'Nursing',
+      'PHYSIOTHERAPY' => 'Physiotherapy',
+      'POST_SURGERY_CARE' => 'Post-surgery care',
+      'ELDERLY_CARE' => 'Elderly care',
+      'DOCTOR' => 'Doctor visit',
+      _ => s,
+    };
+
+String _specialtyLabel(String s) => switch (s) {
+      'NURSING' => 'Registered Nurse',
+      'PHYSIOTHERAPY' => 'Physiotherapist',
+      'POST_SURGERY_CARE' => 'Post-surgery care',
+      'ELDERLY_CARE' => 'Elderly care attendant',
+      'DOCTOR' => 'Doctor',
+      _ => s,
+    };
+
+String _fmtDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return '${d.day} ${_months[d.month - 1]} ${d.year}';
+}
+
+String _fmtTime(String hhmm) => hhmm;
+
+({Color bg, Color fg, String label}) _bookingStatus(BuildContext ctx, String s) {
+  final c = ctx.care;
+  switch (s) {
+    case 'CONFIRMED':
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Confirmed');
+    case 'COMPLETED':
+      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+    case 'CANCELLED':
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+    case 'DECLINED':
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Declined');
+    default:
+      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+  }
+}
+
+({Color bg, Color fg, String label}) _visitStatus(BuildContext ctx, String s) {
+  final c = ctx.care;
+  switch (s) {
+    case 'COMPLETED':
+      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+    case 'IN_PROGRESS':
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'In progress');
+    case 'CHECKED_IN':
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Checked in');
+    case 'EN_ROUTE':
+      return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+    case 'CONFIRMED':
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Confirmed');
+    case 'CANCELLED':
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+    default:
+      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+  }
+}
+
+/// Full detail for a single booking: the service summary, schedule, patient,
+/// address, assigned caregiver, scheduled visits and uploaded prescriptions,
+/// with cancel / reschedule actions. Ported from RN `BookingDetailScreen`.
+class BookingDetailScreen extends ConsumerStatefulWidget {
+  const BookingDetailScreen({
+    super.key,
+    required this.bookingId,
+    this.onChanged,
+    this.onOpenVisit,
+  });
+
+  final String bookingId;
+
+  /// Called after the booking is mutated (e.g. cancelled), so the caller can
+  /// refresh its own list.
+  final VoidCallback? onChanged;
+
+  /// Open a visit's detail screen.
+  final ValueChanged<String>? onOpenVisit;
+
+  @override
+  ConsumerState<BookingDetailScreen> createState() =>
+      _BookingDetailScreenState();
+}
+
+class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
+  bool _cancelling = false;
+
+  Future<void> _cancel() async {
+    final c = context.care;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.lg)),
+        title: AppText('Cancel booking?',
+            variant: TypeVariant.lead, weight: AppFontWeight.bold),
+        content: AppText(
+          'This will cancel the booking and all of its scheduled visits. '
+          'This cannot be undone.',
+          color: c.textMuted,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: AppText('Keep booking',
+                weight: AppFontWeight.semibold, color: c.textMuted),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: AppText('Cancel booking',
+                weight: AppFontWeight.bold, color: c.feedback('danger700')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _cancelling = true);
+    try {
+      await ref.read(customerApiProvider).cancelBooking(widget.bookingId);
+      if (!mounted) return;
+      ref.invalidate(bookingDetailProvider(widget.bookingId));
+      ref.invalidate(customerBookingsProvider);
+      AppToast.show(context, 'Booking cancelled');
+      widget.onChanged?.call();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
+  void _reschedule() {
+    // TODO(route): open the reschedule flow.
+    AppToast.show(context, 'Reschedule coming soon');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(bookingDetailProvider(widget.bookingId));
+    return AppScreen(
+      title: 'Booking details',
+      showBack: true,
+      scroll: false,
+      padding: EdgeInsets.zero,
+      child: async.when(
+        loading: () => const _DetailSkeleton(),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () =>
+              ref.invalidate(bookingDetailProvider(widget.bookingId)),
+        ),
+        data: (detail) => _content(context, detail),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, BookingDetail detail) {
+    final b = detail.booking;
+    final canCancel = b.status == 'REQUESTED' || b.status == 'CONFIRMED';
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
+      children: [
+        _SummaryCard(booking: b),
+        const SizedBox(height: Space.xl),
+        if (b.status == 'CANCELLED' && (b.cancelReason ?? '').isNotEmpty) ...[
+          _NoticeCard(text: 'Reason: ${b.cancelReason}'),
+          const SizedBox(height: Space.xl),
+        ],
+        _Section(
+          title: 'Schedule',
+          child: _InfoCard(rows: [
+            _InfoRow(
+              icon: Icons.event_rounded,
+              label: 'Dates',
+              value: b.startDate == b.endDate
+                  ? _fmtDate(b.startDate)
+                  : '${_fmtDate(b.startDate)} – ${_fmtDate(b.endDate)}',
+            ),
+            _InfoRow(
+              icon: Icons.schedule_rounded,
+              label: 'Time window',
+              value: '${_fmtTime(b.timeWindowStart)} – ${_fmtTime(b.timeWindowEnd)}',
+            ),
+            _InfoRow(
+              icon: Icons.repeat_rounded,
+              label: 'Type',
+              value: b.type == 'RECURRING' ? 'Recurring' : 'Single visit',
+            ),
+            if (b.recurrenceRule != null)
+              _InfoRow(
+                icon: Icons.calendar_view_week_rounded,
+                label: 'Days',
+                value: b.recurrenceRule!.weekdays
+                    .map((d) => _weekdayNames[(d - 1).clamp(0, 6)])
+                    .join(', '),
+              ),
+          ]),
+        ),
+        const SizedBox(height: Space.lg),
+        _Section(
+          title: 'Patient',
+          child: _PatientCard(patient: detail.patient),
+        ),
+        const SizedBox(height: Space.lg),
+        _Section(
+          title: 'Address',
+          child: _AddressCard(
+            label: detail.address.label,
+            line: detail.address.addressLine,
+            city: detail.address.city,
+          ),
+        ),
+        const SizedBox(height: Space.lg),
+        _Section(
+          title: 'Caregiver',
+          child: _CaregiverCard(caregiver: detail.caregiver),
+        ),
+        const SizedBox(height: Space.lg),
+        _Section(
+          title: 'Visits · ${detail.visits.length}',
+          child: detail.visits.isEmpty
+              ? _MutedCard(text: 'No visits scheduled yet.')
+              : Column(
+                  children: [
+                    for (var i = 0; i < detail.visits.length; i++) ...[
+                      if (i > 0) const SizedBox(height: Space.sm),
+                      _VisitTile(
+                        visit: detail.visits[i],
+                        onTap: widget.onOpenVisit == null
+                            ? null
+                            : () => widget.onOpenVisit!(detail.visits[i].id),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+        if (detail.prescriptions.isNotEmpty) ...[
+          const SizedBox(height: Space.lg),
+          _Section(
+            title: 'Prescriptions · ${detail.prescriptions.length}',
+            child: Column(
+              children: [
+                for (var i = 0; i < detail.prescriptions.length; i++) ...[
+                  if (i > 0) const SizedBox(height: Space.sm),
+                  _PrescriptionTile(doc: detail.prescriptions[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (canCancel) ...[
+          const SizedBox(height: Space.xxl),
+          AppButton(
+            label: 'Reschedule',
+            variant: ButtonVariant.secondary,
+            icon: Icons.edit_calendar_rounded,
+            block: true,
+            onPressed: _cancelling ? null : _reschedule,
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: 'Cancel booking',
+            variant: ButtonVariant.dangerOutline,
+            icon: Icons.close_rounded,
+            block: true,
+            loading: _cancelling,
+            onPressed: _cancelling ? null : _cancel,
+          ),
+        ],
+        SizedBox(height: MediaQuery.of(context).padding.bottom),
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.booking});
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final st = _bookingStatus(context, booking.status);
+    final total = (booking.rateSnapshot - booking.discountAmount).clamp(0, 1 << 31);
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+        boxShadow: Shadows.card(dark: c.isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                    color: c.brand(50),
+                    borderRadius: BorderRadius.circular(Radii.md)),
+                child: Icon(Icons.medical_services_rounded,
+                    color: c.brand(700), size: 24),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: AppText(_serviceLabel(booking.serviceType),
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.bold,
+                    maxLines: 2),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: st.bg, borderRadius: BorderRadius.circular(999)),
+                child: AppText(st.label,
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: st.fg),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              Expanded(
+                child: AppText('Total',
+                    variant: TypeVariant.small, color: c.textMuted),
+              ),
+              AppText('Rs ${(total / 100).round()}',
+                  variant: TypeVariant.title,
+                  weight: AppFontWeight.extrabold,
+                  color: c.brand(700),
+                  numeric: true),
+            ],
+          ),
+          if (booking.discountAmount > 0) ...[
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Expanded(
+                  child: AppText('Discount applied',
+                      variant: TypeVariant.caption, color: c.textMuted),
+                ),
+                AppText('– Rs ${(booking.discountAmount / 100).round()}',
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.semibold,
+                    color: c.feedback('success700'),
+                    numeric: true),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: Space.sm),
+          child: AppText(title,
+              variant: TypeVariant.small,
+              weight: AppFontWeight.bold,
+              color: c.textMuted),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.rows});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.border, indent: Space.lg, endIndent: Space.lg),
+            rows[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.all(Space.lg),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c.brand(600)),
+          const SizedBox(width: Space.md),
+          AppText(label, variant: TypeVariant.small, color: c.textMuted),
+          const SizedBox(width: Space.md),
+          const Spacer(),
+          Flexible(
+            child: AppText(value,
+                weight: AppFontWeight.semibold, align: TextAlign.right, maxLines: 2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PatientCard extends StatelessWidget {
+  const _PatientCard({required this.patient});
+  final PatientRef patient;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final rel = patient.relationship;
+    return _Tile(
+      leading: Icon(Icons.person_rounded, color: c.brand(700), size: 22),
+      title: patient.name.isEmpty ? 'Patient' : patient.name,
+      subtitle: rel == null || rel.isEmpty
+          ? null
+          : (rel == 'SELF' ? 'Yourself' : 'Family member'),
+    );
+  }
+}
+
+class _AddressCard extends StatelessWidget {
+  const _AddressCard({required this.label, required this.line, required this.city});
+  final String? label;
+  final String line;
+  final String city;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final heading = (label != null && label!.isNotEmpty) ? label! : city;
+    final sub = line.isEmpty ? city : '$line, $city';
+    return _Tile(
+      leading: Icon(Icons.location_on_rounded, color: c.brand(700), size: 22),
+      title: heading,
+      subtitle: sub,
+    );
+  }
+}
+
+class _CaregiverCard extends StatelessWidget {
+  const _CaregiverCard({required this.caregiver});
+  final CaregiverRef caregiver;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return _Tile(
+      leading: Icon(Icons.health_and_safety_rounded, color: c.brand(700), size: 22),
+      title: _specialtyLabel(caregiver.specialty),
+      subtitle: 'Assigned caregiver',
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.leading, required this.title, this.subtitle});
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md)),
+            child: leading,
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(title, weight: AppFontWeight.bold, maxLines: 1),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  AppText(subtitle!,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 2),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitTile extends StatelessWidget {
+  const _VisitTile({required this.visit, this.onTap});
+  final Visit visit;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final st = _visitStatus(context, visit.status);
+    return PressScale(
+      onTap: onTap,
+      scale: 0.99,
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 48,
+              decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md)),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppText(_dayNum(visit.scheduledDate),
+                      variant: TypeVariant.lead,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(800)),
+                  AppText(_monthNum(visit.scheduledDate),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.semibold,
+                      color: c.brand(600)),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText('${visit.timeWindowStart} – ${visit.timeWindowEnd}',
+                      weight: AppFontWeight.semibold, maxLines: 1),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: st.bg,
+                        borderRadius: BorderRadius.circular(999)),
+                    child: AppText(st.label,
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: st.fg),
+                  ),
+                ],
+              ),
+            ),
+            if (onTap != null)
+              Icon(Icons.chevron_right_rounded, color: c.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _dayNum(String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? '--' : '${d.day}';
+  }
+
+  String _monthNum(String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? '' : _months[d.month - 1];
+  }
+}
+
+class _PrescriptionTile extends StatelessWidget {
+  const _PrescriptionTile({required this.doc});
+  final PrescriptionSummary doc;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final kb = (doc.sizeBytes / 1024).round();
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: c.accent(50),
+                borderRadius: BorderRadius.circular(Radii.md)),
+            child: Icon(Icons.description_rounded,
+                color: c.accent(600), size: 20),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText('Prescription', weight: AppFontWeight.semibold, maxLines: 1),
+                const SizedBox(height: 2),
+                AppText('${_fmtDate(doc.createdAt)} · $kb KB',
+                    variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.dangerSoft,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.feedback('danger200')),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, color: c.feedback('danger700'), size: 20),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(text,
+                variant: TypeVariant.small, color: c.feedback('danger700')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MutedCard extends StatelessWidget {
+  const _MutedCard({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
+    );
+  }
+}
+
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(Space.lg),
+      children: const [
+        Skeleton(height: 120),
+        SizedBox(height: Space.xl),
+        Skeleton(height: 180),
+        SizedBox(height: Space.lg),
+        Skeleton(height: 80),
+        SizedBox(height: Space.lg),
+        Skeleton(height: 80),
+      ],
+    );
+  }
+}

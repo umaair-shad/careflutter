@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -14,11 +15,17 @@ class AuthHero extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onBack,
+    this.badge,
+    this.badgeIcon,
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback? onBack;
+
+  /// Small pill above the title (e.g. "Instant passwordless login").
+  final String? badge;
+  final IconData? badgeIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +38,7 @@ class AuthHero extends StatelessWidget {
           child: Row(
             children: [
               if (onBack != null)
-                _CircleIconButton(icon: Icons.arrow_back_rounded, onTap: onBack!),
+                _CircleIconButton(icon: LucideIcons.arrowLeft, onTap: onBack!),
               const Spacer(),
               const LogoMark(size: 34, variant: LogoVariant.onDark),
             ],
@@ -46,6 +53,10 @@ class AuthHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (badge != null) ...[
+                  _HeroBadge(text: badge!, icon: badgeIcon),
+                  const SizedBox(height: Space.md),
+                ],
                 AppText(title,
                     variant: TypeVariant.h1,
                     weight: AppFontWeight.extrabold,
@@ -59,6 +70,37 @@ class AuthHero extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _HeroBadge extends StatelessWidget {
+  const _HeroBadge({required this.text, this.icon});
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: CareColors.accentFixed(400)),
+            const SizedBox(width: 6),
+          ],
+          AppText(text,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: Colors.white),
+        ],
+      ),
     );
   }
 }
@@ -79,7 +121,7 @@ class _CircleIconButton extends StatelessWidget {
         child: const SizedBox(
           width: 44,
           height: 44,
-          child: Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
+          child: Icon(LucideIcons.arrowLeft, color: Colors.white, size: 22),
         ),
       ),
     );

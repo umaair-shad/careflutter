@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/care_colors.dart';
 import '../../core/theme/spacing.dart';
 
@@ -34,13 +35,22 @@ class HeroBand extends StatelessWidget {
       child: child,
     );
     final painted = CustomPaint(painter: _HeartBandPainter(), child: content);
-    return ClipRRect(
+    final band = ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       // A fixed height lets the child fill the band (e.g. a spaceBetween column
       // with nav at top and title at bottom); null sizes to content.
       child: minHeight == null
           ? painted
           : SizedBox(height: minHeight, child: painted),
+    );
+    // Light status-bar icons over the teal band.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: band,
     );
   }
 }

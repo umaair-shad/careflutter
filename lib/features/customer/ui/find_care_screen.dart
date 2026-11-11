@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -120,7 +122,7 @@ class _SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      height: 50,
+      height: 52,
       padding: const EdgeInsets.symmetric(horizontal: Space.md),
       decoration: BoxDecoration(
         color: c.surfaceMuted,
@@ -129,15 +131,19 @@ class _SearchField extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.search_rounded, color: c.textMuted, size: 20),
+          Icon(LucideIcons.search, color: c.textMuted, size: 19),
           const SizedBox(width: Space.sm),
           Expanded(
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
+              style: TextStyle(
+                  fontFamily: kFontFamily, fontSize: 15, color: c.text),
               decoration: InputDecoration(
-                isDense: true,
+                isCollapsed: true,
                 border: InputBorder.none,
                 hintText: 'Search by city or service',
-                hintStyle: TextStyle(color: c.textMuted, fontFamily: kFontFamily),
+                hintStyle: TextStyle(
+                    color: c.textMuted, fontFamily: kFontFamily, fontSize: 15),
               ),
             ),
           ),
@@ -195,7 +201,7 @@ class _CaregiverCard extends StatelessWidget {
     final name = item.user.fullName.isEmpty ? 'Caregiver' : item.user.fullName;
     final initials = name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0]).join().toUpperCase();
     return PressScale(
-      onTap: () {},
+      onTap: () => context.push('/customer/caregiver/${item.id}'),
       scale: 0.99,
       child: Container(
         padding: const EdgeInsets.all(Space.md),

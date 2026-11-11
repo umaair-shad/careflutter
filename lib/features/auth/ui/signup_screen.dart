@@ -127,6 +127,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         subtitle: _otpStep
             ? 'Sent to ${PkPhone.format(_e164 ?? '')}'
             : null,
+        badge: _otpStep ? 'Security verification' : 'Create your account',
+        badgeIcon: _otpStep ? Icons.verified_user_rounded : Icons.person_add_alt_1_rounded,
         onBack: () => _otpStep
             ? setState(() => _otpStep = false)
             : (context.canPop() ? context.pop() : context.go('/welcome')),

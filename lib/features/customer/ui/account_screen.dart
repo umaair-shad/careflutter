@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/i18n/settings_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -63,13 +64,17 @@ class AccountScreen extends ConsumerWidget {
           ),
           const SizedBox(height: Space.lg),
           _MenuGroup(children: [
-            _MenuRow(icon: Icons.people_alt_rounded, label: 'My patients', onTap: () => _soon(context)),
-            _MenuRow(icon: Icons.location_on_rounded, label: 'Saved addresses', onTap: () => _soon(context)),
-            _MenuRow(icon: Icons.payments_rounded, label: 'Payments', onTap: () => _soon(context)),
+            _MenuRow(icon: Icons.people_alt_rounded, label: 'My patients', onTap: () => context.push('/customer/patients')),
+            _MenuRow(icon: Icons.location_on_rounded, label: 'Saved addresses', onTap: () => context.push('/customer/addresses')),
+            _MenuRow(icon: Icons.payments_rounded, label: 'Payments', onTap: () => context.push('/customer/payments')),
             _MenuRow(icon: Icons.gavel_rounded, label: 'Disputes', onTap: () => _soon(context)),
           ]),
           const SizedBox(height: Space.md),
           _MenuGroup(children: [
+            _MenuRow(
+                icon: Icons.person_rounded,
+                label: 'Edit profile',
+                onTap: () => context.push('/customer/edit-profile')),
             _MenuRow(
               icon: Icons.language_rounded,
               label: 'Language',

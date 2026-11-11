@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
@@ -18,10 +20,10 @@ import '../domain/booking.dart';
 import '../domain/visit.dart';
 
 const _services = [
-  (specialty: 'NURSING', label: 'Nursing', icon: Icons.medical_services_rounded, tone: _Tone.teal),
-  (specialty: 'PHYSIOTHERAPY', label: 'Physiotherapy', icon: Icons.accessibility_new_rounded, tone: _Tone.mint),
-  (specialty: 'POST_SURGERY_CARE', label: 'Post-surgery', icon: Icons.healing_rounded, tone: _Tone.marigold),
-  (specialty: 'ELDERLY_CARE', label: 'Elderly care', icon: Icons.elderly_rounded, tone: _Tone.sand),
+  (specialty: 'NURSING', label: 'Nursing', icon: LucideIcons.stethoscope, tone: _Tone.teal),
+  (specialty: 'PHYSIOTHERAPY', label: 'Physiotherapy', icon: LucideIcons.activity, tone: _Tone.mint),
+  (specialty: 'POST_SURGERY_CARE', label: 'Post-surgery', icon: LucideIcons.heartHandshake, tone: _Tone.marigold),
+  (specialty: 'ELDERLY_CARE', label: 'Elderly care', icon: LucideIcons.accessibility, tone: _Tone.sand),
 ];
 
 enum _Tone { teal, mint, marigold, sand }
@@ -138,7 +140,7 @@ class _BellButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PressScale(
-      onTap: () {},
+      onTap: () => context.push('/customer/notifications'),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -148,7 +150,7 @@ class _BellButton extends StatelessWidget {
             decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.14),
                 shape: BoxShape.circle),
-            child: const Icon(Icons.notifications_rounded,
+            child: const Icon(LucideIcons.bell,
                 color: Colors.white, size: 22),
           ),
           if (count > 0)
@@ -205,7 +207,7 @@ class _SearchCard extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                   color: c.brand(700), borderRadius: BorderRadius.circular(Radii.md)),
-              child: const Icon(Icons.search_rounded, color: Colors.white, size: 24),
+              child: const Icon(LucideIcons.search, color: Colors.white, size: 24),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -219,7 +221,7 @@ class _SearchCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.brand(600)),
+            Icon(LucideIcons.chevronRight, color: c.brand(600)),
           ],
         ),
       ),
@@ -236,7 +238,7 @@ class _EmergencyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return PressScale(
-      onTap: () {},
+      onTap: () => context.push('/customer/emergency'),
       scale: 0.99,
       child: Container(
         padding: const EdgeInsets.all(Space.md),
@@ -252,7 +254,7 @@ class _EmergencyCard extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                   color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
-              child: const Icon(Icons.emergency_rounded,
+              child: const Icon(LucideIcons.siren,
                   color: Colors.white, size: 22),
             ),
             const SizedBox(width: Space.md),
@@ -272,7 +274,7 @@ class _EmergencyCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.danger),
+            Icon(LucideIcons.chevronRight, color: c.danger),
           ],
         ),
       ),
@@ -388,7 +390,7 @@ class _UpcomingVisits extends ConsumerWidget {
               border: Border.all(color: c.border),
             ),
             child: EmptyView(
-              icon: Icons.event_available_rounded,
+              icon: LucideIcons.calendarCheck,
               title: t('mobileCustomer.home.upcomingEmpty'),
               text: t('mobileCustomer.home.upcomingEmptyText'),
             ),
@@ -442,7 +444,7 @@ class _VisitRow extends StatelessWidget {
     final c = context.care;
     final confirmed = v.status == 'CONFIRMED';
     return PressScale(
-      onTap: () {},
+      onTap: () => context.push('/customer/visit/${v.id}'),
       scale: 0.99,
       child: Padding(
         padding: const EdgeInsets.all(Space.lg),
@@ -493,7 +495,7 @@ class _VisitRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.textMuted),
+            Icon(LucideIcons.chevronRight, color: c.textMuted),
           ],
         ),
       ),

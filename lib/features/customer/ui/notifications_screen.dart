@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/customer_providers.dart';
+import '../domain/notification.dart';
+
+/// All of the customer's in-app (PUSH) notifications, newest first. Mirrors the
+/// RN `NotificationsScreen`: a list of notification cards with an unread dot and
+/// a "Mark all read" header action.
+final _notificationsProvider =
+    FutureProvider.autoDispose<List<AppNotification>>((ref) async {
+  final res = await ref.watch(customerApiProvider).listNotifications(limit: 50);
+  return res.items;
+});
+
+class NotificationsScreen extends ConsumerStatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  bool _marking = false;
+
+  Future<void> _markAllRead() async {
+    if (_marking) return;
+    setState(() => _marking = true);
+    try {
+      await ref.read(customerApiProvider).markNotificationsRead();
+      ref.invalidate(_notificationsProvider);
+      ref.invalidate(customerUnreadCountProvider);
+      if (mounted) AppToast.show(context, 'All caught up');
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, 'Could not update notifications', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _marking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final async = ref.watch(_notificationsProvider);
+    final hasUnread = async.value?.any((n) => !n.isRead) ?? false;
+
+    return AppScreen(
+      title: 'Notifications',
+      showBack: true,
+      scroll: false,
+      trailing: hasUnread
+          ? Padding(
+              padding: const EdgeInsets.only(right: Space.sm),
+              child: TextButton(
+                onPressed: _marking ? null : _markAllRead,
+                child: _marking
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: c.brand(700)),
+                      )
+                    : AppText('Mark all read',
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.bold,
+                        color: c.brand(700)),
+              ),
+            )
+          : null,
+      child: async.when(
+        loading: () => ListView(
+          children: List.generate(
+            6,
+            (_) => const Padding(
+              padding: EdgeInsets.only(bottom: Space.md),
+              child: Skeleton(height: 84),
+            ),
+          ),
+        ),
+        error: (e, _) =>
+            ErrorView(error: e, onRetry: () => ref.invalidate(_notificationsProvider)),
+        data: (items) {
+          if (items.isEmpty) {
+            return const Center(
+              child: EmptyView(
+                icon: Icons.notifications_none_rounded,
+                title: 'No notifications',
+                text: 'Updates about your bookings will appear here.',
+              ),
+            );
+          }
+          return RefreshIndicator(
+            color: c.brand(700),
+            onRefresh: () async => ref.invalidate(_notificationsProvider),
+            child: ListView.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: Space.md),
+              itemBuilder: (_, i) => _NotificationCard(item: items[i]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({required this.item});
+  final AppNotification item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final unread = !item.isRead;
+    final title = item.title ?? _eventLabel(item.event);
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: unread ? c.brand(50) : c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: unread ? c.brand(100) : c.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                    color: c.brand(100),
+                    borderRadius: BorderRadius.circular(Radii.md)),
+                child: Icon(Icons.notifications_rounded,
+                    size: 20, color: c.brand(700)),
+              ),
+              if (unread)
+                Positioned(
+                  right: -1,
+                  top: -1,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: c.accent(500),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.surface, width: 2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: AppText(title,
+                          weight: unread
+                              ? AppFontWeight.bold
+                              : AppFontWeight.semibold,
+                          maxLines: 2),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    AppText(_relativeTime(item.createdAt),
+                        variant: TypeVariant.caption, color: c.textMuted),
+                  ],
+                ),
+                if (item.body != null && item.body!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  AppText(item.body!,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 3),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _eventLabel(String e) {
+    if (e.isEmpty) return 'Notification';
+    return e
+        .split(RegExp(r'[._]'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+}
+
+String _relativeTime(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return '';
+  final diff = DateTime.now().difference(d);
+  if (diff.isNegative) return 'Just now';
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  if (diff.inDays < 7) return '${diff.inDays}d';
+  const m = [
+    'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'
+  ];
+  return '${d.day} ${m[d.month - 1]}';
+}

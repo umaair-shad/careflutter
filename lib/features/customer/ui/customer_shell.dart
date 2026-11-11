@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../data/customer_providers.dart';
 import 'account_screen.dart';
@@ -34,11 +35,11 @@ class CustomerShell extends ConsumerWidget {
     String nav(String k) => t('customerA.shell.nav.$k');
 
     final items = <({IconData icon, String label})>[
-      (icon: Icons.home_rounded, label: nav('home')),
-      (icon: Icons.search_rounded, label: nav('findCare')),
-      (icon: Icons.calendar_month_rounded, label: nav('bookings')),
-      (icon: Icons.chat_bubble_rounded, label: t('mobile.chat.title')),
-      (icon: Icons.person_rounded, label: nav('account')),
+      (icon: LucideIcons.home, label: nav('home')),
+      (icon: LucideIcons.search, label: nav('findCare')),
+      (icon: LucideIcons.calendarDays, label: nav('bookings')),
+      (icon: LucideIcons.messageSquare, label: t('mobile.chat.title')),
+      (icon: LucideIcons.user, label: nav('account')),
     ];
 
     return Scaffold(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
 import '../../../core/theme/app_theme.dart';
@@ -107,7 +108,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             const SizedBox(height: Space.lg),
                             ...staggered([
                               _RoleRow(
-                                icon: Icons.medical_services_rounded,
+                                icon: LucideIcons.stethoscope,
                                 tone: FeatureTone.teal,
                                 title: t('mobile.welcome.customerTitle'),
                                 text: t('mobile.welcome.customerText'),
@@ -117,7 +118,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               ),
                               const SizedBox(height: Space.md),
                               _RoleRow(
-                                icon: Icons.volunteer_activism_rounded,
+                                icon: LucideIcons.heartHandshake,
                                 tone: FeatureTone.marigold,
                                 title: t('mobile.welcome.caregiverTitle'),
                                 text: t('mobile.welcome.caregiverText'),
@@ -131,7 +132,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         const SizedBox(height: Space.lg),
                         AppButton(
                           label: continueLabel,
-                          icon: Icons.arrow_forward_rounded,
+                          icon: LucideIcons.arrowRight,
                           block: true,
                           onPressed: () =>
                               context.push('/signup', extra: _selected),
@@ -260,7 +261,7 @@ class _LangToggle extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.language_rounded,
+            Icon(LucideIcons.globe,
                 size: 15, color: CareColors.accentFixed(400)),
             const SizedBox(width: 5),
             const Text('اردو',
@@ -393,7 +394,7 @@ class _RoleRow extends StatelessWidget {
                 color: selected ? accent : c.surfaceMuted,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.arrow_forward_rounded,
+              child: Icon(LucideIcons.arrowRight,
                   size: 16, color: selected ? Colors.white : c.textMuted),
             ),
           ],
