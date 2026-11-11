@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../domain/address.dart';
 import '../domain/booking.dart';
 import '../domain/patient.dart';
 import 'customer_api.dart';
@@ -33,6 +34,12 @@ final customerBookingsProvider =
 final customerPatientsProvider =
     FutureProvider.autoDispose<List<PatientProfile>>((ref) async {
   return ref.watch(customerApiProvider).listPatients();
+});
+
+/// The customer's saved addresses.
+final customerAddressesProvider =
+    FutureProvider.autoDispose<List<Address>>((ref) async {
+  return ref.watch(customerApiProvider).listAddresses();
 });
 
 /// Unread PUSH notification count for the bell badge.

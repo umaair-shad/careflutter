@@ -1,0 +1,319 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/shadows.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/states.dart';
+import '../data/customer_providers.dart';
+import '../domain/caregiver_directory.dart';
+
+final caregiverProfileProvider = FutureProvider.autoDispose
+    .family<PublicCaregiver, String>((ref, id) {
+  return ref.watch(customerApiProvider).getCaregiver(id);
+});
+
+String specialtyLabel(String s) => switch (s) {
+      'NURSING' => 'Registered Nurse',
+      'PHYSIOTHERAPY' => 'Physiotherapist',
+      'POST_SURGERY_CARE' => 'Post-surgery care',
+      'ELDERLY_CARE' => 'Elderly care attendant',
+      'DOCTOR' => 'Doctor',
+      _ => s,
+    };
+
+/// Caregiver detail — photo, stats, about, verified license, and a pinned Book
+/// CTA. Layout inspired by the shared "doctor details" reference, in the
+/// CareSaath palette.
+class CaregiverProfileScreen extends ConsumerWidget {
+  const CaregiverProfileScreen({super.key, required this.caregiverId, this.onBook});
+  final String caregiverId;
+  final void Function(CaregiverSearchItem caregiver)? onBook;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final async = ref.watch(caregiverProfileProvider(caregiverId));
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: async.when(
+        loading: () => const Center(child: _ProfileSkeleton()),
+        error: (e, _) => SafeArea(
+          child: Column(
+            children: [
+              const _TopBar(),
+              Expanded(
+                  child: ErrorView(
+                      error: e,
+                      onRetry: () =>
+                          ref.invalidate(caregiverProfileProvider(caregiverId)))),
+            ],
+          ),
+        ),
+        data: (profile) {
+          final cg = profile.caregiver;
+          final name = cg.user.fullName.isEmpty ? 'Caregiver' : cg.user.fullName;
+          return SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                const _TopBar(),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                        Space.lg, Space.sm, Space.lg, Space.xxl),
+                    children: [
+                      _Header(cg: cg, name: name),
+                      const SizedBox(height: Space.xl),
+                      _StatRow(cg: cg),
+                      const SizedBox(height: Space.xl),
+                      if ((cg.bio ?? '').isNotEmpty) ...[
+                        const SectionHeader(title: 'About'),
+                        AppText(cg.bio!, color: c.textMuted),
+                        const SizedBox(height: Space.xl),
+                      ],
+                      _LicenseCard(
+                          licenseBody: profile.licenseBody,
+                          licenseNumber: profile.licenseNumber),
+                    ],
+                  ),
+                ),
+                _BookBar(cg: cg, onBook: onBook),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar();
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(Icons.arrow_back_rounded, color: c.text),
+          ),
+          const Spacer(),
+          AppText('Caregiver', weight: AppFontWeight.bold),
+          const Spacer(),
+          IconButton(
+            onPressed: () {},
+            icon: Icon(Icons.favorite_border_rounded, color: c.text),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.cg, required this.name});
+  final CaregiverSearchItem cg;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final initials =
+        name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0]).join().toUpperCase();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 96,
+          height: 112,
+          decoration: BoxDecoration(
+            color: c.brand(100),
+            borderRadius: BorderRadius.circular(Radii.lg),
+            image: cg.photoUrl != null
+                ? DecorationImage(image: NetworkImage(cg.photoUrl!), fit: BoxFit.cover)
+                : null,
+            boxShadow: Shadows.card(dark: c.isDark),
+          ),
+          alignment: Alignment.center,
+          child: cg.photoUrl == null
+              ? AppText(initials,
+                  variant: TypeVariant.h1,
+                  weight: AppFontWeight.extrabold,
+                  color: c.brand(800))
+              : null,
+        ),
+        const SizedBox(width: Space.lg),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                    color: c.brand(50), borderRadius: BorderRadius.circular(999)),
+                child: AppText(specialtyLabel(cg.specialty),
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: c.brand(700)),
+              ),
+              const SizedBox(height: Space.sm),
+              AppText(name,
+                  variant: TypeVariant.h1,
+                  weight: AppFontWeight.extrabold,
+                  maxLines: 2),
+              const SizedBox(height: Space.xs),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  AppText('Rs ${(cg.ratePerVisit / 100).round()}',
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(700)),
+                  AppText(' / visit',
+                      variant: TypeVariant.small, color: c.textMuted),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatRow extends StatelessWidget {
+  const _StatRow({required this.cg});
+  final CaregiverSearchItem cg;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final stats = [
+      (value: '${cg.experienceYears ?? 0}yr+', label: 'Experience'),
+      (value: '${cg.ratingCount}', label: 'Reviews'),
+      (value: cg.ratingAverage, label: 'Rating'),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+        boxShadow: Shadows.card(dark: c.isDark),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < stats.length; i++) ...[
+            if (i > 0) Container(width: 1, height: 32, color: c.border),
+            Expanded(
+              child: Column(
+                children: [
+                  AppText(stats[i].value,
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(700)),
+                  const SizedBox(height: 2),
+                  AppText(stats[i].label,
+                      variant: TypeVariant.caption, color: c.textMuted),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LicenseCard extends StatelessWidget {
+  const _LicenseCard({required this.licenseBody, required this.licenseNumber});
+  final String licenseBody;
+  final String licenseNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.verified_rounded, color: c.brand(700), size: 28),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText('$licenseBody verified',
+                    weight: AppFontWeight.bold, color: c.brand(800)),
+                AppText('License $licenseNumber',
+                    variant: TypeVariant.small, color: c.brand(700)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BookBar extends StatelessWidget {
+  const _BookBar({required this.cg, required this.onBook});
+  final CaregiverSearchItem cg;
+  final void Function(CaregiverSearchItem)? onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.lg),
+          child: AppButton(
+            label: 'Book this caregiver',
+            icon: Icons.calendar_month_rounded,
+            block: true,
+            onPressed: onBook == null ? null : () => onBook!(cg),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(Space.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: const [
+          SizedBox(height: 40),
+          Skeleton(height: 112),
+          SizedBox(height: Space.xl),
+          Skeleton(height: 72),
+          SizedBox(height: Space.xl),
+          Skeleton(height: 120),
+        ],
+      ),
+    );
+  }
+}
