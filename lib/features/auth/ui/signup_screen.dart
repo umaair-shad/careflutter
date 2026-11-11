@@ -41,6 +41,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   String? _nameError;
   String? _emailError;
   String? _phoneError;
+  bool _agreed = false;
   bool _loading = false;
 
   AppRole get _role {
@@ -71,6 +72,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   Future<void> _submit() async {
     if (!_validate()) return;
+    if (!_agreed) {
+      setState(() => _error = 'Please accept the Terms & Privacy Policy');
+      return;
+    }
     final e164 = PkPhone.toE164(_phone.text)!;
     setState(() {
       _error = null;
@@ -184,6 +189,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        _TermsCheck(
+          value: _agreed,
+          onChanged: (v) => setState(() {
+            _agreed = v;
+            if (v) _error = null;
+          }),
+        ),
+        const SizedBox(height: Space.md),
         AppButton(
           label: t('shared.login.sendCode'),
           block: true,
@@ -270,6 +283,59 @@ class _RolePill extends StatelessWidget {
                 color: tint),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TermsCheck extends StatelessWidget {
+  const _TermsCheck({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 22,
+            height: 22,
+            margin: const EdgeInsets.only(top: 1),
+            decoration: BoxDecoration(
+              color: value ? c.brand(700) : c.surface,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                  color: value ? c.brand(700) : c.borderStrong, width: 1.5),
+            ),
+            child: value
+                ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                : null,
+          ),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: 'I agree to the ',
+                    style: TextStyle(color: c.textMuted, fontFamily: kFontFamily, fontSize: 13)),
+                TextSpan(
+                    text: 'Terms & Privacy Policy',
+                    style: TextStyle(
+                        color: c.brand(700),
+                        fontWeight: FontWeight.w700,
+                        fontFamily: kFontFamily,
+                        fontSize: 13)),
+              ])),
+            ),
+          ),
+        ],
       ),
     );
   }

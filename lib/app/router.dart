@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../features/_placeholder/role_home_placeholder.dart';
 import '../features/auth/domain/app_role.dart';
 import '../features/auth/state/auth_controller.dart';
 import '../features/auth/ui/login_screen.dart';
@@ -23,6 +22,7 @@ import '../features/customer/ui/patient_form_screen.dart';
 import '../features/customer/ui/patients_screen.dart';
 import '../features/customer/ui/payments_screen.dart';
 import '../features/customer/ui/visit_detail_screen.dart';
+import '../features/caregiver/ui/caregiver_root.dart';
 
 const _authRoutes = {'/welcome', '/login', '/signup'};
 
@@ -133,7 +133,7 @@ GoRouter buildRouter(Ref ref) {
           onAddPatient: () => c.push('/customer/patient-form'),
         ),
       ),
-      GoRoute(path: '/caregiver', builder: (c, s) => const RoleHomePlaceholder()),
+      GoRoute(path: '/caregiver', builder: (c, s) => const CaregiverRoot()),
     ],
   );
 }

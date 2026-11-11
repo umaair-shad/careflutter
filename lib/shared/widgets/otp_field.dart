@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pinput/pinput.dart';
@@ -6,8 +7,8 @@ import '../../core/theme/spacing.dart';
 import '../../core/theme/typography.dart';
 
 /// A responsive 6-box one-time-code input (built on pinput): smooth focus,
-/// paste support, and themed filled/focused/error states.
-class OtpField extends StatelessWidget {
+/// auto-advance, backspace, paste, themed states, and a shake on error.
+class OtpField extends StatefulWidget {
   const OtpField({
     super.key,
     this.length = 6,
@@ -24,6 +25,29 @@ class OtpField extends StatelessWidget {
   final bool autofocus;
   final bool hasError;
   final TextEditingController? controller;
+
+  @override
+  State<OtpField> createState() => _OtpFieldState();
+}
+
+class _OtpFieldState extends State<OtpField>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  @override
+  void didUpdateWidget(covariant OtpField old) {
+    super.didUpdateWidget(old);
+    if (widget.hasError && !old.hasError) _shake.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,10 +70,10 @@ class OtpField extends StatelessWidget {
       ),
     );
 
-    return Pinput(
-      length: length,
-      controller: controller,
-      autofocus: autofocus,
+    final pinput = Pinput(
+      length: widget.length,
+      controller: widget.controller,
+      autofocus: widget.autofocus,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       hapticFeedbackType: HapticFeedbackType.lightImpact,
@@ -75,12 +99,22 @@ class OtpField extends StatelessWidget {
           border: Border.all(color: c.danger, width: 2),
         ),
       ),
-      forceErrorState: hasError,
+      forceErrorState: widget.hasError,
       showCursor: true,
       cursor: Container(width: 2, height: 26, color: c.brand(700)),
-      onChanged: onChanged,
-      onCompleted: onCompleted,
+      onChanged: widget.onChanged,
+      onCompleted: widget.onCompleted,
       separatorBuilder: (_) => const SizedBox(width: Space.sm),
+    );
+
+    return AnimatedBuilder(
+      animation: _shake,
+      builder: (_, child) {
+        final t = _shake.value;
+        final dx = t == 0 ? 0.0 : math.sin(t * math.pi * 4) * 8 * (1 - t);
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+      child: pinput,
     );
   }
 }
