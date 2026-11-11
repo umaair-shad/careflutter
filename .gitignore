@@ -49,3 +49,8 @@ app.*.map.json
 
 # Secrets (Firebase Admin SDK key) — never commit
 .env
+
+# Firebase config — contains client keys; keep OUT of the repo (provide locally)
+**/google-services.json
+**/GoogleService-Info.plist
+/lib/firebase_options.dart
