@@ -1,0 +1,29 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
+/// Runtime configuration resolved from `--dart-define`, with sensible
+/// build-mode defaults.
+///
+/// Dev (debug) points at the ngrok tunnel to the local NestJS backend; release
+/// points at the Render deployment. Override either with
+/// `--dart-define=API_BASE_URL=https://.../api/v1`.
+class Env {
+  const Env._();
+
+  static const String _define =
+      String.fromEnvironment('API_BASE_URL', defaultValue: '');
+
+  /// Local backend via ngrok (debug default).
+  static const String _devDefault =
+      'https://reoccupy-dodge-dexterity.ngrok-free.dev/api/v1';
+
+  /// Render deployment (release default).
+  static const String _prodDefault =
+      'https://caresaath-api.onrender.com/api/v1';
+
+  /// Base URL for the CareSaath API, including the `/api/v1` prefix.
+  static String get apiBaseUrl =>
+      _define.isNotEmpty ? _define : (kReleaseMode ? _prodDefault : _devDefault);
+
+  /// Whether this is a release build.
+  static bool get isRelease => kReleaseMode;
+}
