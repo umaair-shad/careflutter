@@ -401,10 +401,10 @@ class _OnTheWaySectionState extends ConsumerState<_OnTheWaySection> {
               lng: fix.lng,
               destLat: widget.addrLat,
               destLng: widget.addrLng,
-              height: 180,
+              height: 224,
             )
           else
-            MapEmbed(lat: widget.addrLat, lng: widget.addrLng, height: 180),
+            MapEmbed(lat: widget.addrLat, lng: widget.addrLng, height: 224),
         ],
       ),
     );

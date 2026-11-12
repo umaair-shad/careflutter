@@ -1062,7 +1062,7 @@ class _PatientCard extends ConsumerWidget {
           ],
           if (lat != null && lng != null && lat != 0 && lng != 0) ...[
             const SizedBox(height: Space.md),
-            MapEmbed(lat: lat, lng: lng, height: 160),
+            MapEmbed(lat: lat, lng: lng, height: 224),
             const SizedBox(height: Space.md),
             AppButton(
               label: t('p4Caregiver.detail.navigate'),

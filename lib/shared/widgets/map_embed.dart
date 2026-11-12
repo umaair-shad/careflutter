@@ -1,12 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/spacing.dart';
 
-/// A rounded Google Maps panel rendered via the keyless `output=embed` iframe
-/// inside a WebView — shows a point, or a route between two points. Display
-/// only (an embed can't return a tapped pin); pair it with the device GPS to
-/// capture coordinates.
+/// A rounded, interactive map panel rendered via OpenStreetMap's keyless embed
+/// inside a WebView — shows a pinned point (or frames a route's two endpoints).
+/// Keyless Google `output=embed` is avoided: in a WebView it either redirects to
+/// the Maps app (intent:// → "page not available") or, with a desktop UA, serves
+/// the full chrome'd maps.google.com. OSM's embed is clean, pannable and always
+/// loads. Display only — pair with device GPS to capture coordinates.
 class MapEmbed extends StatefulWidget {
   const MapEmbed({
     super.key,
@@ -37,10 +41,28 @@ class MapEmbed extends StatefulWidget {
     double? destLng,
     int zoom = 16,
   }) {
+    double minLat, maxLat, minLon, maxLon, mLat, mLng;
     if (destLat != null && destLng != null) {
-      return 'https://maps.google.com/maps?saddr=$lat,$lng&daddr=$destLat,$destLng&output=embed';
+      // Frame both endpoints; pin the destination (the patient's address).
+      minLat = math.min(lat, destLat) - 0.004;
+      maxLat = math.max(lat, destLat) + 0.004;
+      minLon = math.min(lng, destLng) - 0.004;
+      maxLon = math.max(lng, destLng) + 0.004;
+      mLat = destLat;
+      mLng = destLng;
+    } else {
+      // Street-level frame around the single point (tighter at higher zoom).
+      final d = zoom >= 16 ? 0.006 : 0.012;
+      minLat = lat - d;
+      maxLat = lat + d;
+      minLon = lng - d * 1.4;
+      maxLon = lng + d * 1.4;
+      mLat = lat;
+      mLng = lng;
     }
-    return 'https://maps.google.com/maps?q=$lat,$lng&z=$zoom&output=embed';
+    return 'https://www.openstreetmap.org/export/embed.html'
+        '?bbox=$minLon%2C$minLat%2C$maxLon%2C$maxLat'
+        '&layer=mapnik&marker=$mLat%2C$mLng';
   }
 
   @override
@@ -58,11 +80,6 @@ class _MapEmbedState extends State<MapEmbed> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0x00000000))
-      // Desktop UA so Google serves the embeddable map instead of redirecting
-      // mobile browsers to the Google Maps app (intent:// → "page not available").
-      ..setUserAgent(
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-          '(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36')
       ..setNavigationDelegate(
         NavigationDelegate(
           // Keep the WebView on the embed; block app-redirects (intent://, geo:…).
@@ -96,9 +113,8 @@ class _MapEmbedState extends State<MapEmbed> {
 
   void _load() {
     setState(() => _loading = true);
-    // Google's `output=embed` map MUST be inside an <iframe> (loading it as the
-    // top page is rejected with "must be used in an iframe"), so always wrap it.
-    // In dark mode, invert + hue-rotate so it reads as a dark map, not a glare.
+    // Wrap the OSM embed in an <iframe> so we can round it, set a themed
+    // backdrop, and (in dark mode) invert + hue-rotate it to a dark map.
     final dark = _dark == true;
     final bg = dark ? '#0D1312' : '#eef2f1';
     final filter = dark

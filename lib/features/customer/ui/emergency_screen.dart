@@ -214,7 +214,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
         ),
         if (_gpsLat != null && _gpsLng != null) ...[
           const SizedBox(height: Space.md),
-          MapEmbed(lat: _gpsLat!, lng: _gpsLng!, height: 160),
+          MapEmbed(lat: _gpsLat!, lng: _gpsLng!, height: 220),
         ],
         const SizedBox(height: Space.lg),
         _SelectorSection(

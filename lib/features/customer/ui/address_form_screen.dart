@@ -215,7 +215,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
           ),
           if (_coordLat != null && _coordLng != null) ...[
             const SizedBox(height: Space.md),
-            MapEmbed(lat: _coordLat!, lng: _coordLng!, height: 170),
+            MapEmbed(lat: _coordLat!, lng: _coordLng!, height: 224),
             const SizedBox(height: Space.xs),
             AppText(
               t('p4CustomerB.addressForm.pinnedAt', {

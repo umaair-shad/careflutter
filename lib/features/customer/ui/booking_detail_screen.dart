@@ -677,7 +677,7 @@ class _AddressCard extends StatelessWidget {
           if (hasLoc) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
-              child: MapEmbed(lat: la, lng: ln, height: 150),
+              child: MapEmbed(lat: la, lng: ln, height: 220),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),

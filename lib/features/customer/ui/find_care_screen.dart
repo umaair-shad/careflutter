@@ -358,65 +358,120 @@ class _CaregiverCard extends StatelessWidget {
         ? t('p4Customer.findCare.caregiverFallback')
         : item.user.fullName;
     final exp = item.experienceYears ?? 0;
+    final rate = _grouped((item.ratePerVisit / 100).round());
+    final city = item.serviceArea.cities.isNotEmpty
+        ? item.serviceArea.cities.first
+        : null;
     return PressScale(
       onTap: () => context.push('/customer/caregiver/${item.id}'),
-      scale: 0.99,
+      scale: 0.985,
       child: Container(
-        padding: const EdgeInsets.all(Space.md),
+        padding: const EdgeInsets.all(Space.lg),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(color: c.border),
           boxShadow: Shadows.card(dark: c.isDark),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Avatar(name: name, photoUrl: item.photoUrl, size: 58),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Avatar with a soft brand ring.
+                Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.primarySoft,
+                  ),
+                  child: _Avatar(name: name, photoUrl: item.photoUrl, size: 52),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(
-                        child: AppText(name,
-                            variant: TypeVariant.body,
-                            weight: AppFontWeight.bold,
-                            maxLines: 1),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: AppText(name,
+                                variant: TypeVariant.body,
+                                weight: AppFontWeight.bold,
+                                maxLines: 1),
+                          ),
+                          if (item.badge != null) ...[
+                            const SizedBox(width: Space.sm),
+                            _TierBadge(t: t, badge: item.badge!),
+                          ],
+                        ],
                       ),
-                      if (item.badge != null) ...[
-                        const SizedBox(width: Space.sm),
-                        _TierBadge(t: t, badge: item.badge!),
+                      const SizedBox(height: 3),
+                      AppText(_specialtyLabel(item.specialty),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.semibold,
+                          color: c.primaryText,
+                          maxLines: 1),
+                      if (city != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.mapPin,
+                                size: 13, color: c.textSubtle),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: AppText(city,
+                                  variant: TypeVariant.caption,
+                                  color: c.textMuted,
+                                  maxLines: 1),
+                            ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  AppText(_specialtyLabel(item.specialty),
-                      variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
-                  const SizedBox(height: Space.sm),
-                  Row(
-                    children: [
-                      _MetaChip(
-                        icon: LucideIcons.briefcase,
-                        label: t('p4Customer.findCare.years', {'n': exp}),
-                      ),
-                      const SizedBox(width: Space.sm),
-                      _MetaChip(
-                        icon: LucideIcons.wallet,
-                        label: t('p4Lists.findCare.rate',
-                            {'n': (item.ratePerVisit / 100).round()}),
-                      ),
-                      const SizedBox(width: Space.sm),
-                      Icon(LucideIcons.star, size: 16, color: c.accent(500)),
-                      const SizedBox(width: 3),
-                      AppText(item.ratingAverage,
-                          variant: TypeVariant.small, weight: AppFontWeight.bold),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: Space.sm),
+                // Rate, right-aligned and prominent.
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    AppText('Rs $rate',
+                        variant: TypeVariant.body,
+                        weight: AppFontWeight.bold,
+                        color: c.primaryText),
+                    AppText(t('p4Lists.findCare.perVisit'),
+                        variant: TypeVariant.caption, color: c.textMuted),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.md),
+            Divider(height: 1, thickness: 1, color: c.border),
+            const SizedBox(height: Space.md),
+            Row(
+              children: [
+                Icon(LucideIcons.star, size: 15, color: c.accent(500)),
+                const SizedBox(width: 4),
+                AppText(item.ratingAverage,
+                    variant: TypeVariant.small, weight: AppFontWeight.bold),
+                const SizedBox(width: 3),
+                AppText('(${item.ratingCount})',
+                    variant: TypeVariant.caption, color: c.textMuted),
+                _Dot(color: c.border),
+                Icon(LucideIcons.briefcase, size: 14, color: c.textMuted),
+                const SizedBox(width: 5),
+                AppText(t('p4Customer.findCare.years', {'n': exp}),
+                    variant: TypeVariant.small, color: c.textMuted),
+                const Spacer(),
+                AppText(t('p4Lists.findCare.viewProfile'),
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: c.primaryText),
+                Icon(LucideIcons.chevronRight, size: 15, color: c.primaryText),
+              ],
             ),
           ],
         ),
@@ -425,35 +480,33 @@ class _CaregiverCard extends StatelessWidget {
   }
 }
 
-/// A small rounded chip for a caregiver stat (e.g. experience).
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: c.textMuted),
-          const SizedBox(width: 5),
-          AppText(label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.semibold,
-              color: c.text),
-        ],
-      ),
-    );
+/// Grouped thousands (2500 → "2,500").
+String _grouped(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
   }
+  return b.toString();
+}
+
+/// A small middot separator used between meta items.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.color});
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+        child: Container(
+          width: 3,
+          height: 3,
+          decoration: BoxDecoration(
+            color: context.care.textSubtle,
+            shape: BoxShape.circle,
+          ),
+        ),
+      );
 }
 
 /// A small tier pill (Bronze…Platinum) tinted to its rank, with a medal icon.

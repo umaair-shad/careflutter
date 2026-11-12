@@ -5,7 +5,9 @@
     "verified": "Verified",
     "rate": "Rs {n}/visit",
     "noMatch": "No caregivers match",
-    "noMatchText": "Try another city or clear your search."
+    "noMatchText": "Try another city or clear your search.",
+    "perVisit": "/ visit",
+    "viewProfile": "View"
   },
   "bookings": {
     "searchHint": "Search by service",
