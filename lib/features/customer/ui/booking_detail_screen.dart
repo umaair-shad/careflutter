@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -13,12 +15,17 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/map_embed.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
+import '../domain/payment.dart';
 import '../domain/refs.dart';
 import '../domain/visit.dart';
+import 'payments_screen.dart' show customerPaymentsProvider;
 import 'visit_detail_screen.dart' show visitDetailProvider;
 
 /// Time windows offered when rescheduling a visit (mirrors book_screen).
@@ -66,6 +73,29 @@ String _fmtDate(String iso) {
 }
 
 String _fmtTime(String hhmm) => hhmm;
+
+/// Opens the device maps app pointed at [lat],[lng].
+Future<void> _openMaps(
+    BuildContext context, Translate t, String lat, String lng) async {
+  final la = double.tryParse(lat);
+  final ln = double.tryParse(lng);
+  if (la == null || ln == null || (la == 0 && ln == 0)) {
+    AppToast.show(context, t('p4Pay.bookingDetail.noLocation'), error: true);
+    return;
+  }
+  final uri =
+      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$la,$ln');
+  try {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) {
+      AppToast.show(context, t('p4Pay.bookingDetail.mapsError'), error: true);
+    }
+  } catch (_) {
+    if (context.mounted) {
+      AppToast.show(context, t('p4Pay.bookingDetail.mapsError'), error: true);
+    }
+  }
+}
 
 ({Color bg, Color fg, String label}) _bookingStatus(
     BuildContext ctx, Translate t, String s) {
@@ -136,37 +166,21 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   Future<void> _cancel() async {
     final c = context.care;
     final t = ref.read(translateProvider);
-    final confirmed = await showDialog<bool>(
+    final reason = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(t('p4Customer.bookingDetail.cancelTitle'),
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: AppText(
-          t('p4Customer.bookingDetail.cancelBody'),
-          color: c.textMuted,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText(t('p4Customer.bookingDetail.keepBooking'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText(t('p4Customer.bookingDetail.cancelBooking'),
-                weight: AppFontWeight.bold, color: c.feedback('danger700')),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
       ),
+      builder: (_) => const _CancelSheet(),
     );
-    if (confirmed != true) return;
+    if (reason == null) return;
 
     setState(() => _cancelling = true);
     try {
-      await ref.read(customerApiProvider).cancelBooking(widget.bookingId);
+      await ref.read(customerApiProvider).cancelBooking(widget.bookingId,
+          reason: reason.isEmpty ? null : reason);
       if (!mounted) return;
       ref.invalidate(bookingDetailProvider(widget.bookingId));
       ref.invalidate(customerBookingsProvider);
@@ -178,6 +192,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     } finally {
       if (mounted) setState(() => _cancelling = false);
     }
+  }
+
+  /// Push the chat thread with the assigned caregiver (route already exists).
+  void _message(CaregiverRef caregiver) {
+    context.push('/chat/thread/${caregiver.userId}',
+        extra: caregiver.fullName);
   }
 
   Future<void> _reschedule(BookingDetail detail) async {
@@ -232,11 +252,45 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     final b = detail.booking;
     final canCancel = b.status == 'REQUESTED' || b.status == 'CONFIRMED';
 
+    // Per-visit payment status, so each visit can show paid / pending / due.
+    final payments = ref.watch(customerPaymentsProvider).maybeWhen(
+          data: (list) => list,
+          orElse: () => const <CustomerPaymentWithVisit>[],
+        );
+    final payByVisit = <String, String>{};
+    for (final e in payments) {
+      final vid = e.payment.visitId;
+      // Prefer a settled/pending row over a failed one.
+      final prev = payByVisit[vid];
+      if (prev == null || prev == 'FAILED') {
+        payByVisit[vid] = e.payment.status;
+      }
+    }
+    String? payStatus(Visit v) {
+      final s = payByVisit[v.id];
+      if (s != null) return s;
+      return v.status == 'COMPLETED' ? 'DUE' : null;
+    }
+
+    final dueCount = detail.visits.where((v) => payStatus(v) == 'DUE').length;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
       children: [
         _SummaryCard(t: t, booking: b),
         const SizedBox(height: Space.xl),
+        if (b.status == 'REQUESTED') ...[
+          _WaitingBanner(t: t, respondBy: b.respondBy),
+          const SizedBox(height: Space.xl),
+        ],
+        if (b.status == 'DECLINED') ...[
+          _NoticeCard(text: t('p4Pay.bookingDetail.declined')),
+          const SizedBox(height: Space.xl),
+        ],
+        if (dueCount > 0) ...[
+          _DueBanner(t: t, count: dueCount),
+          const SizedBox(height: Space.xl),
+        ],
         if (b.status == 'CANCELLED' && (b.cancelReason ?? '').isNotEmpty) ...[
           _NoticeCard(
               text: t('p4Customer.bookingDetail.reason',
@@ -284,15 +338,22 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         _Section(
           title: t('p4Customer.bookingDetail.address'),
           child: _AddressCard(
+            t: t,
             label: detail.address.label,
             line: detail.address.addressLine,
             city: detail.address.city,
+            lat: detail.address.latitude,
+            lng: detail.address.longitude,
           ),
         ),
         const SizedBox(height: Space.lg),
         _Section(
           title: t('p4Customer.bookingDetail.caregiver'),
-          child: _CaregiverCard(t: t, caregiver: detail.caregiver),
+          child: _CaregiverCard(
+            t: t,
+            caregiver: detail.caregiver,
+            onMessage: () => _message(detail.caregiver),
+          ),
         ),
         const SizedBox(height: Space.lg),
         _Section(
@@ -307,6 +368,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                       _VisitTile(
                         t: t,
                         visit: detail.visits[i],
+                        payStatus: payStatus(detail.visits[i]),
                         onTap: widget.onOpenVisit == null
                             ? null
                             : () => widget.onOpenVisit!(detail.visits[i].id),
@@ -548,36 +610,160 @@ class _PatientCard extends StatelessWidget {
 }
 
 class _AddressCard extends StatelessWidget {
-  const _AddressCard({required this.label, required this.line, required this.city});
+  const _AddressCard({
+    required this.t,
+    required this.label,
+    required this.line,
+    required this.city,
+    required this.lat,
+    required this.lng,
+  });
+  final Translate t;
   final String? label;
   final String line;
   final String city;
+  final String lat;
+  final String lng;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final heading = (label != null && label!.isNotEmpty) ? label! : city;
     final sub = line.isEmpty ? city : '$line, $city';
-    return _Tile(
-      leading: Icon(LucideIcons.mapPin, color: c.brand(700), size: 22),
-      title: heading,
-      subtitle: sub,
+    final la = double.tryParse(lat);
+    final ln = double.tryParse(lng);
+    final hasLoc = la != null && ln != null && !(la == 0 && ln == 0);
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(Space.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.md)),
+                  child: Icon(LucideIcons.mapPin, color: c.brand(700), size: 22),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppText(heading,
+                          weight: AppFontWeight.bold, maxLines: 1),
+                      const SizedBox(height: 2),
+                      AppText(sub,
+                          variant: TypeVariant.small,
+                          color: c.textMuted,
+                          maxLines: 2),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (hasLoc) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
+              child: MapEmbed(lat: la, lng: ln, height: 150),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
+              child: AppButton(
+                label: t('p4Pay.bookingDetail.openInMaps'),
+                variant: ButtonVariant.secondary,
+                icon: LucideIcons.navigation,
+                block: true,
+                onPressed: () => _openMaps(context, t, lat, lng),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
 class _CaregiverCard extends StatelessWidget {
-  const _CaregiverCard({required this.t, required this.caregiver});
+  const _CaregiverCard(
+      {required this.t, required this.caregiver, required this.onMessage});
   final Translate t;
   final CaregiverRef caregiver;
+  final VoidCallback onMessage;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return _Tile(
-      leading: Icon(LucideIcons.shieldPlus, color: c.brand(700), size: 22),
-      title: _specialtyLabel(t, caregiver.specialty),
-      subtitle: t('p4Customer.bookingDetail.assignedCaregiver'),
+    final name = (caregiver.fullName ?? '').isNotEmpty
+        ? caregiver.fullName!
+        : _specialtyLabel(t, caregiver.specialty);
+    final avg = caregiver.ratingAverage;
+    final count = caregiver.ratingCount ?? 0;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Avatar(name: name, size: 48),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText(name, weight: AppFontWeight.bold, maxLines: 1),
+                    const SizedBox(height: 2),
+                    AppText(_specialtyLabel(t, caregiver.specialty),
+                        variant: TypeVariant.small, color: c.textMuted),
+                    if (avg != null && count > 0) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Icons.star_rounded,
+                              size: 16, color: c.accent(500)),
+                          const SizedBox(width: 4),
+                          AppText(
+                            '${avg.toStringAsFixed(1)} · ${t('p4Pay.bookingDetail.reviews', {'n': count})}',
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.semibold,
+                            color: c.textMuted,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: t('p4Pay.bookingDetail.messageCaregiver'),
+            variant: ButtonVariant.secondary,
+            icon: LucideIcons.messageCircle,
+            block: true,
+            onPressed: onMessage,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -633,15 +819,32 @@ class _Tile extends StatelessWidget {
 }
 
 class _VisitTile extends StatelessWidget {
-  const _VisitTile({required this.t, required this.visit, this.onTap});
+  const _VisitTile(
+      {required this.t, required this.visit, this.payStatus, this.onTap});
   final Translate t;
   final Visit visit;
+  final String? payStatus;
   final VoidCallback? onTap;
+
+  ({Color bg, Color fg, String label})? _payChip(BuildContext ctx) {
+    final c = ctx.care;
+    switch (payStatus) {
+      case 'PAID':
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Pay.bookingDetail.pay.paid'));
+      case 'PENDING':
+        return (bg: c.accent(50), fg: c.accent(700), label: t('p4Pay.bookingDetail.pay.pending'));
+      case 'DUE':
+        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Pay.bookingDetail.pay.due'));
+      default:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final st = _visitStatus(context, t, visit.status);
+    final pay = _payChip(context);
     return PressScale(
       onTap: onTap,
       scale: 0.99,
@@ -683,16 +886,34 @@ class _VisitTile extends StatelessWidget {
                   AppText('${visit.timeWindowStart} – ${visit.timeWindowEnd}',
                       weight: AppFontWeight.semibold, maxLines: 1),
                   const SizedBox(height: 6),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                        color: st.bg,
-                        borderRadius: BorderRadius.circular(999)),
-                    child: AppText(st.label,
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: st.fg),
+                  Wrap(
+                    spacing: Space.xs,
+                    runSpacing: Space.xs,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: st.bg,
+                            borderRadius: BorderRadius.circular(999)),
+                        child: AppText(st.label,
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color: st.fg),
+                      ),
+                      if (pay != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                              color: pay.bg,
+                              borderRadius: BorderRadius.circular(999)),
+                          child: AppText(pay.label,
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: pay.fg),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -807,6 +1028,173 @@ class _MutedCard extends StatelessWidget {
         border: Border.all(color: c.border),
       ),
       child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
+    );
+  }
+}
+
+class _WaitingBanner extends StatelessWidget {
+  const _WaitingBanner({required this.t, required this.respondBy});
+  final Translate t;
+  final String respondBy;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final by = DateTime.tryParse(respondBy)?.toLocal();
+    final byText = by == null
+        ? null
+        : '${by.day} ${_months[by.month - 1]}, ${by.hour.toString().padLeft(2, '0')}:${by.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.accent(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.accent(200)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: c.accent(100),
+                borderRadius: BorderRadius.circular(Radii.md)),
+            child: Icon(LucideIcons.hourglass, color: c.accent(700), size: 20),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(t('p4Pay.bookingDetail.waitingTitle'),
+                    weight: AppFontWeight.bold, color: c.accent(700)),
+                const SizedBox(height: 2),
+                AppText(
+                  byText == null
+                      ? t('p4Pay.bookingDetail.waitingBody')
+                      : t('p4Pay.bookingDetail.waitingBy', {'time': byText}),
+                  variant: TypeVariant.small,
+                  color: c.accent(600),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DueBanner extends StatelessWidget {
+  const _DueBanner({required this.t, required this.count});
+  final Translate t;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.dangerSoft,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.feedback('danger200')),
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.wallet, color: c.feedback('danger700'), size: 20),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(
+              t('p4Pay.bookingDetail.paymentDue', {'n': count}),
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: c.feedback('danger700'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The cancel sheet: an optional reason, then confirm. Returns the reason string
+/// (possibly empty) when confirmed, or null when dismissed.
+class _CancelSheet extends ConsumerStatefulWidget {
+  const _CancelSheet();
+
+  @override
+  ConsumerState<_CancelSheet> createState() => _CancelSheetState();
+}
+
+class _CancelSheetState extends ConsumerState<_CancelSheet> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+              AppText(t('p4Customer.bookingDetail.cancelTitle'),
+                  variant: TypeVariant.title, weight: AppFontWeight.bold),
+              const SizedBox(height: Space.xs),
+              AppText(t('p4Customer.bookingDetail.cancelBody'),
+                  variant: TypeVariant.small, color: c.textMuted),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Pay.bookingDetail.cancelReason'),
+                hint: t('p4Pay.bookingDetail.cancelReasonHint'),
+                controller: _reason,
+                keyboardType: TextInputType.multiline,
+              ),
+              const SizedBox(height: Space.xl),
+              AppButton(
+                label: t('p4Customer.bookingDetail.cancelBooking'),
+                variant: ButtonVariant.danger,
+                icon: LucideIcons.x,
+                block: true,
+                onPressed: () =>
+                    Navigator.of(context).pop(_reason.text.trim()),
+              ),
+              const SizedBox(height: Space.sm),
+              AppButton(
+                label: t('p4Customer.bookingDetail.keepBooking'),
+                variant: ButtonVariant.ghost,
+                block: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

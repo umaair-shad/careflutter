@@ -1,1 +1,22 @@
-{}
+{
+  "copyMonday": "Copy Monday to all days",
+  "copiedMonday": "Monday copied to every day",
+  "addWindow": "Add hours",
+  "removeWindow": "Remove this window",
+  "duplicateWindow": "{day}: two windows can't start at the same time",
+  "timeOffTitle": "Time off",
+  "addTimeOff": "Add time off",
+  "noTimeOff": "No time off scheduled. Block dates you're away so no visits are booked.",
+  "timeOffAdded": "Time off added",
+  "timeOffRemoved": "Time off removed",
+  "removeTimeOff": "Remove time off",
+  "timeOffRange": "{start} – {end}",
+  "addTimeOffTitle": "Add time off",
+  "timeOffStart": "From",
+  "timeOffEnd": "To",
+  "reason": "Reason (optional)",
+  "reasonHint": "e.g. Family wedding / out of town",
+  "endBeforeStart": "The end date must be on or after the start date",
+  "cancel": "Cancel",
+  "add": "Add"
+}

@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -54,8 +55,25 @@ String _pretty(int h, int m) {
   return '$h12:$mm $period';
 }
 
-/// Weekly availability editor. 7 day rows (toggle + time window) plus an
-/// "Available now" switch. Clean and calm, matching the customer screens.
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Formats a block date (stored as UTC midnight) as its calendar day.
+String _fmtBlockDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  final u = d.toUtc();
+  return '${u.day} ${_months[u.month - 1]} ${u.year}';
+}
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Weekly availability editor: day rows with one or more time windows, a
+/// "copy Monday to all" shortcut, an "available now" switch, and a time-off
+/// (blocked dates) section. Premium, bold, dark-mode aware.
 class AvailabilityScreen extends ConsumerWidget {
   const AvailabilityScreen({super.key});
 
@@ -72,7 +90,9 @@ class AvailabilityScreen extends ConsumerWidget {
           children: const [
             Skeleton(height: 76),
             SizedBox(height: Space.lg),
-            Skeleton(height: 280),
+            Skeleton(height: 320),
+            SizedBox(height: Space.lg),
+            Skeleton(height: 120),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -85,11 +105,16 @@ class AvailabilityScreen extends ConsumerWidget {
   }
 }
 
-class _DayState {
-  _DayState({required this.on, required this.start, required this.end});
-  bool on;
+class _Window {
+  _Window({required this.start, required this.end});
   String start;
   String end;
+}
+
+class _DayState {
+  _DayState({required this.on, required this.windows});
+  bool on;
+  List<_Window> windows;
 }
 
 class _AvailabilityEditor extends ConsumerStatefulWidget {
@@ -102,6 +127,7 @@ class _AvailabilityEditor extends ConsumerStatefulWidget {
 
 class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
   late final Map<int, _DayState> _state;
+  late final List<AvailabilityBlock> _blocks;
   bool _availableNow = false;
   bool _saving = false;
   bool _togglingNow = false;
@@ -110,16 +136,22 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
   void initState() {
     super.initState();
     _state = {
-      for (final d in _days) d.dow: _DayState(on: false, start: '09:00', end: '17:00'),
+      for (final d in _days) d.dow: _DayState(on: false, windows: []),
     };
     for (final r in widget.initial.rules) {
       final s = _state[r.dayOfWeek];
       if (s != null) {
         s.on = true;
-        s.start = r.startTime;
-        s.end = r.endTime;
+        s.windows.add(_Window(start: r.startTime, end: r.endTime));
       }
     }
+    // Any day with no stored windows gets a sensible default (kept off).
+    for (final s in _state.values) {
+      if (s.windows.isEmpty) {
+        s.windows.add(_Window(start: '09:00', end: '17:00'));
+      }
+    }
+    _blocks = [...widget.initial.blocks];
     // TODO: GET /caregiver/availability does not return the accepting-immediate
     // flag (it lives on MyCaregiverProfile). Seed optimistically; the switch is
     // authoritative once toggled.
@@ -143,23 +175,57 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
     }
   }
 
+  void _copyMondayToAll() {
+    final t = ref.read(translateProvider);
+    final monday = _state[1]!;
+    for (final d in _days) {
+      if (d.dow == 1) continue;
+      _state[d.dow]!
+        ..on = monday.on
+        ..windows = [
+          for (final w in monday.windows)
+            _Window(start: w.start, end: w.end),
+        ];
+    }
+    setState(() {});
+    AppToast.show(context, t('p4CgAvail.copiedMonday'));
+  }
+
+  int _minutes(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return 0;
+    return (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
+  }
+
   Future<void> _save() async {
     final t = ref.read(translateProvider);
     final rules = <AvailabilityRuleInput>[];
     for (final d in _days) {
       final s = _state[d.dow]!;
       if (!s.on) continue;
-      if (_minutes(s.end) <= _minutes(s.start)) {
-        AppToast.show(
-            context,
-            t('p4CaregiverB.availability.endAfterStart', {
-              'day': t('p4CaregiverB.availability.days.${d.key}'),
-            }),
-            error: true);
-        return;
+      final seenStarts = <String>{};
+      for (final w in s.windows) {
+        if (_minutes(w.end) <= _minutes(w.start)) {
+          AppToast.show(
+              context,
+              t('p4CaregiverB.availability.endAfterStart', {
+                'day': t('p4CaregiverB.availability.days.${d.key}'),
+              }),
+              error: true);
+          return;
+        }
+        if (!seenStarts.add(w.start)) {
+          AppToast.show(
+              context,
+              t('p4CgAvail.duplicateWindow', {
+                'day': t('p4CaregiverB.availability.days.${d.key}'),
+              }),
+              error: true);
+          return;
+        }
+        rules.add(AvailabilityRuleInput(
+            dayOfWeek: d.dow, startTime: w.start, endTime: w.end));
       }
-      rules.add(AvailabilityRuleInput(
-          dayOfWeek: d.dow, startTime: s.start, endTime: s.end));
     }
     setState(() => _saving = true);
     try {
@@ -174,10 +240,39 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
     }
   }
 
-  int _minutes(String hhmm) {
-    final parts = hhmm.split(':');
-    if (parts.length != 2) return 0;
-    return (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
+  Future<void> _addTimeOff() async {
+    final t = ref.read(translateProvider);
+    final res = await showDialog<({String start, String end, String? reason})>(
+      context: context,
+      builder: (_) => const _AddTimeOffDialog(),
+    );
+    if (res == null || !mounted) return;
+    try {
+      final block = await ref.read(caregiverApiProvider).addAvailabilityBlock(
+            startDate: res.start,
+            endDate: res.end,
+            reason: res.reason,
+          );
+      if (!mounted) return;
+      setState(() => _blocks
+        ..add(block)
+        ..sort((a, b) => a.startDate.compareTo(b.startDate)));
+      AppToast.show(context, t('p4CgAvail.timeOffAdded'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _removeTimeOff(AvailabilityBlock block) async {
+    final t = ref.read(translateProvider);
+    try {
+      await ref.read(caregiverApiProvider).deleteAvailabilityBlock(block.id);
+      if (!mounted) return;
+      setState(() => _blocks.removeWhere((b) => b.id == block.id));
+      AppToast.show(context, t('p4CgAvail.timeOffRemoved'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    }
   }
 
   @override
@@ -267,6 +362,16 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
             ),
           ),
         ),
+        // Copy Monday to all days.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _TextAction(
+            icon: LucideIcons.copy,
+            label: t('p4CgAvail.copyMonday'),
+            onTap: _copyMondayToAll,
+          ),
+        ),
+        const SizedBox(height: Space.sm),
         Entrance(
           delay: const Duration(milliseconds: 90),
           child: PremiumCard(
@@ -291,7 +396,7 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
             ),
           ),
         ),
-        const SizedBox(height: Space.xxl),
+        const SizedBox(height: Space.xl),
         AppButton(
           label: t('p4CaregiverB.availability.save'),
           icon: LucideIcons.check,
@@ -299,6 +404,38 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
           loading: _saving,
           onPressed: _saving ? null : _save,
         ),
+        const SizedBox(height: Space.xxl),
+
+        // ---- Time off (blocked dates) --------------------------------------
+        SectionHeader(
+          title: t('p4CgAvail.timeOffTitle'),
+          action: _TextAction(
+            icon: LucideIcons.plus,
+            label: t('p4CgAvail.addTimeOff'),
+            onTap: _addTimeOff,
+          ),
+        ),
+        if (_blocks.isEmpty)
+          _InfoCard(
+            icon: LucideIcons.calendarOff,
+            text: t('p4CgAvail.noTimeOff'),
+          )
+        else
+          Column(
+            children: [
+              for (var i = 0; i < _blocks.length; i++) ...[
+                if (i > 0) const SizedBox(height: Space.md),
+                Entrance(
+                  delay: Duration(milliseconds: 60 * i),
+                  child: _TimeOffCard(
+                    t: t,
+                    block: _blocks[i],
+                    onRemove: () => _removeTimeOff(_blocks[i]),
+                  ),
+                ),
+              ],
+            ],
+          ),
       ],
     );
   }
@@ -351,39 +488,318 @@ class _DayRow extends StatelessWidget {
           ),
           if (state.on) ...[
             const SizedBox(height: Space.xs),
-            Row(
-              children: [
-                Expanded(
-                  child: AppSelectField<String>(
-                    value: state.start,
-                    title: t('p4CaregiverB.availability.startTime'),
-                    icon: LucideIcons.clock,
-                    options: _timeSlots,
-                    onChanged: (v) {
-                      state.start = v;
-                      onChanged();
-                    },
+            for (var i = 0; i < state.windows.length; i++) ...[
+              if (i > 0) const SizedBox(height: Space.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppSelectField<String>(
+                      value: state.windows[i].start,
+                      title: t('p4CaregiverB.availability.startTime'),
+                      icon: LucideIcons.clock,
+                      options: _timeSlots,
+                      onChanged: (v) {
+                        state.windows[i].start = v;
+                        onChanged();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: AppSelectField<String>(
+                      value: state.windows[i].end,
+                      title: t('p4CaregiverB.availability.endTime'),
+                      icon: LucideIcons.clock,
+                      options: _timeSlots,
+                      onChanged: (v) {
+                        state.windows[i].end = v;
+                        onChanged();
+                      },
+                    ),
+                  ),
+                  if (state.windows.length > 1) ...[
+                    const SizedBox(width: Space.xs),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: t('p4CgAvail.removeWindow'),
+                      icon: Icon(LucideIcons.x,
+                          size: 18, color: c.feedback('danger600')),
+                      onPressed: () {
+                        state.windows.removeAt(i);
+                        onChanged();
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            const SizedBox(height: Space.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                onTap: () {
+                  final last = state.windows.isNotEmpty
+                      ? state.windows.last
+                      : _Window(start: '09:00', end: '17:00');
+                  state.windows
+                      .add(_Window(start: last.start, end: last.end));
+                  onChanged();
+                },
+                borderRadius: BorderRadius.circular(Radii.sm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.plus, size: 16, color: c.brand(700)),
+                      const SizedBox(width: 4),
+                      AppText(t('p4CgAvail.addWindow'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.brand(700)),
+                    ],
                   ),
                 ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: AppSelectField<String>(
-                    value: state.end,
-                    title: t('p4CaregiverB.availability.endTime'),
-                    icon: LucideIcons.clock,
-                    options: _timeSlots,
-                    onChanged: (v) {
-                      state.end = v;
-                      onChanged();
-                    },
-                  ),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: Space.sm),
+            const SizedBox(height: Space.xs),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _TimeOffCard extends StatelessWidget {
+  const _TimeOffCard(
+      {required this.t, required this.block, required this.onRemove});
+  final Translate t;
+  final AvailabilityBlock block;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final sameDay = _fmtBlockDate(block.startDate) == _fmtBlockDate(block.endDate);
+    final range = sameDay
+        ? _fmtBlockDate(block.startDate)
+        : t('p4CgAvail.timeOffRange', {
+            'start': _fmtBlockDate(block.startDate),
+            'end': _fmtBlockDate(block.endDate),
+          });
+    return PremiumCard(
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: c.accent(50),
+                borderRadius: BorderRadius.circular(Radii.md)),
+            child: Icon(LucideIcons.calendarOff, color: c.accent(600), size: 22),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(range,
+                    weight: AppFontWeight.bold, numeric: true, maxLines: 1),
+                if (block.reason != null && block.reason!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  AppText(block.reason!,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 2),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: t('p4CgAvail.removeTimeOff'),
+            icon: Icon(LucideIcons.trash2,
+                size: 19, color: c.feedback('danger600')),
+            onPressed: onRemove,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TextAction extends StatelessWidget {
+  const _TextAction(
+      {required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: c.brand(700)),
+            const SizedBox(width: 4),
+            AppText(label,
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: c.brand(700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PremiumCard(
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.feedback('info600')
+                  .withValues(alpha: c.isDark ? 0.24 : 0.12),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(icon, size: 19, color: c.feedback('info600')),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Collects a date range (and optional reason) for a new time-off block.
+class _AddTimeOffDialog extends ConsumerStatefulWidget {
+  const _AddTimeOffDialog();
+
+  @override
+  ConsumerState<_AddTimeOffDialog> createState() => _AddTimeOffDialogState();
+}
+
+class _AddTimeOffDialogState extends ConsumerState<_AddTimeOffDialog> {
+  late DateTime _from;
+  late DateTime _to;
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _from = DateTime(now.year, now.month, now.day);
+    _to = _from;
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final t = ref.read(translateProvider);
+    final fromDay = DateTime(_from.year, _from.month, _from.day);
+    final toDay = DateTime(_to.year, _to.month, _to.day);
+    if (toDay.isBefore(fromDay)) {
+      setState(() => _error = t('p4CgAvail.endBeforeStart'));
+      return;
+    }
+    final reason = _reason.text.trim();
+    Navigator.of(context).pop((
+      start: _ymd(fromDay),
+      end: _ymd(toDay),
+      reason: reason.isEmpty ? null : reason,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final now = DateTime.now();
+    final first = DateTime(now.year, now.month, now.day);
+    final last = DateTime(now.year + 1, now.month, now.day);
+    return AlertDialog(
+      backgroundColor: c.surface,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      title: AppText(t('p4CgAvail.addTimeOffTitle'),
+          variant: TypeVariant.lead, weight: AppFontWeight.bold),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppDateField(
+              label: t('p4CgAvail.timeOffStart'),
+              value: _from,
+              firstDate: first,
+              lastDate: last,
+              onChanged: (d) => setState(() {
+                _from = d;
+                if (_to.isBefore(_from)) _to = _from;
+                _error = null;
+              }),
+            ),
+            const SizedBox(height: Space.md),
+            AppDateField(
+              label: t('p4CgAvail.timeOffEnd'),
+              value: _to,
+              firstDate: first,
+              lastDate: last,
+              errorText: _error,
+              onChanged: (d) => setState(() {
+                _to = d;
+                _error = null;
+              }),
+            ),
+            const SizedBox(height: Space.md),
+            AppTextField(
+              label: t('p4CgAvail.reason'),
+              hint: t('p4CgAvail.reasonHint'),
+              controller: _reason,
+              textInputAction: TextInputAction.done,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: AppText(t('p4CgAvail.cancel'),
+              weight: AppFontWeight.semibold, color: c.textMuted),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: AppText(t('p4CgAvail.add'),
+              weight: AppFontWeight.bold, color: c.brand(700)),
+        ),
+      ],
     );
   }
 }

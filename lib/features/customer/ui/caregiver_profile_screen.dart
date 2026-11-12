@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
+import '../domain/booking.dart';
 import '../domain/caregiver_directory.dart';
+import '../domain/visit.dart';
 
 final caregiverProfileProvider = FutureProvider.autoDispose
     .family<PublicCaregiver, String>((ref, id) {
@@ -75,7 +79,12 @@ class CaregiverProfileScreen extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(
                         Space.lg, Space.sm, Space.lg, Space.xxl),
                     children: [
-                      _Header(t: t, cg: cg, name: name),
+                      _Header(
+                          t: t,
+                          cg: cg,
+                          name: name,
+                          verified: profile.licenseBody.isNotEmpty ||
+                              profile.licenseNumber.isNotEmpty),
                       const SizedBox(height: Space.xl),
                       _StatRow(t: t, cg: cg),
                       const SizedBox(height: Space.xl),
@@ -89,6 +98,15 @@ class CaregiverProfileScreen extends ConsumerWidget {
                           t: t,
                           licenseBody: profile.licenseBody,
                           licenseNumber: profile.licenseNumber),
+                      if (profile.availabilityRules.isNotEmpty) ...[
+                        const SizedBox(height: Space.xl),
+                        SectionHeader(
+                            title: t('p4Lists.caregiverProfile.availabilityTitle')),
+                        _AvailabilityCard(
+                            t: t, rules: profile.availabilityRules),
+                      ],
+                      const SizedBox(height: Space.xl),
+                      _RecentVisits(t: t, caregiverId: caregiverId),
                     ],
                   ),
                 ),
@@ -130,10 +148,15 @@ class _TopBar extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.t, required this.cg, required this.name});
+  const _Header(
+      {required this.t,
+      required this.cg,
+      required this.name,
+      required this.verified});
   final Translate t;
   final CaregiverSearchItem cg;
   final String name;
+  final bool verified;
 
   @override
   Widget build(BuildContext context) {
@@ -193,10 +216,78 @@ class _Header extends StatelessWidget {
                       variant: TypeVariant.small, color: c.textMuted),
                 ],
               ),
+              if (verified || cg.badge != null) ...[
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: 6,
+                  children: [
+                    if (verified)
+                      _ProfileBadge(
+                        icon: LucideIcons.badgeCheck,
+                        label: t('p4Lists.caregiverProfile.verified'),
+                        bg: c.feedback('success50'),
+                        fg: c.feedback('success700'),
+                      ),
+                    if (cg.badge != null)
+                      _tierBadge(context, t, cg.badge!),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
       ],
+    );
+  }
+
+  _ProfileBadge _tierBadge(BuildContext context, Translate t, String badge) {
+    final c = context.care;
+    final (bg, fg) = switch (badge) {
+      'PLATINUM' => (c.feedback('info50'), c.feedback('info700')),
+      'GOLD' => (c.accent(50), c.accent(700)),
+      'SILVER' => (c.surfaceMuted, c.textMuted),
+      _ => (c.brand(50), c.brand(700)),
+    };
+    return _ProfileBadge(
+      icon: LucideIcons.medal,
+      label: t('labels.caregiverBadge.$badge'),
+      bg: bg,
+      fg: fg,
+    );
+  }
+}
+
+/// A small pill used in the profile header (verified / tier).
+class _ProfileBadge extends StatelessWidget {
+  const _ProfileBadge({
+    required this.icon,
+    required this.label,
+    required this.bg,
+    required this.fg,
+  });
+  final IconData icon;
+  final String label;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
+          AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: fg),
+        ],
+      ),
     );
   }
 }
@@ -290,6 +381,239 @@ class _LicenseCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Weekly availability windows grouped by day (0 = Sun … 6 = Sat).
+class _AvailabilityCard extends StatelessWidget {
+  const _AvailabilityCard({required this.t, required this.rules});
+  final Translate t;
+  final List<AvailabilityWindow> rules;
+
+  static const _dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final byDay = <int, List<AvailabilityWindow>>{};
+    for (final r in rules) {
+      (byDay[r.dayOfWeek] ??= []).add(r);
+    }
+    final days = byDay.keys.toList()..sort();
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.lg, vertical: Space.sm),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+        boxShadow: Shadows.card(dark: c.isDark),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < days.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.sm + 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                    ),
+                    child: AppText(
+                        t('p4Lists.caregiverProfile.days.${_dayKeys[days[i]]}'),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: c.brand(700)),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Wrap(
+                      spacing: Space.sm,
+                      runSpacing: 4,
+                      children: [
+                        for (final w in byDay[days[i]]!)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(LucideIcons.clock,
+                                  size: 13, color: c.textMuted),
+                              const SizedBox(width: 4),
+                              AppText('${w.startTime}–${w.endTime}',
+                                  variant: TypeVariant.small,
+                                  weight: AppFontWeight.semibold),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Recent visits the customer has had with this caregiver, derived from the
+/// existing bookings provider (matched on `caregiverId`). Hidden when none.
+class _RecentVisits extends ConsumerWidget {
+  const _RecentVisits({required this.t, required this.caregiverId});
+  final Translate t;
+  final String caregiverId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final bookings = ref.watch(customerBookingsProvider).value;
+    if (bookings == null) return const SizedBox.shrink();
+
+    final rows = <({Visit v, Booking b})>[];
+    for (final item in bookings) {
+      if (item.booking.caregiverId != caregiverId) continue;
+      for (final v in item.visits) {
+        rows.add((v: v, b: item.booking));
+      }
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+    rows.sort((a, b) => b.v.scheduledDate.compareTo(a.v.scheduledDate));
+    final recent = rows.take(3).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+            title: t('p4Lists.caregiverProfile.recentVisitsTitle')),
+        Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.lg),
+            border: Border.all(color: c.border),
+            boxShadow: Shadows.card(dark: c.isDark),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < recent.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                      height: 1,
+                      color: c.border,
+                      indent: Space.lg,
+                      endIndent: Space.lg),
+                _RecentVisitRow(t: t, v: recent[i].v),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RecentVisitRow extends StatelessWidget {
+  const _RecentVisitRow({required this.t, required this.v});
+  final Translate t;
+  final Visit v;
+
+  ({Color bg, Color fg, String label}) _status(BuildContext ctx) {
+    final c = ctx.care;
+    switch (v.status) {
+      case 'COMPLETED':
+      case 'CHECKED_OUT':
+        return (
+          bg: c.brand(50),
+          fg: c.brand(700),
+          label: t('p4Lists.caregiverProfile.visitStatus.completed')
+        );
+      case 'EN_ROUTE':
+      case 'CHECKED_IN':
+      case 'IN_PROGRESS':
+        return (
+          bg: c.feedback('success50'),
+          fg: c.feedback('success700'),
+          label: t('p4Lists.caregiverProfile.visitStatus.active')
+        );
+      case 'CANCELLED':
+      case 'DECLINED':
+        return (
+          bg: c.dangerSoft,
+          fg: c.feedback('danger700'),
+          label: t('p4Lists.caregiverProfile.visitStatus.cancelled')
+        );
+      default:
+        return (
+          bg: c.accent(50),
+          fg: c.accent(700),
+          label: t('p4Lists.caregiverProfile.visitStatus.upcoming')
+        );
+    }
+  }
+
+  String _date(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return '${d.day} ${m[d.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final st = _status(context);
+    return PressScale(
+      onTap: () => context.push('/customer/visit/${v.id}'),
+      scale: 0.99,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md)),
+              child: Icon(LucideIcons.calendarCheck,
+                  size: 19, color: c.brand(700)),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(_date(v.scheduledDate),
+                      weight: AppFontWeight.bold, maxLines: 1),
+                  const SizedBox(height: 1),
+                  AppText('${v.timeWindowStart}–${v.timeWindowEnd}',
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1),
+                ],
+              ),
+            ),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                  color: st.bg, borderRadius: BorderRadius.circular(999)),
+              child: AppText(st.label,
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  color: st.fg),
+            ),
+          ],
+        ),
       ),
     );
   }

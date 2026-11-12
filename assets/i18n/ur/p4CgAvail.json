@@ -1,1 +1,22 @@
-{}
+{
+  "copyMonday": "پیر کو تمام دنوں پر نقل کریں",
+  "copiedMonday": "پیر ہر دن پر نقل ہو گیا",
+  "addWindow": "اوقات شامل کریں",
+  "removeWindow": "یہ وقفہ ہٹائیں",
+  "duplicateWindow": "{day}: دو وقفے ایک ہی وقت پر شروع نہیں ہو سکتے",
+  "timeOffTitle": "چھٹی",
+  "addTimeOff": "چھٹی شامل کریں",
+  "noTimeOff": "کوئی چھٹی مقرر نہیں۔ جن دنوں آپ دستیاب نہیں اُنہیں بلاک کریں تاکہ کوئی وزٹ بُک نہ ہو۔",
+  "timeOffAdded": "چھٹی شامل ہو گئی",
+  "timeOffRemoved": "چھٹی ہٹا دی گئی",
+  "removeTimeOff": "چھٹی ہٹائیں",
+  "timeOffRange": "{start} – {end}",
+  "addTimeOffTitle": "چھٹی شامل کریں",
+  "timeOffStart": "سے",
+  "timeOffEnd": "تک",
+  "reason": "وجہ (اختیاری)",
+  "reasonHint": "مثلاً گھر میں شادی / شہر سے باہر",
+  "endBeforeStart": "اختتامی تاریخ آغاز کی تاریخ کو یا اس کے بعد ہونی چاہیے",
+  "cancel": "منسوخ کریں",
+  "add": "شامل کریں"
+}

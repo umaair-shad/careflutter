@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -16,10 +17,12 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
+import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../calling/call_controller.dart';
 import '../data/customer_providers.dart';
+import '../domain/customer_enums.dart';
 import '../domain/medical_order.dart';
 import '../domain/review.dart';
 import '../domain/visit.dart';
@@ -104,13 +107,16 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
 
   Future<void> _rate() async {
     final t = ref.read(translateProvider);
-    final rating = await _showStarPicker(context, t);
-    if (rating == null) return;
+    final result = await _showStarPicker(context, t);
+    if (result == null) return;
     setState(() => _submitting = true);
     try {
-      await ref
-          .read(customerApiProvider)
-          .reviewVisit(widget.visitId, ReviewInput(rating: rating));
+      await ref.read(customerApiProvider).reviewVisit(
+          widget.visitId,
+          ReviewInput(
+              rating: result.rating,
+              comment:
+                  result.comment.isEmpty ? null : result.comment));
       if (!mounted) return;
       ref.invalidate(visitDetailProvider(widget.visitId));
       AppToast.show(context, t('p4Customer.visitDetail.thanksReview'));
@@ -120,6 +126,19 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  void _concern() {
+    final c = context.care;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _ConcernSheet(visitId: widget.visitId),
+    );
   }
 
   void _safety() {
@@ -238,6 +257,13 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
             subtitle: detail.booking.address.city,
           ),
         ),
+        if (!cancelled) ...[
+          const SizedBox(height: Space.lg),
+          _Section(
+            title: t('p4Pay.pay.title'),
+            child: _PaymentPanel(visitId: widget.visitId, detail: detail),
+          ),
+        ],
         if (detail.note != null) ...[
           const SizedBox(height: Space.lg),
           _Section(
@@ -272,6 +298,16 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
                       ),
                     ],
                   ),
+          ),
+        ],
+        if (!cancelled) ...[
+          const SizedBox(height: Space.xl),
+          AppButton(
+            label: t('p4Pay.concern.report'),
+            variant: ButtonVariant.secondary,
+            icon: LucideIcons.flag,
+            block: true,
+            onPressed: _concern,
           ),
         ],
         SizedBox(height: MediaQuery.of(context).padding.bottom),
@@ -441,9 +477,11 @@ class _EtaBanner extends StatelessWidget {
   }
 }
 
-Future<int?> _showStarPicker(BuildContext context, Translate t) {
+Future<({int rating, String comment})?> _showStarPicker(
+    BuildContext context, Translate t) async {
   final c = context.care;
-  return showDialog<int>(
+  final controller = TextEditingController();
+  final rating = await showDialog<int>(
     context: context,
     builder: (dialogCtx) {
       var rating = 0;
@@ -456,6 +494,7 @@ Future<int?> _showStarPicker(BuildContext context, Translate t) {
               variant: TypeVariant.lead, weight: AppFontWeight.bold),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppText(t('p4Customer.visitDetail.ratePicker.hint'),
                   variant: TypeVariant.small, color: c.textMuted),
@@ -480,6 +519,12 @@ Future<int?> _showStarPicker(BuildContext context, Translate t) {
                     ),
                 ],
               ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                hint: t('p4Pay.review.commentHint'),
+                controller: controller,
+                keyboardType: TextInputType.multiline,
+              ),
             ],
           ),
           actions: [
@@ -501,6 +546,372 @@ Future<int?> _showStarPicker(BuildContext context, Translate t) {
       );
     },
   );
+  final comment = controller.text.trim();
+  controller.dispose();
+  if (rating == null) return null;
+  return (rating: rating, comment: comment);
+}
+
+/// The payment panel: shows a settled payment, lets the customer confirm a
+/// pending cash payment, or — when nothing is paid yet — choose Cash or Card and
+/// start a payment (Card opens the hosted checkout URL). Mirrors the web
+/// PaymentPanel.
+class _PaymentPanel extends ConsumerStatefulWidget {
+  const _PaymentPanel({required this.visitId, required this.detail});
+  final String visitId;
+  final CustomerVisitDetail detail;
+
+  @override
+  ConsumerState<_PaymentPanel> createState() => _PaymentPanelState();
+}
+
+class _PaymentPanelState extends ConsumerState<_PaymentPanel> {
+  PaymentMethod _method = PaymentMethod.cash;
+  bool _busy = false;
+
+  String _rupees(int paisa) {
+    final r = paisa / 100;
+    final s =
+        r == r.roundToDouble() ? r.round().toString() : r.toStringAsFixed(2);
+    return 'Rs $s';
+  }
+
+  VisitPaymentSummary? get _active {
+    final list = widget.detail.payments ?? const [];
+    for (final p in list) {
+      if (p.status == 'PAID') return p;
+    }
+    for (final p in list) {
+      if (p.status == 'PENDING') return p;
+    }
+    return list.isEmpty ? null : list.first;
+  }
+
+  int get _amount {
+    final b = widget.detail.booking.booking;
+    final due = b.rateSnapshot - b.discountAmount;
+    return due < 0 ? 0 : due;
+  }
+
+  Future<void> _confirmCash(String id) async {
+    final t = ref.read(translateProvider);
+    setState(() => _busy = true);
+    try {
+      await ref.read(customerApiProvider).confirmCash(id);
+      if (!mounted) return;
+      ref.invalidate(visitDetailProvider(widget.visitId));
+      AppToast.show(context, t('p4Pay.pay.cashConfirmed'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pay() async {
+    final t = ref.read(translateProvider);
+    setState(() => _busy = true);
+    try {
+      final res = await ref
+          .read(customerApiProvider)
+          .initiatePayment(visitId: widget.visitId, method: _method);
+      if (!mounted) return;
+      if (res.checkoutUrl != null) {
+        final uri = Uri.parse(res.checkoutUrl!);
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (mounted) AppToast.show(context, t('p4Pay.pay.checkoutOpened'));
+      } else {
+        AppToast.show(context, t('p4Pay.pay.cashStarted'));
+      }
+      ref.invalidate(visitDetailProvider(widget.visitId));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final p = _active;
+
+    if (p != null && p.status == 'PAID') {
+      return _wrap(
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: c.feedback('success50'),
+                  borderRadius: BorderRadius.circular(Radii.md)),
+              child: Icon(LucideIcons.badgeCheck,
+                  color: c.feedback('success700'), size: 22),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(t('p4Pay.pay.paid'), weight: AppFontWeight.bold),
+                  AppText(
+                      '${_rupees(p.amount)} · ${_methodName(t, p.method)}',
+                      variant: TypeVariant.small, color: c.textMuted),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (p != null && p.status == 'PENDING') {
+      final awaitingCaregiver = p.customerConfirmedAt != null;
+      if (p.method == 'CASH') {
+        return _wrap(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _amountRow(c, t, p.amount),
+              const SizedBox(height: Space.md),
+              if (awaitingCaregiver)
+                _note(c, t('p4Pay.pay.awaitingCaregiver'))
+              else
+                AppButton(
+                  label: t('p4Pay.pay.confirmCash'),
+                  variant: ButtonVariant.success,
+                  icon: LucideIcons.circleCheck,
+                  block: true,
+                  loading: _busy,
+                  onPressed: _busy ? null : () => _confirmCash(p.id),
+                ),
+            ],
+          ),
+        );
+      }
+      return _wrap(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _amountRow(c, t, p.amount),
+            const SizedBox(height: Space.md),
+            _note(c, t('p4Pay.pay.cardProcessing')),
+          ],
+        ),
+      );
+    }
+
+    // No payment yet — choose a method and pay.
+    return _wrap(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _amountRow(c, t, _amount),
+          const SizedBox(height: Space.md),
+          Segmented<PaymentMethod>(
+            value: _method,
+            onChanged: (v) => setState(() => _method = v),
+            options: [
+              SegmentOption(PaymentMethod.cash, t('p4Pay.pay.cash')),
+              SegmentOption(PaymentMethod.card, t('p4Pay.pay.card')),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: _method == PaymentMethod.cash
+                ? t('p4Pay.pay.payCash')
+                : t('p4Pay.pay.payCard'),
+            icon: _method == PaymentMethod.cash
+                ? LucideIcons.banknote
+                : LucideIcons.creditCard,
+            block: true,
+            loading: _busy,
+            onPressed: _busy ? null : _pay,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _amountRow(dynamic c, Translate t, int amount) => Row(
+        children: [
+          Expanded(
+            child: AppText(t('p4Pay.pay.amountDue'),
+                variant: TypeVariant.small, color: c.textMuted),
+          ),
+          AppText(_rupees(amount),
+              variant: TypeVariant.title,
+              weight: AppFontWeight.extrabold,
+              color: c.brand(700),
+              numeric: true),
+        ],
+      );
+
+  Widget _note(dynamic c, String text) => Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.accent(50),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: c.accent(200)),
+        ),
+        child: Row(
+          children: [
+            Icon(LucideIcons.info, size: 18, color: c.accent(700)),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: AppText(text,
+                  variant: TypeVariant.small, color: c.accent(700)),
+            ),
+          ],
+        ),
+      );
+
+  Widget _wrap({required Widget child}) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+String _methodName(Translate t, String m) => switch (m) {
+      'CASH' => t('p4Pay.pay.cash'),
+      'CARD' => t('p4Pay.pay.card'),
+      'JAZZCASH' => 'JazzCash',
+      'EASYPAISA' => 'Easypaisa',
+      _ => m,
+    };
+
+/// Report-a-concern sheet: a priority and a description posted as a visit safety
+/// report (distinct from the emergency SOS).
+class _ConcernSheet extends ConsumerStatefulWidget {
+  const _ConcernSheet({required this.visitId});
+  final String visitId;
+
+  @override
+  ConsumerState<_ConcernSheet> createState() => _ConcernSheetState();
+}
+
+class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
+  final _desc = TextEditingController();
+  IncidentPriority _priority = IncidentPriority.medium;
+  bool _sending = false;
+  bool _submitted = false;
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final t = ref.read(translateProvider);
+    setState(() => _submitted = true);
+    if (_desc.text.trim().isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await ref.read(customerApiProvider).reportVisitSafety(
+            widget.visitId,
+            description: _desc.text.trim(),
+            priority: _priority,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      AppToast.show(context, t('p4Pay.concern.sent'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+              AppText(t('p4Pay.concern.title'),
+                  variant: TypeVariant.title, weight: AppFontWeight.bold),
+              const SizedBox(height: Space.xs),
+              AppText(t('p4Pay.concern.subtitle'),
+                  variant: TypeVariant.small, color: c.textMuted),
+              const SizedBox(height: Space.lg),
+              AppText(t('p4Pay.concern.priority'),
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.semibold,
+                  color: c.textMuted),
+              const SizedBox(height: Space.sm),
+              Segmented<IncidentPriority>(
+                value: _priority,
+                onChanged: (v) => setState(() => _priority = v),
+                options: [
+                  SegmentOption(IncidentPriority.low, t('p4Pay.concern.low')),
+                  SegmentOption(
+                      IncidentPriority.medium, t('p4Pay.concern.medium')),
+                  SegmentOption(IncidentPriority.high, t('p4Pay.concern.high')),
+                  SegmentOption(
+                      IncidentPriority.critical, t('p4Pay.concern.critical')),
+                ],
+              ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Pay.concern.description'),
+                hint: t('p4Pay.concern.descriptionHint'),
+                controller: _desc,
+                keyboardType: TextInputType.multiline,
+                errorText: _submitted && _desc.text.trim().isEmpty
+                    ? t('p4Pay.concern.required')
+                    : null,
+                onChanged: (_) {
+                  if (_submitted) setState(() {});
+                },
+              ),
+              const SizedBox(height: Space.xl),
+              AppButton(
+                label: t('p4Pay.concern.send'),
+                icon: LucideIcons.flag,
+                block: true,
+                loading: _sending,
+                onPressed: _sending ? null : _send,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The Safety & SOS sheet: an optional note and a prominent red Send SOS action

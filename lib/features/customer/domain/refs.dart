@@ -56,23 +56,42 @@ class PatientRef {
       );
 }
 
-/// The caregiver reference on a booking detail
-/// (`caregiver: { id, specialty, userId }`).
+/// The caregiver reference on a booking detail. The customer booking include
+/// returns `caregiver: { id, specialty, userId, ratingAverage, ratingCount,
+/// user: { fullName } }`, so the name/rating are available for a real caregiver
+/// card. Older/partial payloads keep working because the extra fields are
+/// optional.
 class CaregiverRef {
   const CaregiverRef({
     required this.id,
     required this.specialty,
     required this.userId,
+    this.fullName,
+    this.ratingAverage,
+    this.ratingCount,
   });
   final String id;
   final String specialty;
   final String userId;
 
-  factory CaregiverRef.fromJson(Map<String, dynamic> j) => CaregiverRef(
-        id: j['id'] as String,
-        specialty: j['specialty'] as String,
-        userId: j['userId'] as String,
-      );
+  /// The caregiver's display name (`user.fullName`).
+  final String? fullName;
+
+  /// Average star rating (0–5) and how many reviews it is based on.
+  final double? ratingAverage;
+  final int? ratingCount;
+
+  factory CaregiverRef.fromJson(Map<String, dynamic> j) {
+    final user = j['user'];
+    return CaregiverRef(
+      id: j['id'] as String,
+      specialty: j['specialty'] as String,
+      userId: j['userId'] as String,
+      fullName: user is Map ? user['fullName'] as String? : null,
+      ratingAverage: (j['ratingAverage'] as num?)?.toDouble(),
+      ratingCount: (j['ratingCount'] as num?)?.toInt(),
+    );
+  }
 }
 
 /// The payout request a settled payment's caregiver share belongs to

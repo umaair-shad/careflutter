@@ -50,6 +50,9 @@ class PayoutRequestRow {
     required this.caregiverConfirmedAt,
     required this.issueReportedAt,
     required this.issueNote,
+    required this.transferReference,
+    required this.rejectionReason,
+    required this.note,
   });
 
   final String id;
@@ -66,6 +69,15 @@ class PayoutRequestRow {
   final String? issueReportedAt;
   final String? issueNote;
 
+  /// The bank/wallet transfer reference the admin recorded when sending the money.
+  final String? transferReference;
+
+  /// Why a payout was REJECTED (admin-supplied).
+  final String? rejectionReason;
+
+  /// Admin settlement remarks / notes.
+  final String? note;
+
   factory PayoutRequestRow.fromJson(Map<String, dynamic> j) => PayoutRequestRow(
         id: j['id'] as String,
         caregiverId: j['caregiverId'] as String,
@@ -78,6 +90,9 @@ class PayoutRequestRow {
         caregiverConfirmedAt: j['caregiverConfirmedAt'] as String?,
         issueReportedAt: j['issueReportedAt'] as String?,
         issueNote: j['issueNote'] as String?,
+        transferReference: j['transferReference'] as String?,
+        rejectionReason: j['rejectionReason'] as String?,
+        note: j['note'] as String?,
       );
 }
 

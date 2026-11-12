@@ -1,0 +1,56 @@
+{
+  "findCare": {
+    "cityAll": "تمام شہر",
+    "filterDoctor": "ڈاکٹر",
+    "verified": "تصدیق شدہ",
+    "rate": "{n} روپے/وزٹ",
+    "noMatch": "کوئی نگہداشت کنندہ نہیں ملا",
+    "noMatchText": "کوئی اور شہر آزمائیں یا تلاش صاف کریں۔"
+  },
+  "bookings": {
+    "searchHint": "سروس کے ذریعے تلاش کریں",
+    "serviceDoctor": "ڈاکٹر وزٹ",
+    "paymentDue": "ادائیگی باقی",
+    "role": "نگہداشت کنندہ",
+    "noMatch": "کوئی بکنگ نہیں ملی",
+    "noMatchText": "کوئی اور گروپ یا تلاش آزمائیں۔",
+    "group": {
+      "all": "سب",
+      "active": "فعال",
+      "waiting": "منتظر",
+      "past": "ماضی"
+    }
+  },
+  "caregiverProfile": {
+    "availabilityTitle": "ہفتہ وار دستیابی",
+    "recentVisitsTitle": "آپ کے حالیہ وزٹ",
+    "recentVisitsEmpty": "اس نگہداشت کنندہ کے ساتھ ابھی کوئی وزٹ نہیں۔",
+    "verified": "تصدیق شدہ",
+    "tierLabel": "{tier}",
+    "days": {
+      "sun": "اتوار",
+      "mon": "پیر",
+      "tue": "منگل",
+      "wed": "بدھ",
+      "thu": "جمعرات",
+      "fri": "جمعہ",
+      "sat": "ہفتہ"
+    },
+    "visitStatus": {
+      "completed": "مکمل",
+      "active": "فعال",
+      "upcoming": "آنے والا",
+      "cancelled": "منسوخ"
+    }
+  },
+  "home": {
+    "serviceDoctor": "ڈاکٹر",
+    "activeTitle": "وزٹ جاری ہے",
+    "activeEnRoute": "آپ کا نگہداشت کنندہ راستے میں ہے",
+    "activeInProgress": "آپ کا نگہداشت کنندہ پہنچ گیا ہے",
+    "activeTrack": "ٹریک کرنے کے لیے دبائیں",
+    "onboardTitle": "شروع کرنے کے لیے مریض شامل کریں",
+    "onboardText": "ہمیں بتائیں کسے نگہداشت درکار ہے، پھر منٹوں میں وزٹ بک کریں۔",
+    "onboardCta": "مریض شامل کریں"
+  }
+}

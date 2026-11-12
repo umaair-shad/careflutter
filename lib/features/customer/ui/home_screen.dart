@@ -19,13 +19,14 @@ import '../domain/booking.dart';
 import '../domain/visit.dart';
 
 const _services = [
-  (specialty: 'NURSING', nameKey: 'nursing', icon: LucideIcons.stethoscope, tone: _Tone.teal),
-  (specialty: 'PHYSIOTHERAPY', nameKey: 'physiotherapy', icon: LucideIcons.activity, tone: _Tone.mint),
-  (specialty: 'POST_SURGERY_CARE', nameKey: 'postSurgery', icon: LucideIcons.heartHandshake, tone: _Tone.marigold),
-  (specialty: 'ELDERLY_CARE', nameKey: 'elderly', icon: LucideIcons.accessibility, tone: _Tone.sand),
+  (specialty: 'NURSING', labelKey: 'p4Customer.home.services.nursing', icon: LucideIcons.stethoscope, tone: _Tone.teal),
+  (specialty: 'PHYSIOTHERAPY', labelKey: 'p4Customer.home.services.physiotherapy', icon: LucideIcons.activity, tone: _Tone.mint),
+  (specialty: 'POST_SURGERY_CARE', labelKey: 'p4Customer.home.services.postSurgery', icon: LucideIcons.heartHandshake, tone: _Tone.marigold),
+  (specialty: 'ELDERLY_CARE', labelKey: 'p4Customer.home.services.elderly', icon: LucideIcons.accessibility, tone: _Tone.sand),
+  (specialty: 'DOCTOR', labelKey: 'p4Lists.home.serviceDoctor', icon: LucideIcons.heartPulse, tone: _Tone.coral),
 ];
 
-enum _Tone { teal, mint, marigold, sand }
+enum _Tone { teal, mint, marigold, sand, coral }
 
 String _period() {
   final h = DateTime.now().hour;
@@ -92,6 +93,7 @@ class HomeScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _ActiveVisitBanner(t: t),
                   _SearchCard(
                     title: t('mobileCustomer.home.searchTitle'),
                     hint: t('mobileCustomer.home.searchHint'),
@@ -103,6 +105,7 @@ class HomeScreen extends ConsumerWidget {
                     title: t('mobileCustomer.emergency.title'),
                     hint: t('mobileCustomer.emergency.homeHint'),
                   ),
+                  _OnboardPatientCard(t: t),
                   const SizedBox(height: Space.xl),
                   SectionHeader(title: t('mobileCustomer.home.servicesTitle')),
                   _ServiceGrid(
@@ -282,6 +285,203 @@ class _EmergencyCard extends StatelessWidget {
   }
 }
 
+/// A tappable banner shown when the customer has a live visit (caregiver
+/// en route or on-site), linking straight to that visit. Hidden otherwise.
+class _ActiveVisitBanner extends ConsumerWidget {
+  const _ActiveVisitBanner({required this.t});
+  final Translate t;
+
+  static const _active = {'EN_ROUTE', 'CHECKED_IN', 'IN_PROGRESS'};
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bookings = ref.watch(customerBookingsProvider).value;
+    if (bookings == null) return const SizedBox.shrink();
+    Visit? live;
+    for (final item in bookings) {
+      for (final v in item.visits) {
+        if (_active.contains(v.status)) {
+          live = v;
+          break;
+        }
+      }
+      if (live != null) break;
+    }
+    if (live == null) return const SizedBox.shrink();
+    final v = live;
+    final enRoute = v.status == 'EN_ROUTE';
+    final c = context.care;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.md),
+      child: PressScale(
+        onTap: () => context.push('/customer/visit/${v.id}'),
+        scale: 0.99,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Radii.lg),
+          child: Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [c.brand(700), c.brand(900)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                    color: c.brand(900).withValues(alpha: 0.3),
+                    blurRadius: 16,
+                    offset: const Offset(0, 7)),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      shape: BoxShape.circle),
+                  child: const Icon(LucideIcons.navigation,
+                      color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                                color: Colors.white, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 6),
+                          AppText(t('p4Lists.home.activeTitle'),
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: CareColors.brandFixed(100)),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      AppText(
+                          enRoute
+                              ? t('p4Lists.home.activeEnRoute')
+                              : t('p4Lists.home.activeInProgress'),
+                          weight: AppFontWeight.bold,
+                          color: Colors.white,
+                          maxLines: 1),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppText(t('p4Lists.home.activeTrack'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: Colors.white),
+                      const SizedBox(width: 3),
+                      const Icon(LucideIcons.arrowRight,
+                          size: 13, color: Colors.white),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A first-run onboarding card inviting the customer to add a patient. Shown
+/// only when the patient list has loaded and is empty.
+class _OnboardPatientCard extends ConsumerWidget {
+  const _OnboardPatientCard({required this.t});
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final patients = ref.watch(customerPatientsProvider).value;
+    if (patients == null || patients.isNotEmpty) {
+      return const SizedBox.shrink();
+    }
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.md),
+      child: PressScale(
+        onTap: () => context.push('/customer/patient-form'),
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.all(Space.lg),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.brand(50), c.accent(50)],
+            ),
+            borderRadius: BorderRadius.circular(Radii.lg),
+            border: Border.all(color: c.brand(100)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                    color: c.brand(700),
+                    borderRadius: BorderRadius.circular(Radii.md)),
+                child: const Icon(LucideIcons.userPlus,
+                    color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText(t('p4Lists.home.onboardTitle'),
+                        weight: AppFontWeight.bold, maxLines: 1),
+                    const SizedBox(height: 2),
+                    AppText(t('p4Lists.home.onboardText'),
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 2),
+                    const SizedBox(height: Space.sm),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppText(t('p4Lists.home.onboardCta'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: c.brand(700)),
+                        const SizedBox(width: 4),
+                        Icon(LucideIcons.arrowRight,
+                            size: 15, color: c.brand(700)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ServiceGrid extends StatelessWidget {
   const _ServiceGrid({required this.t, required this.onTap});
   final Translate t;
@@ -315,7 +515,7 @@ class _ServiceGrid extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _ServiceTile(icon: s.icon, tone: s.tone),
-                  AppText(t('p4Customer.home.services.${s.nameKey}'),
+                  AppText(t(s.labelKey),
                       weight: AppFontWeight.bold, maxLines: 1),
                 ],
               ),
@@ -339,6 +539,7 @@ class _ServiceTile extends StatelessWidget {
       _Tone.mint => (c.brand(100), c.brand(800)),
       _Tone.marigold => (c.accent(50), c.accent(600)),
       _Tone.sand => (c.accent(100), c.accent(700)),
+      _Tone.coral => (c.feedback('info50'), c.feedback('info600')),
     };
     return Container(
       width: 44,

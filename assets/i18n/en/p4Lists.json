@@ -1,0 +1,56 @@
+{
+  "findCare": {
+    "cityAll": "All cities",
+    "filterDoctor": "Doctor",
+    "verified": "Verified",
+    "rate": "Rs {n}/visit",
+    "noMatch": "No caregivers match",
+    "noMatchText": "Try another city or clear your search."
+  },
+  "bookings": {
+    "searchHint": "Search by service",
+    "serviceDoctor": "Doctor visit",
+    "paymentDue": "Payment due",
+    "role": "Caregiver",
+    "noMatch": "No bookings match",
+    "noMatchText": "Try a different group or search.",
+    "group": {
+      "all": "All",
+      "active": "Active",
+      "waiting": "Waiting",
+      "past": "Past"
+    }
+  },
+  "caregiverProfile": {
+    "availabilityTitle": "Weekly availability",
+    "recentVisitsTitle": "Your recent visits",
+    "recentVisitsEmpty": "No visits with this caregiver yet.",
+    "verified": "Verified",
+    "tierLabel": "{tier}",
+    "days": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    },
+    "visitStatus": {
+      "completed": "Completed",
+      "active": "Active",
+      "upcoming": "Upcoming",
+      "cancelled": "Cancelled"
+    }
+  },
+  "home": {
+    "serviceDoctor": "Doctor",
+    "activeTitle": "Visit in progress",
+    "activeEnRoute": "Your caregiver is on the way",
+    "activeInProgress": "Your caregiver has arrived",
+    "activeTrack": "Tap to track",
+    "onboardTitle": "Add a patient to get started",
+    "onboardText": "Tell us who needs care, then book a visit in minutes.",
+    "onboardCta": "Add a patient"
+  }
+}

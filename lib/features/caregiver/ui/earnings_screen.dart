@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -40,10 +44,48 @@ final caregiverPayoutsProvider =
   return res.items;
 });
 
+/// Common Pakistani banks for the payout-account bank dropdown. The final
+/// `__other__` sentinel reveals a free-text field.
+const _kOtherBank = '__other__';
+const _pkBanks = <String>[
+  'Allied Bank (ABL)',
+  'Askari Bank',
+  'Bank Al Habib',
+  'Bank Alfalah',
+  'BankIslami',
+  'Bank of Punjab (BOP)',
+  'Dubai Islamic Bank',
+  'Faysal Bank',
+  'Habib Bank (HBL)',
+  'Habib Metropolitan Bank',
+  'JS Bank',
+  'MCB Bank',
+  'Meezan Bank',
+  'National Bank (NBP)',
+  'Soneri Bank',
+  'Standard Chartered',
+  'Summit Bank',
+  'United Bank (UBL)',
+];
+const _walletProviders = <String>[
+  'JazzCash',
+  'Easypaisa',
+  'SadaPay',
+  'NayaPay',
+  'Zindigi',
+  'UPaisa',
+  'Konnect by HBL',
+];
+
 String _rupees(int paisa) {
-  final r = paisa / 100;
-  final s = r == r.roundToDouble() ? r.round().toString() : r.toStringAsFixed(2);
-  return 'Rs $s';
+  final r = (paisa / 100).round();
+  final s = r.abs().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+    buf.write(s[i]);
+  }
+  return 'Rs ${r < 0 ? '-' : ''}$buf';
 }
 
 const _months = [
@@ -107,8 +149,8 @@ LinearGradient _heroGradient(CareColors c) => LinearGradient(
       colors: [c.brand(700), c.brand(900)],
     );
 
-/// Earnings & payouts. Summary cards, payout accounts, a request-payout action,
-/// and recent payouts. Matches the customer `PaymentsScreen` look and feel.
+/// Earnings & payouts. Hero withdraw card, four summary stats, payout accounts
+/// (add/edit/delete) and recent payouts with per-row receipt / confirm actions.
 class EarningsScreen extends ConsumerWidget {
   const EarningsScreen({super.key});
 
@@ -123,9 +165,13 @@ class EarningsScreen extends ConsumerWidget {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 148),
+            Skeleton(height: 164),
             SizedBox(height: Space.md),
-            Skeleton(height: 84),
+            Row(children: [
+              Expanded(child: Skeleton(height: 92)),
+              SizedBox(width: Space.md),
+              Expanded(child: Skeleton(height: 92)),
+            ]),
             SizedBox(height: Space.lg),
             Skeleton(height: 120),
           ],
@@ -159,7 +205,7 @@ class _EarningsBody extends ConsumerWidget {
       context: context,
       builder: (_) => _RequestPayoutDialog(
         accounts: accounts,
-        amount: earnings.availableAmount,
+        available: earnings.availableAmount,
       ),
     );
     if (ok == true && context.mounted) {
@@ -173,11 +219,54 @@ class _EarningsBody extends ConsumerWidget {
     final t = ref.read(translateProvider);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => const _AddAccountDialog(),
+      builder: (_) => const _AccountDialog(),
     );
     if (ok == true && context.mounted) {
       ref.invalidate(caregiverPayoutAccountsProvider);
       AppToast.show(context, t('p4CaregiverB.earnings.accountAdded'));
+    }
+  }
+
+  Future<void> _manageAccount(
+      BuildContext context, WidgetRef ref, PayoutAccount account) async {
+    final t = ref.read(translateProvider);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _AccountActionsSheet(account: account),
+    );
+    if (action == null || !context.mounted) return;
+    if (action == 'edit') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => _AccountDialog(account: account),
+      );
+      if (ok == true && context.mounted) {
+        ref.invalidate(caregiverPayoutAccountsProvider);
+        AppToast.show(context, t('p4CgEarn.accountUpdated'));
+      }
+    } else if (action == 'delete') {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (_) => _ConfirmDialog(
+          title: t('p4CgEarn.deleteAccount'),
+          body: t('p4CgEarn.deleteAccountConfirm'),
+          confirmLabel: t('p4CgEarn.delete'),
+          danger: true,
+        ),
+      );
+      if (confirm != true || !context.mounted) return;
+      try {
+        await ref.read(caregiverApiProvider).deletePayoutAccount(account.id);
+        if (!context.mounted) return;
+        ref.invalidate(caregiverPayoutAccountsProvider);
+        AppToast.show(context, t('p4CgEarn.accountDeleted'));
+      } on ApiError catch (e) {
+        if (context.mounted) AppToast.show(context, e.message, error: true);
+      }
     }
   }
 
@@ -247,16 +336,44 @@ class _EarningsBody extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: Space.md),
-        // Secondary stat cards.
+        // Four summary stats (web parity): Available, Pending, Paid out, Commission.
         Row(
           children: [
             Expanded(
               child: Entrance(
-                delay: const Duration(milliseconds: 70),
+                delay: const Duration(milliseconds: 60),
+                child: StatTile(
+                  icon: LucideIcons.wallet,
+                  tint: c.brand(600),
+                  label: t('p4CgEarn.stat.available'),
+                  value: _rupees(earnings.availableAmount),
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Entrance(
+                delay: const Duration(milliseconds: 110),
+                child: StatTile(
+                  icon: LucideIcons.clock,
+                  tint: c.accent(500),
+                  label: t('p4CgEarn.stat.pending'),
+                  value: _rupees(earnings.pendingAmount),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.md),
+        Row(
+          children: [
+            Expanded(
+              child: Entrance(
+                delay: const Duration(milliseconds: 160),
                 child: StatTile(
                   icon: LucideIcons.trendingUp,
                   tint: c.feedback('success600'),
-                  label: t('p4CaregiverB.earnings.totalEarned'),
+                  label: t('p4CgEarn.stat.paidOut'),
                   value: _rupees(earnings.lifetimeEarnings),
                 ),
               ),
@@ -264,12 +381,12 @@ class _EarningsBody extends ConsumerWidget {
             const SizedBox(width: Space.md),
             Expanded(
               child: Entrance(
-                delay: const Duration(milliseconds: 140),
+                delay: const Duration(milliseconds: 210),
                 child: StatTile(
-                  icon: LucideIcons.clock,
-                  tint: c.accent(500),
-                  label: t('p4CaregiverB.earnings.pending'),
-                  value: _rupees(earnings.pendingAmount),
+                  icon: LucideIcons.percent,
+                  tint: c.feedback('info600'),
+                  label: t('p4CgEarn.stat.commission'),
+                  value: _rupees(earnings.lifetimeCommission),
                 ),
               ),
             ),
@@ -305,7 +422,11 @@ class _EarningsBody extends ConsumerWidget {
                   if (i > 0) const SizedBox(height: Space.md),
                   Entrance(
                     delay: Duration(milliseconds: 70 * i),
-                    child: _AccountCard(t: t, account: items[i]),
+                    child: _AccountCard(
+                      t: t,
+                      account: items[i],
+                      onTap: () => _manageAccount(context, ref, items[i]),
+                    ),
                   ),
                 ],
               ],
@@ -348,15 +469,18 @@ class _EarningsBody extends ConsumerWidget {
 }
 
 class _AccountCard extends StatelessWidget {
-  const _AccountCard({required this.t, required this.account});
+  const _AccountCard(
+      {required this.t, required this.account, required this.onTap});
   final Translate t;
   final PayoutAccount account;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final isBank = account.type == PayoutAccountType.bank;
     return PremiumCard(
+      onTap: onTap,
       child: Row(
         children: [
           Container(
@@ -367,9 +491,7 @@ class _AccountCard extends StatelessWidget {
                 color: c.brand(50),
                 borderRadius: BorderRadius.circular(Radii.md)),
             child: Icon(
-                isBank
-                    ? LucideIcons.landmark
-                    : LucideIcons.smartphone,
+                isBank ? LucideIcons.landmark : LucideIcons.smartphone,
                 color: c.brand(700),
                 size: 22),
           ),
@@ -393,23 +515,47 @@ class _AccountCard extends StatelessWidget {
           const SizedBox(width: Space.sm),
           AppText(_payoutTypeLabel(t, account.type),
               variant: TypeVariant.caption, color: c.textMuted),
+          const SizedBox(width: Space.xs),
+          Icon(LucideIcons.ellipsisVertical, size: 18, color: c.textMuted),
         ],
       ),
     );
   }
 }
 
-class _PayoutCard extends StatelessWidget {
+class _PayoutCard extends ConsumerWidget {
   const _PayoutCard({required this.t, required this.entry});
   final Translate t;
   final CaregiverPayoutRequest entry;
 
+  bool get _hasActions {
+    final s = entry.request.status;
+    return s == PayoutStatus.transferred || s == PayoutStatus.paid;
+  }
+
+  Future<void> _openActions(BuildContext context, WidgetRef ref) async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _PayoutActionsSheet(entry: entry),
+    );
+    if (changed == true && context.mounted) {
+      ref.invalidate(caregiverEarningsProvider);
+      ref.invalidate(caregiverPayoutsProvider);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final r = entry.request;
     final st = _payoutStatus(context, t, r.status);
     return PremiumCard(
+      onTap: _hasActions ? () => _openActions(context, ref) : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -423,6 +569,21 @@ class _PayoutCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 AppText(_fmtDate(r.requestedAt),
                     variant: TypeVariant.small, color: c.textMuted),
+                if (r.issueReportedAt != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.triangleAlert,
+                          size: 13, color: c.feedback('danger600')),
+                      const SizedBox(width: 4),
+                      AppText(t('p4CgEarn.issueReported'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.feedback('danger700')),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -446,6 +607,21 @@ class _PayoutCard extends StatelessWidget {
                     weight: AppFontWeight.bold,
                     color: st.fg),
               ),
+              if (_hasActions) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText(t('p4CgEarn.manage'),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: c.textMuted),
+                    const SizedBox(width: 2),
+                    Icon(LucideIcons.chevronRight,
+                        size: 13, color: c.textMuted),
+                  ],
+                ),
+              ],
             ],
           ),
         ],
@@ -516,11 +692,12 @@ class _TextAction extends StatelessWidget {
   }
 }
 
-/// Confirms a payout request of [amount] to a chosen account.
+/// Requests a payout of a caregiver-entered amount (default = full available)
+/// to a chosen account.
 class _RequestPayoutDialog extends ConsumerStatefulWidget {
-  const _RequestPayoutDialog({required this.accounts, required this.amount});
+  const _RequestPayoutDialog({required this.accounts, required this.available});
   final List<PayoutAccount> accounts;
-  final int amount;
+  final int available;
 
   @override
   ConsumerState<_RequestPayoutDialog> createState() =>
@@ -529,20 +706,57 @@ class _RequestPayoutDialog extends ConsumerStatefulWidget {
 
 class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
   late String _accountId = widget.accounts.first.id;
+  late final TextEditingController _amount =
+      TextEditingController(text: _rupeesPlain(widget.available));
   bool _busy = false;
+  String? _error;
+
+  static String _rupeesPlain(int paisa) {
+    final r = paisa / 100;
+    return r == r.roundToDouble() ? r.round().toString() : r.toStringAsFixed(2);
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  int? _parsePaisa() {
+    final raw = _amount.text.trim().replaceAll(',', '');
+    final rupees = double.tryParse(raw);
+    if (rupees == null) return null;
+    return (rupees * 100).round();
+  }
 
   Future<void> _submit() async {
-    setState(() => _busy = true);
+    final t = ref.read(translateProvider);
+    final paisa = _parsePaisa();
+    if (paisa == null || paisa <= 0) {
+      setState(() => _error = t('p4CgEarn.amountInvalid'));
+      return;
+    }
+    if (paisa > widget.available) {
+      setState(() => _error = t('p4CgEarn.amountTooHigh',
+          {'max': _rupees(widget.available)}));
+      return;
+    }
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
     try {
       await ref.read(caregiverApiProvider).requestPayout(
             payoutAccountId: _accountId,
-            amount: widget.amount,
+            amount: paisa,
           );
       if (mounted) Navigator.of(context).pop(true);
     } on ApiError catch (e) {
       if (!mounted) return;
-      setState(() => _busy = false);
-      AppToast.show(context, e.message, error: true);
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
     }
   }
 
@@ -556,26 +770,72 @@ class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
       title: AppText(t('p4CaregiverB.earnings.dialog.requestTitle'),
           variant: TypeVariant.lead, weight: AppFontWeight.bold),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppText(
-              t('p4CaregiverB.earnings.dialog.withdrawTo',
-                  {'amount': _rupees(widget.amount)}),
-              color: c.textMuted),
-          const SizedBox(height: Space.lg),
-          AppSelectField<String>(
-            label: t('p4CaregiverB.earnings.dialog.payoutAccount'),
-            value: _accountId,
-            title: t('p4CaregiverB.earnings.dialog.chooseAccount'),
-            options: [
-              for (final a in widget.accounts)
-                (value: a.id, label: '${a.accountTitle} · ${a.accountNumber}'),
-            ],
-            onChanged: (v) => setState(() => _accountId = v),
-          ),
-        ],
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              label: t('p4CgEarn.amount'),
+              controller: _amount,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
+              prefix: Padding(
+                padding: const EdgeInsets.only(left: 14, right: 8),
+                child: Center(
+                  widthFactor: 1,
+                  child: AppText('Rs',
+                      weight: AppFontWeight.bold, color: c.textMuted),
+                ),
+              ),
+              errorText: _error,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+            ),
+            const SizedBox(height: Space.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: AppText(
+                      t('p4CgEarn.maxHelper',
+                          {'max': _rupees(widget.available)}),
+                      variant: TypeVariant.caption,
+                      color: c.textMuted),
+                ),
+                InkWell(
+                  onTap: () => setState(() {
+                    _amount.text = _rupeesPlain(widget.available);
+                    _error = null;
+                  }),
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: AppText(t('p4CgEarn.useMax'),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.extrabold,
+                        color: c.brand(700)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.lg),
+            AppSelectField<String>(
+              label: t('p4CaregiverB.earnings.dialog.payoutAccount'),
+              value: _accountId,
+              title: t('p4CaregiverB.earnings.dialog.chooseAccount'),
+              options: [
+                for (final a in widget.accounts)
+                  (value: a.id, label: '${a.accountTitle} · ${a.accountNumber}'),
+              ],
+              onChanged: (v) => setState(() => _accountId = v),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -596,52 +856,529 @@ class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
   }
 }
 
-/// Collects a new payout account (bank or mobile wallet).
-class _AddAccountDialog extends ConsumerStatefulWidget {
-  const _AddAccountDialog();
+/// A small sheet offering Edit / Delete for a payout account.
+class _AccountActionsSheet extends ConsumerWidget {
+  const _AccountActionsSheet({required this.account});
+  final PayoutAccount account;
 
   @override
-  ConsumerState<_AddAccountDialog> createState() => _AddAccountDialogState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: Space.md),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+                color: c.borderStrong, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: Space.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppText(account.accountTitle,
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.sm),
+          ListTile(
+            leading: Icon(LucideIcons.pencil, color: c.brand(700)),
+            title: AppText(t('p4CgEarn.editAccount'),
+                weight: AppFontWeight.semibold),
+            onTap: () => Navigator.of(context).pop('edit'),
+          ),
+          ListTile(
+            leading:
+                Icon(LucideIcons.trash2, color: c.feedback('danger600')),
+            title: AppText(t('p4CgEarn.deleteAccount'),
+                weight: AppFontWeight.semibold,
+                color: c.feedback('danger700')),
+            onTap: () => Navigator.of(context).pop('delete'),
+          ),
+          const SizedBox(height: Space.md),
+        ],
+      ),
+    );
+  }
 }
 
-class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
-  PayoutAccountType _type = PayoutAccountType.bank;
-  final _provider = TextEditingController();
-  final _title = TextEditingController();
-  final _number = TextEditingController();
+/// A sheet showing a transferred/paid payout's details and its caregiver-side
+/// actions: confirm received, report not received, and download the receipt.
+class _PayoutActionsSheet extends ConsumerStatefulWidget {
+  const _PayoutActionsSheet({required this.entry});
+  final CaregiverPayoutRequest entry;
+
+  @override
+  ConsumerState<_PayoutActionsSheet> createState() =>
+      _PayoutActionsSheetState();
+}
+
+class _PayoutActionsSheetState extends ConsumerState<_PayoutActionsSheet> {
   bool _busy = false;
+
+  PayoutRequestRow get _r => widget.entry.request;
+
+  Future<void> _confirm() async {
+    final t = ref.read(translateProvider);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ConfirmDialog(
+        title: t('p4CgEarn.confirmReceived'),
+        body: t('p4CgEarn.confirmReceivedBody'),
+        confirmLabel: t('p4CgEarn.confirmReceived'),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(caregiverApiProvider).confirmPayoutReceived(_r.id);
+      if (!mounted) return;
+      AppToast.show(context, t('p4CgEarn.confirmedToast'));
+      Navigator.of(context).pop(true);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _report() async {
+    final t = ref.read(translateProvider);
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ReportIssueDialog(),
+    );
+    if (note == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(caregiverApiProvider).reportPayoutNotReceived(_r.id, note);
+      if (!mounted) return;
+      AppToast.show(context, t('p4CgEarn.reportedToast'));
+      Navigator.of(context).pop(true);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _receipt() async {
+    final t = ref.read(translateProvider);
+    setState(() => _busy = true);
+    try {
+      final bytes = await ref.read(caregiverApiProvider).payoutReceipt(_r.id);
+      final file = File(
+          '${Directory.systemTemp.path}/caresaath-payout-${_r.id.substring(0, 8)}.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+      final ok = await launchUrl(Uri.file(file.path),
+          mode: LaunchMode.externalApplication);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!ok) {
+        AppToast.show(context, t('p4CgEarn.couldntOpenReceipt'), error: true);
+      }
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppToast.show(context, t('p4CgEarn.couldntOpenReceipt'), error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final r = _r;
+    final st = _payoutStatus(context, t, r.status);
+    final isTransferred = r.status == PayoutStatus.transferred;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: Space.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: AppText(t('p4CgEarn.payoutDetails'),
+                      variant: TypeVariant.title, weight: AppFontWeight.bold),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: st.bg, borderRadius: BorderRadius.circular(999)),
+                  child: AppText(st.label,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: st.fg),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.lg),
+            AppText(_rupees(r.amount),
+                variant: TypeVariant.h1,
+                weight: AppFontWeight.extrabold,
+                color: c.brand(700),
+                numeric: true),
+            const SizedBox(height: Space.md),
+            _DetailRow(
+                label: t('p4CgEarn.toAccount'),
+                value:
+                    '${widget.entry.payoutAccount.accountTitle} · ${widget.entry.payoutAccount.accountNumber}'),
+            _DetailRow(
+                label: t('p4CgEarn.requestedOn'),
+                value: _fmtDate(r.requestedAt)),
+            if (r.transferredAt != null)
+              _DetailRow(
+                  label: t('p4CgEarn.transferredOn'),
+                  value: _fmtDate(r.transferredAt!)),
+            if (r.transferReference != null && r.transferReference!.isNotEmpty)
+              _DetailRow(
+                  label: t('p4CgEarn.reference'),
+                  value: r.transferReference!),
+            if (r.issueReportedAt != null && r.issueNote != null)
+              _DetailRow(
+                  label: t('p4CgEarn.issueReported'), value: r.issueNote!),
+            const SizedBox(height: Space.lg),
+            AppButton(
+              label: t('p4CgEarn.viewReceipt'),
+              variant: ButtonVariant.secondary,
+              icon: LucideIcons.fileText,
+              block: true,
+              loading: _busy,
+              onPressed: _busy ? null : _receipt,
+            ),
+            if (isTransferred) ...[
+              const SizedBox(height: Space.md),
+              AppButton(
+                label: t('p4CgEarn.confirmReceived'),
+                variant: ButtonVariant.success,
+                icon: LucideIcons.check,
+                block: true,
+                onPressed: _busy ? null : _confirm,
+              ),
+              const SizedBox(height: Space.md),
+              AppButton(
+                label: t('p4CgEarn.reportNotReceived'),
+                variant: ButtonVariant.dangerOutline,
+                icon: LucideIcons.triangleAlert,
+                block: true,
+                onPressed: _busy ? null : _report,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 112,
+            child: AppText(label,
+                variant: TypeVariant.small, color: c.textMuted),
+          ),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: AppText(value,
+                variant: TypeVariant.small, weight: AppFontWeight.semibold),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A generic confirm/cancel dialog.
+class _ConfirmDialog extends ConsumerWidget {
+  const _ConfirmDialog({
+    required this.title,
+    required this.body,
+    required this.confirmLabel,
+    this.danger = false,
+  });
+  final String title;
+  final String body;
+  final String confirmLabel;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    return AlertDialog(
+      backgroundColor: c.surface,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      title: AppText(title,
+          variant: TypeVariant.lead, weight: AppFontWeight.bold),
+      content: AppText(body, color: c.textMuted),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: AppText(t('p4CaregiverB.earnings.dialog.cancel'),
+              weight: AppFontWeight.semibold, color: c.textMuted),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: AppText(confirmLabel,
+              weight: AppFontWeight.bold,
+              color: danger ? c.feedback('danger600') : c.brand(700)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Collects a note for the "payout not received" report.
+class _ReportIssueDialog extends ConsumerStatefulWidget {
+  const _ReportIssueDialog();
+
+  @override
+  ConsumerState<_ReportIssueDialog> createState() => _ReportIssueDialogState();
+}
+
+class _ReportIssueDialogState extends ConsumerState<_ReportIssueDialog> {
+  final _note = TextEditingController();
   String? _error;
 
   @override
   void dispose() {
-    _provider.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final note = _note.text.trim();
+    if (note.isEmpty) {
+      setState(() =>
+          _error = ref.read(translateProvider)('p4CgEarn.reportNoteRequired'));
+      return;
+    }
+    Navigator.of(context).pop(note);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    return AlertDialog(
+      backgroundColor: c.surface,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      title: AppText(t('p4CgEarn.reportTitle'),
+          variant: TypeVariant.lead, weight: AppFontWeight.bold),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppText(t('p4CgEarn.reportBody'), color: c.textMuted),
+          const SizedBox(height: Space.md),
+          AppTextField(
+            hint: t('p4CgEarn.reportHint'),
+            controller: _note,
+            keyboardType: TextInputType.multiline,
+            errorText: _error,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: AppText(t('p4CaregiverB.earnings.dialog.cancel'),
+              weight: AppFontWeight.semibold, color: c.textMuted),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: AppText(t('p4CgEarn.send'),
+              weight: AppFontWeight.bold, color: c.feedback('danger600')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Adds or edits a payout account (bank or mobile wallet). Bank/wallet provider
+/// is a dropdown of common options (with an "Other" free-text escape), and the
+/// account number is validated as an IBAN / account number or a mobile number.
+class _AccountDialog extends ConsumerStatefulWidget {
+  const _AccountDialog({this.account});
+  final PayoutAccount? account;
+
+  @override
+  ConsumerState<_AccountDialog> createState() => _AccountDialogState();
+}
+
+class _AccountDialogState extends ConsumerState<_AccountDialog> {
+  late PayoutAccountType _type;
+  late String _provider; // selected dropdown value or _kOtherBank
+  final _customProvider = TextEditingController();
+  final _title = TextEditingController();
+  final _number = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _numberError;
+
+  bool get _isEdit => widget.account != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final a = widget.account;
+    _type = a?.type ?? PayoutAccountType.bank;
+    _title.text = a?.accountTitle ?? '';
+    if (a != null) {
+      final known = _optionsFor(_type).contains(a.provider);
+      if (known) {
+        _provider = a.provider;
+      } else {
+        _provider = _kOtherBank;
+        _customProvider.text = a.provider;
+      }
+    } else {
+      _provider = _optionsFor(_type).first;
+    }
+  }
+
+  List<String> _optionsFor(PayoutAccountType type) =>
+      type == PayoutAccountType.bank ? _pkBanks : _walletProviders;
+
+  @override
+  void dispose() {
+    _customProvider.dispose();
     _title.dispose();
     _number.dispose();
     super.dispose();
   }
 
+  void _onTypeChanged(PayoutAccountType v) {
+    setState(() {
+      _type = v;
+      _provider = _optionsFor(v).first;
+      _customProvider.clear();
+      _numberError = null;
+    });
+  }
+
+  /// Validates the account number for the current type. Returns an error key or
+  /// null when valid.
+  String? _validateNumber(String raw) {
+    final v = raw.replaceAll(RegExp(r'[\s-]'), '');
+    if (_type == PayoutAccountType.bank) {
+      final upper = v.toUpperCase();
+      if (upper.startsWith('PK')) {
+        // Pakistani IBAN: PK + 2 check digits + 4 bank letters + 16 digits.
+        if (!RegExp(r'^PK\d{2}[A-Z]{4}\d{16}$').hasMatch(upper)) {
+          return 'p4CgEarn.ibanInvalid';
+        }
+        return null;
+      }
+      // A plain account number: 8–20 digits.
+      if (!RegExp(r'^\d{8,20}$').hasMatch(v)) return 'p4CgEarn.accountNumberInvalid';
+      return null;
+    }
+    // Mobile wallet: Pakistani mobile number 03XXXXXXXXX (allow 92/+92 prefix).
+    final normalized = v.replaceFirst(RegExp(r'^\+?92'), '0');
+    if (!RegExp(r'^03\d{9}$').hasMatch(normalized)) return 'p4CgEarn.mobileInvalid';
+    return null;
+  }
+
   Future<void> _submit() async {
-    final provider = _provider.text.trim();
+    final t = ref.read(translateProvider);
+    final provider = _provider == _kOtherBank
+        ? _customProvider.text.trim()
+        : _provider;
     final title = _title.text.trim();
     final number = _number.text.trim();
-    if (provider.isEmpty || title.isEmpty || number.isEmpty) {
-      setState(() => _error = ref
-          .read(translateProvider)('p4CaregiverB.earnings.addDialog.fillEveryField'));
+
+    if (provider.isEmpty || title.isEmpty) {
+      setState(() => _error =
+          t('p4CaregiverB.earnings.addDialog.fillEveryField'));
       return;
+    }
+    // On edit, a blank number means "keep the existing one".
+    final changingNumber = !_isEdit || number.isNotEmpty;
+    if (!_isEdit && number.isEmpty) {
+      setState(() => _error =
+          t('p4CaregiverB.earnings.addDialog.fillEveryField'));
+      return;
+    }
+    if (changingNumber) {
+      final err = _validateNumber(number);
+      if (err != null) {
+        setState(() {
+          _error = null;
+          _numberError = t(err);
+        });
+        return;
+      }
     }
     setState(() {
       _error = null;
+      _numberError = null;
       _busy = true;
     });
     try {
-      await ref.read(caregiverApiProvider).createPayoutAccount(
-            PayoutAccountInput(
-              type: _type,
-              provider: provider,
-              accountTitle: title,
-              accountNumber: number,
-            ),
-          );
+      final api = ref.read(caregiverApiProvider);
+      if (_isEdit) {
+        await api.updatePayoutAccount(
+          widget.account!.id,
+          UpdatePayoutAccountInput(
+            type: _type,
+            provider: provider,
+            accountTitle: title,
+            accountNumber: changingNumber ? number : null,
+          ),
+        );
+      } else {
+        await api.createPayoutAccount(
+          PayoutAccountInput(
+            type: _type,
+            provider: provider,
+            accountTitle: title,
+            accountNumber: number,
+          ),
+        );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -657,12 +1394,17 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final isBank = _type == PayoutAccountType.bank;
+    final isOther = _provider == _kOtherBank;
     return AlertDialog(
       backgroundColor: c.surface,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4CaregiverB.earnings.addDialog.title'),
-          variant: TypeVariant.lead, weight: AppFontWeight.bold),
+      title: AppText(
+          _isEdit
+              ? t('p4CgEarn.editTitle')
+              : t('p4CaregiverB.earnings.addDialog.title'),
+          variant: TypeVariant.lead,
+          weight: AppFontWeight.bold),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -670,7 +1412,7 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
           children: [
             Segmented<PayoutAccountType>(
               value: _type,
-              onChanged: (v) => setState(() => _type = v),
+              onChanged: _onTypeChanged,
               options: [
                 SegmentOption(PayoutAccountType.bank,
                     t('p4CaregiverB.earnings.addDialog.bank')),
@@ -679,16 +1421,31 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
               ],
             ),
             const SizedBox(height: Space.lg),
-            AppTextField(
+            AppSelectField<String>(
               label: isBank
                   ? t('p4CaregiverB.earnings.addDialog.bankName')
                   : t('p4CaregiverB.earnings.addDialog.walletProvider'),
-              hint: isBank
-                  ? t('p4CaregiverB.earnings.addDialog.bankNameHint')
-                  : t('p4CaregiverB.earnings.addDialog.walletProviderHint'),
-              controller: _provider,
-              textInputAction: TextInputAction.next,
+              value: _provider,
+              title: isBank
+                  ? t('p4CgEarn.selectBank')
+                  : t('p4CgEarn.selectWallet'),
+              options: [
+                for (final o in _optionsFor(_type)) (value: o, label: o),
+                (value: _kOtherBank, label: t('p4CgEarn.other')),
+              ],
+              onChanged: (v) => setState(() => _provider = v),
             ),
+            if (isOther) ...[
+              const SizedBox(height: Space.md),
+              AppTextField(
+                label: t('p4CgEarn.customProvider'),
+                hint: isBank
+                    ? t('p4CaregiverB.earnings.addDialog.bankNameHint')
+                    : t('p4CaregiverB.earnings.addDialog.walletProviderHint'),
+                controller: _customProvider,
+                textInputAction: TextInputAction.next,
+              ),
+            ],
             const SizedBox(height: Space.md),
             AppTextField(
               label: t('p4CaregiverB.earnings.addDialog.accountTitle'),
@@ -701,13 +1458,25 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
               label: isBank
                   ? t('p4CaregiverB.earnings.addDialog.bankNumber')
                   : t('p4CaregiverB.earnings.addDialog.mobileNumber'),
-              hint: isBank
-                  ? t('p4CaregiverB.earnings.addDialog.bankNumberHint')
-                  : t('p4CaregiverB.earnings.addDialog.mobileNumberHint'),
+              hint: _isEdit
+                  ? t('p4CgEarn.leaveBlankToKeep')
+                  : (isBank
+                      ? t('p4CaregiverB.earnings.addDialog.bankNumberHint')
+                      : t('p4CaregiverB.earnings.addDialog.mobileNumberHint')),
               controller: _number,
-              keyboardType: TextInputType.text,
+              keyboardType: isBank
+                  ? TextInputType.text
+                  : TextInputType.phone,
               textInputAction: TextInputAction.done,
-              errorText: _error,
+              errorText: _numberError ?? _error,
+              onChanged: (_) {
+                if (_numberError != null || _error != null) {
+                  setState(() {
+                    _numberError = null;
+                    _error = null;
+                  });
+                }
+              },
             ),
           ],
         ),
@@ -723,7 +1492,9 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
           child: AppText(
               _busy
                   ? t('p4CaregiverB.earnings.addDialog.saving')
-                  : t('p4CaregiverB.earnings.addDialog.add'),
+                  : (_isEdit
+                      ? t('p4CgEarn.save')
+                      : t('p4CaregiverB.earnings.addDialog.add')),
               weight: AppFontWeight.bold, color: c.brand(700)),
         ),
       ],

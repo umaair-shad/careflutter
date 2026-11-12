@@ -17,13 +17,16 @@ import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/pagination.dart';
 
-const _specialtyLabels = {
-  null: 'all',
-  Specialty.nursing: 'nursing',
-  Specialty.physiotherapy: 'physiotherapy',
-  Specialty.postSurgeryCare: 'postSurgery',
-  Specialty.elderlyCare: 'elderly',
-};
+/// Specialty filter chips. `labelKey` is a full translation path so the DOCTOR
+/// chip (whose label lives in p4Lists) sits alongside the p4Customer ones.
+const _specialtyChips = <({Specialty? sp, String labelKey})>[
+  (sp: null, labelKey: 'p4Customer.findCare.filters.all'),
+  (sp: Specialty.nursing, labelKey: 'p4Customer.findCare.filters.nursing'),
+  (sp: Specialty.physiotherapy, labelKey: 'p4Customer.findCare.filters.physiotherapy'),
+  (sp: Specialty.postSurgeryCare, labelKey: 'p4Customer.findCare.filters.postSurgery'),
+  (sp: Specialty.elderlyCare, labelKey: 'p4Customer.findCare.filters.elderly'),
+  (sp: Specialty.doctor, labelKey: 'p4Lists.findCare.filterDoctor'),
+];
 
 final _searchProvider = FutureProvider.autoDispose
     .family<Paginated<CaregiverSearchItem>, Specialty?>((ref, specialty) {
@@ -39,6 +42,8 @@ class FindCareScreen extends ConsumerStatefulWidget {
 
 class _FindCareScreenState extends ConsumerState<FindCareScreen> {
   Specialty? _specialty;
+  String _query = '';
+  String? _city;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +67,10 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                   AppText(t('p4Customer.findCare.title'),
                       variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
                   const SizedBox(height: Space.md),
-                  _SearchField(t: t),
+                  _SearchField(
+                    t: t,
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
                 ],
               ),
             ),
@@ -72,13 +80,13 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: Space.lg),
                 children: [
-                  for (final entry in _specialtyLabels.entries)
+                  for (final entry in _specialtyChips)
                     Padding(
                       padding: const EdgeInsets.only(right: Space.sm),
                       child: _Chip(
-                        label: t('p4Customer.findCare.filters.${entry.value}'),
-                        selected: _specialty == entry.key,
-                        onTap: () => setState(() => _specialty = entry.key),
+                        label: t(entry.labelKey),
+                        selected: _specialty == entry.sp,
+                        onTap: () => setState(() => _specialty = entry.sp),
                       ),
                     ),
                 ],
@@ -98,8 +106,8 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                     error: e,
                     onRetry: () => ref.invalidate(_searchProvider(_specialty))),
                 data: (page) {
-                  final list = page.items;
-                  if (list.isEmpty) {
+                  final all = page.items;
+                  if (all.isEmpty) {
                     return Center(
                       child: EmptyView(
                         icon: LucideIcons.searchX,
@@ -108,11 +116,51 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                       ),
                     );
                   }
-                  return ListView.separated(
-                    padding: const EdgeInsets.all(Space.lg),
-                    itemCount: list.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: Space.md),
-                    itemBuilder: (_, i) => _CaregiverCard(t: t, item: list[i]),
+                  // Cities present across the loaded results, for the city chips.
+                  final cities = <String>{
+                    for (final it in all) ...it.serviceArea.cities
+                  }.toList()
+                    ..sort();
+                  final activeCity =
+                      (_city != null && cities.contains(_city)) ? _city : null;
+                  final q = _query.trim().toLowerCase();
+                  final list = all.where((it) {
+                    final cityOk = activeCity == null ||
+                        it.serviceArea.cities.contains(activeCity);
+                    final qOk = q.isEmpty ||
+                        it.user.fullName.toLowerCase().contains(q) ||
+                        it.serviceArea.cities
+                            .any((cc) => cc.toLowerCase().contains(q));
+                    return cityOk && qOk;
+                  }).toList();
+                  return Column(
+                    children: [
+                      if (cities.length > 1)
+                        _CityFilter(
+                          t: t,
+                          cities: cities,
+                          selected: activeCity,
+                          onSelect: (ct) => setState(() => _city = ct),
+                        ),
+                      Expanded(
+                        child: list.isEmpty
+                            ? Center(
+                                child: EmptyView(
+                                  icon: LucideIcons.searchX,
+                                  title: t('p4Lists.findCare.noMatch'),
+                                  text: t('p4Lists.findCare.noMatchText'),
+                                ),
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.all(Space.lg),
+                                itemCount: list.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: Space.md),
+                                itemBuilder: (_, i) =>
+                                    _CaregiverCard(t: t, item: list[i]),
+                              ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -126,8 +174,9 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
 }
 
 class _SearchField extends StatelessWidget {
-  const _SearchField({required this.t});
+  const _SearchField({required this.t, required this.onChanged});
   final Translate t;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +196,8 @@ class _SearchField extends StatelessWidget {
           Expanded(
             child: TextField(
               textAlignVertical: TextAlignVertical.center,
+              onChanged: onChanged,
+              textInputAction: TextInputAction.search,
               style: TextStyle(
                   fontFamily: kFontFamily, fontSize: 15, color: c.text),
               decoration: InputDecoration(
@@ -159,6 +210,99 @@ class _SearchField extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A horizontally scrolling city filter built from the cities present in the
+/// current results. A leading "All cities" chip clears the filter.
+class _CityFilter extends StatelessWidget {
+  const _CityFilter({
+    required this.t,
+    required this.cities,
+    required this.selected,
+    required this.onSelect,
+  });
+  final Translate t;
+  final List<String> cities;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: Space.sm),
+            child: _CityChip(
+              icon: LucideIcons.mapPin,
+              label: t('p4Lists.findCare.cityAll'),
+              selected: selected == null,
+              onTap: () => onSelect(null),
+            ),
+          ),
+          for (final city in cities)
+            Padding(
+              padding: const EdgeInsets.only(right: Space.sm),
+              child: _CityChip(
+                label: city,
+                selected: selected == city,
+                onTap: () => onSelect(city),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CityChip extends StatelessWidget {
+  const _CityChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: Space.md),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? c.accent(500) : c.surfaceMuted,
+          borderRadius: BorderRadius.circular(999),
+          border:
+              Border.all(color: selected ? c.accent(500) : c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon,
+                  size: 13, color: selected ? Colors.white : c.textMuted),
+              const SizedBox(width: 5),
+            ],
+            AppText(label,
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.semibold,
+                color: selected ? Colors.white : c.text),
+          ],
+        ),
       ),
     );
   }
@@ -234,10 +378,20 @@ class _CaregiverCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(name,
-                      variant: TypeVariant.body,
-                      weight: AppFontWeight.bold,
-                      maxLines: 1),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: AppText(name,
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.bold,
+                            maxLines: 1),
+                      ),
+                      if (item.badge != null) ...[
+                        const SizedBox(width: Space.sm),
+                        _TierBadge(t: t, badge: item.badge!),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 2),
                   AppText(_specialtyLabel(item.specialty),
                       variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
@@ -247,6 +401,12 @@ class _CaregiverCard extends StatelessWidget {
                       _MetaChip(
                         icon: LucideIcons.briefcase,
                         label: t('p4Customer.findCare.years', {'n': exp}),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      _MetaChip(
+                        icon: LucideIcons.wallet,
+                        label: t('p4Lists.findCare.rate',
+                            {'n': (item.ratePerVisit / 100).round()}),
                       ),
                       const SizedBox(width: Space.sm),
                       Icon(LucideIcons.star, size: 16, color: c.accent(500)),
@@ -296,6 +456,41 @@ class _MetaChip extends StatelessWidget {
   }
 }
 
+/// A small tier pill (Bronze…Platinum) tinted to its rank, with a medal icon.
+/// The label is reused from the shared `labels.caregiverBadge` namespace.
+class _TierBadge extends StatelessWidget {
+  const _TierBadge({required this.t, required this.badge});
+  final Translate t;
+  final String badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final (bg, fg) = switch (badge) {
+      'PLATINUM' => (c.feedback('info50'), c.feedback('info700')),
+      'GOLD' => (c.accent(50), c.accent(700)),
+      'SILVER' => (c.surfaceMuted, c.textMuted),
+      _ => (c.brand(50), c.brand(700)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.medal, size: 12, color: fg),
+          const SizedBox(width: 4),
+          AppText(t('labels.caregiverBadge.$badge'),
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: fg),
+        ],
+      ),
+    );
+  }
+}
+
 /// Circular caregiver avatar: the uploaded photo, or colourful initials (a tint
 /// chosen deterministically from the theme so the list reads lively).
 class _Avatar extends StatelessWidget {
@@ -322,7 +517,7 @@ class _Avatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) =>
+          errorBuilder: (_, _, _) =>
               _initials(c, initials, size),
         ),
       );

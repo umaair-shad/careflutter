@@ -1,0 +1,112 @@
+{
+  "book": {
+    "bookingType": "Booking type",
+    "type": {
+      "single": "Single",
+      "recurring": "Recurring",
+      "immediate": "ASAP"
+    },
+    "asapNote": "ASAP — we'll match a nearby caregiver who can come right away.",
+    "dateRange": "Date range",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "required": "Required",
+    "whichDays": "Which days?",
+    "weekday": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "usePresets": "Use presets",
+    "custom": "Custom time",
+    "from": "From",
+    "to": "To",
+    "promoCode": "Promo code",
+    "promoHint": "Have a code? Enter it here",
+    "prescription": "Prescription (optional)",
+    "addPrescription": "Attach a prescription",
+    "prescriptionHint": "Image or PDF from the doctor",
+    "fromGallery": "Choose from gallery",
+    "fromFiles": "Choose a file",
+    "removeFile": "Remove",
+    "pickError": "Couldn't pick that file",
+    "pickRange": "Please choose a start and end date",
+    "endBeforeStart": "The end date can't be before the start date",
+    "endBeforeStartTime": "The end time must be after the start time",
+    "pickWeekday": "Please choose at least one day",
+    "prescriptionFailed": "Booking made, but the prescription upload failed"
+  },
+  "pay": {
+    "title": "Payment",
+    "amountDue": "Amount due",
+    "cash": "Cash",
+    "card": "Card",
+    "payCash": "Pay with cash",
+    "payCard": "Pay with card",
+    "confirmCash": "Confirm cash payment",
+    "paid": "Paid",
+    "awaitingCaregiver": "Waiting for the caregiver to confirm they received the cash.",
+    "cardProcessing": "Card payment is being processed.",
+    "cashConfirmed": "Cash payment confirmed",
+    "cashStarted": "Cash payment started — confirm once you've paid.",
+    "checkoutOpened": "Complete the payment in your browser."
+  },
+  "review": {
+    "commentHint": "Add a comment (optional)"
+  },
+  "concern": {
+    "report": "Report a concern",
+    "title": "Report a concern",
+    "subtitle": "Tell us what went wrong. Our safety team will review it.",
+    "priority": "How urgent is it?",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical",
+    "description": "What happened?",
+    "descriptionHint": "Describe the concern",
+    "required": "Please describe the concern",
+    "send": "Submit report",
+    "sent": "Thanks — your report was submitted"
+  },
+  "payments": {
+    "searchHint": "Search payments",
+    "filterAll": "All",
+    "noMatch": "No matching payments",
+    "noMatchText": "Try a different filter or search term.",
+    "receiptTitle": "Receipt",
+    "service": "Service",
+    "method": "Method",
+    "total": "Total paid",
+    "caregiverShare": "Caregiver share",
+    "commission": "Platform commission",
+    "gatewayRef": "Gateway reference",
+    "paidOn": "Paid on",
+    "payoutStatus": "Payout status",
+    "downloadPdf": "Download receipt (PDF)",
+    "downloadError": "Couldn't open the receipt"
+  },
+  "bookingDetail": {
+    "openInMaps": "Open in maps",
+    "noLocation": "No location saved for this address",
+    "mapsError": "Couldn't open maps",
+    "declined": "The caregiver declined this request. Please book another caregiver.",
+    "messageCaregiver": "Message caregiver",
+    "reviews": "{n, plural, one {# review} other {# reviews}}",
+    "waitingTitle": "Waiting for the caregiver",
+    "waitingBody": "We've sent your request. You'll be notified when it's accepted.",
+    "waitingBy": "Awaiting a response by {time}.",
+    "paymentDue": "{n, plural, one {# visit awaits payment} other {# visits await payment}}",
+    "cancelReason": "Reason (optional)",
+    "cancelReasonHint": "Let us know why you're cancelling",
+    "pay": {
+      "paid": "Paid",
+      "pending": "Payment pending",
+      "due": "Payment due"
+    }
+  }
+}
