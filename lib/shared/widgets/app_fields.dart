@@ -207,11 +207,19 @@ class AppDateField extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     final now = DateTime.now();
+    final fd = firstDate ?? DateTime(1920);
+    final ld = lastDate ?? now;
+    // Clamp the initial date into [firstDate, lastDate] — otherwise
+    // showDatePicker asserts and silently fails to open (e.g. a future-only
+    // booking field whose default "20 years ago" initial date is < firstDate).
+    var init = value ?? DateTime(now.year - 20, now.month, now.day);
+    if (init.isBefore(fd)) init = fd;
+    if (init.isAfter(ld)) init = ld;
     final picked = await showDatePicker(
       context: context,
-      initialDate: value ?? DateTime(now.year - 20, now.month, now.day),
-      firstDate: firstDate ?? DateTime(1920),
-      lastDate: lastDate ?? now,
+      initialDate: init,
+      firstDate: fd,
+      lastDate: ld,
     );
     if (picked != null) onChanged(picked);
   }
