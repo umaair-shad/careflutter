@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/network/api_error.dart';
 import '../../auth/domain/me.dart';
+import '../../settings/domain/notification_prefs.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
 import '../domain/caregiver_directory.dart';
@@ -30,7 +31,7 @@ import '../domain/visit_location.dart';
 /// Paths are relative to the Dio base URL (which already ends in `/api/v1`), so
 /// they match the RN `http` client exactly. This Dio must be bound to the
 /// customer session.
-class CustomerApi {
+class CustomerApi implements NotificationPrefsApi {
   CustomerApi(this._dio);
   final Dio _dio;
 
@@ -509,6 +510,33 @@ class CustomerApi {
           },
         );
         return (res.data?['updated'] as num?)?.toInt() ?? 0;
+      });
+
+  // ---- Notification preferences -------------------------------------------
+
+  /// GET /notifications/preferences — per-channel opt-in/opt-out for the caller
+  /// (PUSH / SMS / WHATSAPP / EMAIL). Role-shared: the same path for both roles.
+  @override
+  Future<List<NotificationPref>> getNotificationPreferences() =>
+      _call(() async {
+        final res = await _dio
+            .get<List<dynamic>>('/notifications/preferences');
+        return NotificationPref.parseList(res.data ?? const []);
+      });
+
+  /// PATCH /notifications/preferences — opts one channel in/out; the backend
+  /// returns the full updated list (safety-critical alerts ignore this).
+  @override
+  Future<List<NotificationPref>> updateNotificationPreferences({
+    required NotificationChannelPref channel,
+    required bool enabled,
+  }) =>
+      _call(() async {
+        final res = await _dio.patch<List<dynamic>>(
+          '/notifications/preferences',
+          data: {'channel': channel.wire, 'enabled': enabled},
+        );
+        return NotificationPref.parseList(res.data ?? const []);
       });
 
   // ---- Helpers -------------------------------------------------------------

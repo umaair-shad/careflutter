@@ -20,6 +20,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../calling/call_controller.dart';
@@ -27,6 +28,7 @@ import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
 import '../domain/medical_order.dart';
+import '../domain/safety.dart';
 import '../domain/visit.dart';
 
 /// GET /caregiver/visits/:id, keyed by visit id.
@@ -292,9 +294,27 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         AppToast.show(context, _t('p4Caregiver.detail.onMyWayToast'));
       });
 
-  Future<void> _checkIn() => _run(() async {
+  /// Offers both arrival methods: the family's OTP, or a doorstep GPS fix.
+  Future<void> _checkIn() async {
+    if (_busy) return;
+    final method = await showModalBottomSheet<CheckMethod>(
+      context: context,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => const _CheckInChooserSheet(),
+    );
+    if (method == CheckMethod.otp) {
+      await _checkInOtp();
+    } else if (method == CheckMethod.gps) {
+      await _checkInGps();
+    }
+  }
+
+  /// OTP check-in: a code is SMSed to the customer; the caregiver enters it here.
+  Future<void> _checkInOtp() => _run(() async {
         final api = ref.read(caregiverApiProvider);
-        // The code is SMSed to the customer; the caregiver enters it here.
         final sent = await api.checkInOtp(_id);
         if (!mounted) return;
         final code = await _askOtp(sentTo: sent.sentTo);
@@ -304,6 +324,63 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         _refresh();
         AppToast.show(context, _t('p4Caregiver.detail.checkedInToast'));
       });
+
+  /// GPS check-in: take a single fix and post it with the GPS method, so the
+  /// backend records the doorstep arrival without an OTP.
+  Future<void> _checkInGps() => _run(() async {
+        LocationFailure? fail;
+        final loc =
+            await ref.read(locationServiceProvider).current(onError: (f) => fail = f);
+        if (!mounted) return;
+        if (loc == null) {
+          AppToast.show(context, fail?.message ?? _t('p4CgVisit.checkIn.gpsFailed'),
+              error: true);
+          return;
+        }
+        await ref.read(caregiverApiProvider).checkIn(
+              _id,
+              CheckInInput(method: CheckMethod.gps, lat: loc.lat, lng: loc.lng),
+            );
+        if (!mounted) return;
+        _refresh();
+        AppToast.show(context, _t('p4CgVisit.checkIn.checkedInGps'));
+      });
+
+  void _sos() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _SosSheet(visitId: _id),
+    );
+  }
+
+  void _reportIssue() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _ReportSheet(visitId: _id),
+    );
+  }
+
+  void _raiseDispute() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _DisputeSheet(visitId: _id),
+    );
+  }
 
   Future<void> _checkOut() => _run(() async {
         final ok = await _confirm(
@@ -484,6 +561,22 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           ),
         ],
         ..._actions(detail),
+        if (!terminal) ...[
+          const SizedBox(height: Space.lg),
+          Entrance(
+            delay: const Duration(milliseconds: 60),
+            child: _Section(
+              icon: LucideIcons.shieldAlert,
+              tint: context.care.feedback('danger600'),
+              title: t('p4CgVisit.safety.section'),
+              child: _SafetyActions(
+                onSos: _sos,
+                onReport: _reportIssue,
+                onDispute: _raiseDispute,
+              ),
+            ),
+          ),
+        ],
         if (detail.note != null) ...[
           const SizedBox(height: Space.lg),
           Entrance(
@@ -1601,6 +1694,577 @@ class _DetailSkeleton extends StatelessWidget {
         SizedBox(height: Space.lg),
         Skeleton(height: 240, radius: 20),
       ],
+    );
+  }
+}
+
+/// The caregiver's safety toolkit for an active visit: an emergency SOS, a
+/// safety-report, and a dispute — each opens a focused sheet.
+class _SafetyActions extends ConsumerWidget {
+  const _SafetyActions({
+    required this.onSos,
+    required this.onReport,
+    required this.onDispute,
+  });
+  final VoidCallback onSos;
+  final VoidCallback onReport;
+  final VoidCallback onDispute;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    return Column(
+      children: [
+        _SafetyRow(
+          icon: LucideIcons.siren,
+          tint: c.feedback('danger600'),
+          label: t('p4CgVisit.safety.sosAction'),
+          danger: true,
+          onTap: onSos,
+        ),
+        const SizedBox(height: Space.sm),
+        _SafetyRow(
+          icon: LucideIcons.flag,
+          tint: c.accent(600),
+          label: t('p4CgVisit.safety.reportAction'),
+          onTap: onReport,
+        ),
+        const SizedBox(height: Space.sm),
+        _SafetyRow(
+          icon: LucideIcons.gavel,
+          tint: c.feedback('info600'),
+          label: t('p4CgVisit.safety.disputeAction'),
+          onTap: onDispute,
+        ),
+      ],
+    );
+  }
+}
+
+class _SafetyRow extends StatelessWidget {
+  const _SafetyRow({
+    required this.icon,
+    required this.tint,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+  final IconData icon;
+  final Color tint;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PremiumCard(
+      padding: const EdgeInsets.all(Space.md),
+      onTap: onTap,
+      child: Row(
+        children: [
+          _IconChip(icon: icon, tint: tint),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(label,
+                weight: AppFontWeight.bold,
+                color: danger ? c.feedback('danger700') : c.text,
+                maxLines: 1),
+          ),
+          Icon(LucideIcons.chevronRight, size: 18, color: c.textMuted),
+        ],
+      ),
+    );
+  }
+}
+
+/// A grabber + title header shared by the caregiver safety sheets.
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({
+    required this.icon,
+    required this.iconBg,
+    required this.iconFg,
+    required this.title,
+    required this.subtitle,
+  });
+  final IconData icon;
+  final Color iconBg;
+  final Color iconFg;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+                color: c.borderStrong, borderRadius: BorderRadius.circular(2)),
+          ),
+        ),
+        const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: iconBg, borderRadius: BorderRadius.circular(Radii.md)),
+              child: Icon(icon, color: iconFg, size: 24),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(title,
+                      variant: TypeVariant.title, weight: AppFontWeight.bold),
+                  const SizedBox(height: 2),
+                  AppText(subtitle,
+                      variant: TypeVariant.small, color: c.textMuted),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Lets the caregiver pick how to confirm arrival: the family's OTP or a GPS
+/// doorstep fix. Returns the chosen [CheckMethod] (or null if dismissed).
+class _CheckInChooserSheet extends ConsumerWidget {
+  const _CheckInChooserSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    return SafeArea(
+      child: Padding(
+        padding:
+            const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SheetHeader(
+              icon: LucideIcons.logIn,
+              iconBg: c.brand(50),
+              iconFg: c.brand(700),
+              title: t('p4CgVisit.checkIn.chooseTitle'),
+              subtitle: t('p4CgVisit.checkIn.chooseSubtitle'),
+            ),
+            const SizedBox(height: Space.lg),
+            _SafetyRow(
+              icon: LucideIcons.messageSquare,
+              tint: c.brand(600),
+              label: t('p4CgVisit.checkIn.otpTitle'),
+              onTap: () => Navigator.of(context).pop(CheckMethod.otp),
+            ),
+            const SizedBox(height: Space.sm),
+            _SafetyRow(
+              icon: LucideIcons.locateFixed,
+              tint: c.accent(600),
+              label: t('p4CgVisit.checkIn.gpsTitle'),
+              onTap: () => Navigator.of(context).pop(CheckMethod.gps),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Emergency SOS sheet: an optional note, a confirm dialog, then POST /sos with
+/// the caregiver's live GPS. Mirrors the customer SOS flow.
+class _SosSheet extends ConsumerStatefulWidget {
+  const _SosSheet({required this.visitId});
+  final String visitId;
+
+  @override
+  ConsumerState<_SosSheet> createState() => _SosSheetState();
+}
+
+class _SosSheetState extends ConsumerState<_SosSheet> {
+  final _note = TextEditingController();
+  bool _sending = false;
+  ({int admins, int contacts})? _sent;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final c = context.care;
+    final t = ref.read(translateProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.lg)),
+        title: AppText(t('p4CgVisit.sos.confirmTitle'),
+            variant: TypeVariant.lead, weight: AppFontWeight.bold),
+        content: AppText(t('p4CgVisit.sos.confirmBody'), color: c.textMuted),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: AppText(t('p4CgVisit.sos.cancel'),
+                weight: AppFontWeight.semibold, color: c.textMuted),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: AppText(t('p4CgVisit.sos.send'),
+                weight: AppFontWeight.bold, color: c.feedback('danger700')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _sending = true);
+    // Attach a live fix when we can get one quickly; the SOS fires regardless.
+    final loc = await ref.read(locationServiceProvider).current();
+    final note = _note.text.trim();
+    try {
+      final res = await ref.read(caregiverApiProvider).sos(SosInput(
+            visitId: widget.visitId,
+            note: note.isEmpty ? null : note,
+            latitude: loc?.lat.toString(),
+            longitude: loc?.lng.toString(),
+          ));
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _sent = (admins: res.notifiedAdmins, contacts: res.notifiedContacts);
+      });
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    final sent = _sent;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sent != null)
+                _SosSuccess(t: t, admins: sent.admins, contacts: sent.contacts)
+              else ...[
+                _SheetHeader(
+                  icon: LucideIcons.siren,
+                  iconBg: c.dangerSoft,
+                  iconFg: c.feedback('danger700'),
+                  title: t('p4CgVisit.sos.title'),
+                  subtitle: t('p4CgVisit.sos.subtitle'),
+                ),
+                const SizedBox(height: Space.lg),
+                AppTextField(
+                  label: t('p4CgVisit.sos.noteLabel'),
+                  hint: t('p4CgVisit.sos.noteHint'),
+                  controller: _note,
+                  keyboardType: TextInputType.multiline,
+                ),
+                const SizedBox(height: Space.xl),
+                AppButton(
+                  label: t('p4CgVisit.sos.send'),
+                  icon: LucideIcons.siren,
+                  variant: ButtonVariant.danger,
+                  block: true,
+                  loading: _sending,
+                  onPressed: _sending ? null : _send,
+                ),
+                const SizedBox(height: Space.sm),
+                AppText(t('p4CgVisit.sos.onlyEmergency'),
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                    align: TextAlign.center),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SosSuccess extends StatelessWidget {
+  const _SosSuccess(
+      {required this.t, required this.admins, required this.contacts});
+  final Translate t;
+  final int admins;
+  final int contacts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final parts = <String>[
+      if (admins > 0) t('p4CgVisit.sos.safetyTeam'),
+      if (contacts > 0) t('p4CgVisit.sos.contacts', {'n': contacts}),
+    ];
+    final who = parts.isEmpty
+        ? t('p4CgVisit.sos.safetyTeam')
+        : parts.length == 1
+            ? parts.first
+            : t('p4CgVisit.sos.joinAnd', {'a': parts.first, 'b': parts.last});
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: Space.sm),
+        Container(
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: c.feedback('success50'), shape: BoxShape.circle),
+          child: Icon(LucideIcons.shieldCheck,
+              color: c.feedback('success700'), size: 28),
+        ),
+        const SizedBox(height: Space.md),
+        AppText(t('p4CgVisit.sos.successTitle'),
+            variant: TypeVariant.title,
+            weight: AppFontWeight.bold,
+            align: TextAlign.center),
+        const SizedBox(height: Space.xs),
+        AppText(t('p4CgVisit.sos.notified', {'who': who}),
+            color: c.textMuted, align: TextAlign.center),
+        const SizedBox(height: Space.xl),
+        AppButton(
+          label: t('p4CgVisit.sos.done'),
+          block: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// Report-a-concern sheet: a priority and a description posted as a visit safety
+/// report (distinct from the emergency SOS).
+class _ReportSheet extends ConsumerStatefulWidget {
+  const _ReportSheet({required this.visitId});
+  final String visitId;
+
+  @override
+  ConsumerState<_ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends ConsumerState<_ReportSheet> {
+  final _desc = TextEditingController();
+  IncidentPriority _priority = IncidentPriority.medium;
+  bool _sending = false;
+  bool _submitted = false;
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final t = ref.read(translateProvider);
+    setState(() => _submitted = true);
+    if (_desc.text.trim().isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await ref.read(caregiverApiProvider).reportSafety(
+            visitId: widget.visitId,
+            description: _desc.text.trim(),
+            priority: _priority,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      AppToast.show(context, t('p4CgVisit.report.sent'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SheetHeader(
+                icon: LucideIcons.flag,
+                iconBg: c.accent(600).withValues(alpha: c.isDark ? 0.24 : 0.14),
+                iconFg: c.accent(700),
+                title: t('p4CgVisit.report.title'),
+                subtitle: t('p4CgVisit.report.subtitle'),
+              ),
+              const SizedBox(height: Space.lg),
+              AppText(t('p4CgVisit.report.priority'),
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.semibold,
+                  color: c.textMuted),
+              const SizedBox(height: Space.sm),
+              Segmented<IncidentPriority>(
+                value: _priority,
+                onChanged: (v) => setState(() => _priority = v),
+                options: [
+                  SegmentOption(IncidentPriority.low, t('p4CgVisit.report.low')),
+                  SegmentOption(
+                      IncidentPriority.medium, t('p4CgVisit.report.medium')),
+                  SegmentOption(
+                      IncidentPriority.high, t('p4CgVisit.report.high')),
+                  SegmentOption(IncidentPriority.critical,
+                      t('p4CgVisit.report.critical')),
+                ],
+              ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4CgVisit.report.description'),
+                hint: t('p4CgVisit.report.descriptionHint'),
+                controller: _desc,
+                keyboardType: TextInputType.multiline,
+                errorText: _submitted && _desc.text.trim().isEmpty
+                    ? t('p4CgVisit.report.required')
+                    : null,
+                onChanged: (_) {
+                  if (_submitted) setState(() {});
+                },
+              ),
+              const SizedBox(height: Space.xl),
+              AppButton(
+                label: t('p4CgVisit.report.send'),
+                icon: LucideIcons.flag,
+                block: true,
+                loading: _sending,
+                onPressed: _sending ? null : _send,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Raise-a-dispute sheet: a description posted to POST /disputes for admin review.
+class _DisputeSheet extends ConsumerStatefulWidget {
+  const _DisputeSheet({required this.visitId});
+  final String visitId;
+
+  @override
+  ConsumerState<_DisputeSheet> createState() => _DisputeSheetState();
+}
+
+class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
+  final _desc = TextEditingController();
+  bool _sending = false;
+  bool _submitted = false;
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final t = ref.read(translateProvider);
+    setState(() => _submitted = true);
+    if (_desc.text.trim().isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await ref.read(caregiverApiProvider).raiseDispute(
+            visitId: widget.visitId,
+            description: _desc.text.trim(),
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      AppToast.show(context, t('p4CgVisit.dispute.sent'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SheetHeader(
+                icon: LucideIcons.gavel,
+                iconBg: c.feedback('info600')
+                    .withValues(alpha: c.isDark ? 0.24 : 0.14),
+                iconFg: c.feedback('info600'),
+                title: t('p4CgVisit.dispute.title'),
+                subtitle: t('p4CgVisit.dispute.subtitle'),
+              ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4CgVisit.dispute.description'),
+                hint: t('p4CgVisit.dispute.descriptionHint'),
+                controller: _desc,
+                keyboardType: TextInputType.multiline,
+                errorText: _submitted && _desc.text.trim().isEmpty
+                    ? t('p4CgVisit.dispute.required')
+                    : null,
+                onChanged: (_) {
+                  if (_submitted) setState(() {});
+                },
+              ),
+              const SizedBox(height: Space.xl),
+              AppButton(
+                label: t('p4CgVisit.dispute.send'),
+                icon: LucideIcons.gavel,
+                block: true,
+                loading: _sending,
+                onPressed: _sending ? null : _send,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

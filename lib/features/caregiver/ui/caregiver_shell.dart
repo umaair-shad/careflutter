@@ -39,12 +39,20 @@ class CaregiverShell extends ConsumerWidget {
       (icon: LucideIcons.menu, label: nav('more')),
     ];
 
+    // Pending-requests badge on Requests (index 1) and unread-chat badge on
+    // Messages (index 3); 0 while loading / on error.
+    final pending =
+        ref.watch(caregiverPendingRequestsCountProvider).asData?.value ?? 0;
+    final unread = ref.watch(caregiverUnreadMessagesCountProvider);
+    final badges = <int>[0, pending, 0, unread, 0];
+
     return Scaffold(
       backgroundColor: c.bg,
       body: IndexedStack(index: index, children: _tabs),
       bottomNavigationBar: AppBottomNav(
         items: items,
         index: index,
+        badges: badges,
         onTap: (i) => ref.read(caregiverTabProvider.notifier).select(i),
       ),
     );

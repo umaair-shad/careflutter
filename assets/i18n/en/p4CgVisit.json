@@ -1,0 +1,83 @@
+{
+  "safety": {
+    "section": "Safety & support",
+    "sosAction": "Emergency SOS",
+    "reportAction": "Report an issue",
+    "disputeAction": "Raise a dispute"
+  },
+  "checkIn": {
+    "chooseTitle": "Check in",
+    "chooseSubtitle": "Confirm you've reached the patient.",
+    "otpTitle": "Enter family's code",
+    "otpSubtitle": "A code is texted to the family",
+    "gpsTitle": "Check in at the doorstep",
+    "gpsSubtitle": "Confirm you've arrived using your location",
+    "gpsFailed": "Couldn't get your location. Turn on GPS and try again.",
+    "checkedInGps": "Checked in at the doorstep"
+  },
+  "sos": {
+    "title": "Emergency SOS",
+    "subtitle": "Alert the safety team and your emergency contacts.",
+    "noteLabel": "What's happening? (optional)",
+    "noteHint": "Add a short note for the safety team",
+    "send": "Send SOS",
+    "confirmTitle": "Send emergency SOS?",
+    "confirmBody": "This alerts the Care Saath safety team and your emergency contacts with your live location. Use only in a real emergency.",
+    "cancel": "Cancel",
+    "locating": "Getting your location…",
+    "onlyEmergency": "Only use SOS in a genuine emergency.",
+    "successTitle": "Help is on the way",
+    "notified": "{who} been notified.",
+    "safetyTeam": "The safety team has",
+    "contacts": "{n} emergency contact(s) have",
+    "joinAnd": "{a} and {b}",
+    "done": "Done"
+  },
+  "report": {
+    "title": "Report an issue",
+    "subtitle": "Tell the safety team what happened on this visit.",
+    "priority": "Priority",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical",
+    "description": "What happened?",
+    "descriptionHint": "Describe the issue in a few words",
+    "required": "Please describe the issue",
+    "send": "Submit report",
+    "sent": "Report sent to the safety team"
+  },
+  "dispute": {
+    "title": "Raise a dispute",
+    "subtitle": "Flag a payment or visit disagreement for admin review.",
+    "description": "Describe the dispute",
+    "descriptionHint": "What is the disagreement about?",
+    "required": "Please describe the dispute",
+    "send": "Raise dispute",
+    "sent": "Dispute raised for review"
+  },
+  "status": {
+    "rejectedBadge": "Application declined",
+    "rejectedTitle": "Your application wasn't approved",
+    "rejectedBody": "Our team reviewed your documents and couldn't approve your profile yet. You can fix the issues and re-apply.",
+    "reasonTitle": "Reason for decision",
+    "noReason": "No specific reason was shared. Contact support for the details.",
+    "reapply": "Re-upload documents & re-apply",
+    "suspendedBadge": "Account suspended",
+    "suspendedTitle": "Your account is suspended",
+    "suspendedBody": "Your caregiver account is temporarily suspended, so you can't take new visits right now.",
+    "strikesTitle": "Account strikes",
+    "strikesBody": "{count} strike(s) on your account",
+    "noStrikes": "No strikes recorded.",
+    "contactSupport": "Contact support"
+  },
+  "prefs": {
+    "shareLocationTitle": "Share live location",
+    "shareLocationSubtitle": "Let nearby families book you for immediate visits",
+    "shareLocationOn": "You're visible for immediate bookings",
+    "shareLocationError": "Couldn't update. Try again.",
+    "locating": "Getting your location…",
+    "notifTitle": "Notification preferences",
+    "notifSubtitle": "Choose what you're notified about"
+  }
+}

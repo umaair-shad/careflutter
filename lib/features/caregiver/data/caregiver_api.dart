@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_error.dart';
+import '../../settings/domain/notification_prefs.dart';
 import '../domain/api_results.dart';
 import '../domain/availability.dart';
 import '../domain/booking.dart';
@@ -21,7 +22,7 @@ import '../domain/visit.dart';
 /// unwraps [DioException] into [ApiError] (same pattern as `AuthApi`).
 ///
 /// Must be constructed with the [Dio] bound to the caregiver session.
-class CaregiverApi {
+class CaregiverApi implements NotificationPrefsApi {
   CaregiverApi(this._dio);
   final Dio _dio;
 
@@ -557,6 +558,33 @@ class CaregiverApi {
           },
         );
         return res.data!['updated'] as int;
+      });
+
+  // ---- Notification preferences -------------------------------------------
+
+  /// GET /notifications/preferences — per-channel opt-in/opt-out for the caller
+  /// (PUSH / SMS / WHATSAPP / EMAIL). Role-shared: the same path for both roles.
+  @override
+  Future<List<NotificationPref>> getNotificationPreferences() =>
+      _call(() async {
+        final res = await _dio
+            .get<List<dynamic>>('/notifications/preferences');
+        return NotificationPref.parseList(res.data ?? const []);
+      });
+
+  /// PATCH /notifications/preferences — opts one channel in/out; the backend
+  /// returns the full updated list (safety-critical alerts ignore this).
+  @override
+  Future<List<NotificationPref>> updateNotificationPreferences({
+    required NotificationChannelPref channel,
+    required bool enabled,
+  }) =>
+      _call(() async {
+        final res = await _dio.patch<List<dynamic>>(
+          '/notifications/preferences',
+          data: {'channel': channel.wire, 'enabled': enabled},
+        );
+        return NotificationPref.parseList(res.data ?? const []);
       });
 
   // ---- Internals ----------------------------------------------------------

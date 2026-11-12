@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/location/location_service.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -11,7 +13,15 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
+import '../data/caregiver_providers.dart';
+
+/// GET /caregiver/profile — seeds the live-location (accepting-immediate) toggle.
+final cgShareStatusProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final p = await ref.watch(caregiverApiProvider).getProfile();
+  return p.acceptingImmediate;
+});
 
 /// Caregiver menu: profile summary, navigation rows, and sign out.
 class MoreScreen extends ConsumerWidget {
@@ -65,6 +75,11 @@ class MoreScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Space.lg),
+          const Entrance(
+            delay: Duration(milliseconds: 50),
+            child: _ShareLocationCard(),
+          ),
+          const SizedBox(height: Space.lg),
           Entrance(
             delay: const Duration(milliseconds: 70),
             child: _MenuGroup(children: [
@@ -100,6 +115,11 @@ class MoreScreen extends ConsumerWidget {
                   label: t('p4CaregiverB.more.notifications'),
                   onTap: () => context.push('/caregiver/notifications')),
               _MenuRow(
+                  icon: LucideIcons.bellRing,
+                  tint: c.feedback('info600'),
+                  label: t('p4CgVisit.prefs.notifTitle'),
+                  onTap: () => context.push('/settings/notifications')),
+              _MenuRow(
                   icon: LucideIcons.settings,
                   tint: c.brand(600),
                   label: t('p4CaregiverB.more.settings'),
@@ -118,6 +138,112 @@ class MoreScreen extends ConsumerWidget {
             icon: LucideIcons.logOut,
             onPressed: () =>
                 ref.read(authControllerProvider.notifier).signOut(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A live-location switch: opting in shares a GPS fix and flags the caregiver as
+/// accepting immediate (ASAP) requests, so nearby families can book on the spot.
+class _ShareLocationCard extends ConsumerStatefulWidget {
+  const _ShareLocationCard();
+
+  @override
+  ConsumerState<_ShareLocationCard> createState() => _ShareLocationCardState();
+}
+
+class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
+  bool? _override;
+  bool _busy = false;
+
+  Future<void> _toggle(bool v) async {
+    final t = ref.read(translateProvider);
+    setState(() {
+      _override = v;
+      _busy = true;
+    });
+    try {
+      final api = ref.read(caregiverApiProvider);
+      if (v) {
+        // Share a fresh fix first so the server can match nearby families.
+        final loc = await ref.read(locationServiceProvider).current();
+        if (loc != null) await api.updateLocation(loc.lat, loc.lng);
+      }
+      final res = await api.setAvailableNow(v);
+      if (!mounted) return;
+      setState(() => _override = res.acceptingImmediate);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _override = !v);
+      AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _override = !v);
+      AppToast.show(context, t('p4CgVisit.prefs.shareLocationError'),
+          error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final async = ref.watch(cgShareStatusProvider);
+    final on = _override ?? async.value ?? false;
+    return PremiumCard(
+      gradient: on
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.accent(500), c.accent(700)],
+            )
+          : null,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on
+                  ? Colors.white.withValues(alpha: 0.22)
+                  : c.accent(600).withValues(alpha: c.isDark ? 0.24 : 0.12),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(LucideIcons.locateFixed,
+                color: on ? Colors.white : c.accent(600), size: 22),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(t('p4CgVisit.prefs.shareLocationTitle'),
+                    weight: AppFontWeight.bold,
+                    color: on ? Colors.white : c.text),
+                const SizedBox(height: 2),
+                AppText(
+                    _busy
+                        ? t('p4CgVisit.prefs.locating')
+                        : on
+                            ? t('p4CgVisit.prefs.shareLocationOn')
+                            : t('p4CgVisit.prefs.shareLocationSubtitle'),
+                    variant: TypeVariant.small,
+                    color: on ? Colors.white.withValues(alpha: 0.85) : c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.sm),
+          Switch(
+            value: on,
+            activeThumbColor: Colors.white,
+            activeTrackColor: Colors.white.withValues(alpha: 0.4),
+            onChanged: _busy ? null : _toggle,
           ),
         ],
       ),

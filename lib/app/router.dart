@@ -36,6 +36,7 @@ import '../features/legal/ui/about_screen.dart';
 import '../features/legal/ui/contact_screen.dart';
 import '../features/legal/ui/privacy_screen.dart';
 import '../features/legal/ui/terms_screen.dart';
+import '../features/settings/ui/notification_prefs_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/support/ui/help_screen.dart';
 
@@ -58,7 +59,7 @@ String? authRedirect({
     return '/welcome';
   }
   // Shared signed-in routes (either role).
-  if (location == '/settings' ||
+  if (location.startsWith('/settings') ||
       location == '/help' ||
       location.startsWith('/legal') ||
       location.startsWith('/chat')) {
@@ -185,6 +186,9 @@ GoRouter buildRouter(Ref ref) {
         ),
       ),
       GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
+      GoRoute(
+          path: '/settings/notifications',
+          builder: (c, s) => const NotificationPrefsScreen()),
       GoRoute(
           path: '/customer/disputes',
           builder: (c, s) => const DisputesScreen()),

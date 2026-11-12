@@ -33,6 +33,8 @@ const List<String> kMessageNamespaces = [
   'p4Pay',
   'p4Lists',
   'p4CgEarn',
+  'p4CgVisit',
+  'p4Prefs',
 ];
 
 const List<String> kSupportedLocales = ['en', 'ur'];

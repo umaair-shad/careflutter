@@ -1,0 +1,35 @@
+{
+  "title": "Notifications",
+  "intro": {
+    "title": "Stay in the loop",
+    "text": "Choose how CareSaath reaches you. Turn a channel off and we'll stop sending updates there."
+  },
+  "channelsHeading": "DELIVERY CHANNELS",
+  "channel": {
+    "push": {
+      "title": "Push notifications",
+      "desc": "Alerts on this device"
+    },
+    "email": {
+      "title": "Email",
+      "desc": "Updates sent to your inbox"
+    },
+    "sms": {
+      "title": "SMS",
+      "desc": "Text messages to your phone"
+    },
+    "whatsapp": {
+      "title": "WhatsApp",
+      "desc": "Messages on WhatsApp"
+    }
+  },
+  "safetyNote": {
+    "title": "Safety alerts stay on",
+    "text": "Emergency and SOS alerts are always delivered, whatever you choose here."
+  },
+  "saved": "Preferences updated",
+  "empty": {
+    "title": "No channels available",
+    "text": "There are no notification channels to configure right now."
+  }
+}

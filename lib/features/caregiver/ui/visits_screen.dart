@@ -7,9 +7,12 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/enums.dart';
@@ -27,11 +30,16 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+enum _Tab { all, upcoming, past }
+
 /// Terminal statuses sort into the "Past" section; everything else is upcoming.
 bool _isPast(VisitStatus s) =>
     s == VisitStatus.completed ||
     s == VisitStatus.cancelled ||
     s == VisitStatus.declined;
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 ({Color bg, Color fg, String label}) _statusChip(
     BuildContext ctx, Translate t, VisitStatus s) {
@@ -94,89 +102,190 @@ bool _isPast(VisitStatus s) =>
   }
 }
 
-/// Scheduled visits, split into upcoming and past. Tapping a card asks the host
-/// to open the visit detail via [onOpenVisit] (routing is wired by the shell).
-class VisitsScreen extends ConsumerWidget {
+/// Scheduled visits with all / upcoming / past tabs, a date filter and a
+/// patient-name search — all filtered client-side over the loaded page.
+class VisitsScreen extends ConsumerStatefulWidget {
   const VisitsScreen({super.key, this.onOpenVisit});
 
   /// Called with the tapped visit id. Null until the caregiver router is wired.
   final ValueChanged<String>? onOpenVisit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VisitsScreen> createState() => _VisitsScreenState();
+}
+
+class _VisitsScreenState extends ConsumerState<VisitsScreen> {
+  _Tab _tab = _Tab.all;
+  DateTime? _date;
+  String _query = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<CaregiverVisitListItem> _filter(List<CaregiverVisitListItem> items) {
+    final q = _query.trim().toLowerCase();
+    final dateKey = _date == null ? null : _ymd(_date!);
+    final out = [
+      for (final it in items)
+        if ((_tab == _Tab.all ||
+                (_tab == _Tab.upcoming && !_isPast(it.visit.status)) ||
+                (_tab == _Tab.past && _isPast(it.visit.status))) &&
+            (dateKey == null ||
+                it.visit.scheduledDate.startsWith(dateKey)) &&
+            (q.isEmpty || it.patient.name.toLowerCase().contains(q)))
+          it,
+    ];
+    // Upcoming ascending by date; everything else newest-first.
+    out.sort((a, b) => _tab == _Tab.upcoming
+        ? a.visit.scheduledDate.compareTo(b.visit.scheduledDate)
+        : b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverVisitsProvider);
     return AppScreen(
       title: t('p4Caregiver.visits.title'),
       scroll: false,
-      child: async.when(
-        loading: () => ListView(
-          children: List.generate(
-            4,
-            (_) => const Padding(
-              padding: EdgeInsets.only(bottom: Space.md),
-              child: Skeleton(height: 96),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Segmented<_Tab>(
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+            options: [
+              SegmentOption(_Tab.all, t('p4CgReq.visitsAll')),
+              SegmentOption(_Tab.upcoming, t('p4CgReq.visitsUpcoming')),
+              SegmentOption(_Tab.past, t('p4CgReq.visitsPast')),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppTextField(
+            hint: t('p4CgReq.searchHint'),
+            controller: _search,
+            prefix: Icon(LucideIcons.search,
+                size: 18, color: context.care.textMuted),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: AppDateField(
+                  value: _date,
+                  placeholder: t('p4CgReq.filterDate'),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(DateTime.now().year + 2),
+                  onChanged: (d) => setState(() => _date = d),
+                ),
+              ),
+              if (_date != null) ...[
+                const SizedBox(width: Space.sm),
+                _ClearDateButton(
+                  label: t('p4CgReq.clear'),
+                  onTap: () => setState(() => _date = null),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Expanded(
+            child: async.when(
+              loading: () => ListView(
+                children: List.generate(
+                  5,
+                  (_) => const Padding(
+                    padding: EdgeInsets.only(bottom: Space.md),
+                    child: Skeleton(height: 96),
+                  ),
+                ),
+              ),
+              error: (e, _) => ErrorView(
+                error: e,
+                onRetry: () => ref.invalidate(caregiverVisitsProvider),
+              ),
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: EmptyView(
+                      icon: LucideIcons.calendarCheck,
+                      title: t('p4Caregiver.visits.emptyTitle'),
+                      text: t('p4Caregiver.visits.emptyText'),
+                    ),
+                  );
+                }
+                final filtered = _filter(items);
+                if (filtered.isEmpty) {
+                  return Center(
+                    child: EmptyView(
+                      icon: LucideIcons.searchX,
+                      title: t('p4CgReq.noMatches'),
+                      text: t('p4CgReq.noMatchesText'),
+                    ),
+                  );
+                }
+                return RefreshIndicator(
+                  color: context.care.brand(700),
+                  onRefresh: () async =>
+                      ref.invalidate(caregiverVisitsProvider),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.only(bottom: Space.xl),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: Space.md),
+                    itemBuilder: (_, i) => Entrance(
+                      delay: Duration(milliseconds: 50 * (i.clamp(0, 6))),
+                      child: _VisitCard(
+                          item: filtered[i], onOpenVisit: widget.onOpenVisit),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
-        ),
-        error: (e, _) => ErrorView(
-          error: e,
-          onRetry: () => ref.invalidate(caregiverVisitsProvider),
-        ),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: EmptyView(
-                icon: LucideIcons.calendarCheck,
-                title: t('p4Caregiver.visits.emptyTitle'),
-                text: t('p4Caregiver.visits.emptyText'),
-              ),
-            );
-          }
+        ],
+      ),
+    );
+  }
+}
 
-          final upcoming = [
-            for (final it in items)
-              if (!_isPast(it.visit.status)) it,
-          ]..sort((a, b) =>
-              a.visit.scheduledDate.compareTo(b.visit.scheduledDate));
-          final past = [
-            for (final it in items)
-              if (_isPast(it.visit.status)) it,
-          ]..sort((a, b) =>
-              b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+class _ClearDateButton extends StatelessWidget {
+  const _ClearDateButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
 
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(caregiverVisitsProvider),
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: Space.xl),
-              children: [
-                if (upcoming.isNotEmpty) ...[
-                  SectionHeader(title: t('p4Caregiver.visits.upcoming')),
-                  for (var i = 0; i < upcoming.length; i++) ...[
-                    Entrance(
-                      delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
-                      child: _VisitCard(
-                          item: upcoming[i], onOpenVisit: onOpenVisit),
-                    ),
-                    const SizedBox(height: Space.md),
-                  ],
-                ],
-                if (past.isNotEmpty) ...[
-                  if (upcoming.isNotEmpty) const SizedBox(height: Space.md),
-                  SectionHeader(title: t('p4Caregiver.visits.past')),
-                  for (var i = 0; i < past.length; i++) ...[
-                    Entrance(
-                      delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
-                      child:
-                          _VisitCard(item: past[i], onOpenVisit: onOpenVisit),
-                    ),
-                    const SizedBox(height: Space.md),
-                  ],
-                ],
-              ],
-            ),
-          );
-        },
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: Space.md),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.x, size: 16, color: c.textMuted),
+            const SizedBox(width: 4),
+            AppText(label,
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted),
+          ],
+        ),
       ),
     );
   }
@@ -196,8 +305,9 @@ class _VisitCard extends ConsumerWidget {
     final date = DateTime.tryParse(v.scheduledDate);
     final day = date?.day.toString() ?? '--';
     final mon = date != null ? _months[date.month - 1] : '';
-    final name =
-        item.patient.name.isEmpty ? t('p4Caregiver.visits.patientFallback') : item.patient.name;
+    final name = item.patient.name.isEmpty
+        ? t('p4Caregiver.visits.patientFallback')
+        : item.patient.name;
 
     return PremiumCard(
       onTap: () => context.push('/caregiver/visit/${v.id}'),

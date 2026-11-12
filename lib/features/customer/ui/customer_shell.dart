@@ -39,12 +39,17 @@ class CustomerShell extends ConsumerWidget {
       (icon: LucideIcons.user, label: nav('account')),
     ];
 
+    // Unread badge on the Messages tab (index 3); 0 while loading / on error.
+    final unread = ref.watch(customerUnreadCountProvider).asData?.value ?? 0;
+    final badges = <int>[0, 0, 0, unread, 0];
+
     return Scaffold(
       backgroundColor: c.bg,
       body: IndexedStack(index: index, children: _tabs),
       bottomNavigationBar: AppBottomNav(
         items: items,
         index: index,
+        badges: badges,
         onTap: (i) => ref.read(customerTabProvider.notifier).select(i),
       ),
     );
