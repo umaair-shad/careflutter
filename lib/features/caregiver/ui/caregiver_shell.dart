@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
 import '../data/caregiver_providers.dart';
@@ -26,14 +27,16 @@ class CaregiverShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final index = ref.watch(caregiverTabProvider);
+    String nav(String k) => t('p4Caregiver.nav.$k');
 
-    const items = <NavItem>[
-      (icon: LucideIcons.house, label: 'Today'),
-      (icon: LucideIcons.clipboardList, label: 'Requests'),
-      (icon: LucideIcons.calendarDays, label: 'Visits'),
-      (icon: LucideIcons.messageSquare, label: 'Messages'),
-      (icon: LucideIcons.menu, label: 'More'),
+    final items = <NavItem>[
+      (icon: LucideIcons.house, label: nav('today')),
+      (icon: LucideIcons.clipboardList, label: nav('requests')),
+      (icon: LucideIcons.calendarDays, label: nav('visits')),
+      (icon: LucideIcons.messageSquare, label: nav('messages')),
+      (icon: LucideIcons.menu, label: nav('more')),
     ];
 
     return Scaffold(

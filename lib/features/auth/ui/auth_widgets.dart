@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -129,16 +131,17 @@ class _CircleIconButton extends StatelessWidget {
 }
 
 /// Reassurance microcopy pinned under the auth CTA.
-class TermsNote extends StatelessWidget {
+class TermsNote extends ConsumerWidget {
   const TermsNote({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     return Padding(
       padding: const EdgeInsets.only(top: Space.xs),
       child: AppText(
-        'By continuing you agree to our Terms & Privacy Policy',
+        t('p4Auth.terms.note'),
         variant: TypeVariant.caption,
         color: c.textSubtle,
         align: TextAlign.center,

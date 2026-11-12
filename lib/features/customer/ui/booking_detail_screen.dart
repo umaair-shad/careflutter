@@ -835,7 +835,9 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   bool _saving = false;
   bool _submitted = false;
 
-  String? get _dateError => _date == null ? 'Pick a new date' : null;
+  String? get _dateError => _date == null
+      ? ref.read(translateProvider)('p4Customer.bookingDetail.pickDate')
+      : null;
 
   Future<void> _submit() async {
     setState(() => _submitted = true);
@@ -859,7 +861,8 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
       ref.invalidate(customerBookingsProvider);
       ref.invalidate(visitDetailProvider(_visitId));
       Navigator.of(context).pop();
-      AppToast.show(context, 'Visit rescheduled');
+      AppToast.show(context,
+          ref.read(translateProvider)('p4Customer.bookingDetail.rescheduled'));
       widget.onDone?.call();
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -895,16 +898,16 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                 ),
               ),
               const SizedBox(height: Space.lg),
-              AppText('Reschedule visit',
+              AppText(t('p4Customer.bookingDetail.rescheduleTitle'),
                   variant: TypeVariant.title, weight: AppFontWeight.bold),
               const SizedBox(height: Space.xs),
-              AppText('Pick a new date and time. Your caregiver is notified.',
+              AppText(t('p4Customer.bookingDetail.rescheduleSubtitle'),
                   variant: TypeVariant.small, color: c.textMuted),
               const SizedBox(height: Space.lg),
               if (multi) ...[
                 AppSelectField<String>(
-                  label: 'Which visit?',
-                  title: 'Select a visit',
+                  label: t('p4Customer.bookingDetail.whichVisit'),
+                  title: t('p4Customer.bookingDetail.selectVisit'),
                   icon: LucideIcons.calendarDays,
                   value: _visitId,
                   options: [
@@ -920,7 +923,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                 const SizedBox(height: Space.lg),
               ],
               AppDateField(
-                label: 'New date',
+                label: t('p4Customer.bookingDetail.newDate'),
                 value: _date,
                 firstDate: DateTime(today.year, today.month, today.day),
                 lastDate: DateTime(today.year + 1, today.month, today.day),
@@ -928,7 +931,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                 onChanged: (d) => setState(() => _date = d),
               ),
               const SizedBox(height: Space.lg),
-              AppText('Time window',
+              AppText(t('p4Customer.bookingDetail.timeWindow'),
                   variant: TypeVariant.small,
                   weight: AppFontWeight.semibold,
                   color: c.textMuted),
@@ -979,7 +982,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
               ),
               const SizedBox(height: Space.xl),
               AppButton(
-                label: 'Confirm new time',
+                label: t('p4Customer.bookingDetail.confirmNewTime'),
                 icon: LucideIcons.calendarCheck,
                 block: true,
                 loading: _saving,

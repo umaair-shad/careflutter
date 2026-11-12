@@ -145,5 +145,12 @@
     "docCnic": "شناختی کارڈ کی نقل",
     "docCertificate": "سرٹیفکیٹ",
     "docOther": "دستاویز"
+  },
+  "nav": {
+    "today": "آج",
+    "requests": "درخواستیں",
+    "visits": "وزٹس",
+    "messages": "پیغامات",
+    "more": "مزید"
   }
 }

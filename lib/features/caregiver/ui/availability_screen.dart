@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
@@ -183,71 +184,111 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
+    final activeDays = _days.where((d) => _state[d.dow]!.on).length;
+    final on = _availableNow;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Available now.
-        Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: Space.lg, vertical: Space.md),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(Radii.lg),
-            border: Border.all(color: c.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: c.liveSoft,
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.zap, color: c.accent(600), size: 22),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppText(t('p4CaregiverB.availability.availableNow'),
-                        weight: AppFontWeight.bold),
-                    const SizedBox(height: 2),
-                    AppText(t('p4CaregiverB.availability.availableNowSubtitle'),
-                        variant: TypeVariant.small, color: c.textMuted),
-                  ],
+        // Available now — a vibrant gradient card when live.
+        Entrance(
+          child: PremiumCard(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Space.lg, vertical: Space.md),
+            gradient: on
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [c.accent(500), c.accent(700)],
+                  )
+                : null,
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: on
+                          ? Colors.white.withValues(alpha: 0.22)
+                          : c.liveSoft,
+                      borderRadius: BorderRadius.circular(Radii.md)),
+                  child: Icon(LucideIcons.zap,
+                      color: on ? Colors.white : c.accent(600), size: 22),
                 ),
-              ),
-              Switch(
-                value: _availableNow,
-                activeThumbColor: c.brand(700),
-                onChanged: _togglingNow ? null : _toggleNow,
-              ),
-            ],
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppText(t('p4CaregiverB.availability.availableNow'),
+                          weight: AppFontWeight.bold,
+                          color: on ? Colors.white : c.text),
+                      const SizedBox(height: 2),
+                      AppText(
+                          t('p4CaregiverB.availability.availableNowSubtitle'),
+                          variant: TypeVariant.small,
+                          color: on
+                              ? Colors.white.withValues(alpha: 0.85)
+                              : c.textMuted),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: _availableNow,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: Colors.white.withValues(alpha: 0.4),
+                  onChanged: _togglingNow ? null : _toggleNow,
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: Space.xl),
-        SectionHeader(title: t('p4CaregiverB.availability.weeklyHours')),
-        Container(
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(Radii.lg),
-            border: Border.all(color: c.border),
-          ),
-          child: Column(
-            children: [
-              for (var i = 0; i < _days.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: c.border),
-                _DayRow(
-                  t: t,
-                  label: t('p4CaregiverB.availability.days.${_days[i].key}'),
-                  state: _state[_days[i].dow]!,
-                  onChanged: () => setState(() {}),
-                ),
+        SectionHeader(
+          title: t('p4CaregiverB.availability.weeklyHours'),
+          action: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.calendarCheck, size: 13, color: c.brand(700)),
+                const SizedBox(width: 5),
+                AppText('$activeDays / 7',
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    numeric: true,
+                    color: c.brand(700)),
               ],
-            ],
+            ),
+          ),
+        ),
+        Entrance(
+          delay: const Duration(milliseconds: 90),
+          child: PremiumCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < _days.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                        height: 1,
+                        color: c.border,
+                        indent: Space.lg,
+                        endIndent: Space.lg),
+                  _DayRow(
+                    t: t,
+                    label: t('p4CaregiverB.availability.days.${_days[i].key}'),
+                    state: _state[_days[i].dow]!,
+                    onChanged: () => setState(() {}),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: Space.xxl),

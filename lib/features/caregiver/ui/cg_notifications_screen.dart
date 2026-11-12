@@ -9,6 +9,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
@@ -140,18 +141,44 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
             );
           }
           return RefreshIndicator(
+            color: context.care.brand(700),
             onRefresh: () async =>
                 ref.invalidate(caregiverNotificationsProvider),
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _NotificationCard(t: t, item: items[i]),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: (i < 8 ? i : 8) * 55),
+                child: _NotificationCard(t: t, item: items[i]),
+              ),
             ),
           );
         },
       ),
     );
   }
+}
+
+/// Chooses an on-theme icon + accent colour for a notification by its event.
+({IconData icon, Color color}) _glyphFor(BuildContext ctx, AppNotification n) {
+  final c = ctx.care;
+  final e = n.event.toLowerCase();
+  if (e.contains('payout') || e.contains('payment') || e.contains('earning')) {
+    return (icon: LucideIcons.wallet, color: c.feedback('success600'));
+  }
+  if (e.contains('booking') || e.contains('request')) {
+    return (icon: LucideIcons.clipboardList, color: c.feedback('info600'));
+  }
+  if (e.contains('visit') || e.contains('schedule')) {
+    return (icon: LucideIcons.calendarCheck, color: c.brand(600));
+  }
+  if (e.contains('review') || e.contains('rating')) {
+    return (icon: LucideIcons.star, color: c.accent(600));
+  }
+  if (e.contains('cancel') || e.contains('declin') || e.contains('alert')) {
+    return (icon: LucideIcons.triangleAlert, color: c.feedback('danger600'));
+  }
+  return (icon: LucideIcons.bell, color: c.brand(600));
 }
 
 class _NotificationCard extends StatelessWidget {
@@ -163,26 +190,27 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final unread = item.readAt == null;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: unread ? c.brand(50) : c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: unread ? c.brand(100) : c.border),
-      ),
+    final g = _glyphFor(context, item);
+    return PremiumCard(
+      gradient: unread
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.brand(50), c.surface],
+            )
+          : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 42,
+            height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(Radii.md),
-                border: Border.all(color: c.border)),
-            child:
-                Icon(LucideIcons.bell, size: 20, color: c.brand(700)),
+              color: g.color.withValues(alpha: c.isDark ? 0.24 : 0.12),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(g.icon, size: 20, color: g.color),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -201,8 +229,8 @@ class _NotificationCard extends StatelessWidget {
                       Container(
                         width: 8,
                         height: 8,
-                        decoration:
-                            BoxDecoration(color: c.brand(600), shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                            color: c.brand(600), shape: BoxShape.circle),
                       ),
                     ],
                   ],
@@ -213,8 +241,14 @@ class _NotificationCard extends StatelessWidget {
                       variant: TypeVariant.small, color: c.textMuted, maxLines: 3),
                 ],
                 const SizedBox(height: Space.xs),
-                AppText(_fmtWhen(t, item.sentAt ?? item.createdAt),
-                    variant: TypeVariant.caption, color: c.textMuted),
+                Row(
+                  children: [
+                    Icon(LucideIcons.clock, size: 12, color: c.textMuted),
+                    const SizedBox(width: 4),
+                    AppText(_fmtWhen(t, item.sentAt ?? item.createdAt),
+                        variant: TypeVariant.caption, color: c.textMuted),
+                  ],
+                ),
               ],
             ),
           ),

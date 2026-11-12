@@ -10,7 +10,7 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/shadows.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -19,6 +19,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../calling/call_controller.dart';
@@ -75,6 +76,18 @@ int _rank(VisitStatus s) => switch (s) {
       VisitStatus.checkedOut => 5,
       VisitStatus.completed => 6,
       VisitStatus.declined || VisitStatus.cancelled => -1,
+    };
+
+/// A glyph that reads the lifecycle moment at a glance (hero + tracker).
+IconData _statusIcon(VisitStatus s) => switch (s) {
+      VisitStatus.requested => LucideIcons.hourglass,
+      VisitStatus.confirmed => LucideIcons.calendarCheck,
+      VisitStatus.enRoute => LucideIcons.navigation,
+      VisitStatus.checkedIn => LucideIcons.logIn,
+      VisitStatus.inProgress => LucideIcons.activity,
+      VisitStatus.checkedOut => LucideIcons.logOut,
+      VisitStatus.completed => LucideIcons.circleCheck,
+      VisitStatus.cancelled || VisitStatus.declined => LucideIcons.circleX,
     };
 
 String _specialtyLabel(Translate t, Specialty s) => switch (s) {
@@ -386,44 +399,73 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     final terminal =
         v.status == VisitStatus.cancelled || v.status == VisitStatus.declined;
 
+    // Context line for the hero: relationship, plus city when present.
+    final heroMeta = <String>[
+      _relationLabel(t, detail.patient.relationship),
+      if (detail.address.city.isNotEmpty) detail.address.city,
+    ].join(' · ');
+
     return ListView(
       padding:
           const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
       children: [
-        _HeaderCard(
-          service: _specialtyLabel(t, b.serviceType),
-          date: _fmtDate(v.scheduledDate),
-          time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
-          status: v.status,
+        Entrance(
+          child: _HeroHeader(
+            patientName: detail.patient.name.isEmpty
+                ? t('p4Caregiver.detail.patientFallback')
+                : detail.patient.name,
+            service: _specialtyLabel(t, b.serviceType),
+            meta: heroMeta,
+            date: _fmtDate(v.scheduledDate),
+            time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
+            status: v.status,
+          ),
         ),
         const SizedBox(height: Space.xl),
-        _Section(
-          title: t('p4Caregiver.detail.patient'),
-          child: _PatientCard(patient: detail.patient, address: detail.address),
+        Entrance(
+          delay: const Duration(milliseconds: 60),
+          child: _Section(
+            icon: LucideIcons.mapPin,
+            tint: context.care.brand(600),
+            title: t('p4Caregiver.detail.patient'),
+            child:
+                _PatientCard(patient: detail.patient, address: detail.address),
+          ),
         ),
         if (detail.prescriptions.isNotEmpty) ...[
           const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Caregiver.detail.prescriptions',
-                {'count': detail.prescriptions.length}),
-            child: Column(
-              children: [
-                for (var i = 0; i < detail.prescriptions.length; i++) ...[
-                  if (i > 0) const SizedBox(height: Space.sm),
-                  _PrescriptionRow(
-                    doc: detail.prescriptions[i],
-                    onTap: () => _openPrescription(detail.prescriptions[i]),
-                  ),
+          Entrance(
+            delay: const Duration(milliseconds: 120),
+            child: _Section(
+              icon: LucideIcons.fileText,
+              tint: context.care.accent(600),
+              title: t('p4Caregiver.detail.prescriptions',
+                  {'count': detail.prescriptions.length}),
+              child: Column(
+                children: [
+                  for (var i = 0; i < detail.prescriptions.length; i++) ...[
+                    if (i > 0) const SizedBox(height: Space.sm),
+                    _PrescriptionRow(
+                      doc: detail.prescriptions[i],
+                      onTap: () => _openPrescription(detail.prescriptions[i]),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],
         if (!terminal) ...[
           const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Caregiver.detail.status'),
-            child: _StepTracker(status: v.status, history: detail.statusHistory),
+          Entrance(
+            delay: const Duration(milliseconds: 180),
+            child: _Section(
+              icon: LucideIcons.listChecks,
+              tint: context.care.brand(600),
+              title: t('p4Caregiver.detail.status'),
+              child:
+                  _StepTracker(status: v.status, history: detail.statusHistory),
+            ),
           ),
           if (v.status == VisitStatus.enRoute) ...[
             const SizedBox(height: Space.md),
@@ -431,21 +473,28 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           ],
         ] else ...[
           const SizedBox(height: Space.lg),
-          _NoticeCard(
-            icon: LucideIcons.circleX,
-            text: v.status == VisitStatus.cancelled
-                ? t('p4Caregiver.detail.cancelledNotice')
-                : t('p4Caregiver.detail.declinedNotice'),
+          Entrance(
+            delay: const Duration(milliseconds: 120),
+            child: _NoticeCard(
+              icon: LucideIcons.circleX,
+              text: v.status == VisitStatus.cancelled
+                  ? t('p4Caregiver.detail.cancelledNotice')
+                  : t('p4Caregiver.detail.declinedNotice'),
+            ),
           ),
         ],
         ..._actions(detail),
         if (detail.note != null) ...[
           const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Caregiver.detail.visitNote'),
-            child: _NoteCard(
-              summary: detail.note!.summary,
-              submittedAt: detail.note!.submittedAt,
+          Entrance(
+            child: _Section(
+              icon: LucideIcons.filePen,
+              tint: context.care.feedback('success600'),
+              title: t('p4Caregiver.detail.visitNote'),
+              child: _NoteCard(
+                summary: detail.note!.summary,
+                submittedAt: detail.note!.submittedAt,
+              ),
             ),
           ),
         ],
@@ -645,14 +694,22 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 }
 
-class _HeaderCard extends ConsumerWidget {
-  const _HeaderCard({
+/// A rich teal gradient hero: patient avatar + name, service, a glanceable
+/// status pill and a big, unmistakable "current status" block, then the date
+/// and time. White text on brand — the premium replacement for the flat card.
+class _HeroHeader extends ConsumerWidget {
+  const _HeroHeader({
+    required this.patientName,
     required this.service,
+    required this.meta,
     required this.date,
     required this.time,
     required this.status,
   });
+
+  final String patientName;
   final String service;
+  final String meta;
   final String date;
   final String time;
   final VisitStatus status;
@@ -661,49 +718,188 @@ class _HeaderCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    final st = _chip(context, t, status);
+    final label = _chip(context, t, status).label;
+
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-        boxShadow: Shadows.card(dark: c.isDark),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.brand(700), c.brand(900)],
+        ),
+        borderRadius: BorderRadius.circular(Radii.xl),
+        boxShadow: [
+          BoxShadow(
+            color: c.brand(900).withValues(alpha: c.isDark ? 0.5 : 0.28),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: AppText(service,
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.bold,
-                    maxLines: 2),
+          // Warm marigold glow for depth, clipped to the rounded hero.
+          Positioned(
+            right: -34,
+            top: -34,
+            child: Container(
+              width: 140,
+              height: 140,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    CareColors.accentFixed(400).withValues(alpha: 0.22),
+                    CareColors.accentFixed(400).withValues(alpha: 0),
+                  ],
+                ),
               ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Avatar(name: patientName, onDark: true, size: 46),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppText(patientName,
+                            variant: TypeVariant.title,
+                            weight: AppFontWeight.extrabold,
+                            color: Colors.white,
+                            maxLines: 1),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.stethoscope,
+                                size: 13, color: CareColors.brandFixed(100)),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: AppText(
+                                  meta.isEmpty ? service : '$service · $meta',
+                                  variant: TypeVariant.small,
+                                  color: CareColors.brandFixed(100),
+                                  maxLines: 1),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  _HeroStatusPill(label: label),
+                ],
+              ),
+              const SizedBox(height: Space.lg),
+              // The focal, big "current status" block.
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.all(Space.md),
                 decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(999)),
-                child: AppText(st.label,
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: st.fg),
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(Radii.lg),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(Radii.md),
+                      ),
+                      child: Icon(_statusIcon(status),
+                          size: 22, color: Colors.white),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppText(t('p4Caregiver.detail.status'),
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: CareColors.brandFixed(100)),
+                          const SizedBox(height: 1),
+                          AppText(label,
+                              variant: TypeVariant.lead,
+                              weight: AppFontWeight.extrabold,
+                              color: Colors.white,
+                              maxLines: 1),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Icon(LucideIcons.calendar,
+                      size: 14, color: CareColors.brandFixed(100)),
+                  const SizedBox(width: 6),
+                  AppText(date,
+                      variant: TypeVariant.small,
+                      color: CareColors.brandFixed(100)),
+                  const SizedBox(width: Space.lg),
+                  Icon(LucideIcons.clock,
+                      size: 14, color: CareColors.brandFixed(100)),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: AppText(time,
+                        variant: TypeVariant.small,
+                        color: CareColors.brandFixed(100),
+                        maxLines: 1),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: Space.md),
-          Row(
-            children: [
-              Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
-              const SizedBox(width: 6),
-              AppText(date, variant: TypeVariant.small, color: c.textMuted),
-              const SizedBox(width: Space.md),
-              Icon(LucideIcons.clock, size: 16, color: c.textMuted),
-              const SizedBox(width: 6),
-              AppText(time, variant: TypeVariant.small, color: c.textMuted),
-            ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Glanceable translucent status tag for the hero, with a warm status dot.
+class _HeroStatusPill extends StatelessWidget {
+  const _HeroStatusPill({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: CareColors.accentFixed(400),
+              shape: BoxShape.circle,
+            ),
           ),
+          const SizedBox(width: 6),
+          AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: Colors.white),
         ],
       ),
     );
@@ -725,27 +921,13 @@ class _PatientCard extends ConsumerWidget {
     ].join(' · ');
     final lat = double.tryParse(address.latitude);
     final lng = double.tryParse(address.longitude);
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.user, color: c.brand(700), size: 22),
-              ),
+              _IconChip(icon: LucideIcons.user, tint: c.brand(600)),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -804,15 +986,24 @@ class _PatientCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: c.brand(50),
                 borderRadius: BorderRadius.circular(Radii.md),
+                border: Border.all(
+                    color: c.brand(100).withValues(alpha: c.isDark ? 0.6 : 1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText(t('p4Caregiver.detail.medicalContext'),
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.brand(800)),
-                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Icon(LucideIcons.heartPulse,
+                          size: 14, color: c.brand(700)),
+                      const SizedBox(width: 6),
+                      AppText(t('p4Caregiver.detail.medicalContext'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.brand(800)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
                   AppText(patient.medicalContext!,
                       variant: TypeVariant.small, color: c.brand(800)),
                 ],
@@ -835,43 +1026,25 @@ class _PrescriptionRow extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final c = context.care;
     final isPdf = doc.mimeType.contains('pdf');
-    return InkWell(
+    return PremiumCard(
+      padding: const EdgeInsets.all(Space.md),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.lg),
-      child: Container(
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                  color: c.accent(50),
-                  borderRadius: BorderRadius.circular(Radii.md)),
-              child: Icon(
-                  isPdf
-                      ? LucideIcons.fileText
-                      : LucideIcons.image,
-                  color: c.accent(700),
-                  size: 20),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: AppText(
-                  isPdf
-                      ? t('p4Caregiver.detail.prescriptionPdf')
-                      : t('p4Caregiver.detail.prescription'),
-                  weight: AppFontWeight.semibold, maxLines: 1),
-            ),
-            Icon(LucideIcons.copy, size: 18, color: c.textMuted),
-          ],
-        ),
+      child: Row(
+        children: [
+          _IconChip(
+            icon: isPdf ? LucideIcons.fileText : LucideIcons.image,
+            tint: c.accent(600),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(
+                isPdf
+                    ? t('p4Caregiver.detail.prescriptionPdf')
+                    : t('p4Caregiver.detail.prescription'),
+                weight: AppFontWeight.semibold, maxLines: 1),
+          ),
+          Icon(LucideIcons.copy, size: 18, color: c.textMuted),
+        ],
       ),
     );
   }
@@ -885,20 +1058,15 @@ class _StepTracker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
-    final c = context.care;
     final times = <VisitStatus, String>{};
     for (final h in history) {
       times[h.toStatus] = h.at;
     }
     final current = _rank(status);
 
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.md, vertical: Space.sm),
       child: Column(
         children: [
           for (var i = 0; i < _trackerSteps.length; i++)
@@ -940,66 +1108,71 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final reached = done || active;
-    final dotColor = reached ? c.brand(700) : c.surface;
-    final ringColor = reached ? c.brand(700) : c.borderStrong;
+    final brand = c.brand(700);
 
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 26,
+            width: 28,
             child: Column(
               children: [
                 Expanded(
                   child: Container(
-                    width: 2,
+                    width: 2.5,
                     color: isFirst
                         ? Colors.transparent
-                        : (done || active ? c.brand(700) : c.border),
+                        : (reached ? brand : c.border),
                   ),
                 ),
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ringColor, width: 2),
-                  ),
-                  child: done
-                      ? const Icon(LucideIcons.check,
-                          size: 11, color: Colors.white)
-                      : null,
-                ),
+                _Dot(done: done, active: active),
                 Expanded(
                   child: Container(
-                    width: 2,
+                    width: 2.5,
                     color: isLast
                         ? Colors.transparent
-                        : (nextDone ? c.brand(700) : c.border),
+                        : (nextDone ? brand : c.border),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: Space.md),
+          const SizedBox(width: Space.sm),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppText(label,
-                      weight: active || done
-                          ? AppFontWeight.bold
-                          : AppFontWeight.medium,
-                      color: reached ? c.text : c.textMuted),
-                  if (at != null)
-                    AppText(_fmtDateTime(at!),
-                        variant: TypeVariant.caption, color: c.textMuted),
-                ],
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Container(
+                padding: active
+                    ? const EdgeInsets.symmetric(
+                        horizontal: Space.md, vertical: Space.sm)
+                    : const EdgeInsets.symmetric(vertical: Space.sm),
+                decoration: active
+                    ? BoxDecoration(
+                        color: c.brand(50),
+                        borderRadius: BorderRadius.circular(Radii.md),
+                      )
+                    : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText(label,
+                        weight: reached
+                            ? AppFontWeight.bold
+                            : AppFontWeight.medium,
+                        color: active
+                            ? c.brand(800)
+                            : (done ? c.text : c.textMuted)),
+                    if (at != null) ...[
+                      const SizedBox(height: 1),
+                      AppText(_fmtDateTime(at!),
+                          variant: TypeVariant.caption,
+                          color: active ? c.brand(700) : c.textMuted),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1009,10 +1182,73 @@ class _StepRow extends StatelessWidget {
   }
 }
 
+/// The tracker node: checked when done, a filled brand pip when active, a
+/// hollow ring when still ahead.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.done, required this.active});
+  final bool done;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final brand = c.brand(700);
+    if (done) {
+      return Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
+        child: const Icon(LucideIcons.check, size: 13, color: Colors.white),
+      );
+    }
+    if (active) {
+      return Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: brand,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: brand.withValues(alpha: 0.35),
+              blurRadius: 8,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: Container(
+          width: 8,
+          height: 8,
+          decoration:
+              const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+        ),
+      );
+    }
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: c.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: c.borderStrong, width: 2),
+      ),
+    );
+  }
+}
+
+/// A section wrapper: a small coloured icon chip + muted title, then the block.
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
+  const _Section({
+    required this.title,
+    required this.child,
+    this.icon,
+    this.tint,
+  });
   final String title;
   final Widget child;
+  final IconData? icon;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,13 +1258,44 @@ class _Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: Space.sm),
-          child: AppText(title,
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                _IconChip(icon: icon!, tint: tint ?? c.brand(600), size: 26),
+                const SizedBox(width: Space.sm),
+              ],
+              AppText(title,
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.bold,
+                  color: c.textMuted),
+            ],
+          ),
         ),
         child,
       ],
+    );
+  }
+}
+
+/// A rounded, theme-tinted square holding a vibrant accent icon.
+class _IconChip extends StatelessWidget {
+  const _IconChip({required this.icon, required this.tint, this.size = 40});
+  final IconData icon;
+  final Color tint;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: c.isDark ? 0.24 : 0.12),
+        borderRadius: BorderRadius.circular(size >= 36 ? Radii.md : Radii.sm),
+      ),
+      child: Icon(icon, size: size * 0.5, color: tint),
     );
   }
 }
@@ -1041,13 +1308,7 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1075,7 +1336,7 @@ class _NoticeCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 4),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
@@ -1104,7 +1365,7 @@ class _LiveShareChip extends ConsumerWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: c.accent(50),
           borderRadius: BorderRadius.circular(999),
@@ -1138,7 +1399,9 @@ class _MutedCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 4),
+        border: Border.all(
+            color: c.brand(100).withValues(alpha: c.isDark ? 0.6 : 1)),
       ),
       child: Row(
         children: [
@@ -1161,9 +1424,12 @@ class _MedicalOrders extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
+    final c = context.care;
     final async = ref.watch(cgVisitMedicalOrdersProvider(visitId));
     return async.when(
       loading: () => _Section(
+        icon: LucideIcons.clipboardList,
+        tint: c.feedback('info600'),
         title: t('p4Caregiver.detail.medicalOrders'),
         child: const Skeleton(height: 72),
       ),
@@ -1171,16 +1437,20 @@ class _MedicalOrders extends ConsumerWidget {
       error: (_, _) => const SizedBox.shrink(),
       data: (orders) {
         if (orders.isEmpty) return const SizedBox.shrink();
-        return _Section(
-          title: t('p4Caregiver.detail.medicalOrdersCount',
-              {'count': orders.length}),
-          child: Column(
-            children: [
-              for (var i = 0; i < orders.length; i++) ...[
-                if (i > 0) const SizedBox(height: Space.sm),
-                _OrderCard(order: orders[i]),
+        return Entrance(
+          child: _Section(
+            icon: LucideIcons.clipboardList,
+            tint: c.feedback('info600'),
+            title: t('p4Caregiver.detail.medicalOrdersCount',
+                {'count': orders.length}),
+            child: Column(
+              children: [
+                for (var i = 0; i < orders.length; i++) ...[
+                  if (i > 0) const SizedBox(height: Space.sm),
+                  _OrderCard(order: orders[i]),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
@@ -1196,32 +1466,28 @@ class _OrderCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if ((order.diagnosis ?? '').isNotEmpty) ...[
-            AppText(t('p4Caregiver.detail.diagnosis'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.textMuted),
-            const SizedBox(height: 2),
+            _OrderLabel(
+              icon: LucideIcons.stethoscope,
+              tint: c.brand(600),
+              text: t('p4Caregiver.detail.diagnosis'),
+            ),
+            const SizedBox(height: 4),
             AppText(order.diagnosis!, weight: AppFontWeight.semibold),
           ],
           if (order.medicines.isNotEmpty) ...[
             if ((order.diagnosis ?? '').isNotEmpty)
               const SizedBox(height: Space.md),
-            AppText(t('p4Caregiver.detail.medicines'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.textMuted),
-            const SizedBox(height: Space.xs),
+            _OrderLabel(
+              icon: LucideIcons.pill,
+              tint: c.brand(600),
+              text: t('p4Caregiver.detail.medicines'),
+            ),
+            const SizedBox(height: Space.sm),
             for (final m in order.medicines)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -1253,11 +1519,12 @@ class _OrderCard extends ConsumerWidget {
           ],
           if (order.labTests.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            AppText(t('p4Caregiver.detail.labTests'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.textMuted),
-            const SizedBox(height: Space.xs),
+            _OrderLabel(
+              icon: LucideIcons.flaskConical,
+              tint: c.feedback('info600'),
+              text: t('p4Caregiver.detail.labTests'),
+            ),
+            const SizedBox(height: Space.sm),
             for (final t in order.labTests)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -1267,7 +1534,7 @@ class _OrderCard extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
                       child: Icon(LucideIcons.flaskConical,
-                          size: 15, color: c.accent(600)),
+                          size: 15, color: c.feedback('info600')),
                     ),
                     Expanded(
                       child: AppText(
@@ -1297,6 +1564,30 @@ class _OrderCard extends ConsumerWidget {
   }
 }
 
+/// A small coloured icon + uppercase-weight caption heading inside order cards.
+class _OrderLabel extends StatelessWidget {
+  const _OrderLabel(
+      {required this.icon, required this.tint, required this.text});
+  final IconData icon;
+  final Color tint;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Row(
+      children: [
+        Icon(icon, size: 13, color: tint),
+        const SizedBox(width: 5),
+        AppText(text,
+            variant: TypeVariant.caption,
+            weight: AppFontWeight.bold,
+            color: c.textMuted),
+      ],
+    );
+  }
+}
+
 class _DetailSkeleton extends StatelessWidget {
   const _DetailSkeleton();
   @override
@@ -1304,11 +1595,11 @@ class _DetailSkeleton extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(Space.lg),
       children: const [
-        Skeleton(height: 96),
+        Skeleton(height: 168, radius: 24),
         SizedBox(height: Space.xl),
-        Skeleton(height: 84),
+        Skeleton(height: 96, radius: 20),
         SizedBox(height: Space.lg),
-        Skeleton(height: 220),
+        Skeleton(height: 240, radius: 20),
       ],
     );
   }

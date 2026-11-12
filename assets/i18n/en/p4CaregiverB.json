@@ -133,10 +133,14 @@
       "title": "Report an issue",
       "visitId": "Visit ID",
       "visitIdHint": "The related visit",
+      "visit": "Visit",
+      "selectVisit": "Select a visit",
+      "chooseVisit": "Choose a visit",
+      "noVisits": "You have no visits to report on yet.",
       "priority": "Priority",
       "whatHappened": "What happened?",
       "whatHappenedHint": "Describe the issue",
-      "required": "Visit ID and a description are required",
+      "required": "Select a visit and add a description",
       "cancel": "Cancel",
       "submitting": "Submitting…",
       "submit": "Submit"
@@ -175,6 +179,14 @@
     "signOut": "Sign out",
     "underReview": "Your application is under review",
     "underReviewBody": "Our team is verifying your license and documents. This usually takes 1–2 business days. We'll notify you the moment you're approved.",
-    "checkStatus": "Check status"
+    "checkStatus": "Check status",
+    "badge": "Verification in progress",
+    "stepsTitle": "What happens next",
+    "step1Title": "Application submitted",
+    "step1Text": "We've received your details and documents.",
+    "step2Title": "Verification in progress",
+    "step2Text": "Our team is checking your license and credentials.",
+    "step3Title": "You're approved",
+    "step3Text": "Start accepting visits and earning."
   }
 }

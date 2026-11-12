@@ -59,14 +59,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   bool _validate() {
+    final t = ref.read(translateProvider);
     final name = _name.text.trim();
     final email = _email.text.trim();
     final e164 = PkPhone.toE164(_phone.text);
     setState(() {
-      _nameError = name.isEmpty ? 'Please enter your name' : null;
-      _emailError =
-          email.isNotEmpty && !_emailRe.hasMatch(email) ? 'Enter a valid email' : null;
-      _phoneError = e164 == null ? 'Enter a valid mobile number' : null;
+      _nameError = name.isEmpty ? t('p4Auth.signup.nameRequired') : null;
+      _emailError = email.isNotEmpty && !_emailRe.hasMatch(email)
+          ? t('p4Auth.signup.invalidEmail')
+          : null;
+      _phoneError = e164 == null ? t('p4Auth.signup.invalidPhone') : null;
     });
     return _nameError == null && _emailError == null && _phoneError == null;
   }
@@ -74,7 +76,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _submit() async {
     if (!_validate()) return;
     if (!_agreed) {
-      setState(() => _error = 'Please accept the Terms & Privacy Policy');
+      setState(() =>
+          _error = ref.read(translateProvider)('p4Auth.signup.acceptTerms'));
       return;
     }
     final e164 = PkPhone.toE164(_phone.text)!;
@@ -131,9 +134,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       hero: AuthHero(
         title: _otpStep ? t('shared.login.checkPhone') : t('mobile.login.newAccount'),
         subtitle: _otpStep
-            ? 'Sent to ${PkPhone.format(_e164 ?? '')}'
+            ? t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164 ?? '')})
             : null,
-        badge: _otpStep ? 'Security verification' : 'Create your account',
+        badge: _otpStep
+            ? t('p4Auth.signup.securityBadge')
+            : t('p4Auth.signup.createBadge'),
         badgeIcon: _otpStep ? LucideIcons.shieldCheck : LucideIcons.userPlus,
         onBack: () => _otpStep
             ? setState(() => _otpStep = false)
@@ -151,8 +156,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         _RolePill(label: roleLabel, caregiver: _role == AppRole.caregiver),
         const SizedBox(height: Space.lg),
         AppTextField(
-          label: 'Full name',
-          hint: 'e.g. Sara Khan',
+          label: t('p4Auth.signup.fullName'),
+          hint: t('p4Auth.signup.fullNameHint'),
           controller: _name,
           autofocus: true,
           textInputAction: TextInputAction.next,
@@ -161,8 +166,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         ),
         const SizedBox(height: Space.lg),
         AppTextField(
-          label: 'Email (optional)',
-          hint: 'you@example.com',
+          label: t('p4Auth.signup.emailOptional'),
+          hint: t('p4Auth.signup.emailHint'),
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
@@ -191,6 +196,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _TermsCheck(
+          agreePrefix: t('p4Auth.signup.agreePrefix'),
+          termsLink: t('p4Auth.signup.termsLink'),
           value: _agreed,
           onChanged: (v) => setState(() {
             _agreed = v;
@@ -207,7 +214,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         const SizedBox(height: Space.sm),
         TextButton(
           onPressed: () => context.go('/login', extra: _role),
-          child: AppText('Already have an account? Sign in',
+          child: AppText(t('p4Auth.signup.haveAccount'),
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
               color: c.brand(700)),
@@ -290,7 +297,14 @@ class _RolePill extends StatelessWidget {
 }
 
 class _TermsCheck extends StatelessWidget {
-  const _TermsCheck({required this.value, required this.onChanged});
+  const _TermsCheck({
+    required this.agreePrefix,
+    required this.termsLink,
+    required this.value,
+    required this.onChanged,
+  });
+  final String agreePrefix;
+  final String termsLink;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -324,10 +338,10 @@ class _TermsCheck extends StatelessWidget {
               padding: const EdgeInsets.only(top: 1),
               child: Text.rich(TextSpan(children: [
                 TextSpan(
-                    text: 'I agree to the ',
+                    text: agreePrefix,
                     style: TextStyle(color: c.textMuted, fontFamily: kFontFamily, fontSize: 13)),
                 TextSpan(
-                    text: 'Terms & Privacy Policy',
+                    text: termsLink,
                     style: TextStyle(
                         color: c.brand(700),
                         fontWeight: FontWeight.w700,

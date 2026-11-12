@@ -6,6 +6,7 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -13,8 +14,10 @@ import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/caregiver_profile.dart';
 import '../domain/enums.dart';
@@ -74,6 +77,8 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverProfileProvider);
+    final name =
+        ref.watch(authControllerProvider.select((s) => s.me?.fullName)) ?? '';
     return AppScreen(
       title: t('p4CaregiverB.profile.title'),
       showBack: true,
@@ -100,16 +105,24 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
                 profile: me.profile,
                 onDone: () => setState(() => _editing = false),
               )
-            : _ProfileView(t: t, me: me),
+            : _ProfileView(t: t, me: me, name: name),
       ),
     );
   }
 }
 
+/// A deep teal hero gradient, contrast-safe for white text in both themes.
+LinearGradient _heroGradient(CareColors c) => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [c.brand(700), c.brand(900)],
+    );
+
 class _ProfileView extends StatelessWidget {
-  const _ProfileView({required this.t, required this.me});
+  const _ProfileView({required this.t, required this.me, required this.name});
   final Translate t;
   final MyCaregiverProfile me;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
@@ -119,105 +132,161 @@ class _ProfileView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header: specialty + rating.
-        Container(
-          padding: const EdgeInsets.all(Space.lg),
-          decoration: BoxDecoration(
-            color: c.brand(700),
-            borderRadius: BorderRadius.circular(Radii.lg),
+        // Hero: avatar, name, specialty + rating.
+        Entrance(
+          child: PremiumCard(
+            gradient: _heroGradient(c),
+            child: Row(
+              children: [
+                Avatar(name: name, onDark: true, size: 60),
+                const SizedBox(width: Space.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (name.trim().isNotEmpty) ...[
+                        AppText(name,
+                            variant: TypeVariant.title,
+                            weight: AppFontWeight.extrabold,
+                            color: Colors.white,
+                            maxLines: 1),
+                        const SizedBox(height: 2),
+                      ],
+                      AppText(_specialtyLabel(t, p.specialty),
+                          variant: name.trim().isEmpty
+                              ? TypeVariant.title
+                              : TypeVariant.small,
+                          weight: name.trim().isEmpty
+                              ? AppFontWeight.extrabold
+                              : AppFontWeight.semibold,
+                          color: name.trim().isEmpty
+                              ? Colors.white
+                              : CareColors.brandFixed(100),
+                          maxLines: 1),
+                      const SizedBox(height: Space.sm),
+                      Row(
+                        children: [
+                          Icon(LucideIcons.star,
+                              size: 16, color: CareColors.accentFixed(400)),
+                          const SizedBox(width: 4),
+                          AppText(p.ratingAverage,
+                              weight: AppFontWeight.bold,
+                              color: Colors.white,
+                              numeric: true),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: AppText(
+                                t('p4CaregiverB.profile.reviews',
+                                    {'count': p.ratingCount}),
+                                variant: TypeVariant.small,
+                                color: CareColors.brandFixed(100),
+                                maxLines: 1),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppText(_specialtyLabel(t, p.specialty),
-                  variant: TypeVariant.title,
-                  weight: AppFontWeight.extrabold,
-                  color: Colors.white),
-              const SizedBox(height: Space.xs),
-              Row(
-                children: [
-                  Icon(LucideIcons.star, size: 18, color: c.accent(400)),
-                  const SizedBox(width: 4),
-                  AppText(p.ratingAverage,
-                      weight: AppFontWeight.bold,
-                      color: Colors.white,
-                      numeric: true),
-                  const SizedBox(width: 6),
-                  AppText(
-                      t('p4CaregiverB.profile.reviews',
-                          {'count': p.ratingCount}),
-                      variant: TypeVariant.small, color: c.brand(100)),
-                ],
+        ),
+        const SizedBox(height: Space.lg),
+        // Rate + experience as vibrant stat tiles.
+        Row(
+          children: [
+            Expanded(
+              child: Entrance(
+                delay: const Duration(milliseconds: 70),
+                child: StatTile(
+                  icon: LucideIcons.wallet,
+                  label: t('p4CaregiverB.profile.ratePerVisit'),
+                  value: _rupees(p.ratePerVisit),
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Entrance(
+                delay: const Duration(milliseconds: 140),
+                child: StatTile(
+                  icon: LucideIcons.award,
+                  tint: c.feedback('info600'),
+                  label: t('p4CaregiverB.profile.experience'),
+                  value: p.experienceYears == null
+                      ? t('p4CaregiverB.profile.none')
+                      : t('p4CaregiverB.profile.experienceYears',
+                          {'years': p.experienceYears}),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        Entrance(
+          delay: const Duration(milliseconds: 180),
+          child: _InfoCard(
+            rows: [
+              (
+                icon: LucideIcons.idCard,
+                label: t('p4CaregiverB.profile.licenseNumber'),
+                value: p.licenseNumber
+              ),
+              (
+                icon: LucideIcons.building2,
+                label: t('p4CaregiverB.profile.issuingBody'),
+                value: p.licenseBody.wire
               ),
             ],
           ),
         ),
         const SizedBox(height: Space.lg),
-        _InfoCard(
-          rows: [
-            (
-              label: t('p4CaregiverB.profile.ratePerVisit'),
-              value: _rupees(p.ratePerVisit)
-            ),
-            (
-              label: t('p4CaregiverB.profile.experience'),
-              value: p.experienceYears == null
-                  ? t('p4CaregiverB.profile.none')
-                  : t('p4CaregiverB.profile.experienceYears',
-                      {'years': p.experienceYears})
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.md),
-        _InfoCard(
-          rows: [
-            (
-              label: t('p4CaregiverB.profile.licenseNumber'),
-              value: p.licenseNumber
-            ),
-            (
-              label: t('p4CaregiverB.profile.issuingBody'),
-              value: p.licenseBody.wire
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.lg),
         SectionHeader(title: t('p4CaregiverB.profile.about')),
-        _BlockCard(
-          child: AppText(
-            (p.bio == null || p.bio!.trim().isEmpty)
-                ? t('p4CaregiverB.profile.noBio')
-                : p.bio!,
-            color: (p.bio == null || p.bio!.trim().isEmpty)
-                ? c.textMuted
-                : c.text,
+        Entrance(
+          delay: const Duration(milliseconds: 220),
+          child: _BlockCard(
+            child: AppText(
+              (p.bio == null || p.bio!.trim().isEmpty)
+                  ? t('p4CaregiverB.profile.noBio')
+                  : p.bio!,
+              color: (p.bio == null || p.bio!.trim().isEmpty)
+                  ? c.textMuted
+                  : c.text,
+            ),
           ),
         ),
         const SizedBox(height: Space.lg),
         SectionHeader(title: t('p4CaregiverB.profile.serviceAreas')),
-        _BlockCard(
-          child: cities.isEmpty
-              ? AppText(t('p4CaregiverB.profile.noServiceAreas'),
-                  color: c.textMuted)
-              : Wrap(
-                  spacing: Space.sm,
-                  runSpacing: Space.sm,
-                  children: [
-                    for (final city in cities)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: Space.md, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: c.brand(50),
-                          borderRadius: BorderRadius.circular(Radii.pill),
+        Entrance(
+          delay: const Duration(milliseconds: 260),
+          child: _BlockCard(
+            child: cities.isEmpty
+                ? AppText(t('p4CaregiverB.profile.noServiceAreas'),
+                    color: c.textMuted)
+                : Wrap(
+                    spacing: Space.sm,
+                    runSpacing: Space.sm,
+                    children: [
+                      for (final city in cities)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: Space.md, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: c.accent(500)
+                                .withValues(alpha: c.isDark ? 0.22 : 0.12),
+                            borderRadius: BorderRadius.circular(Radii.pill),
+                          ),
+                          child: AppText(city,
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.semibold,
+                              color: c.isDark
+                                  ? c.accent(400)
+                                  : c.accent(700)),
                         ),
-                        child: AppText(city,
-                            variant: TypeVariant.small,
-                            weight: AppFontWeight.semibold,
-                            color: c.brand(700)),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ],
     );
@@ -341,27 +410,34 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
 class _InfoCard extends StatelessWidget {
   const _InfoCard({required this.rows});
-  final List<({String label, String value})> rows;
+  final List<({IconData icon, String label, String value})> rows;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Container(
+    return PremiumCard(
       padding: const EdgeInsets.symmetric(
           horizontal: Space.lg, vertical: Space.xs),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) Divider(height: 1, color: c.border),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.brand(600)
+                          .withValues(alpha: c.isDark ? 0.24 : 0.12),
+                      borderRadius: BorderRadius.circular(Radii.sm + 2),
+                    ),
+                    child: Icon(rows[i].icon, size: 17, color: c.brand(600)),
+                  ),
+                  const SizedBox(width: Space.md),
                   Expanded(
                     child: AppText(rows[i].label, color: c.textMuted),
                   ),
@@ -384,16 +460,8 @@ class _BlockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
-      child: child,
+    return PremiumCard(
+      child: SizedBox(width: double.infinity, child: child),
     );
   }
 }

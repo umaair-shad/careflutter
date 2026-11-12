@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -16,6 +17,7 @@ class SplashScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final bootError = ref.watch(authControllerProvider.select((s) => s.bootError));
 
     if (bootError != null) {
@@ -29,14 +31,14 @@ class SplashScreen extends ConsumerWidget {
               children: [
                 const LogoMark(size: 56),
                 const SizedBox(height: Space.xl),
-                AppText("Couldn't reach CareSaath.",
+                AppText(t('p4Auth.splash.offlineTitle'),
                     variant: TypeVariant.lead, weight: AppFontWeight.bold),
                 const SizedBox(height: Space.xs),
-                AppText('Check your connection and try again.',
+                AppText(t('p4Auth.splash.offlineBody'),
                     color: c.textMuted, align: TextAlign.center),
                 const SizedBox(height: Space.xl),
                 AppButton(
-                  label: 'Retry',
+                  label: t('p4Auth.splash.retry'),
                   onPressed: () => ref.read(authControllerProvider.notifier).retryBoot(),
                 ),
               ],

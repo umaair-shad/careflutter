@@ -12,16 +12,27 @@ import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/enums.dart';
 import '../domain/safety.dart';
+import '../domain/visit.dart';
 
 /// GET /caregiver/safety-reports — incidents the caregiver has reported.
 final caregiverSafetyReportsProvider =
     FutureProvider.autoDispose<List<SafetyIncidentRow>>((ref) async {
   return ref.watch(caregiverApiProvider).safetyReports();
+});
+
+/// The caregiver's recent visits, used to pick the visit a safety report is
+/// about (replaces hand-typing a raw visit UUID).
+final caregiverReportableVisitsProvider =
+    FutureProvider.autoDispose<List<CaregiverVisitListItem>>((ref) async {
+  final res =
+      await ref.watch(caregiverApiProvider).listVisits(sort: 'desc', limit: 100);
+  return res.items;
 });
 
 const _months = [
@@ -59,6 +70,16 @@ String _fmtDate(String iso) {
         label: t('p4CaregiverB.reports.status.open')
       );
   }
+}
+
+Color _priorityColor(BuildContext ctx, IncidentPriority p) {
+  final c = ctx.care;
+  return switch (p) {
+    IncidentPriority.low => c.feedback('info600'),
+    IncidentPriority.medium => c.accent(600),
+    IncidentPriority.high => c.accent(700),
+    IncidentPriority.critical => c.feedback('danger600'),
+  };
 }
 
 String _priorityLabel(Translate t, IncidentPriority p) => switch (p) {
@@ -122,7 +143,7 @@ class ReportsScreen extends ConsumerWidget {
                   4,
                   (_) => const Padding(
                     padding: EdgeInsets.only(bottom: Space.md),
-                    child: Skeleton(height: 96),
+                    child: Skeleton(height: 96, radius: 20),
                   ),
                 ),
               ),
@@ -134,19 +155,23 @@ class ReportsScreen extends ConsumerWidget {
                 if (items.isEmpty) {
                   return Center(
                     child: EmptyView(
-                      icon: LucideIcons.shield,
+                      icon: LucideIcons.shieldCheck,
                       title: t('p4CaregiverB.reports.empty.title'),
                       text: t('p4CaregiverB.reports.empty.text'),
                     ),
                   );
                 }
                 return RefreshIndicator(
+                  color: context.care.brand(700),
                   onRefresh: () async =>
                       ref.invalidate(caregiverSafetyReportsProvider),
                   child: ListView.separated(
                     itemCount: items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-                    itemBuilder: (_, i) => _ReportCard(t: t, report: items[i]),
+                    itemBuilder: (_, i) => Entrance(
+                      delay: Duration(milliseconds: 60 * i),
+                      child: _ReportCard(t: t, report: items[i]),
+                    ),
                   ),
                 );
               },
@@ -167,19 +192,25 @@ class _ReportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final st = _statusStyle(context, t, report.status);
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    final pColor = _priorityColor(context, report.priority);
+    return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: pColor.withValues(alpha: c.isDark ? 0.24 : 0.12),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: Icon(LucideIcons.flag, size: 19, color: pColor),
+              ),
+              const SizedBox(width: Space.md),
               Expanded(
                 child: AppText(report.description,
                     weight: AppFontWeight.semibold, maxLines: 2),
@@ -187,9 +218,9 @@ class _ReportCard extends StatelessWidget {
               const SizedBox(width: Space.sm),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(999)),
+                    color: st.bg, borderRadius: BorderRadius.circular(Radii.pill)),
                 child: AppText(st.label,
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
@@ -200,15 +231,17 @@ class _ReportCard extends StatelessWidget {
           const SizedBox(height: Space.md),
           Row(
             children: [
-              Icon(LucideIcons.triangleAlert, size: 16, color: c.textMuted),
-              const SizedBox(width: 4),
+              Icon(LucideIcons.triangleAlert, size: 15, color: pColor),
+              const SizedBox(width: 5),
               AppText(
                   t('p4CaregiverB.reports.priorityWithLabel',
                       {'priority': _priorityLabel(t, report.priority)}),
-                  variant: TypeVariant.small, color: c.textMuted),
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.semibold,
+                  color: pColor),
               const Spacer(),
-              Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
-              const SizedBox(width: 4),
+              Icon(LucideIcons.calendar, size: 15, color: c.textMuted),
+              const SizedBox(width: 5),
               AppText(_fmtDate(report.createdAt),
                   variant: TypeVariant.small, color: c.textMuted),
             ],
@@ -219,7 +252,8 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
-/// Collects a safety report. The API requires a visit id and a description.
+/// Collects a safety report. The API requires a visit id and a description; the
+/// caregiver picks the visit from a list rather than typing a raw UUID.
 class _ReportDialog extends ConsumerStatefulWidget {
   const _ReportDialog();
 
@@ -228,25 +262,29 @@ class _ReportDialog extends ConsumerStatefulWidget {
 }
 
 class _ReportDialogState extends ConsumerState<_ReportDialog> {
-  final _visitId = TextEditingController();
   final _note = TextEditingController();
+  String? _visitId;
   IncidentPriority _priority = IncidentPriority.medium;
+  bool _submitted = false;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _visitId.dispose();
     _note.dispose();
     super.dispose();
   }
 
+  /// Human-readable label for a visit option: patient · date.
+  String _visitLabel(CaregiverVisitListItem v) =>
+      '${v.patient.name} · ${_fmtDate(v.visit.scheduledDate)}';
+
   Future<void> _submit() async {
-    final visitId = _visitId.text.trim();
+    setState(() => _submitted = true);
     final note = _note.text.trim();
     // POST /caregiver/safety-reports requires a visitId; the note maps to
     // `description`.
-    if (visitId.isEmpty || note.isEmpty) {
+    if (_visitId == null || note.isEmpty) {
       setState(() => _error =
           ref.read(translateProvider)('p4CaregiverB.reports.dialog.required'));
       return;
@@ -257,7 +295,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
     });
     try {
       await ref.read(caregiverApiProvider).reportSafety(
-            visitId: visitId,
+            visitId: _visitId!,
             description: note,
             priority: _priority,
           );
@@ -275,22 +313,71 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
+    final visitsAsync = ref.watch(caregiverReportableVisitsProvider);
     return AlertDialog(
       backgroundColor: c.surface,
       shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4CaregiverB.reports.dialog.title'),
-          variant: TypeVariant.lead, weight: AppFontWeight.bold),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.xl)),
+      title: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.accent(600).withValues(alpha: c.isDark ? 0.24 : 0.12),
+              borderRadius: BorderRadius.circular(Radii.sm + 2),
+            ),
+            child: Icon(LucideIcons.flag, size: 18, color: c.accent(600)),
+          ),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: AppText(t('p4CaregiverB.reports.dialog.title'),
+                variant: TypeVariant.lead, weight: AppFontWeight.bold),
+          ),
+        ],
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppTextField(
-              label: t('p4CaregiverB.reports.dialog.visitId'),
-              hint: t('p4CaregiverB.reports.dialog.visitIdHint'),
-              controller: _visitId,
-              textInputAction: TextInputAction.next,
+            visitsAsync.when(
+              loading: () => const Skeleton(height: 52, radius: 14),
+              error: (e, _) => ErrorView(
+                error: e,
+                onRetry: () =>
+                    ref.invalidate(caregiverReportableVisitsProvider),
+              ),
+              data: (visits) {
+                if (visits.isEmpty) {
+                  return Container(
+                    padding: const EdgeInsets.all(Space.md),
+                    decoration: BoxDecoration(
+                      color: c.surfaceMuted,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: AppText(t('p4CaregiverB.reports.dialog.noVisits'),
+                        variant: TypeVariant.small, color: c.textMuted),
+                  );
+                }
+                return AppSelectField<String>(
+                  label: t('p4CaregiverB.reports.dialog.visit'),
+                  title: t('p4CaregiverB.reports.dialog.selectVisit'),
+                  placeholder: t('p4CaregiverB.reports.dialog.chooseVisit'),
+                  icon: LucideIcons.calendar,
+                  value: _visitId,
+                  errorText: _submitted && _visitId == null
+                      ? t('p4CaregiverB.reports.dialog.selectVisit')
+                      : null,
+                  options: [
+                    for (final v in visits)
+                      (value: v.visit.id, label: _visitLabel(v)),
+                  ],
+                  onChanged: (v) => setState(() => _visitId = v),
+                );
+              },
             ),
             const SizedBox(height: Space.md),
             AppSelectField<IncidentPriority>(

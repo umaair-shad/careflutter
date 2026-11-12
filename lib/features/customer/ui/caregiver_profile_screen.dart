@@ -121,10 +121,8 @@ class _TopBar extends StatelessWidget {
           AppText(t('p4Customer.caregiverProfile.topbar'),
               weight: AppFontWeight.bold),
           const Spacer(),
-          IconButton(
-            onPressed: () {},
-            icon: Icon(LucideIcons.heart, color: c.text),
-          ),
+          // Balances the back button so the title stays centered.
+          const SizedBox(width: 48),
         ],
       ),
     );

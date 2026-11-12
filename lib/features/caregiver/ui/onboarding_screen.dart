@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
@@ -291,7 +292,7 @@ class _CaregiverOnboardingScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _IntroCard(),
+          Entrance(child: _IntroCard()),
           const SizedBox(height: Space.xl),
           AppTextField(
             label: t('p4Caregiver.onboarding.fullName'),
@@ -407,10 +408,13 @@ class _CaregiverOnboardingScreenState
             keyboardType: TextInputType.multiline,
           ),
           const SizedBox(height: Space.xl),
-          _DocsSection(
-            docs: _docs,
-            uploading: _uploadingDoc,
-            onUpload: _addDocument,
+          Entrance(
+            delay: const Duration(milliseconds: 80),
+            child: _DocsSection(
+              docs: _docs,
+              uploading: _uploadingDoc,
+              onUpload: _addDocument,
+            ),
           ),
           const SizedBox(height: Space.xl),
           AppButton(
@@ -473,19 +477,24 @@ class _DocsSection extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final c = context.care;
     const types = [DocType.license, DocType.cnicCopy];
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.upload, color: c.brand(600), size: 20),
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.feedback('info600')
+                      .withValues(alpha: c.isDark ? 0.24 : 0.12),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: Icon(LucideIcons.upload,
+                    color: c.feedback('info600'), size: 20),
+              ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -612,28 +621,41 @@ class _IntroCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg),
+    return PremiumCard(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [c.brand(700), c.brand(900)],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.shield, color: c.brand(600), size: 22),
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            ),
+            child: const Icon(LucideIcons.shieldCheck,
+                color: Colors.white, size: 24),
+          ),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppText(t('p4Caregiver.onboarding.introTitle'),
-                    weight: AppFontWeight.bold, color: c.brand(800)),
-                const SizedBox(height: 2),
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.extrabold,
+                    color: Colors.white),
+                const SizedBox(height: 3),
                 AppText(
                   t('p4Caregiver.onboarding.introText'),
                   variant: TypeVariant.small,
-                  color: c.brand(800),
+                  color: Colors.white.withValues(alpha: 0.9),
                 ),
               ],
             ),

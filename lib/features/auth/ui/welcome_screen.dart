@@ -39,8 +39,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final locale = ref.watch(settingsProvider.select((s) => s.locale));
 
     final continueLabel = _selected == AppRole.customer
-        ? 'Continue as Care Seeker'
-        : 'Continue as Care Provider';
+        ? t('p4Auth.welcome.continueAsCustomer')
+        : t('p4Auth.welcome.continueAsCaregiver');
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -64,7 +64,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Wordmark(size: 22, light: true),
-                          AppText('HOME HEALTH',
+                          AppText(t('p4Auth.welcome.homeHealth'),
                               variant: TypeVariant.caption,
                               weight: AppFontWeight.bold,
                               color: CareColors.brandFixed(200)),
@@ -110,7 +110,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _Card(
-                          overline: 'CHOOSE YOUR JOURNEY',
+                          overline: t('p4Auth.welcome.chooseJourney'),
                           children: [
                             AppText(t('mobile.welcome.whoAreYou'),
                                 variant: TypeVariant.title,
@@ -122,6 +122,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 tone: FeatureTone.teal,
                                 title: t('mobile.welcome.customerTitle'),
                                 text: t('mobile.welcome.customerText'),
+                                selectedLabel: t('p4Auth.welcome.selected'),
                                 selected: _selected == AppRole.customer,
                                 onTap: () => setState(
                                     () => _selected = AppRole.customer),
@@ -132,6 +133,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 tone: FeatureTone.marigold,
                                 title: t('mobile.welcome.caregiverTitle'),
                                 text: t('mobile.welcome.caregiverText'),
+                                selectedLabel: t('p4Auth.welcome.selected'),
                                 selected: _selected == AppRole.caregiver,
                                 onTap: () => setState(
                                     () => _selected = AppRole.caregiver),
@@ -163,11 +165,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   onPressed: () => context.push('/login'),
                   child: Text.rich(TextSpan(children: [
                     TextSpan(
-                        text: 'Already have an account? ',
+                        text: '${t('p4Auth.welcome.haveAccount')} ',
                         style: TextStyle(
                             color: c.textMuted, fontFamily: kFontFamily)),
                     TextSpan(
-                        text: 'Sign In',
+                        text: t('p4Auth.welcome.signIn'),
                         style: TextStyle(
                             color: c.brand(700),
                             fontWeight: FontWeight.w700,
@@ -350,6 +352,7 @@ class _RoleRow extends StatelessWidget {
     required this.tone,
     required this.title,
     required this.text,
+    required this.selectedLabel,
     required this.selected,
     required this.onTap,
   });
@@ -358,6 +361,7 @@ class _RoleRow extends StatelessWidget {
   final FeatureTone tone;
   final String title;
   final String text;
+  final String selectedLabel;
   final bool selected;
   final VoidCallback onTap;
 
@@ -405,7 +409,7 @@ class _RoleRow extends StatelessWidget {
                             color: c.brand(700),
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: const AppText('Selected',
+                          child: AppText(selectedLabel,
                               variant: TypeVariant.caption,
                               weight: AppFontWeight.bold,
                               color: Colors.white),

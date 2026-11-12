@@ -145,5 +145,12 @@
     "docCnic": "CNIC copy",
     "docCertificate": "Certificate",
     "docOther": "Document"
+  },
+  "nav": {
+    "today": "Today",
+    "requests": "Requests",
+    "visits": "Visits",
+    "messages": "Messages",
+    "more": "More"
   }
 }

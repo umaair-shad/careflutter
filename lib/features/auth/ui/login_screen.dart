@@ -66,7 +66,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _sendCode() async {
     final e164 = PkPhone.toE164(_phone.text);
     if (e164 == null) {
-      setState(() => _error = 'Enter a valid Pakistani mobile number (03xx xxxxxxx)');
+      setState(() =>
+          _error = ref.read(translateProvider)('p4Auth.login.invalidPhone'));
       return;
     }
     setState(() {
@@ -120,14 +121,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ? t('mobile.login.caregiverTitle')
             : t('mobile.login.title');
     final subtitle = _otpStep
-        ? 'Sent to ${PkPhone.format(_e164 ?? '')}'
+        ? t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164 ?? '')})
         : t('mobile.login.description');
 
     return AuthScaffold(
       hero: AuthHero(
         title: title,
         subtitle: subtitle,
-        badge: _otpStep ? 'Verify your number' : 'Care at your doorstep',
+        badge: _otpStep
+            ? t('p4Auth.login.verifyBadge')
+            : t('p4Auth.login.doorstepBadge'),
         badgeIcon:
             _otpStep ? LucideIcons.shieldCheck : LucideIcons.heartHandshake,
         onBack: () {
@@ -151,10 +154,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
-        AppText('Enter your mobile number',
+        AppText(t('p4Auth.login.enterMobile'),
             variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
         const SizedBox(height: Space.xs),
-        AppText('We’ll text you a one-time code to confirm it’s you.',
+        AppText(t('p4Auth.login.enterMobileSubtitle'),
             variant: TypeVariant.small, color: c.textMuted),
         const SizedBox(height: Space.xl),
         AppTextField(

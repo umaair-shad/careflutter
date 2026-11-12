@@ -7,9 +7,9 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
-import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/enums.dart';
@@ -152,16 +152,24 @@ class VisitsScreen extends ConsumerWidget {
               children: [
                 if (upcoming.isNotEmpty) ...[
                   SectionHeader(title: t('p4Caregiver.visits.upcoming')),
-                  for (final it in upcoming) ...[
-                    _VisitCard(item: it, onOpenVisit: onOpenVisit),
+                  for (var i = 0; i < upcoming.length; i++) ...[
+                    Entrance(
+                      delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
+                      child: _VisitCard(
+                          item: upcoming[i], onOpenVisit: onOpenVisit),
+                    ),
                     const SizedBox(height: Space.md),
                   ],
                 ],
                 if (past.isNotEmpty) ...[
                   if (upcoming.isNotEmpty) const SizedBox(height: Space.md),
                   SectionHeader(title: t('p4Caregiver.visits.past')),
-                  for (final it in past) ...[
-                    _VisitCard(item: it, onOpenVisit: onOpenVisit),
+                  for (var i = 0; i < past.length; i++) ...[
+                    Entrance(
+                      delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
+                      child:
+                          _VisitCard(item: past[i], onOpenVisit: onOpenVisit),
+                    ),
                     const SizedBox(height: Space.md),
                   ],
                 ],
@@ -191,89 +199,91 @@ class _VisitCard extends ConsumerWidget {
     final name =
         item.patient.name.isEmpty ? t('p4Caregiver.visits.patientFallback') : item.patient.name;
 
-    return PressScale(
-      scale: 0.99,
+    return PremiumCard(
       onTap: () => context.push('/caregiver/visit/${v.id}'),
-      child: Container(
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 60,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [c.brand(600), c.brand(800)],
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppText(day,
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                      color: c.brand(700),
-                      numeric: true),
-                  AppText(mon,
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.brand(600)),
-                ],
-              ),
+              borderRadius: BorderRadius.circular(Radii.md),
+              boxShadow: [
+                BoxShadow(
+                  color: c.brand(700).withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppText(name,
-                            weight: AppFontWeight.bold, maxLines: 1),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                            color: st.bg,
-                            borderRadius: BorderRadius.circular(999)),
-                        child: AppText(st.label,
-                            variant: TypeVariant.caption,
-                            weight: AppFontWeight.bold,
-                            color: st.fg),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(LucideIcons.clock, size: 15, color: c.textMuted),
-                      const SizedBox(width: 6),
-                      AppText('${v.timeWindowStart} – ${v.timeWindowEnd}',
-                          variant: TypeVariant.small, color: c.textMuted),
-                      const SizedBox(width: Space.md),
-                      Icon(LucideIcons.mapPin, size: 15, color: c.textMuted),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: AppText(item.address.city,
-                            variant: TypeVariant.small,
-                            color: c.textMuted,
-                            maxLines: 1),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppText(day,
+                    variant: TypeVariant.title,
+                    weight: AppFontWeight.extrabold,
+                    color: Colors.white,
+                    numeric: true),
+                AppText(mon,
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: Colors.white.withValues(alpha: 0.85)),
+              ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppText(name,
+                          weight: AppFontWeight.bold, maxLines: 1),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: st.bg,
+                          borderRadius: BorderRadius.circular(Radii.pill)),
+                      child: AppText(st.label,
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: st.fg),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(LucideIcons.clock, size: 15, color: c.textMuted),
+                    const SizedBox(width: 6),
+                    AppText('${v.timeWindowStart} – ${v.timeWindowEnd}',
+                        variant: TypeVariant.small, color: c.textMuted),
+                    const SizedBox(width: Space.md),
+                    Icon(LucideIcons.mapPin, size: 15, color: c.textMuted),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: AppText(item.address.city,
+                          variant: TypeVariant.small,
+                          color: c.textMuted,
+                          maxLines: 1),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

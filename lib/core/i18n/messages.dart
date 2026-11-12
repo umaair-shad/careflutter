@@ -24,6 +24,7 @@ const List<String> kMessageNamespaces = [
   'p4CustomerB',
   'p4Caregiver',
   'p4CaregiverB',
+  'p4Auth',
 ];
 
 const List<String> kSupportedLocales = ['en', 'ur'];

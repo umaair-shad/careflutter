@@ -5,12 +5,12 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
@@ -94,7 +94,10 @@ class RequestsScreen extends ConsumerWidget {
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _RequestCard(item: items[i]),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
+                child: _RequestCard(item: items[i]),
+              ),
             ),
           );
         },
@@ -155,27 +158,22 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final c = context.care;
     final b = widget.item.booking;
     final patient = widget.item.patient;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-        boxShadow: Shadows.card(dark: c.isDark),
-      ),
+    return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: c.brand(50),
+                    color: c.feedback('info600')
+                        .withValues(alpha: c.isDark ? 0.24 : 0.12),
                     borderRadius: BorderRadius.circular(Radii.md)),
                 child: Icon(LucideIcons.userRound,
-                    color: c.brand(700), size: 22),
+                    color: c.feedback('info600'), size: 22),
               ),
               const SizedBox(width: Space.md),
               Expanded(
@@ -194,14 +192,15 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               ),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(
-                    color: c.brand(50),
+                    color: c.accent(500)
+                        .withValues(alpha: c.isDark ? 0.22 : 0.14),
                     borderRadius: BorderRadius.circular(Radii.pill)),
                 child: AppText(_rupees(b.rateSnapshot),
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
-                    color: c.brand(700),
+                    color: c.isDark ? c.accent(400) : c.accent(700),
                     numeric: true),
               ),
             ],

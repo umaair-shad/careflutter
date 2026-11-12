@@ -5,6 +5,7 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -12,6 +13,7 @@ import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -98,6 +100,13 @@ String _payoutTypeLabel(Translate t, PayoutAccountType type) =>
   }
 }
 
+/// A deep teal hero gradient, contrast-safe for white text in both themes.
+LinearGradient _heroGradient(CareColors c) => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [c.brand(700), c.brand(900)],
+    );
+
 /// Earnings & payouts. Summary cards, payout accounts, a request-payout action,
 /// and recent payouts. Matches the customer `PaymentsScreen` look and feel.
 class EarningsScreen extends ConsumerWidget {
@@ -183,40 +192,58 @@ class _EarningsBody extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Available-to-withdraw hero.
-        Container(
-          padding: const EdgeInsets.all(Space.lg),
-          decoration: BoxDecoration(
-            color: c.brand(700),
-            borderRadius: BorderRadius.circular(Radii.lg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppText(t('p4CaregiverB.earnings.availableToWithdraw'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: c.brand(100)),
-              const SizedBox(height: Space.xs),
-              AppText(_rupees(earnings.availableAmount),
-                  variant: TypeVariant.h1,
-                  weight: AppFontWeight.extrabold,
-                  color: Colors.white,
-                  numeric: true),
-              const SizedBox(height: 2),
-              AppText(
-                  t('p4CaregiverB.earnings.paymentsReady',
-                      {'count': earnings.availableCount}),
-                  variant: TypeVariant.caption,
-                  color: c.brand(100)),
-              const SizedBox(height: Space.lg),
-              AppButton(
-                label: t('p4CaregiverB.earnings.requestPayout'),
-                variant: ButtonVariant.secondary,
-                icon: LucideIcons.wallet,
-                block: true,
-                onPressed: () => _requestPayout(context, ref, accounts),
-              ),
-            ],
+        Entrance(
+          child: PremiumCard(
+            gradient: _heroGradient(c),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(Radii.md),
+                      ),
+                      child: const Icon(LucideIcons.wallet,
+                          color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: AppText(
+                          t('p4CaregiverB.earnings.availableToWithdraw'),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.semibold,
+                          color: CareColors.brandFixed(100),
+                          maxLines: 1),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.lg),
+                AppText(_rupees(earnings.availableAmount),
+                    variant: TypeVariant.h1,
+                    weight: AppFontWeight.extrabold,
+                    color: Colors.white,
+                    numeric: true,
+                    maxLines: 1),
+                const SizedBox(height: 2),
+                AppText(
+                    t('p4CaregiverB.earnings.paymentsReady',
+                        {'count': earnings.availableCount}),
+                    variant: TypeVariant.caption,
+                    color: CareColors.brandFixed(100)),
+                const SizedBox(height: Space.lg),
+                AppButton(
+                  label: t('p4CaregiverB.earnings.requestPayout'),
+                  variant: ButtonVariant.secondary,
+                  icon: LucideIcons.wallet,
+                  block: true,
+                  onPressed: () => _requestPayout(context, ref, accounts),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: Space.md),
@@ -224,18 +251,26 @@ class _EarningsBody extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: _StatCard(
-                label: t('p4CaregiverB.earnings.totalEarned'),
-                value: _rupees(earnings.lifetimeEarnings),
-                icon: LucideIcons.trendingUp,
+              child: Entrance(
+                delay: const Duration(milliseconds: 70),
+                child: StatTile(
+                  icon: LucideIcons.trendingUp,
+                  tint: c.feedback('success600'),
+                  label: t('p4CaregiverB.earnings.totalEarned'),
+                  value: _rupees(earnings.lifetimeEarnings),
+                ),
               ),
             ),
             const SizedBox(width: Space.md),
             Expanded(
-              child: _StatCard(
-                label: t('p4CaregiverB.earnings.pending'),
-                value: _rupees(earnings.pendingAmount),
-                icon: LucideIcons.clock,
+              child: Entrance(
+                delay: const Duration(milliseconds: 140),
+                child: StatTile(
+                  icon: LucideIcons.clock,
+                  tint: c.accent(500),
+                  label: t('p4CaregiverB.earnings.pending'),
+                  value: _rupees(earnings.pendingAmount),
+                ),
               ),
             ),
           ],
@@ -268,7 +303,10 @@ class _EarningsBody extends ConsumerWidget {
               children: [
                 for (var i = 0; i < items.length; i++) ...[
                   if (i > 0) const SizedBox(height: Space.md),
-                  _AccountCard(t: t, account: items[i]),
+                  Entrance(
+                    delay: Duration(milliseconds: 70 * i),
+                    child: _AccountCard(t: t, account: items[i]),
+                  ),
                 ],
               ],
             );
@@ -295,49 +333,16 @@ class _EarningsBody extends ConsumerWidget {
                   children: [
                     for (var i = 0; i < items.length; i++) ...[
                       if (i > 0) const SizedBox(height: Space.md),
-                      _PayoutCard(t: t, entry: items[i]),
+                      Entrance(
+                        delay: Duration(milliseconds: 70 * i),
+                        child: _PayoutCard(t: t, entry: items[i]),
+                      ),
                     ],
                   ],
                 );
               },
             ),
       ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard(
-      {required this.label, required this.value, required this.icon});
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: c.brand(600)),
-          const SizedBox(height: Space.sm),
-          AppText(label,
-              variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
-          const SizedBox(height: 2),
-          AppText(value,
-              variant: TypeVariant.lead,
-              weight: AppFontWeight.extrabold,
-              numeric: true,
-              maxLines: 1),
-        ],
-      ),
     );
   }
 }
@@ -351,13 +356,7 @@ class _AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final isBank = account.type == PayoutAccountType.bank;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Row(
         children: [
           Container(
@@ -410,13 +409,7 @@ class _PayoutCard extends StatelessWidget {
     final c = context.care;
     final r = entry.request;
     final st = _payoutStatus(context, t, r.status);
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -469,16 +462,19 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
+    return PremiumCard(
       child: Row(
         children: [
-          Icon(icon, size: 20, color: c.textMuted),
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.feedback('info600').withValues(alpha: c.isDark ? 0.24 : 0.12),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(icon, size: 19, color: c.feedback('info600')),
+          ),
           const SizedBox(width: Space.md),
           Expanded(
             child: AppText(text, variant: TypeVariant.small, color: c.textMuted),

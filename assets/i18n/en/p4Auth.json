@@ -1,0 +1,42 @@
+{
+  "welcome": {
+    "homeHealth": "HOME HEALTH",
+    "chooseJourney": "CHOOSE YOUR JOURNEY",
+    "continueAsCustomer": "Continue as Care Seeker",
+    "continueAsCaregiver": "Continue as Care Provider",
+    "selected": "Selected",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign In"
+  },
+  "login": {
+    "enterMobile": "Enter your mobile number",
+    "enterMobileSubtitle": "We’ll text you a one-time code to confirm it’s you.",
+    "sentTo": "Sent to {phone}",
+    "verifyBadge": "Verify your number",
+    "doorstepBadge": "Care at your doorstep",
+    "invalidPhone": "Enter a valid Pakistani mobile number (03xx xxxxxxx)"
+  },
+  "signup": {
+    "fullName": "Full name",
+    "fullNameHint": "e.g. Sara Khan",
+    "emailOptional": "Email (optional)",
+    "emailHint": "you@example.com",
+    "securityBadge": "Security verification",
+    "createBadge": "Create your account",
+    "agreePrefix": "I agree to the ",
+    "termsLink": "Terms & Privacy Policy",
+    "haveAccount": "Already have an account? Sign in",
+    "nameRequired": "Please enter your name",
+    "invalidEmail": "Enter a valid email",
+    "invalidPhone": "Enter a valid mobile number",
+    "acceptTerms": "Please accept the Terms & Privacy Policy"
+  },
+  "terms": {
+    "note": "By continuing you agree to our Terms & Privacy Policy"
+  },
+  "splash": {
+    "offlineTitle": "Couldn’t reach CareSaath.",
+    "offlineBody": "Check your connection and try again.",
+    "retry": "Retry"
+  }
+}
