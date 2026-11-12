@@ -471,10 +471,10 @@ Future<int?> _showStarPicker(BuildContext context, Translate t) {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Icon(
                           i <= rating
-                              ? LucideIcons.star
-                              : LucideIcons.star,
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
                           color: i <= rating ? c.accent(500) : c.borderStrong,
-                          size: 36,
+                          size: 38,
                         ),
                       ),
                     ),
@@ -1066,8 +1066,8 @@ class _ReviewCard extends StatelessWidget {
               for (var i = 1; i <= 5; i++)
                 Icon(
                   i <= review.rating
-                      ? LucideIcons.star
-                      : LucideIcons.star,
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
                   color: i <= review.rating ? c.accent(500) : c.borderStrong,
                   size: 20,
                 ),

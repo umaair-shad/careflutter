@@ -283,10 +283,11 @@ class _LicenseCard extends StatelessWidget {
                     t('p4Customer.caregiverProfile.verified',
                         {'body': licenseBody}),
                     weight: AppFontWeight.bold, color: c.brand(800)),
-                AppText(
-                    t('p4Customer.caregiverProfile.license',
-                        {'number': licenseNumber}),
-                    variant: TypeVariant.small, color: c.brand(700)),
+                if (licenseNumber.isNotEmpty)
+                  AppText(
+                      t('p4Customer.caregiverProfile.license',
+                          {'number': licenseNumber}),
+                      variant: TypeVariant.small, color: c.brand(700)),
               ],
             ),
           ),

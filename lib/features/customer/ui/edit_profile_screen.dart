@@ -30,7 +30,6 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _name;
-  late final TextEditingController _email;
   late String _lang; // 'EN' | 'UR'
   bool _saving = false;
   String? _nameError;
@@ -40,7 +39,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.initState();
     final me = ref.read(authControllerProvider).me;
     _name = TextEditingController(text: me?.fullName ?? '');
-    _email = TextEditingController();
     final pref = me?.preferredLanguage;
     _lang = pref == 'UR' ? 'UR' : 'EN';
   }
@@ -48,7 +46,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void dispose() {
     _name.dispose();
-    _email.dispose();
     super.dispose();
   }
 
@@ -100,14 +97,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             controller: _name,
             textInputAction: TextInputAction.next,
             errorText: _nameError,
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4CustomerB.editProfile.emailLabel'),
-            hint: 'you@example.com',
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
           ),
           const SizedBox(height: Space.lg),
           AppText(t('p4CustomerB.editProfile.preferredLanguage'),

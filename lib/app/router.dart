@@ -113,6 +113,7 @@ GoRouter buildRouter(Ref ref) {
         path: '/customer/patients',
         builder: (c, s) => PatientsScreen(
           onAddPatient: () => c.push('/customer/patient-form'),
+          onOpenPatient: (p) => c.push('/customer/patient-form', extra: p),
         ),
       ),
       GoRoute(
@@ -124,6 +125,7 @@ GoRouter buildRouter(Ref ref) {
         path: '/customer/addresses',
         builder: (c, s) => AddressesScreen(
           onAddAddress: () => c.push('/customer/address-form'),
+          onOpenAddress: (a) => c.push('/customer/address-form', extra: a),
         ),
       ),
       GoRoute(

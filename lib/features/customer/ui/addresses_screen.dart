@@ -23,7 +23,7 @@ class AddressesScreen extends ConsumerWidget {
   final VoidCallback? onAddAddress;
 
   /// Opens an address (by id) for editing.
-  final ValueChanged<String>? onOpenAddress;
+  final ValueChanged<Address>? onOpenAddress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,7 +75,7 @@ class AddressesScreen extends ConsumerWidget {
               itemBuilder: (_, i) => _AddressCard(
                 address: addresses[i],
                 t: t,
-                onTap: () => onOpenAddress?.call(addresses[i].id), // TODO(route)
+                onTap: () => onOpenAddress?.call(addresses[i]),
               ),
             ),
           );

@@ -305,7 +305,8 @@ enum DisputeStatus {
 enum NotificationChannel {
   sms('SMS'),
   whatsapp('WHATSAPP'),
-  push('PUSH');
+  push('PUSH'),
+  email('EMAIL');
 
   const NotificationChannel(this.wire);
   final String wire;

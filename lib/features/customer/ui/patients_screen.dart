@@ -50,7 +50,7 @@ class PatientsScreen extends ConsumerWidget {
   final VoidCallback? onAddPatient;
 
   /// Opens a patient (by id) for editing.
-  final ValueChanged<String>? onOpenPatient;
+  final ValueChanged<PatientProfile>? onOpenPatient;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -102,7 +102,7 @@ class PatientsScreen extends ConsumerWidget {
               itemBuilder: (_, i) => _PatientCard(
                 patient: patients[i],
                 t: t,
-                onTap: () => onOpenPatient?.call(patients[i].id), // TODO(route)
+                onTap: () => onOpenPatient?.call(patients[i]),
               ),
             ),
           );

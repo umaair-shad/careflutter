@@ -30,7 +30,7 @@ class PayoutAccount {
         type: PayoutAccountType.fromWire(j['type'] as String),
         provider: j['provider'] as String,
         accountTitle: j['accountTitle'] as String,
-        accountNumber: j['accountNumber'] as String,
+        accountNumber: j['accountNumber'] as String? ?? '',
         createdAt: j['createdAt'] as String,
         updatedAt: j['updatedAt'] as String,
       );
