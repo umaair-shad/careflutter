@@ -61,8 +61,10 @@ class AuthApi {
   Future<void> logout(String refreshToken) =>
       _call(() => _dio.post('/auth/logout', data: {'refreshToken': refreshToken}));
 
+  // `GET /customer/me` works for ANY role (it reports the user + whether a
+  // caregiver profile exists); there is no `/caregiver/me` route on the backend.
   Future<Me> getMe(AppRole role) => _call(() async {
-        final res = await _dio.get<Map<String, dynamic>>('/${role.pathPrefix}/me');
+        final res = await _dio.get<Map<String, dynamic>>('/customer/me');
         return Me.fromJson(res.data!);
       });
 
