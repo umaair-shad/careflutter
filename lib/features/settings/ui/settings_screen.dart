@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -17,50 +18,51 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
+    final t = ref.watch(translateProvider);
 
     return AppScreen(
-      title: 'Settings',
+      title: t('p4Misc.settings.title'),
       showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SettingCard(
-            label: 'Appearance',
-            helper: 'Choose how the app looks, or follow your device.',
+            label: t('p4Misc.settings.appearance'),
+            helper: t('p4Misc.settings.appearanceHelper'),
             control: Segmented<ThemePref>(
               value: settings.themePref,
               onChanged: controller.setThemePref,
-              options: const [
-                SegmentOption(ThemePref.system, 'System'),
-                SegmentOption(ThemePref.light, 'Light'),
-                SegmentOption(ThemePref.dark, 'Dark'),
+              options: [
+                SegmentOption(ThemePref.system, t('p4Misc.settings.system')),
+                SegmentOption(ThemePref.light, t('p4Misc.settings.light')),
+                SegmentOption(ThemePref.dark, t('p4Misc.settings.dark')),
               ],
             ),
           ),
           const SizedBox(height: Space.lg),
           _SettingCard(
-            label: 'Language',
-            helper: 'Switch between English and Urdu.',
+            label: t('p4Misc.settings.language'),
+            helper: t('p4Misc.settings.languageHelper'),
             control: Segmented<AppLocale>(
               value: settings.locale,
               onChanged: controller.setLocale,
-              options: const [
-                SegmentOption(AppLocale.en, 'English'),
-                SegmentOption(AppLocale.ur, 'اردو'),
+              options: [
+                SegmentOption(AppLocale.en, t('p4Misc.settings.english')),
+                const SegmentOption(AppLocale.ur, 'اردو'),
               ],
             ),
           ),
           const SizedBox(height: Space.lg),
           _SettingCard(
-            label: 'Text size',
-            helper: 'Make text smaller or larger for easier reading.',
+            label: t('p4Misc.settings.textSize'),
+            helper: t('p4Misc.settings.textSizeHelper'),
             control: Segmented<TextSize>(
               value: settings.textSize,
               onChanged: controller.setTextSize,
-              options: const [
-                SegmentOption(TextSize.small, 'Small'),
-                SegmentOption(TextSize.medium, 'Medium'),
-                SegmentOption(TextSize.large, 'Large'),
+              options: [
+                SegmentOption(TextSize.small, t('p4Misc.settings.small')),
+                SegmentOption(TextSize.medium, t('p4Misc.settings.medium')),
+                SegmentOption(TextSize.large, t('p4Misc.settings.large')),
               ],
             ),
           ),

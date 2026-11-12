@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -22,6 +24,7 @@ class CallScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(callControllerProvider);
     final notifier = ref.read(callControllerProvider.notifier);
+    final t = ref.watch(translateProvider);
 
     final name = (state.peerName?.trim().isNotEmpty ?? false)
         ? state.peerName!.trim()
@@ -58,9 +61,9 @@ class CallScreen extends ConsumerWidget {
                   maxLines: 2,
                 ),
                 const SizedBox(height: Space.md),
-                _StatusLine(state: state),
+                _StatusLine(state: state, t: t),
                 const Spacer(flex: 3),
-                _Controls(state: state, notifier: notifier),
+                _Controls(state: state, notifier: notifier, t: t),
                 const SizedBox(height: Space.lg),
               ],
             ),
@@ -114,18 +117,28 @@ class _Avatar extends StatelessWidget {
   }
 }
 
+/// Maps a controller [CallEndReason] to localized end-of-call copy.
+String _endedLabel(Translate t, CallEndReason? reason) => switch (reason) {
+      CallEndReason.declined => t('p4Call.ended.declined'),
+      CallEndReason.missed => t('p4Call.ended.missed'),
+      CallEndReason.failed => t('p4Call.ended.failed'),
+      CallEndReason.micPermission => t('p4Call.ended.micPermission'),
+      CallEndReason.ended || null => t('p4Call.ended.ended'),
+    };
+
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.state});
+  const _StatusLine({required this.state, required this.t});
   final CallState state;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
     final label = switch (state.phase) {
-      CallPhase.outgoing => 'Ringing…',
-      CallPhase.incoming => 'Incoming voice call',
-      CallPhase.connecting => 'Connecting…',
+      CallPhase.outgoing => t('p4Call.status.ringing'),
+      CallPhase.incoming => t('p4Call.status.incoming'),
+      CallPhase.connecting => t('p4Call.status.connecting'),
       CallPhase.active => state.elapsedLabel,
-      CallPhase.ended => state.endReason ?? 'Call ended',
+      CallPhase.ended => _endedLabel(t, state.endReason),
       CallPhase.idle => '',
     };
 
@@ -143,9 +156,10 @@ class _StatusLine extends StatelessWidget {
 }
 
 class _Controls extends StatelessWidget {
-  const _Controls({required this.state, required this.notifier});
+  const _Controls({required this.state, required this.notifier, required this.t});
   final CallState state;
   final CallController notifier;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -156,13 +170,13 @@ class _Controls extends StatelessWidget {
         children: [
           _RoundAction(
             icon: LucideIcons.phoneOff,
-            label: 'Decline',
+            label: t('p4Call.actions.decline'),
             color: const Color(0xFFDC2626),
             onTap: notifier.reject,
           ),
           _RoundAction(
             icon: LucideIcons.phone,
-            label: 'Accept',
+            label: t('p4Call.actions.accept'),
             color: const Color(0xFF15803D),
             onTap: notifier.accept,
           ),
@@ -180,7 +194,9 @@ class _Controls extends StatelessWidget {
           children: [
             _ToggleAction(
               icon: state.muted ? LucideIcons.micOff : LucideIcons.mic,
-              label: state.muted ? 'Unmute' : 'Mute',
+              label: state.muted
+                  ? t('p4Call.actions.unmute')
+                  : t('p4Call.actions.mute'),
               active: state.muted,
               onTap: ended ? null : notifier.toggleMute,
             ),
@@ -189,7 +205,7 @@ class _Controls extends StatelessWidget {
               icon: state.speakerOn
                   ? LucideIcons.volume2
                   : LucideIcons.volume1,
-              label: 'Speaker',
+              label: t('p4Call.actions.speaker'),
               active: state.speakerOn,
               onTap: ended ? null : notifier.toggleSpeaker,
             ),
@@ -198,7 +214,7 @@ class _Controls extends StatelessWidget {
         const SizedBox(height: Space.xxxl),
         _RoundAction(
           icon: LucideIcons.phoneOff,
-          label: ended ? '' : 'End',
+          label: ended ? '' : t('p4Call.actions.end'),
           color: const Color(0xFFDC2626),
           onTap: ended ? null : notifier.hangUp,
         ),

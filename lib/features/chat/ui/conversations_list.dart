@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -22,6 +24,7 @@ class ConversationsList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(conversationsProvider);
+    final t = ref.watch(translateProvider);
 
     return RefreshIndicator(
       onRefresh: () => ref.refresh(conversationsProvider.future),
@@ -46,13 +49,12 @@ class ConversationsList extends ConsumerWidget {
         data: (convos) {
           if (convos.isEmpty) {
             return ListView(
-              children: const [
-                SizedBox(height: Space.xxxl),
+              children: [
+                const SizedBox(height: Space.xxxl),
                 EmptyView(
                   icon: LucideIcons.messageSquare,
-                  title: 'No conversations yet',
-                  text:
-                      'Chat with your caregiver opens here once a visit is booked.',
+                  title: t('p4Chat.list.empty.title'),
+                  text: t('p4Chat.list.empty.text'),
                 ),
               ],
             );
@@ -62,7 +64,7 @@ class ConversationsList extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: Space.sm),
             itemCount: convos.length,
             separatorBuilder: (_, _) => const SizedBox(height: Space.xs),
-            itemBuilder: (_, i) => _ConversationTile(convos[i]),
+            itemBuilder: (_, i) => _ConversationTile(convos[i], t),
           );
         },
       ),
@@ -71,8 +73,9 @@ class ConversationsList extends ConsumerWidget {
 }
 
 class _ConversationTile extends StatelessWidget {
-  const _ConversationTile(this.convo);
+  const _ConversationTile(this.convo, this.t);
   final Conversation convo;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +110,7 @@ class _ConversationTile extends StatelessWidget {
                       Expanded(
                         child: AppText(
                           convo.counterpartName.isEmpty
-                              ? 'Conversation'
+                              ? t('p4Chat.list.conversation')
                               : convo.counterpartName,
                           variant: TypeVariant.body,
                           weight: AppFontWeight.bold,
@@ -117,7 +120,7 @@ class _ConversationTile extends StatelessWidget {
                       if (convo.lastActivityAt != null) ...[
                         const SizedBox(width: Space.sm),
                         AppText(
-                          relativeTime(convo.lastActivityAt!),
+                          relativeTime(convo.lastActivityAt!, t),
                           variant: TypeVariant.caption,
                           color: unread ? c.primaryText : c.textMuted,
                           weight: unread
@@ -132,7 +135,7 @@ class _ConversationTile extends StatelessWidget {
                     children: [
                       Expanded(
                         child: AppText(
-                          conversationPreview(convo.lastMessage),
+                          conversationPreview(convo.lastMessage, t),
                           variant: TypeVariant.small,
                           color: unread ? c.text : c.textMuted,
                           weight: unread

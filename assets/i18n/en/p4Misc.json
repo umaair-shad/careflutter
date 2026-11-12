@@ -1,0 +1,79 @@
+{
+  "help": {
+    "title": "Help & support",
+    "bannerTitle": "We're here to help",
+    "bannerBody": "Reach our support team any day, 9am–9pm. We usually reply within a few hours.",
+    "contactHeading": "Contact us",
+    "callUs": "Call us",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "faqHeading": "Frequently asked",
+    "version": "Version {v}",
+    "cantOpen": "Couldn't open that app",
+    "faq": {
+      "book": {
+        "q": "How do I book a caregiver?",
+        "a": "Open Find Care, choose a caregiver that fits your need, pick a patient, address, date and time, then confirm. The caregiver is notified and confirms your request."
+      },
+      "payment": {
+        "q": "How does payment work?",
+        "a": "You can pay by cash at the visit or online. After a visit is completed you can confirm cash or pay via the app, and download a receipt from the Payments screen."
+      },
+      "reschedule": {
+        "q": "Can I reschedule or cancel a booking?",
+        "a": "Yes. Open the booking from Bookings and use Reschedule to pick a new date and time, or Cancel if your plans change, while the booking is still requested or confirmed."
+      },
+      "sos": {
+        "q": "What is the SOS button for?",
+        "a": "During an active visit you can send an SOS from the visit screen. It alerts our team and your emergency contacts so help can reach you quickly."
+      },
+      "wrong": {
+        "q": "Something went wrong on a visit. What do I do?",
+        "a": "Raise a dispute from Account → Disputes. Describe what happened and our team will review it and follow up with you."
+      }
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": "Appearance",
+    "appearanceHelper": "Choose how the app looks, or follow your device.",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "language": "Language",
+    "languageHelper": "Switch between English and Urdu.",
+    "english": "English",
+    "textSize": "Text size",
+    "textSizeHelper": "Make text smaller or larger for easier reading.",
+    "small": "Small",
+    "medium": "Medium",
+    "large": "Large"
+  },
+  "disputes": {
+    "title": "Disputes",
+    "statusOpen": "Open",
+    "statusResolved": "Resolved",
+    "visit": "Visit",
+    "visitRef": "Visit #{id}",
+    "resolution": "Resolution",
+    "emptyTitle": "No disputes",
+    "emptyText": "If something went wrong with a visit, raise a dispute and our team will review it.",
+    "raise": "Raise a dispute",
+    "sheetSubtitle": "Pick the visit this is about and tell us what went wrong. Our team reviews every dispute.",
+    "noVisits": "You have no visits to raise a dispute about yet.",
+    "selectVisit": "Select a visit",
+    "chooseVisit": "Choose a visit",
+    "whatWrong": "What went wrong?",
+    "descHint": "Describe the issue in a few sentences",
+    "errDesc": "Describe the issue (min 10 chars)",
+    "submit": "Submit dispute",
+    "submitted": "Dispute submitted",
+    "service": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care",
+      "doctor": "Doctor visit"
+    }
+  }
+}

@@ -15,6 +15,13 @@ const List<String> kMessageNamespaces = [
   'mobile',
   'mobileCustomer',
   'mobileCaregiver',
+  // P4 retrofit namespaces (chat, calling, misc, and the remaining
+  // customer/caregiver screens) — one per work area.
+  'p4Chat',
+  'p4Call',
+  'p4Misc',
+  'p4Customer',
+  'p4Caregiver',
 ];
 
 const List<String> kSupportedLocales = ['en', 'ur'];

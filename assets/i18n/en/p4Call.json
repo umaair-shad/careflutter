@@ -1,0 +1,22 @@
+{
+  "status": {
+    "ringing": "Ringing…",
+    "incoming": "Incoming voice call",
+    "connecting": "Connecting…"
+  },
+  "ended": {
+    "ended": "Call ended",
+    "declined": "Declined",
+    "missed": "No answer",
+    "failed": "Call failed",
+    "micPermission": "Microphone permission needed"
+  },
+  "actions": {
+    "accept": "Accept",
+    "decline": "Decline",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "speaker": "Speaker",
+    "end": "End"
+  }
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../chat/ui/conversations_list.dart';
 
@@ -9,11 +10,12 @@ class CgMessagesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const AppScreen(
-      title: 'Messages',
+    final t = ref.watch(translateProvider);
+    return AppScreen(
+      title: t('p4Chat.title'),
       scroll: false,
-      padding: EdgeInsets.symmetric(horizontal: 12),
-      child: ConversationsList(),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: const ConversationsList(),
     );
   }
 }

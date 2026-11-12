@@ -1,4 +1,10 @@
+import '../../../core/i18n/translate.dart';
 import '../domain/chat_models.dart';
+
+const _monthKeys = [
+  'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+  'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+];
 
 /// Up-to-two-letter initials from a display name.
 String initials(String name) {
@@ -11,17 +17,14 @@ String initials(String name) {
 }
 
 /// A compact relative time for list rows ("now", "5m", "3h", "2d", "Jan 4").
-String relativeTime(DateTime at) {
+String relativeTime(DateTime at, Translate t) {
   final d = DateTime.now().difference(at);
-  if (d.inSeconds < 45) return 'now';
-  if (d.inMinutes < 60) return '${d.inMinutes}m';
-  if (d.inHours < 24) return '${d.inHours}h';
-  if (d.inDays < 7) return '${d.inDays}d';
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${months[at.month - 1]} ${at.day}';
+  if (d.inSeconds < 45) return t('p4Chat.time.now');
+  if (d.inMinutes < 60) return t('p4Chat.time.minutes', {'n': d.inMinutes});
+  if (d.inHours < 24) return t('p4Chat.time.hours', {'n': d.inHours});
+  if (d.inDays < 7) return t('p4Chat.time.days', {'n': d.inDays});
+  final month = t('p4Chat.time.months.${_monthKeys[at.month - 1]}');
+  return t('p4Chat.time.monthDay', {'month': month, 'day': at.day});
 }
 
 /// Wall-clock HH:MM (24h) for a message bubble timestamp.
@@ -32,15 +35,15 @@ String clockTime(DateTime at) {
 }
 
 /// One-line inbox preview for a conversation's last message.
-String conversationPreview(ChatMessage? m) {
-  if (m == null) return 'No messages yet';
-  if (m.isDeleted) return 'Message deleted';
+String conversationPreview(ChatMessage? m, Translate t) {
+  if (m == null) return t('p4Chat.preview.none');
+  if (m.isDeleted) return t('p4Chat.bubble.deleted');
   return switch (m.type) {
-    MessageType.image => '📷 Photo',
-    MessageType.file => '📎 File',
-    MessageType.voice => '🎤 Voice message',
+    MessageType.image => t('p4Chat.media.photo'),
+    MessageType.file => t('p4Chat.media.file'),
+    MessageType.voice => t('p4Chat.media.voice'),
     MessageType.text => (m.body == null || m.body!.trim().isEmpty)
-        ? 'Message'
+        ? t('p4Chat.preview.message')
         : m.body!.trim(),
   };
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -28,22 +30,31 @@ String _fmtDate(String iso) {
   return '${local.day} ${_months[local.month - 1]} ${local.year}';
 }
 
-String _serviceLabel(String s) => switch (s) {
-      'NURSING' => 'Nursing',
-      'PHYSIOTHERAPY' => 'Physiotherapy',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care',
-      'DOCTOR' => 'Doctor visit',
+String _serviceLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Misc.disputes.service.nursing'),
+      'PHYSIOTHERAPY' => t('p4Misc.disputes.service.physiotherapy'),
+      'POST_SURGERY_CARE' => t('p4Misc.disputes.service.postSurgery'),
+      'ELDERLY_CARE' => t('p4Misc.disputes.service.elderly'),
+      'DOCTOR' => t('p4Misc.disputes.service.doctor'),
       _ => s,
     };
 
-({Color bg, Color fg, String label}) _statusChip(BuildContext ctx, String s) {
+({Color bg, Color fg, String label}) _statusChip(
+    BuildContext ctx, Translate t, String s) {
   final c = ctx.care;
   switch (s) {
     case 'RESOLVED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Resolved');
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: t('p4Misc.disputes.statusResolved')
+      );
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Open');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Misc.disputes.statusOpen')
+      );
   }
 }
 
@@ -55,8 +66,9 @@ class DisputesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(customerDisputesProvider);
+    final t = ref.watch(translateProvider);
     return AppScreen(
-      title: 'Disputes',
+      title: t('p4Misc.disputes.title'),
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
@@ -72,6 +84,7 @@ class DisputesScreen extends ConsumerWidget {
   }
 
   Widget _content(BuildContext context, WidgetRef ref, List<DisputeRow> items) {
+    final t = ref.watch(translateProvider);
     Future<void> refresh() async {
       ref.invalidate(customerDisputesProvider);
       await ref.read(customerDisputesProvider.future).catchError((_) => <DisputeRow>[]);
@@ -87,11 +100,10 @@ class DisputesScreen extends ConsumerWidget {
             const SizedBox(height: Space.xxl),
             EmptyView(
               icon: LucideIcons.gavel,
-              title: 'No disputes',
-              text: "If something went wrong with a visit, raise a dispute and "
-                  "our team will review it.",
+              title: t('p4Misc.disputes.emptyTitle'),
+              text: t('p4Misc.disputes.emptyText'),
               action: AppButton(
-                label: 'Raise a dispute',
+                label: t('p4Misc.disputes.raise'),
                 icon: LucideIcons.plus,
                 onPressed: () => _openRaiseSheet(context, ref),
               ),
@@ -122,7 +134,7 @@ class DisputesScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(
                 Space.lg, Space.sm, Space.lg, Space.md),
             child: AppButton(
-              label: 'Raise a dispute',
+              label: t('p4Misc.disputes.raise'),
               icon: LucideIcons.plus,
               block: true,
               onPressed: () => _openRaiseSheet(context, ref),
@@ -147,17 +159,21 @@ class DisputesScreen extends ConsumerWidget {
   }
 }
 
-class _DisputeCard extends StatelessWidget {
+class _DisputeCard extends ConsumerWidget {
   const _DisputeCard({required this.dispute});
   final DisputeRow dispute;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
-    final st = _statusChip(context, dispute.status);
-    final ref = dispute.visitId.isEmpty
-        ? 'Visit'
-        : 'Visit #${dispute.visitId.substring(0, dispute.visitId.length.clamp(0, 8))}';
+    final t = ref.watch(translateProvider);
+    final st = _statusChip(context, t, dispute.status);
+    final visitRef = dispute.visitId.isEmpty
+        ? t('p4Misc.disputes.visit')
+        : t('p4Misc.disputes.visitRef', {
+            'id': dispute.visitId
+                .substring(0, dispute.visitId.length.clamp(0, 8))
+          });
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -185,7 +201,7 @@ class _DisputeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(ref, weight: AppFontWeight.bold, maxLines: 1),
+                    AppText(visitRef, weight: AppFontWeight.bold, maxLines: 1),
                     const SizedBox(height: 2),
                     AppText(_fmtDate(dispute.createdAt),
                         variant: TypeVariant.caption, color: c.textMuted),
@@ -217,7 +233,7 @@ class _DisputeCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText('Resolution',
+                  AppText(t('p4Misc.disputes.resolution'),
                       variant: TypeVariant.caption,
                       weight: AppFontWeight.bold,
                       color: c.feedback('success700')),
@@ -256,9 +272,11 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
     super.dispose();
   }
 
-  String? get _visitError => _visitId == null ? 'Select a visit' : null;
-  String? get _descError =>
-      _description.text.trim().length < 10 ? 'Describe the issue (min 10 chars)' : null;
+  String? get _visitError =>
+      _visitId == null ? ref.read(translateProvider)('p4Misc.disputes.selectVisit') : null;
+  String? get _descError => _description.text.trim().length < 10
+      ? ref.read(translateProvider)('p4Misc.disputes.errDesc')
+      : null;
 
   Future<void> _submit(List<({String id, String label})> visits) async {
     setState(() => _submitted = true);
@@ -272,7 +290,7 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
       if (!mounted) return;
       ref.invalidate(customerDisputesProvider);
       Navigator.of(context).pop();
-      AppToast.show(context, 'Dispute submitted');
+      AppToast.show(context, ref.read(translateProvider)('p4Misc.disputes.submitted'));
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -283,6 +301,7 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final bookings = ref.watch(customerBookingsProvider);
     final insets = MediaQuery.of(context).viewInsets.bottom;
 
@@ -306,12 +325,11 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
                 ),
               ),
               const SizedBox(height: Space.lg),
-              AppText('Raise a dispute',
+              AppText(t('p4Misc.disputes.raise'),
                   variant: TypeVariant.title, weight: AppFontWeight.bold),
               const SizedBox(height: Space.xs),
               AppText(
-                'Pick the visit this is about and tell us what went wrong. Our '
-                'team reviews every dispute.',
+                t('p4Misc.disputes.sheetSubtitle'),
                 variant: TypeVariant.small,
                 color: c.textMuted,
               ),
@@ -333,7 +351,7 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
                         border: Border.all(color: c.border),
                       ),
                       child: AppText(
-                        'You have no visits to raise a dispute about yet.',
+                        t('p4Misc.disputes.noVisits'),
                         variant: TypeVariant.small,
                         color: c.textMuted,
                       ),
@@ -343,9 +361,9 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AppSelectField<String>(
-                        label: 'Visit',
-                        title: 'Select a visit',
-                        placeholder: 'Choose a visit',
+                        label: t('p4Misc.disputes.visit'),
+                        title: t('p4Misc.disputes.selectVisit'),
+                        placeholder: t('p4Misc.disputes.chooseVisit'),
                         icon: LucideIcons.calendar,
                         value: _visitId,
                         errorText: _submitted ? _visitError : null,
@@ -356,8 +374,8 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
                       ),
                       const SizedBox(height: Space.lg),
                       AppTextField(
-                        label: 'What went wrong?',
-                        hint: 'Describe the issue in a few sentences',
+                        label: t('p4Misc.disputes.whatWrong'),
+                        hint: t('p4Misc.disputes.descHint'),
                         controller: _description,
                         keyboardType: TextInputType.multiline,
                         errorText: _submitted ? _descError : null,
@@ -365,7 +383,7 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
                       ),
                       const SizedBox(height: Space.xl),
                       AppButton(
-                        label: 'Submit dispute',
+                        label: t('p4Misc.disputes.submit'),
                         icon: LucideIcons.send,
                         block: true,
                         loading: _saving,
@@ -384,9 +402,10 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
 
   List<({String id, String label})> _visitOptions(
       List<CustomerBookingListItem> bookings) {
+    final t = ref.read(translateProvider);
     final out = <({String id, String label})>[];
     for (final b in bookings) {
-      final service = _serviceLabel(b.booking.serviceType);
+      final service = _serviceLabel(t, b.booking.serviceType);
       for (final v in b.visits) {
         out.add((
           id: v.id,

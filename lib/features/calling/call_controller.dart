@@ -43,6 +43,26 @@ enum CallPhase {
   ended,
 }
 
+/// Why a call ended, shown briefly on the end-of-call status line. The
+/// controller stays logic-only and never holds display text; the UI layer maps
+/// each reason to localized copy.
+enum CallEndReason {
+  /// Hung up locally, or the peer ended the call normally.
+  ended,
+
+  /// Declined by either party.
+  declined,
+
+  /// The callee never answered (ringing timed out).
+  missed,
+
+  /// A media / negotiation error, or the call otherwise failed.
+  failed,
+
+  /// Microphone permission was denied before the call could start.
+  micPermission,
+}
+
 /// Immutable snapshot of the current call for the UI.
 @immutable
 class CallState {
@@ -73,8 +93,9 @@ class CallState {
   /// Live seconds since [startedAt], updated by a 1s ticker while active.
   final int elapsedSeconds;
 
-  /// A short human reason shown briefly when a call ends (e.g. "Declined").
-  final String? endReason;
+  /// Why the call ended, shown briefly when a call finishes. Mapped to
+  /// localized text in the UI layer.
+  final CallEndReason? endReason;
 
   bool get isActive => phase == CallPhase.active;
   bool get isIncoming => phase == CallPhase.incoming;
@@ -99,7 +120,7 @@ class CallState {
     bool? speakerOn,
     DateTime? startedAt,
     int? elapsedSeconds,
-    String? endReason,
+    CallEndReason? endReason,
   }) {
     return CallState(
       phase: phase ?? this.phase,
@@ -185,7 +206,7 @@ class CallController extends Notifier<CallState> {
     if (state.phase != CallPhase.idle) return;
 
     if (!await _ensureMic()) {
-      _flashEnded('Microphone permission needed');
+      _flashEnded(CallEndReason.micPermission);
       return;
     }
 
@@ -207,7 +228,7 @@ class CallController extends Notifier<CallState> {
       });
     } catch (e) {
       debugPrint('[call] startCall failed: $e');
-      _teardown(reason: 'Call failed');
+      _teardown(reason: CallEndReason.failed);
     }
   }
 
@@ -243,7 +264,7 @@ class CallController extends Notifier<CallState> {
       _pendingOffer = null;
     } catch (e) {
       debugPrint('[call] accept failed: $e');
-      _teardown(reason: 'Call failed');
+      _teardown(reason: CallEndReason.failed);
     }
   }
 
@@ -251,7 +272,7 @@ class CallController extends Notifier<CallState> {
   void reject() {
     final callId = state.callId;
     if (callId != null) _rt.emit('call:reject', {'callId': callId});
-    _teardown(reason: 'Declined');
+    _teardown(reason: CallEndReason.declined);
   }
 
   // ---- In-call controls -----------------------------------------------------
@@ -260,7 +281,7 @@ class CallController extends Notifier<CallState> {
   void hangUp() {
     final callId = state.callId;
     if (callId != null) _rt.emit('call:end', {'callId': callId});
-    _teardown(reason: 'Call ended');
+    _teardown(reason: CallEndReason.ended);
   }
 
   /// Mutes/unmutes the local mic by toggling the audio track's `enabled` flag.
@@ -303,11 +324,11 @@ class CallController extends Notifier<CallState> {
       case 'call:ice-candidate':
         _onRemoteCandidate(data);
       case 'call:ended':
-        if (_matchesActiveCall(data)) _teardown(reason: 'Call ended');
+        if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.ended);
       case 'call:rejected':
-        if (_matchesActiveCall(data)) _teardown(reason: 'Declined');
+        if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.declined);
       case 'call:missed':
-        if (_matchesActiveCall(data)) _teardown(reason: 'No answer');
+        if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.missed);
       case 'call:error':
         _onError(data);
     }
@@ -359,7 +380,7 @@ class CallController extends Notifier<CallState> {
       }
     } catch (e) {
       debugPrint('[call] setRemoteDescription(answer) failed: $e');
-      _teardown(reason: 'Call failed');
+      _teardown(reason: CallEndReason.failed);
     }
   }
 
@@ -383,7 +404,7 @@ class CallController extends Notifier<CallState> {
     final msg = d['message'] as String?;
     debugPrint('[call] call:error: $msg');
     if (state.phase != CallPhase.idle) {
-      _teardown(reason: msg ?? 'Call failed');
+      _teardown(reason: CallEndReason.failed);
     }
   }
 
@@ -432,7 +453,7 @@ class CallController extends Notifier<CallState> {
         case RTCPeerConnectionState.RTCPeerConnectionStateClosed:
           if (state.phase != CallPhase.idle &&
               state.phase != CallPhase.ended) {
-            _teardown(reason: 'Call ended');
+            _teardown(reason: CallEndReason.ended);
           }
         default:
           break;
@@ -482,7 +503,7 @@ class CallController extends Notifier<CallState> {
 
   // ---- Teardown -------------------------------------------------------------
 
-  void _teardown({required String reason}) {
+  void _teardown({required CallEndReason reason}) {
     _ticker?.cancel();
     _ticker = null;
     _disposeMedia();
@@ -502,7 +523,7 @@ class CallController extends Notifier<CallState> {
   }
 
   /// Ends before a call id exists (e.g. permission denied) with a brief reason.
-  void _flashEnded(String reason) {
+  void _flashEnded(CallEndReason reason) {
     state = CallState(phase: CallPhase.ended, endReason: reason);
     _endedReset?.cancel();
     _endedReset = Timer(const Duration(milliseconds: 1600), () {

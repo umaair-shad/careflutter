@@ -1,0 +1,69 @@
+{
+  "title": "Messages",
+  "thread": {
+    "defaultName": "Chat",
+    "call": "Call",
+    "callFromVisit": "Start a call from the visit screen",
+    "typing": "typing…",
+    "typingNamed": "{name} is typing…",
+    "bookingEnded": "This booking has ended",
+    "messageHint": "Message…",
+    "replyingTo": "Replying to",
+    "error": "Something went wrong",
+    "empty": {
+      "title": "Say hello",
+      "text": "Messages in this booking appear here."
+    }
+  },
+  "attach": {
+    "photo": "Photo",
+    "file": "File"
+  },
+  "menu": {
+    "reply": "Reply",
+    "delete": "Delete"
+  },
+  "list": {
+    "conversation": "Conversation",
+    "empty": {
+      "title": "No conversations yet",
+      "text": "Chat with your caregiver opens here once a visit is booked."
+    }
+  },
+  "bubble": {
+    "deleted": "Message deleted",
+    "document": "Document",
+    "voice": "Voice message",
+    "edited": "edited"
+  },
+  "media": {
+    "photo": "📷 Photo",
+    "file": "📎 File",
+    "voice": "🎤 Voice message"
+  },
+  "preview": {
+    "none": "No messages yet",
+    "message": "Message"
+  },
+  "time": {
+    "now": "now",
+    "minutes": "{n}m",
+    "hours": "{n}h",
+    "days": "{n}d",
+    "monthDay": "{month} {day}",
+    "months": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    }
+  }
+}

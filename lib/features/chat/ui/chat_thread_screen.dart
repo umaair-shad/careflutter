@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/realtime/realtime_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -187,6 +189,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
 
   void _openAttachSheet() {
     final c = context.care;
+    final t = ref.read(translateProvider);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: c.surface,
@@ -200,7 +203,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             const SizedBox(height: Space.sm),
             _SheetTile(
               icon: LucideIcons.image,
-              label: 'Photo',
+              label: t('p4Chat.attach.photo'),
               onTap: () {
                 Navigator.pop(sheetCtx);
                 _pickPhoto();
@@ -208,7 +211,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             ),
             _SheetTile(
               icon: LucideIcons.paperclip,
-              label: 'File',
+              label: t('p4Chat.attach.file'),
               onTap: () {
                 Navigator.pop(sheetCtx);
                 _pickFile();
@@ -278,6 +281,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   void _openMessageMenu(ChatMessage m, bool isMine) {
     if (m.isDeleted) return;
     final c = context.care;
+    final t = ref.read(translateProvider);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: c.surface,
@@ -310,7 +314,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               Divider(color: c.border, height: Space.lg),
               _SheetTile(
                 icon: LucideIcons.reply,
-                label: 'Reply',
+                label: t('p4Chat.menu.reply'),
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   setState(() => _replyTo = m);
@@ -319,7 +323,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               ),
               _SheetTile(
                 icon: LucideIcons.trash2,
-                label: 'Delete',
+                label: t('p4Chat.menu.delete'),
                 danger: true,
                 onTap: () {
                   Navigator.pop(sheetCtx);
@@ -329,7 +333,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             ] else
               _SheetTile(
                 icon: LucideIcons.reply,
-                label: 'Reply',
+                label: t('p4Chat.menu.reply'),
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   setState(() => _replyTo = m);
@@ -348,13 +352,14 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final convosAsync = ref.watch(conversationsProvider);
     final convo = ref.watch(conversationProvider(_counterpartId));
     final me = ref.watch(currentUserIdProvider);
     final messagesAsync = ref.watch(conversationMessagesProvider(_counterpartId));
     final name = convo?.counterpartName.isNotEmpty == true
         ? convo!.counterpartName
-        : (widget.counterpartName ?? 'Chat');
+        : (widget.counterpartName ?? t('p4Chat.thread.defaultName'));
 
     final canSend = convo?.activeBookingId != null;
     final convoLoading = convosAsync.isLoading && convo == null;
@@ -377,7 +382,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                       weight: AppFontWeight.bold,
                       maxLines: 1),
                   if (_otherTyping)
-                    AppText('typing…',
+                    AppText(t('p4Chat.thread.typing'),
                         variant: TypeVariant.caption, color: c.primaryText),
                 ],
               ),
@@ -386,13 +391,13 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Call',
+            tooltip: t('p4Chat.thread.call'),
             icon: Icon(LucideIcons.phone, color: c.primaryText),
             onPressed: () {
               // A call is scoped to a visit, but a chat conversation only
               // carries bookingIds (no visitId), so there's nothing cheap to
               // resolve here — point the user at the visit screen instead.
-              AppToast.show(context, 'Start a call from the visit screen');
+              AppToast.show(context, t('p4Chat.thread.callFromVisit'));
             },
           ),
         ],
@@ -416,12 +421,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 final items = page.items;
                 if (items.isEmpty) {
                   return ListView(
-                    children: const [
-                      SizedBox(height: Space.xxxl),
+                    children: [
+                      const SizedBox(height: Space.xxxl),
                       EmptyView(
                         icon: LucideIcons.messageSquare,
-                        title: 'Say hello',
-                        text: 'Messages in this booking appear here.',
+                        title: t('p4Chat.thread.empty.title'),
+                        text: t('p4Chat.thread.empty.text'),
                       ),
                     ],
                   );
@@ -440,6 +445,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                       message: m,
                       isMine: isMine,
                       currentUserId: me,
+                      t: t,
                       onLongPress: () => _openMessageMenu(m, isMine),
                       onReact: (emoji) => _react(m, emoji),
                       onImageTap: m.url == null
@@ -451,8 +457,9 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               },
             ),
           ),
-          if (_otherTyping) _TypingBar(name: name),
+          if (_otherTyping) _TypingBar(name: name, t: t),
           _Composer(
+            t: t,
             controller: _composer,
             focusNode: _focus,
             enabled: canSend && !_busy,
@@ -486,15 +493,16 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
 
   String _msg(Object e) {
     final s = e.toString();
-    return s.startsWith('ApiError') ? s.replaceFirst(RegExp(r'^ApiError\(\d+, '), '').replaceFirst(RegExp(r'\)$'), '') : 'Something went wrong';
+    return s.startsWith('ApiError') ? s.replaceFirst(RegExp(r'^ApiError\(\d+, '), '').replaceFirst(RegExp(r'\)$'), '') : ref.read(translateProvider)('p4Chat.thread.error');
   }
 }
 
 // ---- Private widgets --------------------------------------------------------
 
 class _TypingBar extends StatelessWidget {
-  const _TypingBar({required this.name});
+  const _TypingBar({required this.name, required this.t});
   final String name;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -504,7 +512,7 @@ class _TypingBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(
             left: Space.lg, bottom: Space.xs, top: Space.xs),
-        child: AppText('$name is typing…',
+        child: AppText(t('p4Chat.thread.typingNamed', {'name': name}),
             variant: TypeVariant.caption, color: c.textMuted),
       ),
     );
@@ -513,6 +521,7 @@ class _TypingBar extends StatelessWidget {
 
 class _Composer extends StatelessWidget {
   const _Composer({
+    required this.t,
     required this.controller,
     required this.focusNode,
     required this.enabled,
@@ -525,6 +534,7 @@ class _Composer extends StatelessWidget {
     required this.onCancelReply,
   });
 
+  final Translate t;
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool enabled;
@@ -555,7 +565,7 @@ class _Composer extends StatelessWidget {
             children: [
               Icon(LucideIcons.lock, size: 16, color: c.textMuted),
               const SizedBox(width: Space.sm),
-              AppText('This booking has ended',
+              AppText(t('p4Chat.thread.bookingEnded'),
                   variant: TypeVariant.small, color: c.textMuted),
             ],
           ),
@@ -573,7 +583,8 @@ class _Composer extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (replyTo != null) _ReplyChip(replyTo!, onCancel: onCancelReply),
+            if (replyTo != null)
+              _ReplyChip(replyTo!, onCancel: onCancelReply, t: t),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   Space.sm, Space.sm, Space.sm, Space.sm),
@@ -608,7 +619,7 @@ class _Composer extends StatelessWidget {
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          hintText: 'Message…',
+                          hintText: t('p4Chat.thread.messageHint'),
                           hintStyle: TextStyle(color: c.textMuted),
                         ),
                       ),
@@ -630,19 +641,20 @@ class _Composer extends StatelessWidget {
 }
 
 class _ReplyChip extends StatelessWidget {
-  const _ReplyChip(this.message, {required this.onCancel});
+  const _ReplyChip(this.message, {required this.onCancel, required this.t});
   final ChatMessage message;
   final VoidCallback onCancel;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final preview = message.isDeleted
-        ? 'Message deleted'
+        ? t('p4Chat.bubble.deleted')
         : switch (message.type) {
-            MessageType.image => '📷 Photo',
-            MessageType.file => '📎 File',
-            MessageType.voice => '🎤 Voice message',
+            MessageType.image => t('p4Chat.media.photo'),
+            MessageType.file => t('p4Chat.media.file'),
+            MessageType.voice => t('p4Chat.media.voice'),
             MessageType.text => message.body ?? '',
           };
     return Container(
@@ -656,7 +668,7 @@ class _ReplyChip extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText('Replying to',
+                AppText(t('p4Chat.thread.replyingTo'),
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.semibold,
                     color: c.primaryText),

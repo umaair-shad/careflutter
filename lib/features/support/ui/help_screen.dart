@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -15,61 +17,35 @@ const _supportPhoneDigits = '+923000000000';
 const _supportEmail = 'support@caresaath.pk';
 const _appVersion = '1.0.0';
 
-const _faqs = <({String q, String a})>[
-  (
-    q: 'How do I book a caregiver?',
-    a: 'Open Find Care, choose a caregiver that fits your need, pick a patient, '
-        'address, date and time, then confirm. The caregiver is notified and '
-        'confirms your request.',
-  ),
-  (
-    q: 'How does payment work?',
-    a: 'You can pay by cash at the visit or online. After a visit is completed '
-        'you can confirm cash or pay via the app, and download a receipt from '
-        'the Payments screen.',
-  ),
-  (
-    q: 'Can I reschedule or cancel a booking?',
-    a: 'Yes. Open the booking from Bookings and use Reschedule to pick a new '
-        'date and time, or Cancel if your plans change, while the booking is '
-        'still requested or confirmed.',
-  ),
-  (
-    q: 'What is the SOS button for?',
-    a: 'During an active visit you can send an SOS from the visit screen. It '
-        'alerts our team and your emergency contacts so help can reach you '
-        'quickly.',
-  ),
-  (
-    q: 'Something went wrong on a visit. What do I do?',
-    a: 'Raise a dispute from Account → Disputes. Describe what happened and our '
-        'team will review it and follow up with you.',
-  ),
-];
+// FAQ entries live under `p4Misc.help.faq.<key>.{q,a}`; the UI renders one tile
+// per key in order.
+const _faqKeys = ['book', 'payment', 'reschedule', 'sos', 'wrong'];
 
 /// A polished, static support page shared by both roles: contact actions, a
 /// short FAQ, and the app version.
-class HelpScreen extends StatelessWidget {
+class HelpScreen extends ConsumerWidget {
   const HelpScreen({super.key});
 
-  Future<void> _launch(BuildContext context, Uri uri) async {
+  Future<void> _launch(BuildContext context, Uri uri, String failMsg) async {
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!ok && context.mounted) {
-        AppToast.show(context, "Couldn't open that app", error: true);
+        AppToast.show(context, failMsg, error: true);
       }
     } catch (_) {
       if (context.mounted) {
-        AppToast.show(context, "Couldn't open that app", error: true);
+        AppToast.show(context, failMsg, error: true);
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
+    final cantOpen = t('p4Misc.help.cantOpen');
     return AppScreen(
-      title: 'Help & support',
+      title: t('p4Misc.help.title'),
       showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,12 +65,11 @@ class HelpScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AppText("We're here to help",
+                      AppText(t('p4Misc.help.bannerTitle'),
                           weight: AppFontWeight.bold, color: c.brand(800)),
                       const SizedBox(height: 2),
                       AppText(
-                        'Reach our support team any day, 9am–9pm. We usually '
-                        'reply within a few hours.',
+                        t('p4Misc.help.bannerBody'),
                         variant: TypeVariant.small,
                         color: c.brand(800),
                       ),
@@ -105,36 +80,39 @@ class HelpScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Space.xl),
-          AppText('Contact us',
+          AppText(t('p4Misc.help.contactHeading'),
               variant: TypeVariant.small,
               weight: AppFontWeight.bold,
               color: c.textMuted),
           const SizedBox(height: Space.sm),
           _ContactRow(
             icon: LucideIcons.phone,
-            label: 'Call us',
+            label: t('p4Misc.help.callUs'),
             value: _supportPhone,
-            onTap: () => _launch(context, Uri.parse('tel:$_supportPhoneDigits')),
+            onTap: () =>
+                _launch(context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
           ),
           const SizedBox(height: Space.sm),
           _ContactRow(
             icon: LucideIcons.messageCircle,
-            label: 'WhatsApp',
+            label: t('p4Misc.help.whatsapp'),
             value: _supportPhone,
             onTap: () => _launch(
                 context,
                 Uri.parse(
-                    'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}')),
+                    'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
+                cantOpen),
           ),
           const SizedBox(height: Space.sm),
           _ContactRow(
             icon: LucideIcons.mail,
-            label: 'Email',
+            label: t('p4Misc.help.email'),
             value: _supportEmail,
-            onTap: () => _launch(context, Uri.parse('mailto:$_supportEmail')),
+            onTap: () =>
+                _launch(context, Uri.parse('mailto:$_supportEmail'), cantOpen),
           ),
           const SizedBox(height: Space.xl),
-          AppText('Frequently asked',
+          AppText(t('p4Misc.help.faqHeading'),
               variant: TypeVariant.small,
               weight: AppFontWeight.bold,
               color: c.textMuted),
@@ -152,9 +130,12 @@ class HelpScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  for (var i = 0; i < _faqs.length; i++) ...[
+                  for (var i = 0; i < _faqKeys.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: c.border),
-                    _FaqTile(question: _faqs[i].q, answer: _faqs[i].a),
+                    _FaqTile(
+                      question: t('p4Misc.help.faq.${_faqKeys[i]}.q'),
+                      answer: t('p4Misc.help.faq.${_faqKeys[i]}.a'),
+                    ),
                   ],
                 ],
               ),
@@ -167,7 +148,7 @@ class HelpScreen extends StatelessWidget {
                 AppText('CareSaath',
                     weight: AppFontWeight.bold, color: c.textMuted),
                 const SizedBox(height: 2),
-                AppText('Version $_appVersion',
+                AppText(t('p4Misc.help.version', {'v': _appVersion}),
                     variant: TypeVariant.caption,
                     color: c.textMuted,
                     numeric: true),

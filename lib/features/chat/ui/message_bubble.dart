@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -21,6 +22,7 @@ class MessageBubble extends StatelessWidget {
     required this.currentUserId,
     required this.onLongPress,
     required this.onReact,
+    required this.t,
     this.onImageTap,
   });
 
@@ -29,6 +31,7 @@ class MessageBubble extends StatelessWidget {
   final String? currentUserId;
   final VoidCallback onLongPress;
   final ValueChanged<String> onReact;
+  final Translate t;
   final VoidCallback? onImageTap;
 
   @override
@@ -69,7 +72,7 @@ class MessageBubble extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (message.replyTo != null)
-                    _ReplyPreviewBlock(message.replyTo!, isMine: isMine),
+                    _ReplyPreviewBlock(message.replyTo!, isMine: isMine, t: t),
                   _content(context, fg, subFg),
                   const SizedBox(height: 2),
                   _meta(context, subFg),
@@ -97,7 +100,7 @@ class MessageBubble extends StatelessWidget {
         children: [
           Icon(LucideIcons.ban, size: 14, color: subFg),
           const SizedBox(width: Space.xs),
-          AppText('Message deleted',
+          AppText(t('p4Chat.bubble.deleted'),
               variant: TypeVariant.small, color: subFg),
         ],
       );
@@ -144,7 +147,7 @@ class MessageBubble extends StatelessWidget {
       case MessageType.file:
         return _FileRow(
           icon: LucideIcons.fileText,
-          title: 'Document',
+          title: t('p4Chat.bubble.document'),
           subtitle: formatBytes(message.sizeBytes),
           fg: fg,
           subFg: subFg,
@@ -154,7 +157,7 @@ class MessageBubble extends StatelessWidget {
       case MessageType.voice:
         return _FileRow(
           icon: LucideIcons.mic,
-          title: 'Voice message',
+          title: t('p4Chat.bubble.voice'),
           subtitle: formatBytes(message.sizeBytes),
           fg: fg,
           subFg: subFg,
@@ -179,7 +182,8 @@ class MessageBubble extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         if (message.editedAt != null && !message.isDeleted) ...[
-          AppText('edited', variant: TypeVariant.caption, color: subFg),
+          AppText(t('p4Chat.bubble.edited'),
+              variant: TypeVariant.caption, color: subFg),
           const SizedBox(width: Space.xs),
         ],
         AppText(time, variant: TypeVariant.caption, color: subFg, numeric: true),
@@ -197,9 +201,10 @@ class MessageBubble extends StatelessWidget {
 }
 
 class _ReplyPreviewBlock extends StatelessWidget {
-  const _ReplyPreviewBlock(this.reply, {required this.isMine});
+  const _ReplyPreviewBlock(this.reply, {required this.isMine, required this.t});
   final ReplyPreview reply;
   final bool isMine;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -207,11 +212,11 @@ class _ReplyPreviewBlock extends StatelessWidget {
     final onBrand = isMine ? c.onPrimary : c.text;
     final accent = isMine ? c.onPrimary.withValues(alpha: 0.6) : c.primary;
     final preview = reply.isDeleted
-        ? 'Message deleted'
+        ? t('p4Chat.bubble.deleted')
         : switch (reply.type) {
-            MessageType.image => '📷 Photo',
-            MessageType.file => '📎 File',
-            MessageType.voice => '🎤 Voice message',
+            MessageType.image => t('p4Chat.media.photo'),
+            MessageType.file => t('p4Chat.media.file'),
+            MessageType.voice => t('p4Chat.media.voice'),
             MessageType.text => reply.body ?? '',
           };
     return Container(
