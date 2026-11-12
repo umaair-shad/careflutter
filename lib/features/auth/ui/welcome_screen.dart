@@ -71,6 +71,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         ],
                       ),
                       const Spacer(),
+                      _ThemeToggle(
+                        dark: Theme.of(context).brightness == Brightness.dark,
+                        onTap: () => ref
+                            .read(settingsProvider.notifier)
+                            .setThemePref(
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? ThemePref.light
+                                    : ThemePref.dark),
+                      ),
+                      const SizedBox(width: Space.sm),
                       _LangToggle(
                         onTap: () => ref
                             .read(settingsProvider.notifier)
@@ -271,6 +281,30 @@ class _LangToggle extends StatelessWidget {
                     fontWeight: FontWeight.w600)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A round sun/moon pill that flips the app between light and dark, matching
+/// the language toggle's on-hero style.
+class _ThemeToggle extends StatelessWidget {
+  const _ThemeToggle({required this.dark, required this.onTap});
+  final bool dark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(dark ? LucideIcons.sun : LucideIcons.moon,
+            size: 16, color: CareColors.accentFixed(400)),
       ),
     );
   }
