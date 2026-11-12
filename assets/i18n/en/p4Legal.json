@@ -1,0 +1,159 @@
+{
+  "common": { "and": "and" },
+  "terms": {
+    "title": "Terms of Service",
+    "word": "Terms",
+    "updated": "Updated October 2026",
+    "intro": "These terms govern your use of Care Saath. By creating an account or booking a visit, you agree to them. Please read the safety and liability sections with care.",
+    "s": {
+      "what": {
+        "h": "What Care Saath is",
+        "p": "Care Saath is a marketplace that connects customers with independent, verified nurses, physiotherapists and caregivers for home visits. We facilitate bookings, payments and safety tools — we do not provide medical care ourselves. Clinical care is the professional responsibility of the caregiver who attends the visit."
+      },
+      "accounts": {
+        "h": "Accounts and eligibility",
+        "b1": "You sign in with your phone number and a one-time password, and are responsible for activity on your account.",
+        "b2": "You must give accurate information for yourself and anyone you book a visit for.",
+        "b3": "You may book care for a family member, provided you are allowed to share their details."
+      },
+      "caregivers": {
+        "h": "Caregivers",
+        "b1": "Caregivers are verified against the PNC or PMDC register and approved by Care Saath before they appear to customers.",
+        "b2": "Caregivers set their own specialty, service area, availability and rate per visit.",
+        "b3": "A caregiver can be suspended or removed for a policy violation or an unresolved safety complaint."
+      },
+      "bookings": {
+        "h": "Bookings, payments and cancellations",
+        "b1": "You can book a single visit or a recurring schedule, and you see the rate before you confirm.",
+        "b2": "You can pay in cash on the visit, or by card, JazzCash, Easypaisa or Raast.",
+        "b3": "Care Saath keeps a commission from the visit fee; the rest is paid out to the caregiver.",
+        "b4": "You can cancel or reschedule a visit within the notice window shown in the app."
+      },
+      "conduct": {
+        "h": "Conduct and safety",
+        "p": "Treat caregivers and customers with respect. An in-app SOS button is available during an active visit and alerts the Care Saath team and your emergency contact. You can raise a safety concern tied to a specific visit, which is escalated to our team."
+      },
+      "disputes": {
+        "h": "Disputes",
+        "p": "If something goes wrong with a visit, either side can raise a dispute. Care Saath reviews it and records a documented decision."
+      },
+      "liability": {
+        "h": "Emergencies and liability",
+        "p": "Care Saath is not an emergency service. In a medical emergency, call your local emergency services or ambulance (for example 1122) and the nearest hospital. Our role is limited to facilitating the connection, payment and safety tools between customers and caregivers; we do not guarantee medical outcomes, and liability is limited to the extent allowed by Pakistani law."
+      },
+      "changes": {
+        "h": "Changes, law and contact",
+        "p": "We may update these terms as the service grows; continued use means you accept the current version. These terms are governed by the laws of Pakistan. Questions can be sent to support@caresaath.pk."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "word": "Privacy Policy",
+    "updated": "Updated October 2026",
+    "intro": "Care Saath connects families with verified home-visiting caregivers. Because home care involves sensitive health information, protecting your data is central to how the service is built. This policy explains what we collect, how we use it, and the choices you have.",
+    "s": {
+      "collect": {
+        "h": "Information we collect",
+        "b1": "Account details: your phone number (used for OTP sign-in), name and preferred language.",
+        "b2": "Patient profiles: the patient's name, relationship, date of birth and the basic medical context you choose to add.",
+        "b3": "Addresses and location: service addresses with a map pin, and the GPS used to confirm a caregiver's check-in and check-out.",
+        "b4": "Documents: prescriptions or care plans you upload, and a caregiver's licence and certificates.",
+        "b5": "Bookings and visits: schedules, status history, visit notes and your ratings and reviews.",
+        "b6": "Payment information: the method you choose and transaction references. Card and wallet payments are handled by licensed gateways — we do not store full card numbers."
+      },
+      "use": {
+        "h": "How we use your information",
+        "b1": "To provide the service: match you with caregivers, schedule visits and share what a caregiver needs for the visit.",
+        "b2": "To verify caregivers against the PNC or PMDC register before they appear to customers.",
+        "b3": "To process payments and caregiver payouts.",
+        "b4": "For safety: run OTP and GPS check-in, handle SOS alerts, and manage safety incidents and disputes.",
+        "b5": "To send you SMS, WhatsApp and push notifications about your visits.",
+        "b6": "To meet legal, regulatory and audit obligations."
+      },
+      "protect": {
+        "h": "How we protect it",
+        "p": "Patient medical documents and personal data are encrypted in transit and at rest. Access to a patient's details is limited to the assigned caregiver and authorised admin staff. Credential approvals, visit check-ins and check-outs, and safety incidents are logged with a timestamp, so sensitive actions can be audited."
+      },
+      "share": {
+        "h": "When we share information",
+        "b1": "With your assigned caregiver — only what they need to carry out the booked visit.",
+        "b2": "With payment providers (card, JazzCash, Easypaisa, Raast) to process a transaction you start.",
+        "b3": "With Care Saath admin and compliance staff for verification, safety and disputes.",
+        "b4": "Where required by law or to respond to a safety emergency.",
+        "p": "We do not sell your personal information."
+      },
+      "choices": {
+        "h": "Your choices",
+        "b1": "View and update your profile, patient profiles, addresses and emergency contacts in the app.",
+        "b2": "Switch the app language between Urdu and English at any time.",
+        "b3": "Remove a patient profile or address when it is not tied to an active booking.",
+        "b4": "Contact us to ask about the data we hold about you."
+      },
+      "payments": {
+        "h": "Payments and compliance",
+        "p": "Digital payments are handled by licensed gateways in line with State Bank of Pakistan rules. Care Saath follows applicable health-data and consumer-protection norms, and verifies caregiver licences before activation."
+      },
+      "changes": {
+        "h": "Changes and contact",
+        "p": "We may update this policy as Care Saath expands to new cities and features; material changes will appear here with a new date. Questions about your privacy can be sent to support@caresaath.pk."
+      }
+    }
+  },
+  "about": {
+    "title": "About",
+    "eyebrow": "About Care Saath",
+    "heroTitle": "Trusted home care, built for Pakistani families.",
+    "intro": "Care Saath connects patients and families with verified home-visiting nurses, physiotherapists and post-surgery caregivers. We facilitate home visits and the trust around them — we do not provide medical care ourselves.",
+    "whatH": "A marketplace where every profile is verified.",
+    "whatBody": "Care Saath is a two-sided marketplace: a customer app, a caregiver panel and an admin console. Unlike a general services app, every caregiver profile carries a verified professional credential before it can ever be booked.",
+    "audiencesTitle": "Who Care Saath is for",
+    "aud1T": "Customers & families",
+    "aud1B": "Book a verified caregiver for yourself or a loved one, track the visit, and pay in cash or digitally.",
+    "aud2T": "Nurses & physiotherapists",
+    "aud2B": "Set your rates, service area and availability, accept the requests that suit you, and withdraw your earnings.",
+    "aud3T": "Platform & compliance",
+    "aud3B": "Our team verifies every credential, handles safety and disputes, and keeps the marketplace trustworthy.",
+    "verifyTitle": "How we verify every caregiver",
+    "ver1T": "Credential check",
+    "ver1B": "Each caregiver submits their CNIC, licence number and certificates, checked against the PNC or PMDC register.",
+    "ver2T": "Admin approval",
+    "ver2B": "No profile goes live to customers until our team has reviewed the documents and approved it.",
+    "ver3T": "Re-verification",
+    "ver3B": "Credentials are re-checked on a regular cycle so every active caregiver stays current.",
+    "ver4T": "Accountability",
+    "ver4B": "A caregiver can be suspended or deactivated for a policy violation or an unresolved safety complaint.",
+    "safetyTitle": "Care you can trust at the door",
+    "saf1T": "Know who's coming",
+    "saf1B": "The caregiver's name and photo are shown to you before the visit begins.",
+    "saf2T": "SOS during a visit",
+    "saf2B": "An in-app emergency button alerts our team and your emergency contact, with a clear escalation path.",
+    "saf3T": "Encrypted health data",
+    "saf3B": "Medical documents and personal data are encrypted, with access limited to the assigned caregiver and admin.",
+    "saf4T": "Full audit trail",
+    "saf4B": "Every approval, check-in, check-out and safety incident is logged with a timestamp.",
+    "pakistanTitle": "Made for how care really happens here",
+    "pak1T": "Urdu & English",
+    "pak1B": "The whole app works in both languages, switchable any time.",
+    "pak2T": "Local payments",
+    "pak2B": "Cash on the visit, card, JazzCash, Easypaisa or Raast.",
+    "pak3T": "Pilot cities first",
+    "pak3B": "Launching in one to two cities with a vetted caregiver pool before scaling.",
+    "pak4T": "Fast on any network",
+    "pak4B": "Built to load quickly, even on a 3G connection."
+  },
+  "contact": {
+    "title": "Contact",
+    "eyebrow": "Contact",
+    "heroTitle": "We're here to help.",
+    "intro": "Reach the Care Saath team through the channel that fits. During an active visit, use the in-app help and SOS tools.",
+    "getInTouch": "Get in touch",
+    "call": "Call us",
+    "whatsapp": "WhatsApp",
+    "email": "Email us",
+    "cantOpen": "Couldn't open that app.",
+    "hoursNote": "Support hours: 9am – 9pm, 7 days a week.",
+    "emergencyTitle": "This is not an emergency service",
+    "emergencyBody": "Care Saath is not an emergency service. For a medical emergency, call 1122 (Rescue) or your nearest hospital. During a visit, use the in-app SOS button to alert our team and your emergency contact."
+  }
+}

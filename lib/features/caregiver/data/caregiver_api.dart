@@ -77,6 +77,12 @@ class CaregiverApi {
         return SignedUrl.fromJson(res.data!);
       });
 
+  /// DELETE /caregiver/documents/:id — remove a wrongly-uploaded document so it
+  /// can be re-uploaded. The backend only allows this before the profile is
+  /// APPROVED (returns 400 afterwards).
+  Future<void> deleteDocument(String id) =>
+      _call(() => _dio.delete('/caregiver/documents/$id'));
+
   /// POST /caregiver/photo (multipart: file)
   Future<PhotoUploadResult> uploadPhoto(MultipartFile file) =>
       _call(() async {
@@ -104,6 +110,24 @@ class CaregiverApi {
                 CaregiverServiceArea.fromJson(e as Map<String, dynamic>))
             .toList();
       });
+
+  /// PATCH /customer/me — the only route that sets the display name and the
+  /// preferred app language; it works for any role (there is no `/caregiver/me`).
+  /// The response is a partial `Me` (no `role`), so this just fires the update;
+  /// callers reload `/me` afterwards to refresh the auth state.
+  Future<void> updateMe({
+    String? fullName,
+    String? email,
+    String? preferredLanguage,
+  }) =>
+      _call(() => _dio.patch<Map<String, dynamic>>(
+            '/customer/me',
+            data: {
+              'fullName': ?fullName,
+              'email': ?email,
+              'preferredLanguage': ?preferredLanguage,
+            },
+          ));
 
   /// PUT /caregiver/service-areas — full replace.
   Future<List<CaregiverServiceArea>> setServiceAreas(

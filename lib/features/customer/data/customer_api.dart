@@ -10,6 +10,7 @@ import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/dispute.dart';
 import '../domain/documents.dart';
+import '../domain/emergency_contact.dart';
 import '../domain/medical_order.dart';
 import '../domain/notification.dart';
 import '../domain/pagination.dart';

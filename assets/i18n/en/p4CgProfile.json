@@ -1,0 +1,102 @@
+{
+  "status": {
+    "label": "Verification",
+    "pending": "Pending review",
+    "approved": "Verified",
+    "rejected": "Rejected",
+    "suspended": "Suspended"
+  },
+  "badge": {
+    "label": "Badge",
+    "bronze": "Bronze",
+    "silver": "Silver",
+    "gold": "Gold",
+    "platinum": "Platinum"
+  },
+  "pricing": {
+    "bracket": "Rate bracket"
+  },
+  "credentials": {
+    "licenseExpiry": "License expiry"
+  },
+  "contact": {
+    "title": "Contact & account",
+    "email": "Email",
+    "emailEmpty": "Not added",
+    "phone": "Phone",
+    "language": "App language"
+  },
+  "lang": {
+    "en": "English",
+    "ur": "اردو"
+  },
+  "banner": {
+    "pendingTitle": "Verification in progress",
+    "pendingText": "Our team is reviewing your credentials. You'll be notified once you're approved to take visits.",
+    "rejectedTitle": "Verification declined",
+    "rejectedText": "Your profile wasn't approved. Please re-check your documents and contact support for the next steps.",
+    "suspendedTitle": "Account suspended",
+    "suspendedText": "Your account is currently suspended and can't take new visits. Contact support to resolve this.",
+    "reverifyTitle": "Re-verification due",
+    "reverifyText": "Your credentials need re-verification by {date}. Upload renewed documents to stay active.",
+    "strikesTitle": "Active strikes on your account",
+    "strikesText": "You have {count} strike(s). Repeated declines, late arrivals or no-shows can lead to suspension."
+  },
+  "photo": {
+    "updated": "Profile photo updated",
+    "updateError": "Couldn't update your photo. Please try again."
+  },
+  "picker": {
+    "photo": "Choose a photo",
+    "file": "Choose a file (PDF)",
+    "error": "Couldn't open that file"
+  },
+  "doc": {
+    "license": "License",
+    "certificate": "Certificate",
+    "cnic": "CNIC copy",
+    "other": "Other document"
+  },
+  "documents": {
+    "title": "Documents",
+    "upload": "Upload",
+    "added": "Document uploaded",
+    "empty": "No documents uploaded yet.",
+    "chooseType": "Document type",
+    "uploadedOn": "Uploaded {date}",
+    "openError": "Couldn't open this document",
+    "delete": "Delete",
+    "deleteTitle": "Delete document?",
+    "deleteMessage": "This removes the document so you can upload a replacement.",
+    "deleteCancel": "Cancel",
+    "deleteConfirm": "Delete",
+    "deleted": "Document deleted",
+    "lockedHint": "Documents are locked once your profile is verified."
+  },
+  "editor": {
+    "professionTitle": "Profession",
+    "pricingTitle": "Pricing",
+    "coverageTitle": "Service coverage",
+    "credentialsTitle": "Credentials",
+    "aboutTitle": "About you",
+    "accountTitle": "Account",
+    "experience": "Experience (years)",
+    "experienceHint": "e.g. 8",
+    "minRate": "Minimum (Rs)",
+    "maxRate": "Maximum (Rs)",
+    "rateBracketHint": "Your rate per visit must stay within this bracket.",
+    "minRateError": "Enter a minimum of Rs 10 or more",
+    "maxRateError": "Enter a maximum of Rs 10 or more",
+    "bracketOrderError": "Minimum can't be higher than the maximum",
+    "bracketError": "Rate must be within your min–max bracket",
+    "serviceCities": "Service cities",
+    "cityRequired": "Choose at least one city",
+    "licenseExpiry": "License expiry date",
+    "selectDate": "Select a date",
+    "noExpiryNeeded": "No expiry date is required for your licensing body.",
+    "email": "Email",
+    "emailHint": "you@example.com",
+    "emailError": "Enter a valid email address",
+    "preferredLanguage": "App language"
+  }
+}

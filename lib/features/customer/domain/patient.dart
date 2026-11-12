@@ -65,31 +65,3 @@ class PatientInput {
         if (medicalContext != null) 'medicalContext': medicalContext,
       };
 }
-
-/// An SOS escalation contact (`EmergencyContact`).
-class EmergencyContact {
-  const EmergencyContact({
-    required this.id,
-    required this.userId,
-    required this.name,
-    required this.phone,
-    required this.createdAt,
-    required this.updatedAt,
-  });
-
-  final String id;
-  final String userId;
-  final String name;
-  final String phone;
-  final String createdAt;
-  final String updatedAt;
-
-  factory EmergencyContact.fromJson(Map<String, dynamic> j) => EmergencyContact(
-        id: j['id'] as String,
-        userId: j['userId'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        phone: j['phone'] as String? ?? '',
-        createdAt: j['createdAt'] as String? ?? '',
-        updatedAt: j['updatedAt'] as String? ?? '',
-      );
-}

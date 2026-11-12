@@ -10,6 +10,7 @@ class CaregiverDocument {
     required this.mimeType,
     required this.sizeBytes,
     required this.createdAt,
+    this.url,
   });
 
   final String id;
@@ -20,6 +21,10 @@ class CaregiverDocument {
   final int sizeBytes;
   final String createdAt;
 
+  /// Short-lived presigned view URL, added by the API's `withFileUrl` when the
+  /// document is returned inside the profile (`GET /caregiver/profile`).
+  final String? url;
+
   factory CaregiverDocument.fromJson(Map<String, dynamic> j) => CaregiverDocument(
         id: j['id'] as String,
         caregiverId: j['caregiverId'] as String,
@@ -28,6 +33,7 @@ class CaregiverDocument {
         mimeType: j['mimeType'] as String,
         sizeBytes: j['sizeBytes'] as int,
         createdAt: j['createdAt'] as String,
+        url: j['url'] as String?,
       );
 }
 
@@ -76,6 +82,7 @@ class CaregiverProfileRow {
     required this.experienceYears,
     required this.bio,
     required this.photoKey,
+    required this.photoUrl,
     required this.serviceAreaCities,
     required this.ratePerVisit,
     required this.minRatePerVisit,
@@ -84,6 +91,7 @@ class CaregiverProfileRow {
     required this.verificationStatus,
     required this.approvedAt,
     required this.reverifyDueAt,
+    required this.strikeCount,
     required this.ratingAverage,
     required this.ratingCount,
     required this.badge,
@@ -105,6 +113,10 @@ class CaregiverProfileRow {
   final String? bio;
   final String? photoKey;
 
+  /// Short-lived presigned URL for [photoKey], resolved server-side on
+  /// `GET /caregiver/profile`. Null when no photo has been uploaded.
+  final String? photoUrl;
+
   /// `serviceArea.cities` from the API.
   final List<String> serviceAreaCities;
   final int ratePerVisit;
@@ -114,6 +126,10 @@ class CaregiverProfileRow {
   final VerificationStatus verificationStatus;
   final String? approvedAt;
   final String? reverifyDueAt;
+
+  /// Decline / late-arrival / no-show strikes on this account. Crossing the
+  /// platform threshold auto-suspends the caregiver.
+  final int strikeCount;
   final String ratingAverage;
   final int ratingCount;
   final CaregiverBadge? badge;
@@ -142,6 +158,7 @@ class CaregiverProfileRow {
         experienceYears: j['experienceYears'] as int?,
         bio: j['bio'] as String?,
         photoKey: j['photoKey'] as String?,
+        photoUrl: j['photoUrl'] as String?,
         serviceAreaCities: _cities(j['serviceArea']),
         ratePerVisit: j['ratePerVisit'] as int,
         minRatePerVisit: j['minRatePerVisit'] as int?,
@@ -151,6 +168,7 @@ class CaregiverProfileRow {
             VerificationStatus.fromWire(j['verificationStatus'] as String),
         approvedAt: j['approvedAt'] as String?,
         reverifyDueAt: j['reverifyDueAt'] as String?,
+        strikeCount: j['strikeCount'] as int? ?? 0,
         ratingAverage: j['ratingAverage'] as String? ?? '0',
         ratingCount: j['ratingCount'] as int? ?? 0,
         badge: j['badge'] == null

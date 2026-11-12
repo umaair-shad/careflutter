@@ -31,6 +31,11 @@ import '../features/caregiver/ui/cg_visit_detail_screen.dart';
 import '../features/caregiver/ui/earnings_screen.dart';
 import '../features/caregiver/ui/reports_screen.dart';
 import '../features/chat/ui/chat_thread_screen.dart';
+import '../features/customer/ui/emergency_contacts_screen.dart';
+import '../features/legal/ui/about_screen.dart';
+import '../features/legal/ui/contact_screen.dart';
+import '../features/legal/ui/privacy_screen.dart';
+import '../features/legal/ui/terms_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/support/ui/help_screen.dart';
 
@@ -47,12 +52,15 @@ String? authRedirect({
     return location == '/splash' ? null : '/splash';
   }
   if (state.role == null) {
-    if (_authRoutes.contains(location)) return null;
+    if (_authRoutes.contains(location) || location.startsWith('/legal')) {
+      return null;
+    }
     return '/welcome';
   }
   // Shared signed-in routes (either role).
   if (location == '/settings' ||
       location == '/help' ||
+      location.startsWith('/legal') ||
       location.startsWith('/chat')) {
     return null;
   }
@@ -181,6 +189,15 @@ GoRouter buildRouter(Ref ref) {
           path: '/customer/disputes',
           builder: (c, s) => const DisputesScreen()),
       GoRoute(path: '/help', builder: (c, s) => const HelpScreen()),
+      GoRoute(
+          path: '/customer/contacts',
+          builder: (c, s) => const EmergencyContactsScreen()),
+      GoRoute(path: '/legal/terms', builder: (c, s) => const TermsScreen()),
+      GoRoute(
+          path: '/legal/privacy', builder: (c, s) => const PrivacyScreen()),
+      GoRoute(path: '/legal/about', builder: (c, s) => const AboutScreen()),
+      GoRoute(
+          path: '/legal/contact', builder: (c, s) => const ContactScreen()),
     ],
   );
 }

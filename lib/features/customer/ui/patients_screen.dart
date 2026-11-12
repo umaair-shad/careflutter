@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
 import '../domain/patient.dart';
 
@@ -103,6 +104,7 @@ class PatientsScreen extends ConsumerWidget {
                 patient: patients[i],
                 t: t,
                 onTap: () => onOpenPatient?.call(patients[i]),
+                onDelete: () => _confirmDeletePatient(context, ref, t, patients[i]),
               ),
             ),
           );
@@ -112,11 +114,73 @@ class PatientsScreen extends ConsumerWidget {
   }
 }
 
+/// Confirms + deletes a patient, then refreshes the list. The backend refuses
+/// deletion once the patient has bookings — that message surfaces via toast.
+Future<void> _confirmDeletePatient(
+  BuildContext context,
+  WidgetRef ref,
+  Translate t,
+  PatientProfile patient,
+) async {
+  final c = context.care;
+  final name = patient.name.trim().isEmpty
+      ? t('p4CustomerB.patients.patientFallback')
+      : patient.name.trim();
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogCtx) => AlertDialog(
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      title: AppText(t('p4Contacts.deletePatientTitle'),
+          variant: TypeVariant.title, weight: AppFontWeight.bold),
+      content: AppText(t('p4Contacts.deletePatientMessage', {'name': name}),
+          color: c.textMuted),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(false),
+          child: AppText(t('p4Contacts.cancel'),
+              weight: AppFontWeight.semibold, color: c.textMuted),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(true),
+          child: AppText(t('p4Contacts.remove'),
+              weight: AppFontWeight.bold, color: c.feedback('danger700')),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await ref.read(customerApiProvider).removePatient(patient.id);
+    if (!context.mounted) return;
+    ref.invalidate(customerPatientsProvider);
+    AppToast.show(context, t('p4Contacts.patientRemoved'));
+  } catch (e) {
+    if (context.mounted) {
+      AppToast.show(context, _deleteErrorText(e), error: true);
+    }
+  }
+}
+
+String _deleteErrorText(Object e) {
+  final dynamic err = e;
+  try {
+    final msg = err.message;
+    if (msg is String && msg.isNotEmpty) return msg;
+  } catch (_) {}
+  return e.toString();
+}
+
 class _PatientCard extends StatelessWidget {
-  const _PatientCard({required this.patient, required this.t, required this.onTap});
+  const _PatientCard(
+      {required this.patient,
+      required this.t,
+      required this.onTap,
+      required this.onDelete});
   final PatientProfile patient;
   final Translate t;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +232,12 @@ class _PatientCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
+            IconButton(
+              tooltip: t('p4Contacts.deleteTooltip'),
+              onPressed: onDelete,
+              icon: Icon(LucideIcons.trash2,
+                  size: 19, color: c.feedback('danger600')),
+            ),
           ],
         ),
       ),

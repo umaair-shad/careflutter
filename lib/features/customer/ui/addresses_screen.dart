@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
 import '../domain/address.dart';
 
@@ -76,6 +77,7 @@ class AddressesScreen extends ConsumerWidget {
                 address: addresses[i],
                 t: t,
                 onTap: () => onOpenAddress?.call(addresses[i]),
+                onDelete: () => _confirmDeleteAddress(context, ref, t, addresses[i]),
               ),
             ),
           );
@@ -85,11 +87,74 @@ class AddressesScreen extends ConsumerWidget {
   }
 }
 
+/// Confirms + deletes a saved address, then refreshes the list.
+Future<void> _confirmDeleteAddress(
+  BuildContext context,
+  WidgetRef ref,
+  Translate t,
+  Address address,
+) async {
+  final c = context.care;
+  final name = (address.label?.trim().isNotEmpty ?? false)
+      ? address.label!.trim()
+      : (address.addressLine.trim().isEmpty
+          ? t('p4CustomerB.addresses.addressFallback')
+          : address.addressLine.trim());
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogCtx) => AlertDialog(
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      title: AppText(t('p4Contacts.deleteAddressTitle'),
+          variant: TypeVariant.title, weight: AppFontWeight.bold),
+      content: AppText(t('p4Contacts.deleteAddressMessage', {'name': name}),
+          color: c.textMuted),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(false),
+          child: AppText(t('p4Contacts.cancel'),
+              weight: AppFontWeight.semibold, color: c.textMuted),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(true),
+          child: AppText(t('p4Contacts.remove'),
+              weight: AppFontWeight.bold, color: c.feedback('danger700')),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await ref.read(customerApiProvider).removeAddress(address.id);
+    if (!context.mounted) return;
+    ref.invalidate(customerAddressesProvider);
+    AppToast.show(context, t('p4Contacts.addressRemoved'));
+  } catch (e) {
+    if (context.mounted) {
+      AppToast.show(context, _deleteErrorText(e), error: true);
+    }
+  }
+}
+
+String _deleteErrorText(Object e) {
+  final dynamic err = e;
+  try {
+    final msg = err.message;
+    if (msg is String && msg.isNotEmpty) return msg;
+  } catch (_) {}
+  return e.toString();
+}
+
 class _AddressCard extends StatelessWidget {
-  const _AddressCard({required this.address, required this.t, required this.onTap});
+  const _AddressCard(
+      {required this.address,
+      required this.t,
+      required this.onTap,
+      required this.onDelete});
   final Address address;
   final Translate t;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -145,8 +210,13 @@ class _AddressCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: Space.sm),
-            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
+            const SizedBox(width: Space.xs),
+            IconButton(
+              tooltip: t('p4Contacts.deleteTooltip'),
+              onPressed: onDelete,
+              icon: Icon(LucideIcons.trash2,
+                  size: 19, color: c.feedback('danger600')),
+            ),
           ],
         ),
       ),

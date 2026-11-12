@@ -21,6 +21,7 @@ class Me {
     required this.phone,
     required this.role,
     required this.fullName,
+    this.email,
     this.preferredLanguage,
     this.status,
     this.caregiverProfile,
@@ -30,6 +31,7 @@ class Me {
   final String phone;
   final String role; // 'CUSTOMER' | 'CAREGIVER' | 'ADMIN'
   final String fullName;
+  final String? email;
   final String? preferredLanguage;
   final String? status;
   final CaregiverProfileRef? caregiverProfile;
@@ -39,6 +41,7 @@ class Me {
         phone: j['phone'] as String? ?? '',
         role: j['role'] as String,
         fullName: j['fullName'] as String? ?? '',
+        email: j['email'] as String?,
         preferredLanguage: j['preferredLanguage'] as String?,
         status: j['status'] as String?,
         caregiverProfile: j['caregiverProfile'] == null

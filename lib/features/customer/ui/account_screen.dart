@@ -68,6 +68,7 @@ class AccountScreen extends ConsumerWidget {
           _MenuGroup(children: [
             _MenuRow(icon: LucideIcons.users, label: t('p4CustomerB.account.patients'), onTap: () => context.push('/customer/patients')),
             _MenuRow(icon: LucideIcons.mapPin, label: t('p4CustomerB.account.addresses'), onTap: () => context.push('/customer/addresses')),
+            _MenuRow(icon: LucideIcons.shieldAlert, label: t('p4Contacts.title'), onTap: () => context.push('/customer/contacts')),
             _MenuRow(icon: LucideIcons.wallet, label: t('p4CustomerB.account.payments'), onTap: () => context.push('/customer/payments')),
             _MenuRow(icon: LucideIcons.gavel, label: t('p4CustomerB.account.disputes'), onTap: () => context.push('/customer/disputes')),
           ]),

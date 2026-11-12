@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -197,12 +198,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       children: [
         _TermsCheck(
           agreePrefix: t('p4Auth.signup.agreePrefix'),
-          termsLink: t('p4Auth.signup.termsLink'),
+          termsWord: t('p4Legal.terms.word'),
+          andWord: t('p4Legal.common.and'),
+          privacyWord: t('p4Legal.privacy.word'),
           value: _agreed,
           onChanged: (v) => setState(() {
             _agreed = v;
             if (v) _error = null;
           }),
+          onTapTerms: () => context.push('/legal/terms'),
+          onTapPrivacy: () => context.push('/legal/privacy'),
         ),
         const SizedBox(height: Space.md),
         AppButton(
@@ -296,23 +301,57 @@ class _RolePill extends StatelessWidget {
   }
 }
 
-class _TermsCheck extends StatelessWidget {
+/// The agree-to-terms checkbox. The "Terms" and "Privacy" words are tappable
+/// and route to the legal pages; tapping the rest toggles the checkbox.
+class _TermsCheck extends StatefulWidget {
   const _TermsCheck({
     required this.agreePrefix,
-    required this.termsLink,
+    required this.termsWord,
+    required this.andWord,
+    required this.privacyWord,
     required this.value,
     required this.onChanged,
+    required this.onTapTerms,
+    required this.onTapPrivacy,
   });
   final String agreePrefix;
-  final String termsLink;
+  final String termsWord;
+  final String andWord;
+  final String privacyWord;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final VoidCallback onTapTerms;
+  final VoidCallback onTapPrivacy;
+
+  @override
+  State<_TermsCheck> createState() => _TermsCheckState();
+}
+
+class _TermsCheckState extends State<_TermsCheck> {
+  late final TapGestureRecognizer _terms =
+      TapGestureRecognizer()..onTap = widget.onTapTerms;
+  late final TapGestureRecognizer _privacy =
+      TapGestureRecognizer()..onTap = widget.onTapPrivacy;
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final base = TextStyle(
+        color: c.textMuted, fontFamily: kFontFamily, fontSize: 13);
+    final link = TextStyle(
+        color: c.brand(700),
+        fontWeight: FontWeight.w700,
+        fontFamily: kFontFamily,
+        fontSize: 13);
     return GestureDetector(
-      onTap: () => onChanged(!value),
+      onTap: () => widget.onChanged(!widget.value),
       behavior: HitTestBehavior.opaque,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,12 +362,13 @@ class _TermsCheck extends StatelessWidget {
             height: 22,
             margin: const EdgeInsets.only(top: 1),
             decoration: BoxDecoration(
-              color: value ? c.brand(700) : c.surface,
+              color: widget.value ? c.brand(700) : c.surface,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                  color: value ? c.brand(700) : c.borderStrong, width: 1.5),
+                  color: widget.value ? c.brand(700) : c.borderStrong,
+                  width: 1.5),
             ),
-            child: value
+            child: widget.value
                 ? const Icon(LucideIcons.check, size: 15, color: Colors.white)
                 : null,
           ),
@@ -337,16 +377,14 @@ class _TermsCheck extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(top: 1),
               child: Text.rich(TextSpan(children: [
+                TextSpan(text: widget.agreePrefix, style: base),
                 TextSpan(
-                    text: agreePrefix,
-                    style: TextStyle(color: c.textMuted, fontFamily: kFontFamily, fontSize: 13)),
+                    text: widget.termsWord, style: link, recognizer: _terms),
+                TextSpan(text: ' ${widget.andWord} ', style: base),
                 TextSpan(
-                    text: termsLink,
-                    style: TextStyle(
-                        color: c.brand(700),
-                        fontWeight: FontWeight.w700,
-                        fontFamily: kFontFamily,
-                        fontSize: 13)),
+                    text: widget.privacyWord,
+                    style: link,
+                    recognizer: _privacy),
               ])),
             ),
           ),

@@ -8,6 +8,7 @@ import 'package:caresaath/features/customer/domain/medical_order.dart';
 import 'package:caresaath/features/customer/domain/notification.dart';
 import 'package:caresaath/features/customer/domain/pagination.dart';
 import 'package:caresaath/features/customer/domain/patient.dart';
+import 'package:caresaath/features/customer/domain/emergency_contact.dart';
 import 'package:caresaath/features/customer/domain/payment.dart';
 import 'package:caresaath/features/customer/domain/safety.dart';
 import 'package:caresaath/features/customer/domain/visit.dart';
