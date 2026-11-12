@@ -31,7 +31,10 @@
     "availableToWithdraw": "نکالنے کے لیے دستیاب",
     "statPending": "زیرِ التواء",
     "statLifetime": "کل اب تک",
-    "statVisits": "دورے"
+    "statVisits": "دورے",
+    "stAvailable": "دستیاب",
+    "stToday": "آج",
+    "stRequests": "درخواستیں"
   },
   "requests": {
     "title": "درخواستیں",

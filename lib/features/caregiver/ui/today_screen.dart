@@ -6,12 +6,11 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
-import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/hero_band.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
@@ -21,9 +20,6 @@ import '../domain/enums.dart';
 import '../domain/paginated.dart';
 import '../domain/visit.dart';
 
-/// Aggregate payload for the caregiver home: today's visits, the pending-request
-/// count, and the earnings summary — fetched together so one spinner, one error
-/// and one pull-to-refresh cover the whole screen.
 typedef _TodayData = ({
   List<CaregiverVisitListItem> visits,
   int requestCount,
@@ -34,7 +30,6 @@ typedef _TodayData = ({
 final _todayProvider = FutureProvider.autoDispose<_TodayData>((ref) async {
   final api = ref.watch(caregiverApiProvider);
   final today = _ymd(DateTime.now());
-  // Kick all three off before awaiting so they run concurrently.
   final visitsF = api.listVisits(date: today, sort: 'asc', limit: 100);
   final requestsF =
       api.listBookings(status: CaregiverBookingStatus.requested, limit: 1);
@@ -54,11 +49,7 @@ String _ymd(DateTime d) =>
 
 String _period() {
   final h = DateTime.now().hour;
-  return h < 12
-      ? 'morning'
-      : h < 17
-          ? 'afternoon'
-          : 'evening';
+  return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
 }
 
 /// Rupees from integer paisa, grouped with thousands separators.
@@ -70,7 +61,7 @@ String _rupees(int paisa) {
     if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
     buf.write(s[i]);
   }
-  return 'Rs ${r < 0 ? '-' : ''}${buf.toString()}';
+  return 'Rs ${r < 0 ? '-' : ''}$buf';
 }
 
 const _activeStatuses = {
@@ -87,9 +78,8 @@ String _service(Translate t, Specialty s) => switch (s) {
       Specialty.doctor => t('p4Caregiver.service.doctor'),
     };
 
-/// Caregiver home: a teal greeting band with a notifications bell, then an
-/// active-visit card, today's schedule, pending requests and earnings — floating
-/// over the band in the same language as the customer `HomeScreen`.
+/// Premium caregiver home: a gradient hero with avatar + greeting, floating
+/// animated stat tiles, an active-visit card, today's schedule and earnings.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -127,14 +117,16 @@ class TodayScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          HeroBand(
-            overlap: 30,
+          GradientHeader(
+            minHeight: 200,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Avatar(name: full, onDark: true, size: 50),
+                const SizedBox(width: Space.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       AppText(greeting,
                           variant: TypeVariant.h2,
@@ -149,15 +141,16 @@ class TodayScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: Space.sm),
                 const _BellButton(),
               ],
             ),
           ),
           Transform.translate(
-            offset: const Offset(0, -30),
+            offset: const Offset(0, -34),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Space.lg, 0, Space.lg, Space.xxl),
+              padding:
+                  const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xxl),
               child: async.when(
                 loading: () => const _TodaySkeleton(),
                 error: (e, _) => ErrorView(
@@ -180,9 +173,9 @@ class _TodayBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
-    final active = data.visits
-        .where((v) => _activeStatuses.contains(v.visit.status))
-        .toList();
+    final c = context.care;
+    final active =
+        data.visits.where((v) => _activeStatuses.contains(v.visit.status)).toList();
     final scheduled = data.visits
         .where((v) => !_activeStatuses.contains(v.visit.status))
         .toList();
@@ -190,18 +183,60 @@ class _TodayBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Floating animated stat tiles.
+        Row(
+          children: [
+            Expanded(
+              child: Entrance(
+                child: StatTile(
+                  filled: true,
+                  icon: LucideIcons.wallet,
+                  value: _rupees(data.earnings.availableAmount),
+                  label: t('p4Caregiver.today.stAvailable'),
+                  onTap: () => context.push('/caregiver/earnings'),
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Entrance(
+                delay: const Duration(milliseconds: 70),
+                child: StatTile(
+                  icon: LucideIcons.calendarCheck,
+                  tint: c.accent(500),
+                  value: '${data.visits.length}',
+                  label: t('p4Caregiver.today.stToday'),
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Entrance(
+                delay: const Duration(milliseconds: 140),
+                child: StatTile(
+                  icon: LucideIcons.clipboardList,
+                  tint: c.feedback('info600'),
+                  value: '${data.requestCount}',
+                  label: t('p4Caregiver.today.stRequests'),
+                  onTap: () =>
+                      ref.read(caregiverTabProvider.notifier).select(1),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.xl),
         if (active.isNotEmpty) ...[
-          _ActiveVisitCard(item: active.first),
+          Entrance(
+            delay: const Duration(milliseconds: 180),
+            child: _ActiveVisitCard(item: active.first),
+          ),
           const SizedBox(height: Space.xl),
         ],
         SectionHeader(title: t('p4Caregiver.today.todaysVisits')),
         if (data.visits.isEmpty)
-          Container(
-            decoration: BoxDecoration(
-              color: context.care.surface,
-              borderRadius: BorderRadius.circular(Radii.lg),
-              border: Border.all(color: context.care.border),
-            ),
+          PremiumCard(
+            padding: EdgeInsets.zero,
             child: EmptyView(
               icon: LucideIcons.calendarCheck,
               title: t('p4Caregiver.today.emptyTitle'),
@@ -209,14 +244,9 @@ class _TodayBody extends StatelessWidget {
             ),
           )
         else
-          _VisitList(items: scheduled.isEmpty ? active : scheduled),
+          _ScheduleCard(items: scheduled.isEmpty ? active : scheduled),
         const SizedBox(height: Space.xl),
-        _PendingRequestsTile(
-          count: data.requestCount,
-          onTap: () => ref.read(caregiverTabProvider.notifier).select(1),
-        ),
-        const SizedBox(height: Space.md),
-        _EarningsTile(earnings: data.earnings),
+        _EarningsCard(earnings: data.earnings),
       ],
     );
   }
@@ -230,15 +260,19 @@ class _TodaySkeleton extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-        Skeleton(height: 96),
+        Row(
+          children: [
+            Expanded(child: Skeleton(height: 104, radius: 18)),
+            SizedBox(width: Space.sm),
+            Expanded(child: Skeleton(height: 104, radius: 18)),
+            SizedBox(width: Space.sm),
+            Expanded(child: Skeleton(height: 104, radius: 18)),
+          ],
+        ),
         SizedBox(height: Space.xl),
-        Skeleton(height: 84),
-        SizedBox(height: Space.sm),
-        Skeleton(height: 84),
+        Skeleton(height: 150, radius: 20),
         SizedBox(height: Space.xl),
-        Skeleton(height: 72),
-        SizedBox(height: Space.md),
-        Skeleton(height: 96),
+        Skeleton(height: 140, radius: 20),
       ],
     );
   }
@@ -255,9 +289,11 @@ class _BellButton extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
-            shape: BoxShape.circle),
-        child: const Icon(LucideIcons.bell, color: Colors.white, size: 22),
+          color: Colors.white.withValues(alpha: 0.16),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+        ),
+        child: const Icon(LucideIcons.bell, color: Colors.white, size: 21),
       ),
     );
   }
@@ -271,84 +307,91 @@ class _ActiveVisitCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    return PressScale(
+    return PremiumCard(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(
-          color: c.brand(700),
-          borderRadius: BorderRadius.circular(Radii.lg),
-          boxShadow: Shadows.pop(dark: c.isDark),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                            color: CareColors.accentFixed(400),
-                            shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                      AppText(t('p4Caregiver.status.inProgress'),
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: Colors.white),
-                    ],
-                  ),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [c.brand(700), c.brand(900)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(Radii.pill),
                 ),
-                const Spacer(),
-                const Icon(LucideIcons.chevronRight,
-                    color: Colors.white, size: 20),
-              ],
-            ),
-            const SizedBox(height: Space.md),
-            AppText(item.patient.name,
-                variant: TypeVariant.lead,
-                weight: AppFontWeight.bold,
-                color: Colors.white,
-                maxLines: 1),
-            const SizedBox(height: 2),
-            AppText(
-                '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
-                variant: TypeVariant.small,
-                color: CareColors.brandFixed(100),
-                maxLines: 1),
-          ],
-        ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                          color: CareColors.accentFixed(400),
+                          shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    AppText(t('p4Caregiver.status.inProgress'),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: Colors.white),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    shape: BoxShape.circle),
+                child: const Icon(LucideIcons.arrowRight,
+                    color: Colors.white, size: 17),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          AppText(item.patient.name,
+              variant: TypeVariant.title,
+              weight: AppFontWeight.extrabold,
+              color: Colors.white,
+              maxLines: 1),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              const Icon(LucideIcons.clock,
+                  color: Colors.white70, size: 14),
+              const SizedBox(width: 5),
+              Flexible(
+                child: AppText(
+                    '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
+                    variant: TypeVariant.small,
+                    color: CareColors.brandFixed(100),
+                    maxLines: 1),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _VisitList extends StatelessWidget {
-  const _VisitList({required this.items});
+class _ScheduleCard extends StatelessWidget {
+  const _ScheduleCard({required this.items});
   final List<CaregiverVisitListItem> items;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-        boxShadow: Shadows.card(dark: c.isDark),
-      ),
+    return PremiumCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
@@ -423,14 +466,25 @@ class _VisitRow extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.lg),
         child: Row(
           children: [
+            // Time block.
             Container(
-              width: 44,
-              height: 44,
+              width: 52,
+              padding: const EdgeInsets.symmetric(vertical: 6),
               decoration: BoxDecoration(
-                  color: c.brand(50),
-                  borderRadius: BorderRadius.circular(Radii.md)),
-              child: Icon(LucideIcons.clock,
-                  color: c.brand(700), size: 20),
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(item.visit.timeWindowStart,
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(700),
+                      numeric: true,
+                      maxLines: 1),
+                ],
+              ),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -441,8 +495,7 @@ class _VisitRow extends ConsumerWidget {
                   AppText(item.patient.name,
                       weight: AppFontWeight.bold, maxLines: 1),
                   const SizedBox(height: 2),
-                  AppText(
-                      '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
+                  AppText(_service(t, item.booking.serviceType),
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1),
@@ -468,157 +521,71 @@ class _VisitRow extends ConsumerWidget {
   }
 }
 
-class _PendingRequestsTile extends ConsumerWidget {
-  const _PendingRequestsTile({required this.count, required this.onTap});
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    final has = count > 0;
-    return PressScale(
-      onTap: onTap,
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-          boxShadow: Shadows.card(dark: c.isDark),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                  color: has ? c.accent(50) : c.brand(50),
-                  borderRadius: BorderRadius.circular(Radii.md)),
-              child: Icon(LucideIcons.clipboardList,
-                  color: has ? c.accent(600) : c.brand(700), size: 24),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(t('p4Caregiver.today.pendingRequests'),
-                      weight: AppFontWeight.bold, maxLines: 1),
-                  AppText(
-                      has
-                          ? t('p4Caregiver.today.awaiting', {'count': count})
-                          : t('p4Caregiver.today.caughtUp'),
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1),
-                ],
-              ),
-            ),
-            if (has)
-              Container(
-                constraints:
-                    const BoxConstraints(minWidth: 26, minHeight: 26),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                    color: c.accent(600),
-                    borderRadius: BorderRadius.circular(Radii.pill)),
-                child: Center(
-                  child: AppText(count > 9 ? '9+' : '$count',
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.extrabold,
-                      color: Colors.white,
-                      numeric: true),
-                ),
-              )
-            else
-              Icon(LucideIcons.chevronRight, color: c.textMuted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EarningsTile extends ConsumerWidget {
-  const _EarningsTile({required this.earnings});
+class _EarningsCard extends ConsumerWidget {
+  const _EarningsCard({required this.earnings});
   final Earnings earnings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    return PressScale(
+    return PremiumCard(
       onTap: () => context.push('/caregiver/earnings'),
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-          boxShadow: Shadows.card(dark: c.isDark),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.sm)),
-                  child:
-                      Icon(LucideIcons.wallet, color: c.brand(700), size: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                    color: c.brand(50),
+                    borderRadius: BorderRadius.circular(Radii.md)),
+                child:
+                    Icon(LucideIcons.wallet, color: c.brand(700), size: 19),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: AppText(t('p4Caregiver.today.availableToWithdraw'),
+                    weight: AppFontWeight.semibold, maxLines: 1),
+              ),
+              Icon(LucideIcons.chevronRight, color: c.textMuted),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppText(_rupees(earnings.availableAmount),
+              variant: TypeVariant.h1,
+              weight: AppFontWeight.extrabold,
+              color: c.brand(700),
+              numeric: true,
+              maxLines: 1),
+          const SizedBox(height: Space.lg),
+          Row(
+            children: [
+              Expanded(
+                child: _EarningStat(
+                  label: t('p4Caregiver.today.statPending'),
+                  value: _rupees(earnings.pendingAmount),
                 ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: AppText(t('p4Caregiver.today.availableToWithdraw'),
-                      weight: AppFontWeight.semibold, maxLines: 1),
+              ),
+              Container(width: 1, height: 34, color: c.border),
+              Expanded(
+                child: _EarningStat(
+                  label: t('p4Caregiver.today.statLifetime'),
+                  value: _rupees(earnings.lifetimeEarnings),
                 ),
-                Icon(LucideIcons.chevronRight, color: c.textMuted),
-              ],
-            ),
-            const SizedBox(height: Space.md),
-            AppText(_rupees(earnings.availableAmount),
-                variant: TypeVariant.h1,
-                weight: AppFontWeight.extrabold,
-                color: c.brand(700),
-                numeric: true,
-                maxLines: 1),
-            const SizedBox(height: Space.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _EarningStat(
-                    label: t('p4Caregiver.today.statPending'),
-                    value: _rupees(earnings.pendingAmount),
-                  ),
+              ),
+              Container(width: 1, height: 34, color: c.border),
+              Expanded(
+                child: _EarningStat(
+                  label: t('p4Caregiver.today.statVisits'),
+                  value: '${earnings.lifetimeVisits}',
                 ),
-                Container(width: 1, height: 32, color: c.border),
-                Expanded(
-                  child: _EarningStat(
-                    label: t('p4Caregiver.today.statLifetime'),
-                    value: _rupees(earnings.lifetimeEarnings),
-                  ),
-                ),
-                Container(width: 1, height: 32, color: c.border),
-                Expanded(
-                  child: _EarningStat(
-                    label: t('p4Caregiver.today.statVisits'),
-                    value: '${earnings.lifetimeVisits}',
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -633,7 +600,6 @@ class _EarningStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         AppText(value,
             weight: AppFontWeight.bold,

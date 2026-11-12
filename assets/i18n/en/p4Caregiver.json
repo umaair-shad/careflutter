@@ -31,7 +31,10 @@
     "availableToWithdraw": "Available to withdraw",
     "statPending": "Pending",
     "statLifetime": "Lifetime",
-    "statVisits": "Visits"
+    "statVisits": "Visits",
+    "stAvailable": "Available",
+    "stToday": "Today",
+    "stRequests": "Requests"
   },
   "requests": {
     "title": "Requests",

@@ -210,7 +210,7 @@ class CustomerRef {
 
   factory CustomerRef.fromJson(Map<String, dynamic> j) => CustomerRef(
         id: j['id'] as String,
-        phone: j['phone'] as String,
+        phone: j['phone'] as String? ?? '',
         fullName: j['fullName'] as String,
       );
 }
