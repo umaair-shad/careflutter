@@ -30,7 +30,7 @@ class Segmented<T> extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(Radii.md),
         border: Border.all(color: c.border),
       ),
       child: Row(
@@ -48,7 +48,7 @@ class Segmented<T> extends StatelessWidget {
                 decoration: on
                     ? BoxDecoration(
                         color: c.brand(700),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(Radii.sm),
                         boxShadow: [
                           BoxShadow(
                               color: c.brand(700).withValues(alpha: 0.28),

@@ -174,7 +174,7 @@ class _SearchField extends StatelessWidget {
                   fontFamily: kFontFamily, fontSize: 15, color: c.text),
               decoration: InputDecoration(
                 isCollapsed: true,
-                border: InputBorder.none,
+                border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
                 hintText: t('p4Lists.bookings.searchHint'),
                 hintStyle: TextStyle(
                     color: c.textMuted, fontFamily: kFontFamily, fontSize: 15),

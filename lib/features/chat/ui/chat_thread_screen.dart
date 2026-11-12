@@ -618,7 +618,7 @@ class _Composer extends StatelessWidget {
                             fontFamily: kFontFamily, fontSize: 16, color: c.text),
                         decoration: InputDecoration(
                           isDense: true,
-                          border: InputBorder.none,
+                          border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
                           hintText: t('p4Chat.thread.messageHint'),
                           hintStyle: TextStyle(color: c.textMuted),
                         ),

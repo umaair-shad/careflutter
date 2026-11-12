@@ -58,8 +58,17 @@ class _MapEmbedState extends State<MapEmbed> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0x00000000))
+      // Desktop UA so Google serves the embeddable map instead of redirecting
+      // mobile browsers to the Google Maps app (intent:// → "page not available").
+      ..setUserAgent(
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36')
       ..setNavigationDelegate(
         NavigationDelegate(
+          // Keep the WebView on the embed; block app-redirects (intent://, geo:…).
+          onNavigationRequest: (req) => req.url.startsWith('http')
+              ? NavigationDecision.navigate
+              : NavigationDecision.prevent,
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },

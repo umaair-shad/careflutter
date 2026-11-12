@@ -75,7 +75,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
               ),
             ),
             SizedBox(
-              height: 44,
+              height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: Space.lg),
@@ -202,7 +202,7 @@ class _SearchField extends StatelessWidget {
                   fontFamily: kFontFamily, fontSize: 15, color: c.text),
               decoration: InputDecoration(
                 isCollapsed: true,
-                border: InputBorder.none,
+                border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
                 hintText: t('p4Customer.findCare.searchHint'),
                 hintStyle: TextStyle(
                     color: c.textMuted, fontFamily: kFontFamily, fontSize: 15),
@@ -321,11 +321,11 @@ class _Chip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+        padding: const EdgeInsets.symmetric(horizontal: Space.md),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? c.brand(700) : c.surface,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(Radii.md),
           border: Border.all(color: selected ? c.brand(700) : c.border),
         ),
         child: AppText(label,
