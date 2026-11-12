@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -35,31 +37,49 @@ String _fmtDate(String iso) {
 }
 
 ({Color bg, Color fg, String label}) _statusStyle(
-    BuildContext ctx, IncidentStatus s) {
+    BuildContext ctx, Translate t, IncidentStatus s) {
   final c = ctx.care;
   switch (s) {
     case IncidentStatus.resolved:
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Resolved');
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: t('p4CaregiverB.reports.status.resolved')
+      );
     case IncidentStatus.inReview:
-      return (bg: c.feedback('info50'), fg: c.feedback('info700'), label: 'In review');
+      return (
+        bg: c.feedback('info50'),
+        fg: c.feedback('info700'),
+        label: t('p4CaregiverB.reports.status.inReview')
+      );
     case IncidentStatus.open:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Open');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4CaregiverB.reports.status.open')
+      );
   }
 }
 
-String _priorityLabel(IncidentPriority p) => switch (p) {
-      IncidentPriority.low => 'Low',
-      IncidentPriority.medium => 'Medium',
-      IncidentPriority.high => 'High',
-      IncidentPriority.critical => 'Critical',
+String _priorityLabel(Translate t, IncidentPriority p) => switch (p) {
+      IncidentPriority.low => t('p4CaregiverB.reports.priority.low'),
+      IncidentPriority.medium => t('p4CaregiverB.reports.priority.medium'),
+      IncidentPriority.high => t('p4CaregiverB.reports.priority.high'),
+      IncidentPriority.critical => t('p4CaregiverB.reports.priority.critical'),
     };
 
-const _priorityOptions = <({IncidentPriority value, String label})>[
-  (value: IncidentPriority.low, label: 'Low'),
-  (value: IncidentPriority.medium, label: 'Medium'),
-  (value: IncidentPriority.high, label: 'High'),
-  (value: IncidentPriority.critical, label: 'Critical'),
-];
+List<({IncidentPriority value, String label})> _priorityOptions(Translate t) => [
+      (value: IncidentPriority.low, label: t('p4CaregiverB.reports.priority.low')),
+      (
+        value: IncidentPriority.medium,
+        label: t('p4CaregiverB.reports.priority.medium')
+      ),
+      (value: IncidentPriority.high, label: t('p4CaregiverB.reports.priority.high')),
+      (
+        value: IncidentPriority.critical,
+        label: t('p4CaregiverB.reports.priority.critical')
+      ),
+    ];
 
 /// Safety reports: a list of reported incidents and a "Report an issue" form.
 class ReportsScreen extends ConsumerWidget {
@@ -72,22 +92,24 @@ class ReportsScreen extends ConsumerWidget {
     );
     if (ok == true && context.mounted) {
       ref.invalidate(caregiverSafetyReportsProvider);
-      AppToast.show(context, 'Report submitted');
+      AppToast.show(
+          context, ref.read(translateProvider)('p4CaregiverB.reports.reportSubmitted'));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverSafetyReportsProvider);
     return AppScreen(
-      title: 'Safety reports',
+      title: t('p4CaregiverB.reports.title'),
       showBack: true,
       scroll: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppButton(
-            label: 'Report an issue',
+            label: t('p4CaregiverB.reports.reportAnIssue'),
             icon: LucideIcons.flag,
             block: true,
             onPressed: () => _report(context, ref),
@@ -110,11 +132,11 @@ class ReportsScreen extends ConsumerWidget {
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: EmptyView(
                       icon: LucideIcons.shield,
-                      title: 'No reports',
-                      text: 'Issues you report will appear here.',
+                      title: t('p4CaregiverB.reports.empty.title'),
+                      text: t('p4CaregiverB.reports.empty.text'),
                     ),
                   );
                 }
@@ -124,7 +146,7 @@ class ReportsScreen extends ConsumerWidget {
                   child: ListView.separated(
                     itemCount: items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-                    itemBuilder: (_, i) => _ReportCard(report: items[i]),
+                    itemBuilder: (_, i) => _ReportCard(t: t, report: items[i]),
                   ),
                 );
               },
@@ -137,13 +159,14 @@ class ReportsScreen extends ConsumerWidget {
 }
 
 class _ReportCard extends StatelessWidget {
-  const _ReportCard({required this.report});
+  const _ReportCard({required this.t, required this.report});
+  final Translate t;
   final SafetyIncidentRow report;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final st = _statusStyle(context, report.status);
+    final st = _statusStyle(context, t, report.status);
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -179,7 +202,9 @@ class _ReportCard extends StatelessWidget {
             children: [
               Icon(LucideIcons.triangleAlert, size: 16, color: c.textMuted),
               const SizedBox(width: 4),
-              AppText('${_priorityLabel(report.priority)} priority',
+              AppText(
+                  t('p4CaregiverB.reports.priorityWithLabel',
+                      {'priority': _priorityLabel(t, report.priority)}),
                   variant: TypeVariant.small, color: c.textMuted),
               const Spacer(),
               Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
@@ -222,7 +247,8 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
     // POST /caregiver/safety-reports requires a visitId; the note maps to
     // `description`.
     if (visitId.isEmpty || note.isEmpty) {
-      setState(() => _error = 'Visit ID and a description are required');
+      setState(() => _error =
+          ref.read(translateProvider)('p4CaregiverB.reports.dialog.required'));
       return;
     }
     setState(() {
@@ -248,11 +274,12 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     return AlertDialog(
       backgroundColor: c.surface,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText('Report an issue',
+      title: AppText(t('p4CaregiverB.reports.dialog.title'),
           variant: TypeVariant.lead, weight: AppFontWeight.bold),
       content: SingleChildScrollView(
         child: Column(
@@ -260,24 +287,24 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppTextField(
-              label: 'Visit ID',
-              hint: 'The related visit',
+              label: t('p4CaregiverB.reports.dialog.visitId'),
+              hint: t('p4CaregiverB.reports.dialog.visitIdHint'),
               controller: _visitId,
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: Space.md),
             AppSelectField<IncidentPriority>(
-              label: 'Priority',
+              label: t('p4CaregiverB.reports.dialog.priority'),
               value: _priority,
-              title: 'Priority',
+              title: t('p4CaregiverB.reports.dialog.priority'),
               icon: LucideIcons.triangleAlert,
-              options: _priorityOptions,
+              options: _priorityOptions(t),
               onChanged: (v) => setState(() => _priority = v),
             ),
             const SizedBox(height: Space.md),
             AppTextField(
-              label: 'What happened?',
-              hint: 'Describe the issue',
+              label: t('p4CaregiverB.reports.dialog.whatHappened'),
+              hint: t('p4CaregiverB.reports.dialog.whatHappenedHint'),
               controller: _note,
               keyboardType: TextInputType.multiline,
               errorText: _error,
@@ -288,12 +315,15 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: AppText('Cancel',
+          child: AppText(t('p4CaregiverB.reports.dialog.cancel'),
               weight: AppFontWeight.semibold, color: c.textMuted),
         ),
         TextButton(
           onPressed: _busy ? null : _submit,
-          child: AppText(_busy ? 'Submitting…' : 'Submit',
+          child: AppText(
+              _busy
+                  ? t('p4CaregiverB.reports.dialog.submitting')
+                  : t('p4CaregiverB.reports.dialog.submit'),
               weight: AppFontWeight.bold, color: c.brand(700)),
         ),
       ],

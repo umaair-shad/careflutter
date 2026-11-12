@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -33,15 +35,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   Future<void> _markAllRead() async {
     if (_marking) return;
+    final t = ref.read(translateProvider);
     setState(() => _marking = true);
     try {
       await ref.read(customerApiProvider).markNotificationsRead();
       ref.invalidate(_notificationsProvider);
       ref.invalidate(customerUnreadCountProvider);
-      if (mounted) AppToast.show(context, 'All caught up');
+      if (mounted) {
+        AppToast.show(context, t('p4CustomerB.notifications.allCaughtUp'));
+      }
     } catch (_) {
       if (mounted) {
-        AppToast.show(context, 'Could not update notifications', error: true);
+        AppToast.show(context, t('p4CustomerB.notifications.updateError'),
+            error: true);
       }
     } finally {
       if (mounted) setState(() => _marking = false);
@@ -51,11 +57,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final async = ref.watch(_notificationsProvider);
     final hasUnread = async.value?.any((n) => !n.isRead) ?? false;
 
     return AppScreen(
-      title: 'Notifications',
+      title: t('p4CustomerB.notifications.title'),
       showBack: true,
       scroll: false,
       trailing: hasUnread
@@ -70,7 +77,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: c.brand(700)),
                       )
-                    : AppText('Mark all read',
+                    : AppText(t('p4CustomerB.notifications.markAllRead'),
                         variant: TypeVariant.small,
                         weight: AppFontWeight.bold,
                         color: c.brand(700)),
@@ -91,11 +98,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ErrorView(error: e, onRetry: () => ref.invalidate(_notificationsProvider)),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: EmptyView(
                 icon: LucideIcons.bell,
-                title: 'No notifications',
-                text: 'Updates about your bookings will appear here.',
+                title: t('p4CustomerB.notifications.emptyTitle'),
+                text: t('p4CustomerB.notifications.emptyText'),
               ),
             );
           }
@@ -105,7 +112,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _NotificationCard(item: items[i]),
+              itemBuilder: (_, i) => _NotificationCard(item: items[i], t: t),
             ),
           );
         },
@@ -115,8 +122,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.item});
+  const _NotificationCard({required this.item, required this.t});
   final AppNotification item;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +186,7 @@ class _NotificationCard extends StatelessWidget {
                           maxLines: 2),
                     ),
                     const SizedBox(width: Space.sm),
-                    AppText(_relativeTime(item.createdAt),
+                    AppText(_relativeTime(t, item.createdAt),
                         variant: TypeVariant.caption, color: c.textMuted),
                   ],
                 ),
@@ -198,7 +206,7 @@ class _NotificationCard extends StatelessWidget {
   }
 
   String _eventLabel(String e) {
-    if (e.isEmpty) return 'Notification';
+    if (e.isEmpty) return t('p4CustomerB.notifications.fallback');
     return e
         .split(RegExp(r'[._]'))
         .where((w) => w.isNotEmpty)
@@ -207,12 +215,12 @@ class _NotificationCard extends StatelessWidget {
   }
 }
 
-String _relativeTime(String iso) {
+String _relativeTime(Translate t, String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return '';
   final diff = DateTime.now().difference(d);
-  if (diff.isNegative) return 'Just now';
-  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.isNegative) return t('p4CustomerB.notifications.justNow');
+  if (diff.inMinutes < 1) return t('p4CustomerB.notifications.justNow');
   if (diff.inMinutes < 60) return '${diff.inMinutes}m';
   if (diff.inHours < 24) return '${diff.inHours}h';
   if (diff.inDays < 7) return '${diff.inDays}d';

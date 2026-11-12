@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -17,18 +19,12 @@ import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/patient.dart';
 
-/// Safety disclaimer, hardcoded from `mobileCustomer.emergency.disclaimer`.
-const _disclaimer =
-    'For a life-threatening emergency, call 1122 or go to the nearest hospital. '
-    'CareSaath connects you with nearby caregivers but is not an emergency '
-    'response service.';
-
 const _specialtyLabels = <Specialty?, String>{
-  null: 'All',
-  Specialty.nursing: 'Nursing',
-  Specialty.physiotherapy: 'Physiotherapy',
-  Specialty.postSurgeryCare: 'Post-surgery',
-  Specialty.elderlyCare: 'Elderly',
+  null: 'all',
+  Specialty.nursing: 'nursing',
+  Specialty.physiotherapy: 'physiotherapy',
+  Specialty.postSurgeryCare: 'postSurgery',
+  Specialty.elderlyCare: 'elderly',
 };
 
 final _addressesProvider =
@@ -95,17 +91,18 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final patientsAsync = ref.watch(customerPatientsProvider);
     final addressesAsync = ref.watch(_addressesProvider);
 
     return AppScreen(
-      title: 'Need care now',
+      title: t('p4Customer.emergency.title'),
       showBack: true,
       scroll: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _DisclaimerBanner(),
+          _DisclaimerBanner(t: t),
           const SizedBox(height: Space.lg),
           Expanded(
             child: _combine(patientsAsync, addressesAsync),
@@ -119,6 +116,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
     AsyncValue<List<PatientProfile>> patientsAsync,
     AsyncValue<List<Address>> addressesAsync,
   ) {
+    final t = ref.watch(translateProvider);
     if (patientsAsync.isLoading || addressesAsync.isLoading) {
       return ListView(
         children: List.generate(
@@ -148,10 +146,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
       return Center(
         child: EmptyView(
           icon: LucideIcons.mapPinPlus,
-          title: 'Add a location first',
-          text: 'We need an address to find caregivers near you.',
+          title: t('p4Customer.emergency.addLocationTitle'),
+          text: t('p4Customer.emergency.addLocationText'),
           action: AppButton(
-            label: 'Add address',
+            label: t('p4Customer.emergency.addAddress'),
             icon: LucideIcons.plus,
             onPressed: widget.onAddAddress,
           ),
@@ -170,13 +168,18 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
     return ListView(
       children: [
         _SelectorSection(
-          title: 'Patient',
-          trailing: _AddChip(label: 'Add', onTap: widget.onAddPatient),
-          emptyText: patients.isEmpty ? 'No patients yet' : null,
+          title: t('p4Customer.emergency.patient'),
+          trailing: _AddChip(
+              label: t('p4Customer.emergency.add'),
+              onTap: widget.onAddPatient),
+          emptyText:
+              patients.isEmpty ? t('p4Customer.emergency.noPatients') : null,
           children: [
             for (final p in patients)
               _PickChip(
-                label: p.name.isEmpty ? 'Patient' : p.name,
+                label: p.name.isEmpty
+                    ? t('p4Customer.emergency.patientFallback')
+                    : p.name,
                 selected: _selectedPatientId(patients) == p.id,
                 onTap: () => setState(() => _patientId = p.id),
               ),
@@ -184,7 +187,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
         ),
         const SizedBox(height: Space.lg),
         _SelectorSection(
-          title: 'Address',
+          title: t('p4Customer.emergency.address'),
           children: [
             for (final a in addresses)
               _PickChip(
@@ -201,8 +204,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
         const SizedBox(height: Space.md),
         AppButton(
           label: _gpsLat == null
-              ? 'Use my current location'
-              : 'Searching from your location',
+              ? t('p4Customer.emergency.useLocation')
+              : t('p4Customer.emergency.searchingLocation'),
           icon: LucideIcons.locateFixed,
           variant: ButtonVariant.secondary,
           block: true,
@@ -215,11 +218,11 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
         ],
         const SizedBox(height: Space.lg),
         _SelectorSection(
-          title: 'Service',
+          title: t('p4Customer.emergency.service'),
           children: [
             for (final entry in _specialtyLabels.entries)
               _PickChip(
-                label: entry.value,
+                label: t('p4Customer.emergency.filters.${entry.value}'),
                 selected: _specialty == entry.key,
                 onTap: () => setState(() => _specialty = entry.key),
               ),
@@ -231,10 +234,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
             padding: const EdgeInsets.only(top: Space.xl),
             child: EmptyView(
               icon: LucideIcons.mapPinOff,
-              title: 'This address has no location',
-              text: 'Add an address with a pinned location to search nearby.',
+              title: t('p4Customer.emergency.noLocationTitle'),
+              text: t('p4Customer.emergency.noLocationText'),
               action: AppButton(
-                label: 'Add address',
+                label: t('p4Customer.emergency.addAddress'),
                 icon: LucideIcons.plus,
                 onPressed: widget.onAddAddress,
               ),
@@ -242,6 +245,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
           )
         else
           _NearbyResults(
+            t: t,
             lat: lat,
             lng: lng,
             specialty: _specialty,
@@ -261,7 +265,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
 }
 
 class _DisclaimerBanner extends StatelessWidget {
-  const _DisclaimerBanner();
+  const _DisclaimerBanner({required this.t});
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -286,7 +291,7 @@ class _DisclaimerBanner extends StatelessWidget {
           ),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(_disclaimer,
+            child: AppText(t('p4Customer.emergency.disclaimer'),
                 variant: TypeVariant.small,
                 color: c.feedback('danger700')),
           ),
@@ -397,11 +402,13 @@ class _AddChip extends StatelessWidget {
 
 class _NearbyResults extends ConsumerWidget {
   const _NearbyResults({
+    required this.t,
     required this.lat,
     required this.lng,
     required this.specialty,
     required this.onBook,
   });
+  final Translate t;
   final double lat;
   final double lng;
   final Specialty? specialty;
@@ -425,19 +432,19 @@ class _NearbyResults extends ConsumerWidget {
           ErrorView(error: e, onRetry: () => ref.invalidate(_nearbyProvider(key))),
       data: (items) {
         if (items.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.only(top: Space.xl),
+          return Padding(
+            padding: const EdgeInsets.only(top: Space.xl),
             child: EmptyView(
               icon: LucideIcons.userSearch,
-              title: 'No caregivers nearby',
-              text: 'Try a different service or address.',
+              title: t('p4Customer.emergency.noNearbyTitle'),
+              text: t('p4Customer.emergency.noNearbyText'),
             ),
           );
         }
         return Column(
           children: [
             for (final n in items) ...[
-              _NearbyCard(item: n, onBook: onBook),
+              _NearbyCard(t: t, item: n, onBook: onBook),
               const SizedBox(height: Space.md),
             ],
           ],
@@ -448,16 +455,17 @@ class _NearbyResults extends ConsumerWidget {
 }
 
 class _NearbyCard extends StatelessWidget {
-  const _NearbyCard({required this.item, required this.onBook});
+  const _NearbyCard({required this.t, required this.item, required this.onBook});
+  final Translate t;
   final NearbyCaregiver item;
   final void Function(NearbyCaregiver caregiver)? onBook;
 
   String _specialtyLabel(String s) => switch (s) {
-        'NURSING' => 'Registered Nurse',
-        'PHYSIOTHERAPY' => 'Physiotherapist',
-        'POST_SURGERY_CARE' => 'Post-surgery care',
-        'ELDERLY_CARE' => 'Elderly care',
-        'DOCTOR' => 'Doctor',
+        'NURSING' => t('p4Customer.emergency.role.nurse'),
+        'PHYSIOTHERAPY' => t('p4Customer.emergency.role.physiotherapist'),
+        'POST_SURGERY_CARE' => t('p4Customer.emergency.role.postSurgery'),
+        'ELDERLY_CARE' => t('p4Customer.emergency.role.elderly'),
+        'DOCTOR' => t('p4Customer.emergency.role.doctor'),
         _ => s,
       };
 
@@ -468,7 +476,9 @@ class _NearbyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final cg = item.caregiver;
-    final name = cg.user.fullName.isEmpty ? 'Caregiver' : cg.user.fullName;
+    final name = cg.user.fullName.isEmpty
+        ? t('p4Customer.emergency.caregiverFallback')
+        : cg.user.fullName;
     final initials = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -517,7 +527,7 @@ class _NearbyCard extends StatelessWidget {
                           child: AppText(name,
                               weight: AppFontWeight.bold, maxLines: 1),
                         ),
-                        if (item.availableNow) const _AvailableBadge(),
+                        if (item.availableNow) _AvailableBadge(t: t),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -538,7 +548,9 @@ class _NearbyCard extends StatelessWidget {
                         Icon(LucideIcons.clock,
                             size: 14, color: c.textMuted),
                         const SizedBox(width: 4),
-                        AppText('${item.etaMinutes.round()} min',
+                        AppText(
+                            t('p4Customer.emergency.minutes',
+                                {'n': item.etaMinutes.round()}),
                             variant: TypeVariant.small, color: c.textMuted),
                       ],
                     ),
@@ -549,7 +561,7 @@ class _NearbyCard extends StatelessWidget {
           ),
           const SizedBox(height: Space.md),
           AppButton(
-            label: 'Book now',
+            label: t('p4Customer.emergency.bookNow'),
             icon: LucideIcons.zap,
             block: true,
             // TODO(route to Book): caregiversNearby is read-only; the host
@@ -563,7 +575,8 @@ class _NearbyCard extends StatelessWidget {
 }
 
 class _AvailableBadge extends StatelessWidget {
-  const _AvailableBadge();
+  const _AvailableBadge({required this.t});
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -574,7 +587,7 @@ class _AvailableBadge extends StatelessWidget {
         color: c.feedback('success50'),
         borderRadius: BorderRadius.circular(Radii.pill),
       ),
-      child: AppText('Available now',
+      child: AppText(t('p4Customer.emergency.availableNow'),
           variant: TypeVariant.caption,
           weight: AppFontWeight.bold,
           color: c.feedback('success700')),

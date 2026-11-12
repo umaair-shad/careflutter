@@ -1,1 +1,299 @@
-{}
+{
+  "home": {
+    "upcomingTitle": "آنے والے وزٹ",
+    "seeAll": "سب دیکھیں",
+    "services": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد",
+      "elderly": "بزرگوں کی دیکھ بھال"
+    },
+    "service": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال"
+    },
+    "status": {
+      "confirmed": "تصدیق شدہ",
+      "requested": "درخواست کی گئی"
+    }
+  },
+  "findCare": {
+    "title": "نگہداشت تلاش کریں",
+    "searchHint": "شہر یا سروس سے تلاش کریں",
+    "emptyTitle": "کوئی نگہداشت کنندہ نہیں ملا",
+    "emptyText": "کوئی اور شعبہ آزمائیں۔",
+    "caregiverFallback": "نگہداشت کنندہ",
+    "years": "{n, plural, one {# سال} other {# سال}}",
+    "filters": {
+      "all": "سب",
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد",
+      "elderly": "بزرگ"
+    },
+    "role": {
+      "nurse": "رجسٹرڈ نرس",
+      "physiotherapist": "فزیو تھراپسٹ",
+      "postSurgery": "آپریشن کے بعد اور صحتیابی کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال کرنے والا",
+      "doctor": "ڈاکٹر"
+    }
+  },
+  "book": {
+    "title": "وزٹ بک کریں",
+    "selectPatientAddress": "مریض اور پتہ منتخب کریں",
+    "requested": "بکنگ کی درخواست بھیج دی گئی",
+    "whoNeedsCare": "کسے دیکھ بھال درکار ہے؟",
+    "addPatient": "مریض شامل کریں",
+    "where": "کہاں؟",
+    "addAddress": "پتہ شامل کریں",
+    "chooseDate": "تاریخ منتخب کریں",
+    "chooseTime": "وقت منتخب کریں",
+    "total": "کل",
+    "confirm": "بکنگ کی تصدیق کریں",
+    "slots": {
+      "morning": "صبح",
+      "midday": "دوپہر",
+      "afternoon": "سہ پہر",
+      "evening": "شام"
+    }
+  },
+  "bookings": {
+    "title": "بکنگز",
+    "emptyTitle": "ابھی کوئی بکنگ نہیں",
+    "emptyText": "آپ کی نگہداشت کی بکنگز یہاں نظر آئیں گی۔",
+    "visits": "{n, plural, one {# وزٹ} other {# وزٹ}}",
+    "service": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال"
+    },
+    "status": {
+      "active": "فعال",
+      "completed": "مکمل",
+      "cancelled": "منسوخ",
+      "requested": "درخواست کی گئی"
+    }
+  },
+  "bookingDetail": {
+    "title": "بکنگ کی تفصیلات",
+    "cancelTitle": "بکنگ منسوخ کریں؟",
+    "cancelBody": "اس سے بکنگ اور اس کے تمام شیڈول شدہ وزٹ منسوخ ہو جائیں گے۔ اسے واپس نہیں کیا جا سکتا۔",
+    "keepBooking": "بکنگ رکھیں",
+    "cancelBooking": "بکنگ منسوخ کریں",
+    "cancelled": "بکنگ منسوخ کر دی گئی",
+    "noVisitToReschedule": "دوبارہ شیڈول کرنے کے لیے کوئی آنے والا وزٹ نہیں",
+    "reason": "وجہ: {reason}",
+    "schedule": "شیڈول",
+    "dates": "تاریخیں",
+    "timeWindow": "وقت کا دورانیہ",
+    "type": "قسم",
+    "recurring": "باقاعدہ",
+    "singleVisit": "واحد وزٹ",
+    "days": "دن",
+    "patient": "مریض",
+    "patientFallback": "مریض",
+    "yourself": "خود آپ",
+    "familyMember": "خاندان کا فرد",
+    "address": "پتہ",
+    "caregiver": "نگہداشت کنندہ",
+    "assignedCaregiver": "مقرر کردہ نگہداشت کنندہ",
+    "visits": "وزٹ · {n}",
+    "noVisits": "ابھی کوئی وزٹ شیڈول نہیں۔",
+    "prescriptions": "نسخے · {n}",
+    "prescription": "نسخہ",
+    "total": "کل",
+    "discountApplied": "رعایت لاگو",
+    "reschedule": "دوبارہ شیڈول کریں",
+    "rescheduleTitle": "وزٹ دوبارہ شیڈول کریں",
+    "rescheduleSubtitle": "نئی تاریخ اور وقت منتخب کریں۔ آپ کے نگہداشت کنندہ کو مطلع کر دیا جائے گا۔",
+    "whichVisit": "کون سا وزٹ؟",
+    "selectVisit": "وزٹ منتخب کریں",
+    "newDate": "نئی تاریخ",
+    "pickDate": "نئی تاریخ منتخب کریں",
+    "confirmNewTime": "نیا وقت تصدیق کریں",
+    "rescheduled": "وزٹ دوبارہ شیڈول ہو گیا",
+    "slots": {
+      "morning": "صبح",
+      "midday": "دوپہر",
+      "afternoon": "سہ پہر",
+      "evening": "شام"
+    },
+    "service": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال",
+      "doctor": "ڈاکٹر وزٹ"
+    },
+    "role": {
+      "nurse": "رجسٹرڈ نرس",
+      "physiotherapist": "فزیو تھراپسٹ",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال کرنے والا",
+      "doctor": "ڈاکٹر"
+    },
+    "bookingStatus": {
+      "confirmed": "تصدیق شدہ",
+      "completed": "مکمل",
+      "cancelled": "منسوخ",
+      "declined": "مسترد",
+      "requested": "درخواست کی گئی"
+    },
+    "visitStatus": {
+      "completed": "مکمل",
+      "inProgress": "جاری",
+      "checkedIn": "پہنچ گئے",
+      "enRoute": "راستے میں",
+      "confirmed": "تصدیق شدہ",
+      "cancelled": "منسوخ",
+      "requested": "درخواست کی گئی"
+    }
+  },
+  "visitDetail": {
+    "title": "وزٹ کی تفصیلات",
+    "callCaregiver": "نگہداشت کنندہ کو کال کریں",
+    "caregiverPeer": "نگہداشت کنندہ",
+    "safetyTooltip": "حفاظت اور SOS",
+    "cancelledNotice": "یہ وزٹ منسوخ کر دیا گیا تھا۔",
+    "statusTitle": "حالت",
+    "caregiver": "نگہداشت کنندہ",
+    "yourCaregiver": "آپ کا نگہداشت کنندہ",
+    "patient": "مریض",
+    "patientFallback": "مریض",
+    "visitNotes": "وزٹ کے نوٹس",
+    "yourReview": "آپ کا جائزہ",
+    "reviewPrompt": "یہ وزٹ کیسا رہا؟ آپ کی رائے دوسرے خاندانوں کی مدد کرتی ہے۔",
+    "rateVisit": "وزٹ کو ریٹ کریں",
+    "thanksReview": "آپ کے جائزے کا شکریہ",
+    "onTheWay": "راستے میں",
+    "eta": {
+      "onTheWay": "راستے میں",
+      "about": "تقریباً {n} منٹ میں پہنچیں گے",
+      "exact": "~{n} منٹ میں پہنچیں گے",
+      "headingToYou": "آپ کا نگہداشت کنندہ آپ کی طرف آ رہا ہے۔",
+      "onTheWaySub": "آپ کا نگہداشت کنندہ راستے میں ہے۔"
+    },
+    "ratePicker": {
+      "title": "اس وزٹ کو ریٹ کریں",
+      "hint": "ریٹ کرنے کے لیے ستارے پر ٹیپ کریں۔",
+      "cancel": "منسوخ کریں",
+      "submit": "جمع کریں"
+    },
+    "sos": {
+      "confirmTitle": "SOS بھیجیں؟",
+      "confirmBody": "یہ فوری طور پر CareSaath کی حفاظتی ٹیم اور آپ کے ہنگامی رابطوں کو اس وزٹ کے بارے میں مطلع کرتا ہے۔ اسے صرف حقیقی ہنگامی صورتحال میں استعمال کریں۔",
+      "cancel": "منسوخ کریں",
+      "send": "SOS بھیجیں",
+      "title": "حفاظت اور SOS",
+      "subtitle": "ہماری ٹیم اور آپ کے ہنگامی رابطوں کو مطلع کریں۔",
+      "noteLabel": "نوٹ شامل کریں (اختیاری)",
+      "noteHint": "کیا ہو رہا ہے؟ (اختیاری)",
+      "onlyEmergency": "صرف حقیقی ہنگامی صورتحال میں استعمال کریں۔",
+      "safetyTeam": "ہماری حفاظتی ٹیم",
+      "contacts": "{n, plural, one {# ہنگامی رابطہ} other {# ہنگامی رابطے}}",
+      "joinAnd": "{a} اور {b}",
+      "successTitle": "مدد راستے میں ہے",
+      "notified": "ہم نے {who} کو مطلع کر دیا ہے۔ اگر محفوظ ہو تو اپنی جگہ پر رہیں۔",
+      "done": "ہو گیا"
+    },
+    "tracker": {
+      "requested": "درخواست کی گئی",
+      "confirmed": "تصدیق شدہ",
+      "enRoute": "راستے میں",
+      "checkedIn": "پہنچ گئے",
+      "inProgress": "جاری",
+      "completed": "مکمل"
+    },
+    "status": {
+      "completed": "مکمل",
+      "inProgress": "جاری",
+      "checkedIn": "پہنچ گئے",
+      "enRoute": "راستے میں",
+      "confirmed": "تصدیق شدہ",
+      "cancelled": "منسوخ",
+      "requested": "درخواست کی گئی"
+    },
+    "service": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال",
+      "doctor": "ڈاکٹر وزٹ"
+    },
+    "role": {
+      "nurse": "رجسٹرڈ نرس",
+      "physiotherapist": "فزیو تھراپسٹ",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال کرنے والا",
+      "doctor": "ڈاکٹر"
+    },
+    "orders": {
+      "title": "طبی ہدایات",
+      "titleCount": "طبی ہدایات · {n}",
+      "diagnosis": "تشخیص",
+      "medicines": "ادویات",
+      "labTests": "لیب ٹیسٹ"
+    }
+  },
+  "emergency": {
+    "title": "ابھی دیکھ بھال چاہیے",
+    "disclaimer": "جان لیوا ہنگامی صورتحال میں 1122 پر کال کریں یا قریبی ہسپتال جائیں۔ CareSaath آپ کو قریبی نگہداشت کنندگان سے جوڑتا ہے لیکن یہ ہنگامی ریسپانس سروس نہیں ہے۔",
+    "addLocationTitle": "پہلے مقام شامل کریں",
+    "addLocationText": "قریبی نگہداشت کنندگان تلاش کرنے کے لیے ہمیں ایک پتہ درکار ہے۔",
+    "addAddress": "پتہ شامل کریں",
+    "patient": "مریض",
+    "patientFallback": "مریض",
+    "add": "شامل کریں",
+    "noPatients": "ابھی کوئی مریض نہیں",
+    "address": "پتہ",
+    "useLocation": "میرا موجودہ مقام استعمال کریں",
+    "searchingLocation": "آپ کے مقام سے تلاش جاری ہے",
+    "service": "سروس",
+    "noLocationTitle": "اس پتے کا کوئی مقام نہیں",
+    "noLocationText": "قریب تلاش کرنے کے لیے پِن کردہ مقام والا پتہ شامل کریں۔",
+    "noNearbyTitle": "قریب کوئی نگہداشت کنندہ نہیں",
+    "noNearbyText": "کوئی اور سروس یا پتہ آزمائیں۔",
+    "caregiverFallback": "نگہداشت کنندہ",
+    "minutes": "{n} منٹ",
+    "bookNow": "ابھی بک کریں",
+    "availableNow": "ابھی دستیاب",
+    "filters": {
+      "all": "سب",
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیو تھراپی",
+      "postSurgery": "آپریشن کے بعد",
+      "elderly": "بزرگ"
+    },
+    "role": {
+      "nurse": "رجسٹرڈ نرس",
+      "physiotherapist": "فزیو تھراپسٹ",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال",
+      "doctor": "ڈاکٹر"
+    }
+  },
+  "caregiverProfile": {
+    "topbar": "نگہداشت کنندہ",
+    "caregiverFallback": "نگہداشت کنندہ",
+    "about": "تعارف",
+    "perVisit": " / وزٹ",
+    "experience": "تجربہ",
+    "reviews": "جائزے",
+    "rating": "درجہ بندی",
+    "experienceValue": "{n} سال+",
+    "verified": "{body} تصدیق شدہ",
+    "license": "لائسنس {number}",
+    "book": "اس نگہداشت کنندہ کو بک کریں",
+    "role": {
+      "nurse": "رجسٹرڈ نرس",
+      "physiotherapist": "فزیو تھراپسٹ",
+      "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
+      "elderly": "بزرگوں کی دیکھ بھال کرنے والا",
+      "doctor": "ڈاکٹر"
+    }
+  }
+}

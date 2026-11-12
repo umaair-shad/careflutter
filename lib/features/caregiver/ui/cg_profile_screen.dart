@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -29,21 +31,32 @@ String _rupees(int paisa) {
   return 'Rs $s';
 }
 
-String _specialtyLabel(Specialty s) => switch (s) {
-      Specialty.nursing => 'Nursing',
-      Specialty.physiotherapy => 'Physiotherapy',
-      Specialty.postSurgeryCare => 'Post-surgery care',
-      Specialty.elderlyCare => 'Elderly care',
-      Specialty.doctor => 'Doctor',
+String _specialtyLabel(Translate t, Specialty s) => switch (s) {
+      Specialty.nursing => t('p4CaregiverB.profile.specialty.nursing'),
+      Specialty.physiotherapy =>
+        t('p4CaregiverB.profile.specialty.physiotherapy'),
+      Specialty.postSurgeryCare =>
+        t('p4CaregiverB.profile.specialty.postSurgeryCare'),
+      Specialty.elderlyCare => t('p4CaregiverB.profile.specialty.elderlyCare'),
+      Specialty.doctor => t('p4CaregiverB.profile.specialty.doctor'),
     };
 
-const _specialtyOptions = <({Specialty value, String label})>[
-  (value: Specialty.nursing, label: 'Nursing'),
-  (value: Specialty.physiotherapy, label: 'Physiotherapy'),
-  (value: Specialty.postSurgeryCare, label: 'Post-surgery care'),
-  (value: Specialty.elderlyCare, label: 'Elderly care'),
-  (value: Specialty.doctor, label: 'Doctor'),
-];
+List<({Specialty value, String label})> _specialtyOptions(Translate t) => [
+      (value: Specialty.nursing, label: t('p4CaregiverB.profile.specialty.nursing')),
+      (
+        value: Specialty.physiotherapy,
+        label: t('p4CaregiverB.profile.specialty.physiotherapy')
+      ),
+      (
+        value: Specialty.postSurgeryCare,
+        label: t('p4CaregiverB.profile.specialty.postSurgeryCare')
+      ),
+      (
+        value: Specialty.elderlyCare,
+        label: t('p4CaregiverB.profile.specialty.elderlyCare')
+      ),
+      (value: Specialty.doctor, label: t('p4CaregiverB.profile.specialty.doctor')),
+    ];
 
 /// The caregiver's professional profile, with an inline edit mode for the rate,
 /// bio and specialty. Mirrors the customer `EditProfileScreen` patterns.
@@ -59,12 +72,13 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverProfileProvider);
     return AppScreen(
-      title: 'My profile',
+      title: t('p4CaregiverB.profile.title'),
       showBack: true,
       trailing: async.hasValue && !_editing
-          ? _EditAction(onTap: () => setState(() => _editing = true))
+          ? _EditAction(t: t, onTap: () => setState(() => _editing = true))
           : null,
       child: async.when(
         loading: () => Column(
@@ -86,14 +100,15 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
                 profile: me.profile,
                 onDone: () => setState(() => _editing = false),
               )
-            : _ProfileView(me: me),
+            : _ProfileView(t: t, me: me),
       ),
     );
   }
 }
 
 class _ProfileView extends StatelessWidget {
-  const _ProfileView({required this.me});
+  const _ProfileView({required this.t, required this.me});
+  final Translate t;
   final MyCaregiverProfile me;
 
   @override
@@ -114,7 +129,7 @@ class _ProfileView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppText(_specialtyLabel(p.specialty),
+              AppText(_specialtyLabel(t, p.specialty),
                   variant: TypeVariant.title,
                   weight: AppFontWeight.extrabold,
                   color: Colors.white),
@@ -128,8 +143,9 @@ class _ProfileView extends StatelessWidget {
                       color: Colors.white,
                       numeric: true),
                   const SizedBox(width: 6),
-                  AppText('(${p.ratingCount} '
-                      'review${p.ratingCount == 1 ? '' : 's'})',
+                  AppText(
+                      t('p4CaregiverB.profile.reviews',
+                          {'count': p.ratingCount}),
                       variant: TypeVariant.small, color: c.brand(100)),
                 ],
               ),
@@ -139,29 +155,38 @@ class _ProfileView extends StatelessWidget {
         const SizedBox(height: Space.lg),
         _InfoCard(
           rows: [
-            (label: 'Rate per visit', value: _rupees(p.ratePerVisit)),
             (
-              label: 'Experience',
+              label: t('p4CaregiverB.profile.ratePerVisit'),
+              value: _rupees(p.ratePerVisit)
+            ),
+            (
+              label: t('p4CaregiverB.profile.experience'),
               value: p.experienceYears == null
-                  ? '—'
-                  : '${p.experienceYears} '
-                      'year${p.experienceYears == 1 ? '' : 's'}'
+                  ? t('p4CaregiverB.profile.none')
+                  : t('p4CaregiverB.profile.experienceYears',
+                      {'years': p.experienceYears})
             ),
           ],
         ),
         const SizedBox(height: Space.md),
         _InfoCard(
           rows: [
-            (label: 'License number', value: p.licenseNumber),
-            (label: 'Issuing body', value: p.licenseBody.wire),
+            (
+              label: t('p4CaregiverB.profile.licenseNumber'),
+              value: p.licenseNumber
+            ),
+            (
+              label: t('p4CaregiverB.profile.issuingBody'),
+              value: p.licenseBody.wire
+            ),
           ],
         ),
         const SizedBox(height: Space.lg),
-        const SectionHeader(title: 'About'),
+        SectionHeader(title: t('p4CaregiverB.profile.about')),
         _BlockCard(
           child: AppText(
             (p.bio == null || p.bio!.trim().isEmpty)
-                ? 'No bio yet. Tap Edit to introduce yourself to families.'
+                ? t('p4CaregiverB.profile.noBio')
                 : p.bio!,
             color: (p.bio == null || p.bio!.trim().isEmpty)
                 ? c.textMuted
@@ -169,10 +194,11 @@ class _ProfileView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Space.lg),
-        const SectionHeader(title: 'Service areas'),
+        SectionHeader(title: t('p4CaregiverB.profile.serviceAreas')),
         _BlockCard(
           child: cities.isEmpty
-              ? AppText('No service areas set.', color: c.textMuted)
+              ? AppText(t('p4CaregiverB.profile.noServiceAreas'),
+                  color: c.textMuted)
               : Wrap(
                   spacing: Space.sm,
                   runSpacing: Space.sm,
@@ -226,7 +252,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   Future<void> _save() async {
     final rupees = int.tryParse(_rate.text.trim());
     if (rupees == null || rupees < 10) {
-      setState(() => _rateError = 'Enter a rate of at least Rs 10');
+      setState(() => _rateError =
+          ref.read(translateProvider)('p4CaregiverB.profile.editor.rateError'));
       return;
     }
     setState(() {
@@ -243,7 +270,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           );
       if (!mounted) return;
       ref.invalidate(caregiverProfileProvider);
-      AppToast.show(context, 'Profile updated');
+      AppToast.show(
+          context, ref.read(translateProvider)('p4CaregiverB.profile.editor.updated'));
       widget.onDone();
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
@@ -254,21 +282,22 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppSelectField<Specialty>(
-          label: 'Specialty',
+          label: t('p4CaregiverB.profile.editor.specialty'),
           value: _specialty,
-          title: 'Choose specialty',
+          title: t('p4CaregiverB.profile.editor.chooseSpecialty'),
           icon: LucideIcons.stethoscope,
-          options: _specialtyOptions,
+          options: _specialtyOptions(t),
           onChanged: (v) => setState(() => _specialty = v),
         ),
         const SizedBox(height: Space.lg),
         AppTextField(
-          label: 'Rate per visit (Rs)',
-          hint: 'e.g. 1500',
+          label: t('p4CaregiverB.profile.editor.ratePerVisit'),
+          hint: t('p4CaregiverB.profile.editor.ratePerVisitHint'),
           controller: _rate,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -277,8 +306,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         ),
         const SizedBox(height: Space.lg),
         AppTextField(
-          label: 'Bio',
-          hint: 'Tell families about your experience and approach',
+          label: t('p4CaregiverB.profile.editor.bio'),
+          hint: t('p4CaregiverB.profile.editor.bioHint'),
           controller: _bio,
           keyboardType: TextInputType.multiline,
         ),
@@ -287,7 +316,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           children: [
             Expanded(
               child: AppButton(
-                label: 'Cancel',
+                label: t('p4CaregiverB.profile.editor.cancel'),
                 variant: ButtonVariant.secondary,
                 block: true,
                 onPressed: _saving ? null : widget.onDone,
@@ -296,7 +325,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             const SizedBox(width: Space.md),
             Expanded(
               child: AppButton(
-                label: 'Save',
+                label: t('p4CaregiverB.profile.editor.save'),
                 icon: LucideIcons.check,
                 block: true,
                 loading: _saving,
@@ -370,7 +399,8 @@ class _BlockCard extends StatelessWidget {
 }
 
 class _EditAction extends StatelessWidget {
-  const _EditAction({required this.onTap});
+  const _EditAction({required this.t, required this.onTap});
+  final Translate t;
   final VoidCallback onTap;
 
   @override
@@ -387,7 +417,7 @@ class _EditAction extends StatelessWidget {
           children: [
             Icon(LucideIcons.pencil, size: 18, color: c.brand(700)),
             const SizedBox(width: 4),
-            AppText('Edit',
+            AppText(t('p4CaregiverB.profile.edit'),
                 variant: TypeVariant.small,
                 weight: AppFontWeight.bold,
                 color: c.brand(700)),

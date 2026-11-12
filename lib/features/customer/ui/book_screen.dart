@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -14,10 +16,10 @@ import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 
 const _slots = [
-  (label: 'Morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
-  (label: 'Midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
-  (label: 'Afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
-  (label: 'Evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
+  (nameKey: 'morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
+  (nameKey: 'midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
+  (nameKey: 'afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
+  (nameKey: 'evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
 ];
 
 /// Create a single-visit booking for a caregiver: patient, address, date, time.
@@ -49,8 +51,10 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   bool _saving = false;
 
   Future<void> _confirm() async {
+    final t = ref.read(translateProvider);
     if (_patientId == null || _addressId == null) {
-      AppToast.show(context, 'Select a patient and address', error: true);
+      AppToast.show(context, t('p4Customer.book.selectPatientAddress'),
+          error: true);
       return;
     }
     setState(() => _saving = true);
@@ -67,7 +71,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             timeWindowEnd: _slots[_slot].end,
           ));
       if (mounted) {
-        AppToast.show(context, 'Booking requested');
+        AppToast.show(context, t('p4Customer.book.requested'));
         widget.onBooked?.call();
       }
     } on ApiError catch (e) {
@@ -79,11 +83,12 @@ class _BookScreenState extends ConsumerState<BookScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final patients = ref.watch(customerPatientsProvider);
     final addresses = ref.watch(customerAddressesProvider);
 
     return AppScreen(
-      title: 'Book a visit',
+      title: t('p4Customer.book.title'),
       showBack: true,
       scroll: false,
       child: Column(
@@ -92,7 +97,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           Expanded(
             child: ListView(
               children: [
-                const SectionHeader(title: 'Who needs care?'),
+                SectionHeader(title: t('p4Customer.book.whoNeedsCare')),
                 patients.when(
                   loading: () => const Skeleton(height: 56),
                   error: (e, _) => ErrorView(
@@ -100,7 +105,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       onRetry: () => ref.invalidate(customerPatientsProvider)),
                   data: (list) => list.isEmpty
                       ? _AddPrompt(
-                          label: 'Add a patient',
+                          label: t('p4Customer.book.addPatient'),
                           icon: LucideIcons.userPlus,
                           onTap: widget.onAddPatient)
                       : _ChoiceWrap(
@@ -112,7 +117,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         ),
                 ),
                 const SizedBox(height: Space.xl),
-                const SectionHeader(title: 'Where?'),
+                SectionHeader(title: t('p4Customer.book.where')),
                 addresses.when(
                   loading: () => const Skeleton(height: 56),
                   error: (e, _) => ErrorView(
@@ -120,7 +125,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       onRetry: () => ref.invalidate(customerAddressesProvider)),
                   data: (list) => list.isEmpty
                       ? _AddPrompt(
-                          label: 'Add an address',
+                          label: t('p4Customer.book.addAddress'),
                           icon: LucideIcons.mapPinPlus,
                           onTap: widget.onAddAddress)
                       : _ChoiceColumn(
@@ -133,13 +138,15 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         ),
                 ),
                 const SizedBox(height: Space.xl),
-                const SectionHeader(title: 'Choose a date'),
+                SectionHeader(title: t('p4Customer.book.chooseDate')),
                 _DatePicker(
                     date: _date, onSelect: (d) => setState(() => _date = d)),
                 const SizedBox(height: Space.xl),
-                const SectionHeader(title: 'Choose a time'),
+                SectionHeader(title: t('p4Customer.book.chooseTime')),
                 _SlotPicker(
-                    selected: _slot, onSelect: (i) => setState(() => _slot = i)),
+                    t: t,
+                    selected: _slot,
+                    onSelect: (i) => setState(() => _slot = i)),
                 const SizedBox(height: Space.lg),
               ],
             ),
@@ -149,7 +156,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
               padding: const EdgeInsets.only(bottom: Space.sm),
               child: Row(
                 children: [
-                  AppText('Total', color: context.care.textMuted),
+                  AppText(t('p4Customer.book.total'),
+                      color: context.care.textMuted),
                   const Spacer(),
                   AppText('Rs ${(widget.ratePerVisit! / 100).round()}',
                       variant: TypeVariant.title, weight: AppFontWeight.extrabold),
@@ -157,7 +165,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
               ),
             ),
           AppButton(
-            label: 'Confirm booking',
+            label: t('p4Customer.book.confirm'),
             block: true,
             loading: _saving,
             onPressed: _confirm,
@@ -333,7 +341,9 @@ class _DatePicker extends StatelessWidget {
 }
 
 class _SlotPicker extends StatelessWidget {
-  const _SlotPicker({required this.selected, required this.onSelect});
+  const _SlotPicker(
+      {required this.t, required this.selected, required this.onSelect});
+  final Translate t;
   final int selected;
   final ValueChanged<int> onSelect;
 
@@ -366,7 +376,7 @@ class _SlotPicker extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppText(_slots[i].label,
+                      AppText(t('p4Customer.book.slots.${_slots[i].nameKey}'),
                           variant: TypeVariant.small, weight: AppFontWeight.bold),
                       AppText('${_slots[i].start}–${_slots[i].end}',
                           variant: TypeVariant.caption, color: c.textMuted),

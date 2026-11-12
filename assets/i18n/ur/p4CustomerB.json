@@ -1,0 +1,125 @@
+{
+  "patients": {
+    "title": "میرے مریض",
+    "addTooltip": "مریض شامل کریں",
+    "emptyTitle": "ابھی کوئی مریض نہیں",
+    "emptyText": "جن کے لیے آپ نگہداشت بُک کرتے ہیں، انہیں شامل کریں۔",
+    "add": "مریض شامل کریں",
+    "relationSelf": "آپ",
+    "relationFamily": "خاندان کا فرد",
+    "patientFallback": "مریض",
+    "years": "{n, plural, one {# سال} other {# سال}}"
+  },
+  "patientForm": {
+    "editTitle": "مریض میں ترمیم کریں",
+    "addTitle": "مریض شامل کریں",
+    "nameLabel": "نام",
+    "nameHint": "پورا نام",
+    "nameRequired": "نام درکار ہے۔",
+    "relationship": "رشتہ",
+    "relationSelf": "خود",
+    "relationFamily": "خاندان کا فرد",
+    "dobLabel": "تاریخِ پیدائش",
+    "dobPlaceholder": "تاریخ منتخب کریں",
+    "genderLabel": "جنس",
+    "genderPlaceholder": "اختیاری",
+    "genderMale": "مرد",
+    "genderFemale": "عورت",
+    "genderOther": "دیگر",
+    "medicalLabel": "طبی تفصیلات",
+    "medicalHint": "بیماریاں، الرجی، نوٹس (اختیاری)",
+    "saveChanges": "تبدیلیاں محفوظ کریں",
+    "saved": "مریض محفوظ ہو گیا"
+  },
+  "addresses": {
+    "title": "محفوظ شدہ پتے",
+    "addTooltip": "پتہ شامل کریں",
+    "emptyTitle": "کوئی محفوظ شدہ پتہ نہیں",
+    "emptyText": "جہاں آپ نگہداشت چاہتے ہیں وہ پتہ محفوظ کریں۔",
+    "add": "پتہ شامل کریں",
+    "addressFallback": "پتہ"
+  },
+  "addressForm": {
+    "editTitle": "پتہ میں ترمیم کریں",
+    "addTitle": "پتہ شامل کریں",
+    "labelLabel": "لیبل",
+    "labelHint": "گھر، دفتر… (اختیاری)",
+    "lineLabel": "پتے کی تفصیل",
+    "lineHint": "مکان، گلی، علاقہ",
+    "lineRequired": "پتے کی تفصیل درکار ہے۔",
+    "cityLabel": "شہر",
+    "cityPlaceholder": "شہر منتخب کریں",
+    "cityRequired": "شہر درکار ہے۔",
+    "locationLabel": "مقام (اختیاری)",
+    "updateLocation": "موجودہ مقام اپ ڈیٹ کریں",
+    "useLocation": "میرا موجودہ مقام استعمال کریں",
+    "pinnedAt": "نشان زد مقام {lat}، {lng}",
+    "saveChanges": "تبدیلیاں محفوظ کریں",
+    "saved": "پتہ محفوظ ہو گیا"
+  },
+  "payments": {
+    "title": "ادائیگیاں",
+    "emptyTitle": "ابھی کوئی ادائیگی نہیں",
+    "emptyText": "آپ کے وزٹ کی ادائیگیاں یہاں ظاہر ہوں گی۔",
+    "service": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیوتھراپی",
+      "postSurgery": "سرجری کے بعد کی نگہداشت",
+      "elderly": "بزرگوں کی نگہداشت",
+      "doctor": "ڈاکٹر کا وزٹ"
+    },
+    "method": {
+      "cash": "نقد",
+      "card": "کارڈ"
+    },
+    "status": {
+      "paid": "ادا شدہ",
+      "failed": "ناکام",
+      "refunded": "رقم واپس",
+      "pending": "زیرِ التوا"
+    },
+    "confirmCashTitle": "نقد ادائیگی کی تصدیق کریں؟",
+    "confirmTitle": "ادائیگی کی تصدیق کریں؟",
+    "confirmCashBody": "تصدیق کریں کہ آپ نے نگہداشت کنندہ کو {amount} نقد ادا کیے ہیں۔",
+    "confirmBody": "تصدیق کریں کہ {amount} کی یہ کارڈ ادائیگی مکمل ہو چکی ہے۔",
+    "notYet": "ابھی نہیں",
+    "confirm": "تصدیق کریں",
+    "confirmed": "ادائیگی کی تصدیق ہو گئی",
+    "confirmCashBtn": "نقد ادائیگی کی تصدیق کریں",
+    "confirmBtn": "ادائیگی کی تصدیق کریں"
+  },
+  "notifications": {
+    "title": "اطلاعات",
+    "markAllRead": "سب پڑھا ہوا نشان زد کریں",
+    "allCaughtUp": "سب کچھ پڑھ لیا گیا",
+    "updateError": "اطلاعات اپ ڈیٹ نہیں ہو سکیں",
+    "emptyTitle": "کوئی اطلاع نہیں",
+    "emptyText": "آپ کی بُکنگز کی تازہ کاری یہاں ظاہر ہوں گی۔",
+    "fallback": "اطلاع",
+    "justNow": "ابھی ابھی"
+  },
+  "editProfile": {
+    "title": "پروفائل میں ترمیم کریں",
+    "nameLabel": "پورا نام",
+    "nameHint": "آپ کا نام",
+    "nameRequired": "براہِ کرم اپنا نام درج کریں",
+    "emailLabel": "ای میل (اختیاری)",
+    "preferredLanguage": "ترجیحی زبان",
+    "saveChanges": "تبدیلیاں محفوظ کریں",
+    "saved": "پروفائل اپ ڈیٹ ہو گئی",
+    "saveError": "پروفائل محفوظ نہیں ہو سکی"
+  },
+  "account": {
+    "title": "اکاؤنٹ",
+    "nameFallback": "آپ کا اکاؤنٹ",
+    "patients": "میرے مریض",
+    "addresses": "محفوظ شدہ پتے",
+    "payments": "ادائیگیاں",
+    "disputes": "تنازعات",
+    "editProfile": "پروفائل میں ترمیم کریں",
+    "language": "زبان",
+    "settings": "ترتیبات",
+    "help": "مدد اور معاونت",
+    "signOut": "سائن آؤٹ"
+  }
+}

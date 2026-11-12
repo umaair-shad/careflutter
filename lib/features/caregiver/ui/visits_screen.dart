@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -32,47 +34,63 @@ bool _isPast(VisitStatus s) =>
     s == VisitStatus.declined;
 
 ({Color bg, Color fg, String label}) _statusChip(
-    BuildContext ctx, VisitStatus s) {
+    BuildContext ctx, Translate t, VisitStatus s) {
   final c = ctx.care;
   switch (s) {
     case VisitStatus.completed:
-      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      return (
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Caregiver.status.completed')
+      );
     case VisitStatus.inProgress:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'In progress'
+        label: t('p4Caregiver.status.inProgress')
       );
     case VisitStatus.checkedIn:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Checked in'
+        label: t('p4Caregiver.status.checkedIn')
       );
     case VisitStatus.checkedOut:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Checked out'
+        label: t('p4Caregiver.status.checkedOut')
       );
     case VisitStatus.enRoute:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.enRoute')
+      );
     case VisitStatus.confirmed:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Confirmed'
+        label: t('p4Caregiver.status.confirmed')
       );
     case VisitStatus.cancelled:
       return (
         bg: c.dangerSoft,
         fg: c.feedback('danger700'),
-        label: 'Cancelled'
+        label: t('p4Caregiver.status.cancelled')
       );
     case VisitStatus.declined:
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Declined');
+      return (
+        bg: c.dangerSoft,
+        fg: c.feedback('danger700'),
+        label: t('p4Caregiver.status.declined')
+      );
     case VisitStatus.requested:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.requested')
+      );
   }
 }
 
@@ -86,9 +104,10 @@ class VisitsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverVisitsProvider);
     return AppScreen(
-      title: 'Visits',
+      title: t('p4Caregiver.visits.title'),
       scroll: false,
       child: async.when(
         loading: () => ListView(
@@ -106,11 +125,11 @@ class VisitsScreen extends ConsumerWidget {
         ),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: EmptyView(
                 icon: LucideIcons.calendarCheck,
-                title: 'No visits yet',
-                text: 'Your scheduled visits will appear here.',
+                title: t('p4Caregiver.visits.emptyTitle'),
+                text: t('p4Caregiver.visits.emptyText'),
               ),
             );
           }
@@ -132,7 +151,7 @@ class VisitsScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: Space.xl),
               children: [
                 if (upcoming.isNotEmpty) ...[
-                  const SectionHeader(title: 'Upcoming'),
+                  SectionHeader(title: t('p4Caregiver.visits.upcoming')),
                   for (final it in upcoming) ...[
                     _VisitCard(item: it, onOpenVisit: onOpenVisit),
                     const SizedBox(height: Space.md),
@@ -140,7 +159,7 @@ class VisitsScreen extends ConsumerWidget {
                 ],
                 if (past.isNotEmpty) ...[
                   if (upcoming.isNotEmpty) const SizedBox(height: Space.md),
-                  const SectionHeader(title: 'Past'),
+                  SectionHeader(title: t('p4Caregiver.visits.past')),
                   for (final it in past) ...[
                     _VisitCard(item: it, onOpenVisit: onOpenVisit),
                     const SizedBox(height: Space.md),
@@ -155,20 +174,22 @@ class VisitsScreen extends ConsumerWidget {
   }
 }
 
-class _VisitCard extends StatelessWidget {
+class _VisitCard extends ConsumerWidget {
   const _VisitCard({required this.item, this.onOpenVisit});
   final CaregiverVisitListItem item;
   final ValueChanged<String>? onOpenVisit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final v = item.visit;
-    final st = _statusChip(context, v.status);
+    final st = _statusChip(context, t, v.status);
     final date = DateTime.tryParse(v.scheduledDate);
     final day = date?.day.toString() ?? '--';
     final mon = date != null ? _months[date.month - 1] : '';
-    final name = item.patient.name.isEmpty ? 'Patient' : item.patient.name;
+    final name =
+        item.patient.name.isEmpty ? t('p4Caregiver.visits.patientFallback') : item.patient.name;
 
     return PressScale(
       scale: 0.99,

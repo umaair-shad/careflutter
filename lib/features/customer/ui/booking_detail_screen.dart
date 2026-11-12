@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
@@ -21,10 +23,10 @@ import 'visit_detail_screen.dart' show visitDetailProvider;
 
 /// Time windows offered when rescheduling a visit (mirrors book_screen).
 const _rescheduleSlots = [
-  (label: 'Morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
-  (label: 'Midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
-  (label: 'Afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
-  (label: 'Evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
+  (nameKey: 'morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
+  (nameKey: 'midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
+  (nameKey: 'afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
+  (nameKey: 'evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
 ];
 
 /// GET /customer/bookings/:id, keyed by booking id.
@@ -39,21 +41,21 @@ const _months = [
 ];
 const _weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-String _serviceLabel(String s) => switch (s) {
-      'NURSING' => 'Nursing',
-      'PHYSIOTHERAPY' => 'Physiotherapy',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care',
-      'DOCTOR' => 'Doctor visit',
+String _serviceLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Customer.bookingDetail.service.nursing'),
+      'PHYSIOTHERAPY' => t('p4Customer.bookingDetail.service.physiotherapy'),
+      'POST_SURGERY_CARE' => t('p4Customer.bookingDetail.service.postSurgery'),
+      'ELDERLY_CARE' => t('p4Customer.bookingDetail.service.elderly'),
+      'DOCTOR' => t('p4Customer.bookingDetail.service.doctor'),
       _ => s,
     };
 
-String _specialtyLabel(String s) => switch (s) {
-      'NURSING' => 'Registered Nurse',
-      'PHYSIOTHERAPY' => 'Physiotherapist',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care attendant',
-      'DOCTOR' => 'Doctor',
+String _specialtyLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Customer.bookingDetail.role.nurse'),
+      'PHYSIOTHERAPY' => t('p4Customer.bookingDetail.role.physiotherapist'),
+      'POST_SURGERY_CARE' => t('p4Customer.bookingDetail.role.postSurgery'),
+      'ELDERLY_CARE' => t('p4Customer.bookingDetail.role.elderly'),
+      'DOCTOR' => t('p4Customer.bookingDetail.role.doctor'),
       _ => s,
     };
 
@@ -65,39 +67,41 @@ String _fmtDate(String iso) {
 
 String _fmtTime(String hhmm) => hhmm;
 
-({Color bg, Color fg, String label}) _bookingStatus(BuildContext ctx, String s) {
+({Color bg, Color fg, String label}) _bookingStatus(
+    BuildContext ctx, Translate t, String s) {
   final c = ctx.care;
   switch (s) {
     case 'CONFIRMED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Confirmed');
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
     case 'COMPLETED':
-      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.bookingStatus.completed'));
     case 'CANCELLED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.bookingStatus.cancelled'));
     case 'DECLINED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Declined');
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.bookingStatus.declined'));
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookingDetail.bookingStatus.requested'));
   }
 }
 
-({Color bg, Color fg, String label}) _visitStatus(BuildContext ctx, String s) {
+({Color bg, Color fg, String label}) _visitStatus(
+    BuildContext ctx, Translate t, String s) {
   final c = ctx.care;
   switch (s) {
     case 'COMPLETED':
-      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.visitStatus.completed'));
     case 'IN_PROGRESS':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'In progress');
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.inProgress'));
     case 'CHECKED_IN':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Checked in');
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.checkedIn'));
     case 'EN_ROUTE':
-      return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookingDetail.visitStatus.enRoute'));
     case 'CONFIRMED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Confirmed');
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.confirmed'));
     case 'CANCELLED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.visitStatus.cancelled'));
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookingDetail.visitStatus.requested'));
   }
 }
 
@@ -131,28 +135,28 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
   Future<void> _cancel() async {
     final c = context.care;
+    final t = ref.read(translateProvider);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText('Cancel booking?',
+        title: AppText(t('p4Customer.bookingDetail.cancelTitle'),
             variant: TypeVariant.lead, weight: AppFontWeight.bold),
         content: AppText(
-          'This will cancel the booking and all of its scheduled visits. '
-          'This cannot be undone.',
+          t('p4Customer.bookingDetail.cancelBody'),
           color: c.textMuted,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText('Keep booking',
+            child: AppText(t('p4Customer.bookingDetail.keepBooking'),
                 weight: AppFontWeight.semibold, color: c.textMuted),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText('Cancel booking',
+            child: AppText(t('p4Customer.bookingDetail.cancelBooking'),
                 weight: AppFontWeight.bold, color: c.feedback('danger700')),
           ),
         ],
@@ -166,7 +170,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       if (!mounted) return;
       ref.invalidate(bookingDetailProvider(widget.bookingId));
       ref.invalidate(customerBookingsProvider);
-      AppToast.show(context, 'Booking cancelled');
+      AppToast.show(context, t('p4Customer.bookingDetail.cancelled'));
       widget.onChanged?.call();
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -181,7 +185,9 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         .where((v) => v.status == 'REQUESTED' || v.status == 'CONFIRMED')
         .toList();
     if (reschedulable.isEmpty) {
-      AppToast.show(context, 'No upcoming visit to reschedule', error: true);
+      AppToast.show(
+          context, ref.read(translateProvider)('p4Customer.bookingDetail.noVisitToReschedule'),
+          error: true);
       return;
     }
     final c = context.care;
@@ -202,9 +208,10 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(bookingDetailProvider(widget.bookingId));
     return AppScreen(
-      title: 'Booking details',
+      title: t('p4Customer.bookingDetail.title'),
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
@@ -221,42 +228,47 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   }
 
   Widget _content(BuildContext context, BookingDetail detail) {
+    final t = ref.watch(translateProvider);
     final b = detail.booking;
     final canCancel = b.status == 'REQUESTED' || b.status == 'CONFIRMED';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
       children: [
-        _SummaryCard(booking: b),
+        _SummaryCard(t: t, booking: b),
         const SizedBox(height: Space.xl),
         if (b.status == 'CANCELLED' && (b.cancelReason ?? '').isNotEmpty) ...[
-          _NoticeCard(text: 'Reason: ${b.cancelReason}'),
+          _NoticeCard(
+              text: t('p4Customer.bookingDetail.reason',
+                  {'reason': b.cancelReason ?? ''})),
           const SizedBox(height: Space.xl),
         ],
         _Section(
-          title: 'Schedule',
+          title: t('p4Customer.bookingDetail.schedule'),
           child: _InfoCard(rows: [
             _InfoRow(
               icon: LucideIcons.calendar,
-              label: 'Dates',
+              label: t('p4Customer.bookingDetail.dates'),
               value: b.startDate == b.endDate
                   ? _fmtDate(b.startDate)
                   : '${_fmtDate(b.startDate)} – ${_fmtDate(b.endDate)}',
             ),
             _InfoRow(
               icon: LucideIcons.clock,
-              label: 'Time window',
+              label: t('p4Customer.bookingDetail.timeWindow'),
               value: '${_fmtTime(b.timeWindowStart)} – ${_fmtTime(b.timeWindowEnd)}',
             ),
             _InfoRow(
               icon: LucideIcons.repeat,
-              label: 'Type',
-              value: b.type == 'RECURRING' ? 'Recurring' : 'Single visit',
+              label: t('p4Customer.bookingDetail.type'),
+              value: b.type == 'RECURRING'
+                  ? t('p4Customer.bookingDetail.recurring')
+                  : t('p4Customer.bookingDetail.singleVisit'),
             ),
             if (b.recurrenceRule != null)
               _InfoRow(
                 icon: LucideIcons.calendarDays,
-                label: 'Days',
+                label: t('p4Customer.bookingDetail.days'),
                 value: b.recurrenceRule!.weekdays
                     .map((d) => _weekdayNames[(d - 1).clamp(0, 6)])
                     .join(', '),
@@ -265,12 +277,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         ),
         const SizedBox(height: Space.lg),
         _Section(
-          title: 'Patient',
-          child: _PatientCard(patient: detail.patient),
+          title: t('p4Customer.bookingDetail.patient'),
+          child: _PatientCard(t: t, patient: detail.patient),
         ),
         const SizedBox(height: Space.lg),
         _Section(
-          title: 'Address',
+          title: t('p4Customer.bookingDetail.address'),
           child: _AddressCard(
             label: detail.address.label,
             line: detail.address.addressLine,
@@ -279,19 +291,21 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         ),
         const SizedBox(height: Space.lg),
         _Section(
-          title: 'Caregiver',
-          child: _CaregiverCard(caregiver: detail.caregiver),
+          title: t('p4Customer.bookingDetail.caregiver'),
+          child: _CaregiverCard(t: t, caregiver: detail.caregiver),
         ),
         const SizedBox(height: Space.lg),
         _Section(
-          title: 'Visits · ${detail.visits.length}',
+          title: t('p4Customer.bookingDetail.visits',
+              {'n': detail.visits.length}),
           child: detail.visits.isEmpty
-              ? _MutedCard(text: 'No visits scheduled yet.')
+              ? _MutedCard(text: t('p4Customer.bookingDetail.noVisits'))
               : Column(
                   children: [
                     for (var i = 0; i < detail.visits.length; i++) ...[
                       if (i > 0) const SizedBox(height: Space.sm),
                       _VisitTile(
+                        t: t,
                         visit: detail.visits[i],
                         onTap: widget.onOpenVisit == null
                             ? null
@@ -304,12 +318,13 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         if (detail.prescriptions.isNotEmpty) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: 'Prescriptions · ${detail.prescriptions.length}',
+            title: t('p4Customer.bookingDetail.prescriptions',
+                {'n': detail.prescriptions.length}),
             child: Column(
               children: [
                 for (var i = 0; i < detail.prescriptions.length; i++) ...[
                   if (i > 0) const SizedBox(height: Space.sm),
-                  _PrescriptionTile(doc: detail.prescriptions[i]),
+                  _PrescriptionTile(t: t, doc: detail.prescriptions[i]),
                 ],
               ],
             ),
@@ -318,7 +333,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         if (canCancel) ...[
           const SizedBox(height: Space.xxl),
           AppButton(
-            label: 'Reschedule',
+            label: t('p4Customer.bookingDetail.reschedule'),
             variant: ButtonVariant.secondary,
             icon: LucideIcons.calendar,
             block: true,
@@ -326,7 +341,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           ),
           const SizedBox(height: Space.md),
           AppButton(
-            label: 'Cancel booking',
+            label: t('p4Customer.bookingDetail.cancelBooking'),
             variant: ButtonVariant.dangerOutline,
             icon: LucideIcons.x,
             block: true,
@@ -341,13 +356,14 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.booking});
+  const _SummaryCard({required this.t, required this.booking});
+  final Translate t;
   final Booking booking;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final st = _bookingStatus(context, booking.status);
+    final st = _bookingStatus(context, t, booking.status);
     final total = (booking.rateSnapshot - booking.discountAmount).clamp(0, 1 << 31);
     return Container(
       padding: const EdgeInsets.all(Space.lg),
@@ -373,7 +389,7 @@ class _SummaryCard extends StatelessWidget {
               ),
               const SizedBox(width: Space.md),
               Expanded(
-                child: AppText(_serviceLabel(booking.serviceType),
+                child: AppText(_serviceLabel(t, booking.serviceType),
                     variant: TypeVariant.lead,
                     weight: AppFontWeight.bold,
                     maxLines: 2),
@@ -395,7 +411,7 @@ class _SummaryCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: AppText('Total',
+                child: AppText(t('p4Customer.bookingDetail.total'),
                     variant: TypeVariant.small, color: c.textMuted),
               ),
               AppText('Rs ${(total / 100).round()}',
@@ -410,7 +426,7 @@ class _SummaryCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: AppText('Discount applied',
+                  child: AppText(t('p4Customer.bookingDetail.discountApplied'),
                       variant: TypeVariant.caption, color: c.textMuted),
                 ),
                 AppText('– Rs ${(booking.discountAmount / 100).round()}',
@@ -509,7 +525,8 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _PatientCard extends StatelessWidget {
-  const _PatientCard({required this.patient});
+  const _PatientCard({required this.t, required this.patient});
+  final Translate t;
   final PatientRef patient;
 
   @override
@@ -518,10 +535,14 @@ class _PatientCard extends StatelessWidget {
     final rel = patient.relationship;
     return _Tile(
       leading: Icon(LucideIcons.user, color: c.brand(700), size: 22),
-      title: patient.name.isEmpty ? 'Patient' : patient.name,
+      title: patient.name.isEmpty
+          ? t('p4Customer.bookingDetail.patientFallback')
+          : patient.name,
       subtitle: rel == null || rel.isEmpty
           ? null
-          : (rel == 'SELF' ? 'Yourself' : 'Family member'),
+          : (rel == 'SELF'
+              ? t('p4Customer.bookingDetail.yourself')
+              : t('p4Customer.bookingDetail.familyMember')),
     );
   }
 }
@@ -546,7 +567,8 @@ class _AddressCard extends StatelessWidget {
 }
 
 class _CaregiverCard extends StatelessWidget {
-  const _CaregiverCard({required this.caregiver});
+  const _CaregiverCard({required this.t, required this.caregiver});
+  final Translate t;
   final CaregiverRef caregiver;
 
   @override
@@ -554,8 +576,8 @@ class _CaregiverCard extends StatelessWidget {
     final c = context.care;
     return _Tile(
       leading: Icon(LucideIcons.shieldPlus, color: c.brand(700), size: 22),
-      title: _specialtyLabel(caregiver.specialty),
-      subtitle: 'Assigned caregiver',
+      title: _specialtyLabel(t, caregiver.specialty),
+      subtitle: t('p4Customer.bookingDetail.assignedCaregiver'),
     );
   }
 }
@@ -611,14 +633,15 @@ class _Tile extends StatelessWidget {
 }
 
 class _VisitTile extends StatelessWidget {
-  const _VisitTile({required this.visit, this.onTap});
+  const _VisitTile({required this.t, required this.visit, this.onTap});
+  final Translate t;
   final Visit visit;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final st = _visitStatus(context, visit.status);
+    final st = _visitStatus(context, t, visit.status);
     return PressScale(
       onTap: onTap,
       scale: 0.99,
@@ -694,7 +717,8 @@ class _VisitTile extends StatelessWidget {
 }
 
 class _PrescriptionTile extends StatelessWidget {
-  const _PrescriptionTile({required this.doc});
+  const _PrescriptionTile({required this.t, required this.doc});
+  final Translate t;
   final PrescriptionSummary doc;
 
   @override
@@ -726,7 +750,8 @@ class _PrescriptionTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText('Prescription', weight: AppFontWeight.semibold, maxLines: 1),
+                AppText(t('p4Customer.bookingDetail.prescription'),
+                    weight: AppFontWeight.semibold, maxLines: 1),
                 const SizedBox(height: 2),
                 AppText('${_fmtDate(doc.createdAt)} · $kb KB',
                     variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
@@ -846,6 +871,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final insets = MediaQuery.of(context).viewInsets.bottom;
     final multi = widget.visits.length > 1;
     final today = DateTime.now();
@@ -935,7 +961,8 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                AppText(_rescheduleSlots[i].label,
+                                AppText(
+                                    t('p4Customer.bookingDetail.slots.${_rescheduleSlots[i].nameKey}'),
                                     variant: TypeVariant.small,
                                     weight: AppFontWeight.bold),
                                 AppText(

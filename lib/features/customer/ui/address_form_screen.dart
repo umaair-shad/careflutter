@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -101,12 +102,15 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   }
 
   Future<void> _save() async {
+    final t = ref.read(translateProvider);
     final line = _line.text.trim();
     final city = _city?.trim() ?? '';
     if (line.isEmpty || city.isEmpty) {
       setState(() {
-        _lineError = line.isEmpty ? 'Address line is required.' : null;
-        _cityError = city.isEmpty ? 'City is required.' : null;
+        _lineError =
+            line.isEmpty ? t('p4CustomerB.addressForm.lineRequired') : null;
+        _cityError =
+            city.isEmpty ? t('p4CustomerB.addressForm.cityRequired') : null;
       });
       return;
     }
@@ -134,7 +138,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       }
       if (!mounted) return;
       ref.invalidate(customerAddressesProvider);
-      AppToast.show(context, 'Address saved');
+      AppToast.show(context, t('p4CustomerB.addressForm.saved'));
       widget.onDone?.call();
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -147,24 +151,27 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final editing = widget.existing != null;
 
     return AppScreen(
-      title: editing ? 'Edit address' : 'Add address',
+      title: editing
+          ? t('p4CustomerB.addressForm.editTitle')
+          : t('p4CustomerB.addressForm.addTitle'),
       showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppTextField(
-            label: 'Label',
-            hint: 'Home, Office… (optional)',
+            label: t('p4CustomerB.addressForm.labelLabel'),
+            hint: t('p4CustomerB.addressForm.labelHint'),
             controller: _label,
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'Address line',
-            hint: 'House, street, area',
+            label: t('p4CustomerB.addressForm.lineLabel'),
+            hint: t('p4CustomerB.addressForm.lineHint'),
             controller: _line,
             keyboardType: TextInputType.streetAddress,
             textInputAction: TextInputAction.next,
@@ -175,10 +182,10 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
           ),
           const SizedBox(height: Space.lg),
           AppSelectField<String>(
-            label: 'City',
+            label: t('p4CustomerB.addressForm.cityLabel'),
             value: _city,
-            placeholder: 'Select a city',
-            title: 'City',
+            placeholder: t('p4CustomerB.addressForm.cityPlaceholder'),
+            title: t('p4CustomerB.addressForm.cityLabel'),
             errorText: _cityError,
             options: [
               for (final city in _cities) (value: city, label: city),
@@ -191,15 +198,15 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
           const SizedBox(height: Space.lg),
           // Coordinates are captured from the device GPS (and shown on the map
           // preview); the raw values ride in the hidden _lat/_lng controllers.
-          AppText('Location (optional)',
+          AppText(t('p4CustomerB.addressForm.locationLabel'),
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
               color: c.textMuted),
           const SizedBox(height: Space.sm),
           AppButton(
             label: (_coordLat != null && _coordLng != null)
-                ? 'Update current location'
-                : 'Use my current location',
+                ? t('p4CustomerB.addressForm.updateLocation')
+                : t('p4CustomerB.addressForm.useLocation'),
             icon: LucideIcons.locateFixed,
             variant: ButtonVariant.secondary,
             block: true,
@@ -211,15 +218,19 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             MapEmbed(lat: _coordLat!, lng: _coordLng!, height: 170),
             const SizedBox(height: Space.xs),
             AppText(
-              'Pinned at ${_coordLat!.toStringAsFixed(5)}, '
-              '${_coordLng!.toStringAsFixed(5)}',
+              t('p4CustomerB.addressForm.pinnedAt', {
+                'lat': _coordLat!.toStringAsFixed(5),
+                'lng': _coordLng!.toStringAsFixed(5),
+              }),
               variant: TypeVariant.caption,
               color: c.textMuted,
             ),
           ],
           const SizedBox(height: Space.xl),
           AppButton(
-            label: editing ? 'Save changes' : 'Add address',
+            label: editing
+                ? t('p4CustomerB.addressForm.saveChanges')
+                : t('p4CustomerB.addressForm.addTitle'),
             icon: LucideIcons.check,
             block: true,
             loading: _saving,

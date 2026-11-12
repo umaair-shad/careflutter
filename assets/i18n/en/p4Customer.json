@@ -1,1 +1,299 @@
-{}
+{
+  "home": {
+    "upcomingTitle": "Upcoming visits",
+    "seeAll": "See all",
+    "services": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery",
+      "elderly": "Elderly care"
+    },
+    "service": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care"
+    },
+    "status": {
+      "confirmed": "Confirmed",
+      "requested": "Requested"
+    }
+  },
+  "findCare": {
+    "title": "Find Care",
+    "searchHint": "Search by city or service",
+    "emptyTitle": "No caregivers found",
+    "emptyText": "Try a different specialty.",
+    "caregiverFallback": "Caregiver",
+    "years": "{n, plural, one {# year} other {# years}}",
+    "filters": {
+      "all": "All",
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery",
+      "elderly": "Elderly"
+    },
+    "role": {
+      "nurse": "Registered Nurse",
+      "physiotherapist": "Physiotherapist",
+      "postSurgery": "Post-surgery & recovery care",
+      "elderly": "Elderly care attendant",
+      "doctor": "Doctor"
+    }
+  },
+  "book": {
+    "title": "Book a visit",
+    "selectPatientAddress": "Select a patient and address",
+    "requested": "Booking requested",
+    "whoNeedsCare": "Who needs care?",
+    "addPatient": "Add a patient",
+    "where": "Where?",
+    "addAddress": "Add an address",
+    "chooseDate": "Choose a date",
+    "chooseTime": "Choose a time",
+    "total": "Total",
+    "confirm": "Confirm booking",
+    "slots": {
+      "morning": "Morning",
+      "midday": "Midday",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    }
+  },
+  "bookings": {
+    "title": "Bookings",
+    "emptyTitle": "No bookings yet",
+    "emptyText": "Your care bookings will appear here.",
+    "visits": "{n, plural, one {# visit} other {# visits}}",
+    "service": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care"
+    },
+    "status": {
+      "active": "Active",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "requested": "Requested"
+    }
+  },
+  "bookingDetail": {
+    "title": "Booking details",
+    "cancelTitle": "Cancel booking?",
+    "cancelBody": "This will cancel the booking and all of its scheduled visits. This cannot be undone.",
+    "keepBooking": "Keep booking",
+    "cancelBooking": "Cancel booking",
+    "cancelled": "Booking cancelled",
+    "noVisitToReschedule": "No upcoming visit to reschedule",
+    "reason": "Reason: {reason}",
+    "schedule": "Schedule",
+    "dates": "Dates",
+    "timeWindow": "Time window",
+    "type": "Type",
+    "recurring": "Recurring",
+    "singleVisit": "Single visit",
+    "days": "Days",
+    "patient": "Patient",
+    "patientFallback": "Patient",
+    "yourself": "Yourself",
+    "familyMember": "Family member",
+    "address": "Address",
+    "caregiver": "Caregiver",
+    "assignedCaregiver": "Assigned caregiver",
+    "visits": "Visits · {n}",
+    "noVisits": "No visits scheduled yet.",
+    "prescriptions": "Prescriptions · {n}",
+    "prescription": "Prescription",
+    "total": "Total",
+    "discountApplied": "Discount applied",
+    "reschedule": "Reschedule",
+    "rescheduleTitle": "Reschedule visit",
+    "rescheduleSubtitle": "Pick a new date and time. Your caregiver is notified.",
+    "whichVisit": "Which visit?",
+    "selectVisit": "Select a visit",
+    "newDate": "New date",
+    "pickDate": "Pick a new date",
+    "confirmNewTime": "Confirm new time",
+    "rescheduled": "Visit rescheduled",
+    "slots": {
+      "morning": "Morning",
+      "midday": "Midday",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "service": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care",
+      "doctor": "Doctor visit"
+    },
+    "role": {
+      "nurse": "Registered Nurse",
+      "physiotherapist": "Physiotherapist",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care attendant",
+      "doctor": "Doctor"
+    },
+    "bookingStatus": {
+      "confirmed": "Confirmed",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "declined": "Declined",
+      "requested": "Requested"
+    },
+    "visitStatus": {
+      "completed": "Completed",
+      "inProgress": "In progress",
+      "checkedIn": "Checked in",
+      "enRoute": "En route",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled",
+      "requested": "Requested"
+    }
+  },
+  "visitDetail": {
+    "title": "Visit details",
+    "callCaregiver": "Call caregiver",
+    "caregiverPeer": "Caregiver",
+    "safetyTooltip": "Safety & SOS",
+    "cancelledNotice": "This visit was cancelled.",
+    "statusTitle": "Status",
+    "caregiver": "Caregiver",
+    "yourCaregiver": "Your caregiver",
+    "patient": "Patient",
+    "patientFallback": "Patient",
+    "visitNotes": "Visit notes",
+    "yourReview": "Your review",
+    "reviewPrompt": "How was this visit? Your feedback helps other families.",
+    "rateVisit": "Rate visit",
+    "thanksReview": "Thanks for your review",
+    "onTheWay": "On the way",
+    "eta": {
+      "onTheWay": "On the way",
+      "about": "Arrives in about {n} min",
+      "exact": "Arrives in ~{n} min",
+      "headingToYou": "Your caregiver is heading to you.",
+      "onTheWaySub": "Your caregiver is on the way."
+    },
+    "ratePicker": {
+      "title": "Rate this visit",
+      "hint": "Tap a star to rate.",
+      "cancel": "Cancel",
+      "submit": "Submit"
+    },
+    "sos": {
+      "confirmTitle": "Send an SOS?",
+      "confirmBody": "This alerts the CareSaath safety team and your emergency contacts about this visit right away. Only use it in a real emergency.",
+      "cancel": "Cancel",
+      "send": "Send SOS",
+      "title": "Safety & SOS",
+      "subtitle": "Alert our team and your emergency contacts.",
+      "noteLabel": "Add a note (optional)",
+      "noteHint": "What's happening? (optional)",
+      "onlyEmergency": "Use only in a real emergency.",
+      "safetyTeam": "our safety team",
+      "contacts": "{n, plural, one {# emergency contact} other {# emergency contacts}}",
+      "joinAnd": "{a} and {b}",
+      "successTitle": "Help is on the way",
+      "notified": "We notified {who}. Stay where you are if it is safe to do so.",
+      "done": "Done"
+    },
+    "tracker": {
+      "requested": "Requested",
+      "confirmed": "Confirmed",
+      "enRoute": "En route",
+      "checkedIn": "Checked in",
+      "inProgress": "In progress",
+      "completed": "Completed"
+    },
+    "status": {
+      "completed": "Completed",
+      "inProgress": "In progress",
+      "checkedIn": "Checked in",
+      "enRoute": "En route",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled",
+      "requested": "Requested"
+    },
+    "service": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care",
+      "doctor": "Doctor visit"
+    },
+    "role": {
+      "nurse": "Registered Nurse",
+      "physiotherapist": "Physiotherapist",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care attendant",
+      "doctor": "Doctor"
+    },
+    "orders": {
+      "title": "Medical orders",
+      "titleCount": "Medical orders · {n}",
+      "diagnosis": "Diagnosis",
+      "medicines": "Medicines",
+      "labTests": "Lab tests"
+    }
+  },
+  "emergency": {
+    "title": "Need care now",
+    "disclaimer": "For a life-threatening emergency, call 1122 or go to the nearest hospital. CareSaath connects you with nearby caregivers but is not an emergency response service.",
+    "addLocationTitle": "Add a location first",
+    "addLocationText": "We need an address to find caregivers near you.",
+    "addAddress": "Add address",
+    "patient": "Patient",
+    "patientFallback": "Patient",
+    "add": "Add",
+    "noPatients": "No patients yet",
+    "address": "Address",
+    "useLocation": "Use my current location",
+    "searchingLocation": "Searching from your location",
+    "service": "Service",
+    "noLocationTitle": "This address has no location",
+    "noLocationText": "Add an address with a pinned location to search nearby.",
+    "noNearbyTitle": "No caregivers nearby",
+    "noNearbyText": "Try a different service or address.",
+    "caregiverFallback": "Caregiver",
+    "minutes": "{n} min",
+    "bookNow": "Book now",
+    "availableNow": "Available now",
+    "filters": {
+      "all": "All",
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery",
+      "elderly": "Elderly"
+    },
+    "role": {
+      "nurse": "Registered Nurse",
+      "physiotherapist": "Physiotherapist",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care",
+      "doctor": "Doctor"
+    }
+  },
+  "caregiverProfile": {
+    "topbar": "Caregiver",
+    "caregiverFallback": "Caregiver",
+    "about": "About",
+    "perVisit": " / visit",
+    "experience": "Experience",
+    "reviews": "Reviews",
+    "rating": "Rating",
+    "experienceValue": "{n}yr+",
+    "verified": "{body} verified",
+    "license": "License {number}",
+    "book": "Book this caregiver",
+    "role": {
+      "nurse": "Registered Nurse",
+      "physiotherapist": "Physiotherapist",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care attendant",
+      "doctor": "Doctor"
+    }
+  }
+}

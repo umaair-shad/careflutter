@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -25,18 +27,18 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-String _serviceLabel(String s) => switch (s) {
-      'NURSING' => 'Nursing',
-      'PHYSIOTHERAPY' => 'Physiotherapy',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care',
-      'DOCTOR' => 'Doctor visit',
+String _serviceLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4CustomerB.payments.service.nursing'),
+      'PHYSIOTHERAPY' => t('p4CustomerB.payments.service.physiotherapy'),
+      'POST_SURGERY_CARE' => t('p4CustomerB.payments.service.postSurgery'),
+      'ELDERLY_CARE' => t('p4CustomerB.payments.service.elderly'),
+      'DOCTOR' => t('p4CustomerB.payments.service.doctor'),
       _ => s,
     };
 
-String _methodLabel(String m) => switch (m) {
-      'CASH' => 'Cash',
-      'CARD' => 'Card',
+String _methodLabel(Translate t, String m) => switch (m) {
+      'CASH' => t('p4CustomerB.payments.method.cash'),
+      'CARD' => t('p4CustomerB.payments.method.card'),
       'JAZZCASH' => 'JazzCash',
       'EASYPAISA' => 'Easypaisa',
       _ => m,
@@ -62,9 +64,10 @@ class PaymentsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(customerPaymentsProvider);
     return AppScreen(
-      title: 'Payments',
+      title: t('p4CustomerB.payments.title'),
       showBack: true,
       scroll: false,
       child: async.when(
@@ -83,11 +86,11 @@ class PaymentsScreen extends ConsumerWidget {
         ),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: EmptyView(
                 icon: LucideIcons.receipt,
-                title: 'No payments yet',
-                text: 'Payments for your visits will appear here.',
+                title: t('p4CustomerB.payments.emptyTitle'),
+                text: t('p4CustomerB.payments.emptyText'),
               ),
             );
           }
@@ -116,47 +119,52 @@ class _PaymentCard extends ConsumerStatefulWidget {
 class _PaymentCardState extends ConsumerState<_PaymentCard> {
   bool _busy = false;
 
-  ({Color bg, Color fg, String label}) _status(BuildContext ctx, String s) {
+  ({Color bg, Color fg, String label}) _status(
+      BuildContext ctx, Translate t, String s) {
     final c = ctx.care;
     switch (s) {
       case 'PAID':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Paid');
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4CustomerB.payments.status.paid'));
       case 'FAILED':
-        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Failed');
+        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4CustomerB.payments.status.failed'));
       case 'REFUNDED':
-        return (bg: c.brand(50), fg: c.brand(700), label: 'Refunded');
+        return (bg: c.brand(50), fg: c.brand(700), label: t('p4CustomerB.payments.status.refunded'));
       default:
-        return (bg: c.accent(50), fg: c.accent(700), label: 'Pending');
+        return (bg: c.accent(50), fg: c.accent(700), label: t('p4CustomerB.payments.status.pending'));
     }
   }
 
   Future<void> _confirm(bool cash) async {
     final c = context.care;
+    final t = ref.read(translateProvider);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: c.surface,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(cash ? 'Confirm cash payment?' : 'Confirm payment?',
+        title: AppText(
+            cash
+                ? t('p4CustomerB.payments.confirmCashTitle')
+                : t('p4CustomerB.payments.confirmTitle'),
             variant: TypeVariant.lead, weight: AppFontWeight.bold),
         content: AppText(
           cash
-              ? 'Confirm that you have paid the caregiver '
-                  '${_rupees(widget.entry.payment.amount)} in cash.'
-              : 'Confirm that this card payment of '
-                  '${_rupees(widget.entry.payment.amount)} has completed.',
+              ? t('p4CustomerB.payments.confirmCashBody',
+                  {'amount': _rupees(widget.entry.payment.amount)})
+              : t('p4CustomerB.payments.confirmBody',
+                  {'amount': _rupees(widget.entry.payment.amount)}),
           color: c.textMuted,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText('Not yet',
+            child: AppText(t('p4CustomerB.payments.notYet'),
                 weight: AppFontWeight.semibold, color: c.textMuted),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText('Confirm',
+            child: AppText(t('p4CustomerB.payments.confirm'),
                 weight: AppFontWeight.bold, color: c.brand(700)),
           ),
         ],
@@ -174,7 +182,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
       }
       if (!mounted) return;
       ref.invalidate(customerPaymentsProvider);
-      AppToast.show(context, 'Payment confirmed');
+      AppToast.show(context, t('p4CustomerB.payments.confirmed'));
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);
@@ -186,10 +194,11 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final p = widget.entry.payment;
-    final st = _status(context, p.status);
+    final st = _status(context, t, p.status);
     final service =
-        _serviceLabel(widget.entry.visit.booking.booking.serviceType);
+        _serviceLabel(t, widget.entry.visit.booking.booking.serviceType);
     final patient = widget.entry.visit.booking.patient.name;
     final dateIso = p.paidAt ?? p.createdAt;
 
@@ -229,8 +238,8 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                     const SizedBox(height: 2),
                     AppText(
                       patient.isEmpty
-                          ? '${_methodLabel(p.method)} · ${_fmtDate(dateIso)}'
-                          : '$patient · ${_methodLabel(p.method)}',
+                          ? '${_methodLabel(t, p.method)} · ${_fmtDate(dateIso)}'
+                          : '$patient · ${_methodLabel(t, p.method)}',
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1,
@@ -267,7 +276,9 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
             Divider(height: 1, color: c.border),
             const SizedBox(height: Space.md),
             AppButton(
-              label: canConfirmCash ? 'Confirm cash payment' : 'Confirm payment',
+              label: canConfirmCash
+                  ? t('p4CustomerB.payments.confirmCashBtn')
+                  : t('p4CustomerB.payments.confirmBtn'),
               variant: ButtonVariant.success,
               icon: LucideIcons.circleCheck,
               block: true,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -29,6 +30,7 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
@@ -42,7 +44,8 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                   onPressed: () =>
                       ref.read(authControllerProvider.notifier).signOut(),
                   icon: Icon(LucideIcons.logOut, size: 18, color: c.textMuted),
-                  label: AppText('Sign out', color: c.textMuted),
+                  label: AppText(t('p4CaregiverB.status.signOut'),
+                      color: c.textMuted),
                 ),
               ),
               const Spacer(),
@@ -55,19 +58,19 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                     color: c.accent(600), size: 44),
               ),
               const SizedBox(height: Space.xl),
-              AppText('Your application is under review',
+              AppText(t('p4CaregiverB.status.underReview'),
                   variant: TypeVariant.h1,
                   weight: AppFontWeight.extrabold,
                   align: TextAlign.center),
               const SizedBox(height: Space.md),
               AppText(
-                "Our team is verifying your license and documents. This usually takes 1–2 business days. We'll notify you the moment you're approved.",
+                t('p4CaregiverB.status.underReviewBody'),
                 color: c.textMuted,
                 align: TextAlign.center,
               ),
               const Spacer(),
               AppButton(
-                label: 'Check status',
+                label: t('p4CaregiverB.status.checkStatus'),
                 icon: LucideIcons.refreshCw,
                 block: true,
                 loading: _checking,

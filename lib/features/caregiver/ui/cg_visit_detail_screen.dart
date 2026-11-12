@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -44,13 +46,23 @@ const _months = [
 ];
 
 /// The ordered visit lifecycle used by the step tracker.
-const List<(VisitStatus, String)> _trackerSteps = [
-  (VisitStatus.confirmed, 'Confirmed'),
-  (VisitStatus.enRoute, 'En route'),
-  (VisitStatus.checkedIn, 'Checked in'),
-  (VisitStatus.inProgress, 'In progress'),
-  (VisitStatus.completed, 'Completed'),
+const List<VisitStatus> _trackerSteps = [
+  VisitStatus.confirmed,
+  VisitStatus.enRoute,
+  VisitStatus.checkedIn,
+  VisitStatus.inProgress,
+  VisitStatus.completed,
 ];
+
+/// Localized label for a tracker step status.
+String _trackerLabel(Translate t, VisitStatus s) => switch (s) {
+      VisitStatus.confirmed => t('p4Caregiver.status.confirmed'),
+      VisitStatus.enRoute => t('p4Caregiver.status.enRoute'),
+      VisitStatus.checkedIn => t('p4Caregiver.status.checkedIn'),
+      VisitStatus.inProgress => t('p4Caregiver.status.inProgress'),
+      VisitStatus.completed => t('p4Caregiver.status.completed'),
+      _ => '',
+    };
 
 /// Monotonic progress rank so out-of-tracker states (e.g. CHECKED_OUT) still
 /// place correctly between their neighbours.
@@ -65,16 +77,17 @@ int _rank(VisitStatus s) => switch (s) {
       VisitStatus.declined || VisitStatus.cancelled => -1,
     };
 
-String _specialtyLabel(Specialty s) => switch (s) {
-      Specialty.nursing => 'Nursing',
-      Specialty.physiotherapy => 'Physiotherapy',
-      Specialty.postSurgeryCare => 'Post-surgery care',
-      Specialty.elderlyCare => 'Elderly care',
-      Specialty.doctor => 'Doctor visit',
+String _specialtyLabel(Translate t, Specialty s) => switch (s) {
+      Specialty.nursing => t('p4Caregiver.service.nursing'),
+      Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
+      Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
+      Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
+      Specialty.doctor => t('p4Caregiver.service.doctor'),
     };
 
-String _relationLabel(PatientRelation r) =>
-    r == PatientRelation.self ? 'Self' : 'Family member';
+String _relationLabel(Translate t, PatientRelation r) => r == PatientRelation.self
+    ? t('p4Caregiver.detail.self')
+    : t('p4Caregiver.detail.familyMember');
 
 String _fmtDate(String iso) {
   final d = DateTime.tryParse(iso);
@@ -94,58 +107,82 @@ String _fmtDateTime(String iso) {
 
 /// Opens the device's maps app with turn-by-turn directions to [lat],[lng].
 /// Falls back to a toast if no maps app can handle the request.
-Future<void> _openMaps(BuildContext context, double lat, double lng) async {
+Future<void> _openMaps(
+    BuildContext context, Translate t, double lat, double lng) async {
   final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
   try {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      AppToast.show(context, "Couldn't open maps", error: true);
+      AppToast.show(context, t('p4Caregiver.detail.couldntOpenMaps'),
+          error: true);
     }
   } catch (_) {
     if (context.mounted) {
-      AppToast.show(context, "Couldn't open maps", error: true);
+      AppToast.show(context, t('p4Caregiver.detail.couldntOpenMaps'),
+          error: true);
     }
   }
 }
 
-({Color bg, Color fg, String label}) _chip(BuildContext ctx, VisitStatus s) {
+({Color bg, Color fg, String label}) _chip(
+    BuildContext ctx, Translate t, VisitStatus s) {
   final c = ctx.care;
   switch (s) {
     case VisitStatus.completed:
-      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      return (
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Caregiver.status.completed')
+      );
     case VisitStatus.checkedOut:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Checked out'
+        label: t('p4Caregiver.status.checkedOut')
       );
     case VisitStatus.inProgress:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'In progress'
+        label: t('p4Caregiver.status.inProgress')
       );
     case VisitStatus.checkedIn:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Checked in'
+        label: t('p4Caregiver.status.checkedIn')
       );
     case VisitStatus.enRoute:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.enRoute')
+      );
     case VisitStatus.confirmed:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Confirmed'
+        label: t('p4Caregiver.status.confirmed')
       );
     case VisitStatus.cancelled:
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+      return (
+        bg: c.dangerSoft,
+        fg: c.feedback('danger700'),
+        label: t('p4Caregiver.status.cancelled')
+      );
     case VisitStatus.declined:
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Declined');
+      return (
+        bg: c.dangerSoft,
+        fg: c.feedback('danger700'),
+        label: t('p4Caregiver.status.declined')
+      );
     case VisitStatus.requested:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.requested')
+      );
   }
 }
 
@@ -174,6 +211,8 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   bool _syncedInitial = false;
 
   String get _id => widget.visitId;
+
+  Translate get _t => ref.read(translateProvider);
 
   void _refresh() => ref.invalidate(cgVisitDetailProvider(_id));
 
@@ -237,7 +276,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         // also keep it running via the status listener.
         _startSharing();
         _refresh();
-        AppToast.show(context, "You're on your way");
+        AppToast.show(context, _t('p4Caregiver.detail.onMyWayToast'));
       });
 
   Future<void> _checkIn() => _run(() async {
@@ -250,14 +289,14 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         await api.checkIn(_id, CheckInInput(method: CheckMethod.otp, code: code));
         if (!mounted) return;
         _refresh();
-        AppToast.show(context, 'Checked in');
+        AppToast.show(context, _t('p4Caregiver.detail.checkedInToast'));
       });
 
   Future<void> _checkOut() => _run(() async {
         final ok = await _confirm(
-          title: 'Check out of this visit?',
-          message: 'Confirm your location so the visit can be completed.',
-          cta: 'Check out',
+          title: _t('p4Caregiver.detail.checkOutTitle'),
+          message: _t('p4Caregiver.detail.checkOutMessage'),
+          cta: _t('p4Caregiver.detail.checkOut'),
         );
         if (ok != true) return;
         await ref
@@ -265,7 +304,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             .checkOut(_id, const CheckInInput(method: CheckMethod.gps));
         if (!mounted) return;
         _refresh();
-        AppToast.show(context, 'Checked out');
+        AppToast.show(context, _t('p4Caregiver.detail.checkedOutToast'));
       });
 
   Future<void> _addNote() => _run(() async {
@@ -274,7 +313,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         await ref.read(caregiverApiProvider).addVisitNote(_id, summary);
         if (!mounted) return;
         _refresh();
-        AppToast.show(context, 'Visit note saved');
+        AppToast.show(context, _t('p4Caregiver.detail.noteSaved'));
       });
 
   void _call() {
@@ -283,7 +322,9 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     final name = ref.read(cgVisitDetailProvider(_id)).value?.customer.fullName;
     ref.read(callControllerProvider.notifier).startCall(
           _id,
-          peerName: (name == null || name.isEmpty) ? 'Customer' : name,
+          peerName: (name == null || name.isEmpty)
+              ? _t('p4Caregiver.detail.customer')
+              : name,
         );
   }
 
@@ -295,7 +336,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
       if (!mounted) return;
       await Clipboard.setData(ClipboardData(text: link.url));
       if (!mounted) return;
-      AppToast.show(context, 'Prescription link copied');
+      AppToast.show(context, _t('p4Caregiver.detail.prescriptionCopied'));
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
     }
@@ -303,6 +344,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(cgVisitDetailProvider(_id));
     // Drive live-location sharing off the visit status: on while EN_ROUTE, off
     // for any other (known) status. The listener handles status transitions;
@@ -320,12 +362,12 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
       });
     }
     return AppScreen(
-      title: 'Visit details',
+      title: t('p4Caregiver.detail.title'),
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
       trailing: IconButton(
-        tooltip: 'Call customer',
+        tooltip: t('p4Caregiver.detail.callCustomer'),
         onPressed: _call,
         icon: Icon(LucideIcons.phone, color: context.care.primaryText),
       ),
@@ -338,6 +380,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 
   Widget _content(BuildContext context, CaregiverVisitDetail detail) {
+    final t = _t;
     final v = detail.visit;
     final b = detail.booking;
     final terminal =
@@ -348,20 +391,21 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
       children: [
         _HeaderCard(
-          service: _specialtyLabel(b.serviceType),
+          service: _specialtyLabel(t, b.serviceType),
           date: _fmtDate(v.scheduledDate),
           time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
           status: v.status,
         ),
         const SizedBox(height: Space.xl),
         _Section(
-          title: 'Patient',
+          title: t('p4Caregiver.detail.patient'),
           child: _PatientCard(patient: detail.patient, address: detail.address),
         ),
         if (detail.prescriptions.isNotEmpty) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: 'Prescriptions · ${detail.prescriptions.length}',
+            title: t('p4Caregiver.detail.prescriptions',
+                {'count': detail.prescriptions.length}),
             child: Column(
               children: [
                 for (var i = 0; i < detail.prescriptions.length; i++) ...[
@@ -378,7 +422,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         if (!terminal) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: 'Status',
+            title: t('p4Caregiver.detail.status'),
             child: _StepTracker(status: v.status, history: detail.statusHistory),
           ),
           if (v.status == VisitStatus.enRoute) ...[
@@ -390,15 +434,15 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           _NoticeCard(
             icon: LucideIcons.circleX,
             text: v.status == VisitStatus.cancelled
-                ? 'This visit was cancelled.'
-                : 'This visit was declined.',
+                ? t('p4Caregiver.detail.cancelledNotice')
+                : t('p4Caregiver.detail.declinedNotice'),
           ),
         ],
         ..._actions(detail),
         if (detail.note != null) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: 'Visit note',
+            title: t('p4Caregiver.detail.visitNote'),
             child: _NoteCard(
               summary: detail.note!.summary,
               submittedAt: detail.note!.submittedAt,
@@ -415,6 +459,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   /// The lifecycle action area: the primary CTA for the current status, plus a
   /// secondary "Add visit note" while the visit is in progress.
   List<Widget> _actions(CaregiverVisitDetail detail) {
+    final t = _t;
     final status = detail.visit.status;
     final hasNote = detail.note != null;
     final buttons = <Widget>[];
@@ -422,7 +467,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     switch (status) {
       case VisitStatus.confirmed:
         buttons.add(AppButton(
-          label: "I'm on my way",
+          label: t('p4Caregiver.detail.onMyWay'),
           icon: LucideIcons.navigation,
           block: true,
           loading: _busy,
@@ -430,7 +475,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         ));
       case VisitStatus.enRoute:
         buttons.add(AppButton(
-          label: 'Check in',
+          label: t('p4Caregiver.detail.checkIn'),
           icon: LucideIcons.logIn,
           block: true,
           loading: _busy,
@@ -439,7 +484,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
       case VisitStatus.checkedIn:
       case VisitStatus.inProgress:
         buttons.add(AppButton(
-          label: 'Check out',
+          label: t('p4Caregiver.detail.checkOut'),
           icon: LucideIcons.logOut,
           block: true,
           loading: _busy,
@@ -447,7 +492,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         ));
         if (!hasNote) {
           buttons.add(AppButton(
-            label: 'Add visit note',
+            label: t('p4Caregiver.detail.addVisitNote'),
             icon: LucideIcons.filePen,
             variant: ButtonVariant.secondary,
             block: true,
@@ -457,7 +502,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
       case VisitStatus.checkedOut:
         if (!hasNote) {
           buttons.add(AppButton(
-            label: 'Add visit note',
+            label: t('p4Caregiver.detail.addVisitNote'),
             icon: LucideIcons.filePen,
             block: true,
             loading: _busy,
@@ -465,9 +510,9 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           ));
         }
       case VisitStatus.requested:
-        buttons.add(const _MutedCard(
+        buttons.add(_MutedCard(
           icon: LucideIcons.hourglass,
-          text: 'Waiting for this visit to be confirmed.',
+          text: t('p4Caregiver.detail.waitingConfirm'),
         ));
       case VisitStatus.completed:
       case VisitStatus.cancelled:
@@ -486,6 +531,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 
   Future<String?> _askOtp({required String sentTo}) {
+    final t = _t;
     final c = context.care;
     final controller = TextEditingController();
     return showDialog<String>(
@@ -494,12 +540,12 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText('Enter check-in code',
+        title: AppText(t('p4Caregiver.detail.enterCode'),
             variant: TypeVariant.lead, weight: AppFontWeight.bold),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppText('We sent a 6-digit code to $sentTo. Ask the customer for it.',
+            AppText(t('p4Caregiver.detail.codeSent', {'sentTo': sentTo}),
                 variant: TypeVariant.small, color: c.textMuted),
             const SizedBox(height: Space.lg),
             OtpField(
@@ -511,12 +557,12 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: AppText('Cancel',
+            child: AppText(t('p4Caregiver.detail.cancel'),
                 weight: AppFontWeight.semibold, color: c.textMuted),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(controller.text.trim()),
-            child: AppText('Check in',
+            child: AppText(t('p4Caregiver.detail.checkIn'),
                 weight: AppFontWeight.bold, color: c.brand(700)),
           ),
         ],
@@ -525,6 +571,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 
   Future<String?> _askNote() {
+    final t = _t;
     final c = context.care;
     final controller = TextEditingController();
     return showDialog<String>(
@@ -533,17 +580,17 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText('Add visit note',
+        title: AppText(t('p4Caregiver.detail.noteTitle'),
             variant: TypeVariant.lead, weight: AppFontWeight.bold),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppText('Summarise what you did on this visit. This completes the '
-                'visit.', variant: TypeVariant.small, color: c.textMuted),
+            AppText(t('p4Caregiver.detail.notePrompt'),
+                variant: TypeVariant.small, color: c.textMuted),
             const SizedBox(height: Space.lg),
             AppTextField(
-              hint: 'Observations, care given, follow-ups…',
+              hint: t('p4Caregiver.detail.noteHint'),
               controller: controller,
               keyboardType: TextInputType.multiline,
               autofocus: true,
@@ -553,12 +600,12 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: AppText('Cancel',
+            child: AppText(t('p4Caregiver.detail.cancel'),
                 weight: AppFontWeight.semibold, color: c.textMuted),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(controller.text.trim()),
-            child: AppText('Save',
+            child: AppText(t('p4Caregiver.detail.save'),
                 weight: AppFontWeight.bold, color: c.brand(700)),
           ),
         ],
@@ -584,7 +631,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText('Cancel',
+            child: AppText(_t('p4Caregiver.detail.cancel'),
                 weight: AppFontWeight.semibold, color: c.textMuted),
           ),
           TextButton(
@@ -598,7 +645,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 }
 
-class _HeaderCard extends StatelessWidget {
+class _HeaderCard extends ConsumerWidget {
   const _HeaderCard({
     required this.service,
     required this.date,
@@ -611,9 +658,10 @@ class _HeaderCard extends StatelessWidget {
   final VisitStatus status;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
-    final st = _chip(context, status);
+    final st = _chip(context, t, status);
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -662,16 +710,17 @@ class _HeaderCard extends StatelessWidget {
   }
 }
 
-class _PatientCard extends StatelessWidget {
+class _PatientCard extends ConsumerWidget {
   const _PatientCard({required this.patient, required this.address});
   final PatientProfile patient;
   final Address address;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final ctx = <String>[
-      _relationLabel(patient.relationship),
+      _relationLabel(t, patient.relationship),
       if (address.city.isNotEmpty) address.city,
     ].join(' · ');
     final lat = double.tryParse(address.latitude);
@@ -703,7 +752,10 @@ class _PatientCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(patient.name.isEmpty ? 'Patient' : patient.name,
+                    AppText(
+                        patient.name.isEmpty
+                            ? t('p4Caregiver.detail.patientFallback')
+                            : patient.name,
                         weight: AppFontWeight.bold, maxLines: 1),
                     if (ctx.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -738,11 +790,11 @@ class _PatientCard extends StatelessWidget {
             MapEmbed(lat: lat, lng: lng, height: 160),
             const SizedBox(height: Space.md),
             AppButton(
-              label: 'Navigate',
+              label: t('p4Caregiver.detail.navigate'),
               icon: LucideIcons.navigation,
               variant: ButtonVariant.secondary,
               block: true,
-              onPressed: () => _openMaps(context, lat, lng),
+              onPressed: () => _openMaps(context, t, lat, lng),
             ),
           ],
           if ((patient.medicalContext ?? '').isNotEmpty) ...[
@@ -756,7 +808,7 @@ class _PatientCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText('Medical context',
+                  AppText(t('p4Caregiver.detail.medicalContext'),
                       variant: TypeVariant.caption,
                       weight: AppFontWeight.bold,
                       color: c.brand(800)),
@@ -773,13 +825,14 @@ class _PatientCard extends StatelessWidget {
   }
 }
 
-class _PrescriptionRow extends StatelessWidget {
+class _PrescriptionRow extends ConsumerWidget {
   const _PrescriptionRow({required this.doc, required this.onTap});
   final PrescriptionDocument doc;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final isPdf = doc.mimeType.contains('pdf');
     return InkWell(
@@ -810,7 +863,10 @@ class _PrescriptionRow extends StatelessWidget {
             ),
             const SizedBox(width: Space.md),
             Expanded(
-              child: AppText(isPdf ? 'Prescription (PDF)' : 'Prescription',
+              child: AppText(
+                  isPdf
+                      ? t('p4Caregiver.detail.prescriptionPdf')
+                      : t('p4Caregiver.detail.prescription'),
                   weight: AppFontWeight.semibold, maxLines: 1),
             ),
             Icon(LucideIcons.copy, size: 18, color: c.textMuted),
@@ -821,13 +877,14 @@ class _PrescriptionRow extends StatelessWidget {
   }
 }
 
-class _StepTracker extends StatelessWidget {
+class _StepTracker extends ConsumerWidget {
   const _StepTracker({required this.status, required this.history});
   final VisitStatus status;
   final List<VisitStatusHistory> history;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final times = <VisitStatus, String>{};
     for (final h in history) {
@@ -846,14 +903,14 @@ class _StepTracker extends StatelessWidget {
         children: [
           for (var i = 0; i < _trackerSteps.length; i++)
             _StepRow(
-              label: _trackerSteps[i].$2,
-              at: times[_trackerSteps[i].$1],
+              label: _trackerLabel(t, _trackerSteps[i]),
+              at: times[_trackerSteps[i]],
               isFirst: i == 0,
               isLast: i == _trackerSteps.length - 1,
-              done: current > _rank(_trackerSteps[i].$1),
-              active: current == _rank(_trackerSteps[i].$1),
+              done: current > _rank(_trackerSteps[i]),
+              active: current == _rank(_trackerSteps[i]),
               nextDone: i + 1 < _trackerSteps.length &&
-                  current > _rank(_trackerSteps[i].$1),
+                  current > _rank(_trackerSteps[i]),
             ),
         ],
       ),
@@ -1037,11 +1094,12 @@ class _NoticeCard extends StatelessWidget {
 
 /// A subtle pill shown while EN_ROUTE, signalling that the caregiver's position
 /// is being streamed to the customer for the live ETA.
-class _LiveShareChip extends StatelessWidget {
+class _LiveShareChip extends ConsumerWidget {
   const _LiveShareChip();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return Align(
       alignment: Alignment.centerLeft,
@@ -1057,7 +1115,7 @@ class _LiveShareChip extends StatelessWidget {
           children: [
             Icon(LucideIcons.navigation, size: 13, color: c.accent(700)),
             const SizedBox(width: 6),
-            AppText('Sharing live location',
+            AppText(t('p4Caregiver.detail.liveShare'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.semibold,
                 color: c.accent(700)),
@@ -1102,18 +1160,20 @@ class _MedicalOrders extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(cgVisitMedicalOrdersProvider(visitId));
     return async.when(
-      loading: () => const _Section(
-        title: 'Medical orders',
-        child: Skeleton(height: 72),
+      loading: () => _Section(
+        title: t('p4Caregiver.detail.medicalOrders'),
+        child: const Skeleton(height: 72),
       ),
       // No orders (or an absent endpoint) simply shows nothing.
       error: (_, _) => const SizedBox.shrink(),
       data: (orders) {
         if (orders.isEmpty) return const SizedBox.shrink();
         return _Section(
-          title: 'Medical orders · ${orders.length}',
+          title: t('p4Caregiver.detail.medicalOrdersCount',
+              {'count': orders.length}),
           child: Column(
             children: [
               for (var i = 0; i < orders.length; i++) ...[
@@ -1128,12 +1188,13 @@ class _MedicalOrders extends ConsumerWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends ConsumerWidget {
   const _OrderCard({required this.order});
   final MedicalOrder order;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return Container(
       padding: const EdgeInsets.all(Space.lg),
@@ -1146,7 +1207,7 @@ class _OrderCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if ((order.diagnosis ?? '').isNotEmpty) ...[
-            AppText('Diagnosis',
+            AppText(t('p4Caregiver.detail.diagnosis'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.bold,
                 color: c.textMuted),
@@ -1156,7 +1217,7 @@ class _OrderCard extends StatelessWidget {
           if (order.medicines.isNotEmpty) ...[
             if ((order.diagnosis ?? '').isNotEmpty)
               const SizedBox(height: Space.md),
-            AppText('Medicines',
+            AppText(t('p4Caregiver.detail.medicines'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.bold,
                 color: c.textMuted),
@@ -1192,7 +1253,7 @@ class _OrderCard extends StatelessWidget {
           ],
           if (order.labTests.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            AppText('Lab tests',
+            AppText(t('p4Caregiver.detail.labTests'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.bold,
                 color: c.textMuted),

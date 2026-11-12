@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -25,28 +27,35 @@ const _months = [
 ];
 
 /// Relative-ish timestamp: "Just now", "3h ago", or a date for older items.
-String _fmtWhen(String iso) {
+String _fmtWhen(Translate t, String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
   final local = d.toLocal();
   final diff = DateTime.now().difference(local);
-  if (diff.inMinutes < 1) return 'Just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  if (diff.inMinutes < 1) return t('p4CaregiverB.notifications.when.justNow');
+  if (diff.inMinutes < 60) {
+    return t('p4CaregiverB.notifications.when.minutesAgo',
+        {'n': diff.inMinutes});
+  }
+  if (diff.inHours < 24) {
+    return t('p4CaregiverB.notifications.when.hoursAgo', {'n': diff.inHours});
+  }
+  if (diff.inDays < 7) {
+    return t('p4CaregiverB.notifications.when.daysAgo', {'n': diff.inDays});
+  }
   return '${local.day} ${_months[local.month - 1]} ${local.year}';
 }
 
 /// Falls back to a readable label when the server sends no copy for an event.
-String _titleFor(AppNotification n) {
-  final t = n.title;
-  if (t != null && t.trim().isNotEmpty) return t;
+String _titleFor(Translate t, AppNotification n) {
+  final title = n.title;
+  if (title != null && title.trim().isNotEmpty) return title;
   final words = n.event
       .toLowerCase()
       .split(RegExp(r'[._]+'))
       .where((w) => w.isNotEmpty)
       .toList();
-  if (words.isEmpty) return 'Notification';
+  if (words.isEmpty) return t('p4CaregiverB.notifications.fallbackTitle');
   return words.first[0].toUpperCase() + words.first.substring(1) +
       (words.length > 1 ? ' ${words.sublist(1).join(' ')}' : '');
 }
@@ -70,7 +79,8 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
       await ref.read(caregiverApiProvider).markNotificationsRead();
       if (!mounted) return;
       ref.invalidate(caregiverNotificationsProvider);
-      AppToast.show(context, 'All caught up');
+      AppToast.show(
+          context, ref.read(translateProvider)('p4CaregiverB.notifications.allCaughtUp'));
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
     } finally {
@@ -80,6 +90,7 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverNotificationsProvider);
     // NOTE: AppNotification exposes `readAt` (null while unread) rather than an
     // `isRead` getter; unread is derived as `readAt == null`.
@@ -87,11 +98,12 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
         async.asData?.value.any((n) => n.readAt == null) ?? false;
 
     return AppScreen(
-      title: 'Notifications',
+      title: t('p4CaregiverB.notifications.title'),
       showBack: true,
       scroll: false,
       trailing: hasUnread
           ? _MarkAllAction(
+              t: t,
               busy: _marking,
               onTap: _marking ? null : _markAllRead,
             )
@@ -116,12 +128,12 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
               onRefresh: () async =>
                   ref.invalidate(caregiverNotificationsProvider),
               child: ListView(
-                children: const [
-                  SizedBox(height: 120),
+                children: [
+                  const SizedBox(height: 120),
                   EmptyView(
                     icon: LucideIcons.bell,
-                    title: 'No notifications',
-                    text: 'Updates about your visits will appear here.',
+                    title: t('p4CaregiverB.notifications.empty.title'),
+                    text: t('p4CaregiverB.notifications.empty.text'),
                   ),
                 ],
               ),
@@ -133,7 +145,7 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _NotificationCard(item: items[i]),
+              itemBuilder: (_, i) => _NotificationCard(t: t, item: items[i]),
             ),
           );
         },
@@ -143,7 +155,8 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.item});
+  const _NotificationCard({required this.t, required this.item});
+  final Translate t;
   final AppNotification item;
 
   @override
@@ -180,7 +193,7 @@ class _NotificationCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: AppText(_titleFor(item),
+                      child: AppText(_titleFor(t, item),
                           weight: AppFontWeight.bold, maxLines: 1),
                     ),
                     if (unread) ...[
@@ -200,7 +213,7 @@ class _NotificationCard extends StatelessWidget {
                       variant: TypeVariant.small, color: c.textMuted, maxLines: 3),
                 ],
                 const SizedBox(height: Space.xs),
-                AppText(_fmtWhen(item.sentAt ?? item.createdAt),
+                AppText(_fmtWhen(t, item.sentAt ?? item.createdAt),
                     variant: TypeVariant.caption, color: c.textMuted),
               ],
             ),
@@ -212,7 +225,8 @@ class _NotificationCard extends StatelessWidget {
 }
 
 class _MarkAllAction extends StatelessWidget {
-  const _MarkAllAction({required this.busy, required this.onTap});
+  const _MarkAllAction({required this.t, required this.busy, required this.onTap});
+  final Translate t;
   final bool busy;
   final VoidCallback? onTap;
 
@@ -225,7 +239,10 @@ class _MarkAllAction extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: Space.md, vertical: Space.sm),
-        child: AppText(busy ? 'Marking…' : 'Mark all read',
+        child: AppText(
+            busy
+                ? t('p4CaregiverB.notifications.marking')
+                : t('p4CaregiverB.notifications.markAllRead'),
             variant: TypeVariant.small,
             weight: AppFontWeight.bold,
             color: c.brand(700)),

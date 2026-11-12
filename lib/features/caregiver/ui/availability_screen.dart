@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -21,14 +23,14 @@ final caregiverAvailabilityProvider =
 });
 
 /// Display order Mon..Sun, mapped to the API's `dayOfWeek` (0 = Sunday).
-const _days = <({int dow, String label})>[
-  (dow: 1, label: 'Monday'),
-  (dow: 2, label: 'Tuesday'),
-  (dow: 3, label: 'Wednesday'),
-  (dow: 4, label: 'Thursday'),
-  (dow: 5, label: 'Friday'),
-  (dow: 6, label: 'Saturday'),
-  (dow: 0, label: 'Sunday'),
+const _days = <({int dow, String key})>[
+  (dow: 1, key: 'monday'),
+  (dow: 2, key: 'tuesday'),
+  (dow: 3, key: 'wednesday'),
+  (dow: 4, key: 'thursday'),
+  (dow: 5, key: 'friday'),
+  (dow: 6, key: 'saturday'),
+  (dow: 0, key: 'sunday'),
 ];
 
 /// Half-hour time slots, "00:00".."23:30".
@@ -58,9 +60,10 @@ class AvailabilityScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverAvailabilityProvider);
     return AppScreen(
-      title: 'Availability',
+      title: t('p4CaregiverB.availability.title'),
       showBack: true,
       child: async.when(
         loading: () => Column(
@@ -140,13 +143,17 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
   }
 
   Future<void> _save() async {
+    final t = ref.read(translateProvider);
     final rules = <AvailabilityRuleInput>[];
     for (final d in _days) {
       final s = _state[d.dow]!;
       if (!s.on) continue;
       if (_minutes(s.end) <= _minutes(s.start)) {
-        AppToast.show(context,
-            '${d.label}: end time must be after the start time',
+        AppToast.show(
+            context,
+            t('p4CaregiverB.availability.endAfterStart', {
+              'day': t('p4CaregiverB.availability.days.${d.key}'),
+            }),
             error: true);
         return;
       }
@@ -158,7 +165,7 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
       await ref.read(caregiverApiProvider).putAvailability(rules);
       if (!mounted) return;
       ref.invalidate(caregiverAvailabilityProvider);
-      AppToast.show(context, 'Availability saved');
+      AppToast.show(context, t('p4CaregiverB.availability.saved'));
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
     } finally {
@@ -175,6 +182,7 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -204,9 +212,10 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText('Available now', weight: AppFontWeight.bold),
+                    AppText(t('p4CaregiverB.availability.availableNow'),
+                        weight: AppFontWeight.bold),
                     const SizedBox(height: 2),
-                    AppText('Accept immediate (ASAP) requests',
+                    AppText(t('p4CaregiverB.availability.availableNowSubtitle'),
                         variant: TypeVariant.small, color: c.textMuted),
                   ],
                 ),
@@ -220,7 +229,7 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
           ),
         ),
         const SizedBox(height: Space.xl),
-        const SectionHeader(title: 'Weekly hours'),
+        SectionHeader(title: t('p4CaregiverB.availability.weeklyHours')),
         Container(
           decoration: BoxDecoration(
             color: c.surface,
@@ -232,7 +241,8 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
               for (var i = 0; i < _days.length; i++) ...[
                 if (i > 0) Divider(height: 1, color: c.border),
                 _DayRow(
-                  label: _days[i].label,
+                  t: t,
+                  label: t('p4CaregiverB.availability.days.${_days[i].key}'),
                   state: _state[_days[i].dow]!,
                   onChanged: () => setState(() {}),
                 ),
@@ -242,7 +252,7 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
         ),
         const SizedBox(height: Space.xxl),
         AppButton(
-          label: 'Save availability',
+          label: t('p4CaregiverB.availability.save'),
           icon: LucideIcons.check,
           block: true,
           loading: _saving,
@@ -255,7 +265,11 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
 
 class _DayRow extends StatelessWidget {
   const _DayRow(
-      {required this.label, required this.state, required this.onChanged});
+      {required this.t,
+      required this.label,
+      required this.state,
+      required this.onChanged});
+  final Translate t;
   final String label;
   final _DayState state;
   final VoidCallback onChanged;
@@ -276,7 +290,10 @@ class _DayRow extends StatelessWidget {
                     weight: AppFontWeight.semibold,
                     color: state.on ? c.text : c.textMuted),
               ),
-              AppText(state.on ? 'Available' : 'Off',
+              AppText(
+                  state.on
+                      ? t('p4CaregiverB.availability.available')
+                      : t('p4CaregiverB.availability.off'),
                   variant: TypeVariant.caption,
                   weight: AppFontWeight.bold,
                   color: state.on ? c.brand(700) : c.textMuted),
@@ -298,7 +315,7 @@ class _DayRow extends StatelessWidget {
                 Expanded(
                   child: AppSelectField<String>(
                     value: state.start,
-                    title: 'Start time',
+                    title: t('p4CaregiverB.availability.startTime'),
                     icon: LucideIcons.clock,
                     options: _timeSlots,
                     onChanged: (v) {
@@ -311,7 +328,7 @@ class _DayRow extends StatelessWidget {
                 Expanded(
                   child: AppSelectField<String>(
                     value: state.end,
-                    title: 'End time',
+                    title: t('p4CaregiverB.availability.endTime'),
                     icon: LucideIcons.clock,
                     options: _timeSlots,
                     onChanged: (v) {

@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -104,27 +106,33 @@ class _CaregiverOnboardingScreenState
     super.dispose();
   }
 
+  Translate get _t => ref.read(translateProvider);
+
   String get _cnicDigits => _cnic.text.replaceAll(RegExp(r'\D'), '');
   int? get _ratePkr => int.tryParse(_rate.text.trim());
 
-  String? get _nameError =>
-      _name.text.trim().isEmpty ? 'Enter your full name' : null;
-  String? get _cnicError =>
-      _cnicDigits.length != 13 ? 'CNIC must be 13 digits' : null;
-  String? get _licenseError =>
-      _license.text.trim().isEmpty ? 'Enter your license number' : null;
+  String? get _nameError => _name.text.trim().isEmpty
+      ? _t('p4Caregiver.onboarding.errName')
+      : null;
+  String? get _cnicError => _cnicDigits.length != 13
+      ? _t('p4Caregiver.onboarding.errCnic')
+      : null;
+  String? get _licenseError => _license.text.trim().isEmpty
+      ? _t('p4Caregiver.onboarding.errLicense')
+      : null;
   String? get _licenseBodyError =>
-      _licenseBody == null ? 'Select a license body' : null;
+      _licenseBody == null ? _t('p4Caregiver.onboarding.errLicenseBody') : null;
   String? get _specialtyError =>
-      _specialty == null ? 'Select a specialty' : null;
+      _specialty == null ? _t('p4Caregiver.onboarding.errSpecialty') : null;
   String? get _rateError {
     final r = _ratePkr;
-    if (r == null) return 'Enter a rate in PKR';
-    if (r < 10) return 'Rate must be at least Rs 10';
+    if (r == null) return _t('p4Caregiver.onboarding.errRate');
+    if (r < 10) return _t('p4Caregiver.onboarding.errRateMin');
     return null;
   }
 
-  String? get _cityError => _city == null ? 'Select a service city' : null;
+  String? get _cityError =>
+      _city == null ? _t('p4Caregiver.onboarding.errCity') : null;
 
   /// Show a field's error only after the field is touched or the form submitted.
   String? _shown(String key, String? error) =>
@@ -163,7 +171,10 @@ class _CaregiverOnboardingScreenState
           ..removeWhere((d) => d.type == type)
           ..add(doc);
       });
-      AppToast.show(context, '${_docLabel(type)} uploaded');
+      AppToast.show(
+          context,
+          _t('p4Caregiver.onboarding.docUploaded',
+              {'doc': _docLabel(_t, type)}));
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _uploadingDoc = null);
@@ -171,7 +182,8 @@ class _CaregiverOnboardingScreenState
     } catch (_) {
       if (!mounted) return;
       setState(() => _uploadingDoc = null);
-      AppToast.show(context, "Couldn't upload that file", error: true);
+      AppToast.show(context, _t('p4Caregiver.onboarding.couldntUpload'),
+          error: true);
     }
   }
 
@@ -190,12 +202,12 @@ class _CaregiverOnboardingScreenState
             const SizedBox(height: Space.md),
             ListTile(
               leading: const Icon(LucideIcons.image),
-              title: const AppText('Choose a photo'),
+              title: AppText(_t('p4Caregiver.onboarding.choosePhoto')),
               onTap: () => Navigator.of(ctx).pop(_DocSource.image),
             ),
             ListTile(
               leading: const Icon(LucideIcons.fileText),
-              title: const AppText('Choose a PDF or file'),
+              title: AppText(_t('p4Caregiver.onboarding.chooseFile')),
               onTap: () => Navigator.of(ctx).pop(_DocSource.file),
             ),
             const SizedBox(height: Space.sm),
@@ -222,7 +234,8 @@ class _CaregiverOnboardingScreenState
       }
     } catch (_) {
       if (mounted) {
-        AppToast.show(context, "Couldn't open that file", error: true);
+        AppToast.show(context, _t('p4Caregiver.onboarding.couldntOpenFile'),
+            error: true);
       }
       return null;
     }
@@ -231,7 +244,8 @@ class _CaregiverOnboardingScreenState
   Future<void> _submit() async {
     setState(() => _submitted = true);
     if (!_valid) {
-      AppToast.show(context, 'Please fix the highlighted fields', error: true);
+      AppToast.show(context, _t('p4Caregiver.onboarding.fixFields'),
+          error: true);
       return;
     }
     setState(() => _saving = true);
@@ -258,7 +272,7 @@ class _CaregiverOnboardingScreenState
       // refreshes it and moves the caregiver into the pending stage.
       await ref.read(authControllerProvider.notifier).reloadMe();
       if (!mounted) return;
-      AppToast.show(context, 'Submitted for review');
+      AppToast.show(context, _t('p4Caregiver.onboarding.submitted'));
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);
@@ -269,18 +283,19 @@ class _CaregiverOnboardingScreenState
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
 
     return AppScreen(
-      title: 'Get verified',
+      title: t('p4Caregiver.onboarding.title'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _IntroCard(),
           const SizedBox(height: Space.xl),
           AppTextField(
-            label: 'Full name',
-            hint: 'Your full name',
+            label: t('p4Caregiver.onboarding.fullName'),
+            hint: t('p4Caregiver.onboarding.fullNameHint'),
             controller: _name,
             textInputAction: TextInputAction.next,
             errorText: _shown('name', _nameError),
@@ -288,7 +303,7 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'CNIC',
+            label: t('p4Caregiver.onboarding.cnic'),
             hint: '35201-1234567-1',
             controller: _cnic,
             keyboardType: TextInputType.number,
@@ -299,8 +314,8 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'License number',
-            hint: 'As printed on your license',
+            label: t('p4Caregiver.onboarding.licenseNumber'),
+            hint: t('p4Caregiver.onboarding.licenseNumberHint'),
             controller: _license,
             textInputAction: TextInputAction.next,
             errorText: _shown('license', _licenseError),
@@ -308,9 +323,9 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppSelectField<LicenseBody>(
-            label: 'License body',
-            title: 'License body',
-            placeholder: 'Select license body',
+            label: t('p4Caregiver.onboarding.licenseBody'),
+            title: t('p4Caregiver.onboarding.licenseBody'),
+            placeholder: t('p4Caregiver.onboarding.licenseBodyPlaceholder'),
             value: _licenseBody,
             errorText: _shown('licenseBody', _licenseBodyError),
             options: const [
@@ -324,16 +339,25 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppSelectField<Specialty>(
-            label: 'Specialty',
-            title: 'Specialty',
-            placeholder: 'Select specialty',
+            label: t('p4Caregiver.onboarding.specialty'),
+            title: t('p4Caregiver.onboarding.specialty'),
+            placeholder: t('p4Caregiver.onboarding.specialtyPlaceholder'),
             value: _specialty,
             errorText: _shown('specialty', _specialtyError),
-            options: const [
-              (value: Specialty.nursing, label: 'Nursing'),
-              (value: Specialty.physiotherapy, label: 'Physiotherapy'),
-              (value: Specialty.postSurgeryCare, label: 'Post-surgery care'),
-              (value: Specialty.elderlyCare, label: 'Elderly care'),
+            options: [
+              (value: Specialty.nursing, label: t('p4Caregiver.service.nursing')),
+              (
+                value: Specialty.physiotherapy,
+                label: t('p4Caregiver.service.physiotherapy')
+              ),
+              (
+                value: Specialty.postSurgeryCare,
+                label: t('p4Caregiver.service.postSurgeryCare')
+              ),
+              (
+                value: Specialty.elderlyCare,
+                label: t('p4Caregiver.service.elderlyCare')
+              ),
             ],
             onChanged: (v) {
               _mark('specialty');
@@ -342,8 +366,8 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'Experience (years)',
-            hint: 'Optional',
+            label: t('p4Caregiver.onboarding.experience'),
+            hint: t('p4Caregiver.onboarding.experienceHint'),
             controller: _experience,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -351,8 +375,8 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'Rate per visit (PKR)',
-            hint: 'e.g. 1500',
+            label: t('p4Caregiver.onboarding.rate'),
+            hint: t('p4Caregiver.onboarding.rateHint'),
             controller: _rate,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -362,9 +386,9 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppSelectField<String>(
-            label: 'Service-area city',
-            title: 'Service-area city',
-            placeholder: 'Select city',
+            label: t('p4Caregiver.onboarding.serviceCity'),
+            title: t('p4Caregiver.onboarding.serviceCity'),
+            placeholder: t('p4Caregiver.onboarding.serviceCityPlaceholder'),
             value: _city,
             errorText: _shown('city', _cityError),
             options: [
@@ -377,8 +401,8 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'Short bio',
-            hint: 'Tell families about your experience (optional)',
+            label: t('p4Caregiver.onboarding.bio'),
+            hint: t('p4Caregiver.onboarding.bioHint'),
             controller: _bio,
             keyboardType: TextInputType.multiline,
           ),
@@ -390,7 +414,7 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.xl),
           AppButton(
-            label: 'Submit for review',
+            label: t('p4Caregiver.onboarding.submit'),
             icon: LucideIcons.badgeCheck,
             block: true,
             loading: _saving,
@@ -398,7 +422,7 @@ class _CaregiverOnboardingScreenState
           ),
           const SizedBox(height: Space.md),
           AppText(
-            'We review credentials within 1–2 business days.',
+            t('p4Caregiver.onboarding.reviewNote'),
             variant: TypeVariant.caption,
             color: c.textMuted,
             align: TextAlign.center,
@@ -411,11 +435,11 @@ class _CaregiverOnboardingScreenState
 
 enum _DocSource { image, file }
 
-String _docLabel(DocType type) => switch (type) {
-      DocType.license => 'Medical license',
-      DocType.cnicCopy => 'CNIC copy',
-      DocType.certificate => 'Certificate',
-      DocType.other => 'Document',
+String _docLabel(Translate t, DocType type) => switch (type) {
+      DocType.license => t('p4Caregiver.onboarding.docLicense'),
+      DocType.cnicCopy => t('p4Caregiver.onboarding.docCnic'),
+      DocType.certificate => t('p4Caregiver.onboarding.docCertificate'),
+      DocType.other => t('p4Caregiver.onboarding.docOther'),
     };
 
 String _guessMime(String filename) {
@@ -433,7 +457,7 @@ String _guessMime(String filename) {
 
 /// The verification-documents uploader: a short hint plus a row per document
 /// type (license, CNIC) that picks an image/PDF and uploads it.
-class _DocsSection extends StatelessWidget {
+class _DocsSection extends ConsumerWidget {
   const _DocsSection({
     required this.docs,
     required this.uploading,
@@ -445,7 +469,8 @@ class _DocsSection extends StatelessWidget {
   final ValueChanged<DocType> onUpload;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     const types = [DocType.license, DocType.cnicCopy];
     return Container(
@@ -466,12 +491,11 @@ class _DocsSection extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppText('Verification documents',
+                    AppText(t('p4Caregiver.onboarding.verificationDocuments'),
                         weight: AppFontWeight.bold),
                     const SizedBox(height: 2),
                     AppText(
-                        'Upload a clear photo or PDF of each document. This '
-                        'speeds up your review.',
+                        t('p4Caregiver.onboarding.verificationDocumentsText'),
                         variant: TypeVariant.caption, color: c.textMuted),
                   ],
                 ),
@@ -502,7 +526,7 @@ class _DocsSection extends StatelessWidget {
   }
 }
 
-class _DocRow extends StatelessWidget {
+class _DocRow extends ConsumerWidget {
   const _DocRow({
     required this.type,
     required this.uploaded,
@@ -518,7 +542,8 @@ class _DocRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final done = uploaded != null;
     return InkWell(
@@ -552,11 +577,13 @@ class _DocRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(_docLabel(type),
+                  AppText(_docLabel(t, type),
                       weight: AppFontWeight.semibold, maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(
-                      done ? 'Uploaded · tap to replace' : 'Tap to upload',
+                      done
+                          ? t('p4Caregiver.onboarding.uploaded')
+                          : t('p4Caregiver.onboarding.tapToUpload'),
                       variant: TypeVariant.caption,
                       color: c.textMuted,
                       maxLines: 1),
@@ -580,9 +607,10 @@ class _DocRow extends StatelessWidget {
   }
 }
 
-class _IntroCard extends StatelessWidget {
+class _IntroCard extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return Container(
       padding: const EdgeInsets.all(Space.lg),
@@ -599,12 +627,11 @@ class _IntroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppText('Join as a verified caregiver',
+                AppText(t('p4Caregiver.onboarding.introTitle'),
                     weight: AppFontWeight.bold, color: c.brand(800)),
                 const SizedBox(height: 2),
                 AppText(
-                  'Share your credentials and service details. Our team verifies '
-                  'every caregiver before they appear to families.',
+                  t('p4Caregiver.onboarding.introText'),
                   variant: TypeVariant.small,
                   color: c.brand(800),
                 ),

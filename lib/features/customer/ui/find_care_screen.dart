@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
@@ -16,11 +18,11 @@ import '../domain/customer_enums.dart';
 import '../domain/pagination.dart';
 
 const _specialtyLabels = {
-  null: 'All',
-  Specialty.nursing: 'Nursing',
-  Specialty.physiotherapy: 'Physiotherapy',
-  Specialty.postSurgeryCare: 'Post-surgery',
-  Specialty.elderlyCare: 'Elderly',
+  null: 'all',
+  Specialty.nursing: 'nursing',
+  Specialty.physiotherapy: 'physiotherapy',
+  Specialty.postSurgeryCare: 'postSurgery',
+  Specialty.elderlyCare: 'elderly',
 };
 
 final _searchProvider = FutureProvider.autoDispose
@@ -41,6 +43,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final async = ref.watch(_searchProvider(_specialty));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -56,10 +59,10 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText('Find Care',
+                  AppText(t('p4Customer.findCare.title'),
                       variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
                   const SizedBox(height: Space.md),
-                  _SearchField(),
+                  _SearchField(t: t),
                 ],
               ),
             ),
@@ -73,7 +76,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: Space.sm),
                       child: _Chip(
-                        label: entry.value,
+                        label: t('p4Customer.findCare.filters.${entry.value}'),
                         selected: _specialty == entry.key,
                         onTap: () => setState(() => _specialty = entry.key),
                       ),
@@ -97,11 +100,11 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                 data: (page) {
                   final list = page.items;
                   if (list.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: EmptyView(
                         icon: LucideIcons.searchX,
-                        title: 'No caregivers found',
-                        text: 'Try a different specialty.',
+                        title: t('p4Customer.findCare.emptyTitle'),
+                        text: t('p4Customer.findCare.emptyText'),
                       ),
                     );
                   }
@@ -109,7 +112,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                     padding: const EdgeInsets.all(Space.lg),
                     itemCount: list.length,
                     separatorBuilder: (_, __) => const SizedBox(height: Space.md),
-                    itemBuilder: (_, i) => _CaregiverCard(item: list[i]),
+                    itemBuilder: (_, i) => _CaregiverCard(t: t, item: list[i]),
                   );
                 },
               ),
@@ -123,6 +126,9 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
 }
 
 class _SearchField extends StatelessWidget {
+  const _SearchField({required this.t});
+  final Translate t;
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -146,7 +152,7 @@ class _SearchField extends StatelessWidget {
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
-                hintText: 'Search by city or service',
+                hintText: t('p4Customer.findCare.searchHint'),
                 hintStyle: TextStyle(
                     color: c.textMuted, fontFamily: kFontFamily, fontSize: 15),
               ),
@@ -188,22 +194,25 @@ class _Chip extends StatelessWidget {
 }
 
 class _CaregiverCard extends StatelessWidget {
-  const _CaregiverCard({required this.item});
+  const _CaregiverCard({required this.t, required this.item});
+  final Translate t;
   final CaregiverSearchItem item;
 
   String _specialtyLabel(String s) => switch (s) {
-        'NURSING' => 'Registered Nurse',
-        'PHYSIOTHERAPY' => 'Physiotherapist',
-        'POST_SURGERY_CARE' => 'Post-surgery & recovery care',
-        'ELDERLY_CARE' => 'Elderly care attendant',
-        'DOCTOR' => 'Doctor',
+        'NURSING' => t('p4Customer.findCare.role.nurse'),
+        'PHYSIOTHERAPY' => t('p4Customer.findCare.role.physiotherapist'),
+        'POST_SURGERY_CARE' => t('p4Customer.findCare.role.postSurgery'),
+        'ELDERLY_CARE' => t('p4Customer.findCare.role.elderly'),
+        'DOCTOR' => t('p4Customer.findCare.role.doctor'),
         _ => s,
       };
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final name = item.user.fullName.isEmpty ? 'Caregiver' : item.user.fullName;
+    final name = item.user.fullName.isEmpty
+        ? t('p4Customer.findCare.caregiverFallback')
+        : item.user.fullName;
     final exp = item.experienceYears ?? 0;
     return PressScale(
       onTap: () => context.push('/customer/caregiver/${item.id}'),
@@ -237,7 +246,7 @@ class _CaregiverCard extends StatelessWidget {
                     children: [
                       _MetaChip(
                         icon: LucideIcons.briefcase,
-                        label: '$exp year${exp == 1 ? '' : 's'}',
+                        label: t('p4Customer.findCare.years', {'n': exp}),
                       ),
                       const SizedBox(width: Space.sm),
                       Icon(LucideIcons.star, size: 16, color: c.accent(500)),

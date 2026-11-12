@@ -1,0 +1,180 @@
+{
+  "earnings": {
+    "title": "آمدنی",
+    "availableToWithdraw": "نکلوانے کے لیے دستیاب",
+    "paymentsReady": "{count, plural, one {# ادائیگی تیار} other {# ادائیگیاں تیار}}",
+    "requestPayout": "ادائیگی کی درخواست کریں",
+    "totalEarned": "کل کمائی",
+    "pending": "زیرِ التوا",
+    "payoutAccounts": "ادائیگی کے اکاؤنٹس",
+    "addAccount": "اکاؤنٹ شامل کریں",
+    "noAccounts": "ابھی کوئی ادائیگی اکاؤنٹ نہیں۔ کمائی نکلوانے کے لیے ایک شامل کریں۔",
+    "recentPayouts": "حالیہ ادائیگیاں",
+    "noPayouts": "آپ کی ادائیگی کی درخواستیں یہاں ظاہر ہوں گی۔",
+    "nothingAvailable": "ابھی نکلوانے کے لیے کچھ دستیاب نہیں",
+    "addAccountFirst": "پہلے ادائیگی اکاؤنٹ شامل کریں",
+    "payoutRequested": "ادائیگی کی درخواست کر دی گئی",
+    "accountAdded": "اکاؤنٹ شامل کر دیا گیا",
+    "bankAccount": "بینک اکاؤنٹ",
+    "mobileWallet": "موبائل والیٹ",
+    "status": {
+      "paid": "ادا شدہ",
+      "transferred": "منتقل شدہ",
+      "processing": "کارروائی جاری",
+      "rejected": "مسترد",
+      "requested": "درخواست شدہ"
+    },
+    "dialog": {
+      "requestTitle": "ادائیگی کی درخواست کریں",
+      "withdrawTo": "{amount} نکلوائیں بجانب:",
+      "payoutAccount": "ادائیگی اکاؤنٹ",
+      "chooseAccount": "اکاؤنٹ منتخب کریں",
+      "cancel": "منسوخ کریں",
+      "requesting": "درخواست جاری ہے…",
+      "confirm": "تصدیق کریں"
+    },
+    "addDialog": {
+      "title": "ادائیگی اکاؤنٹ شامل کریں",
+      "bank": "بینک",
+      "wallet": "والیٹ",
+      "bankName": "بینک کا نام",
+      "bankNameHint": "مثلاً HBL",
+      "walletProvider": "والیٹ فراہم کنندہ",
+      "walletProviderHint": "مثلاً JazzCash",
+      "accountTitle": "اکاؤنٹ کا عنوان",
+      "accountTitleHint": "اکاؤنٹ پر درج نام",
+      "bankNumber": "اکاؤنٹ نمبر / IBAN",
+      "bankNumberHint": "اکاؤنٹ نمبر",
+      "mobileNumber": "موبائل نمبر",
+      "mobileNumberHint": "03xxxxxxxxx",
+      "fillEveryField": "براہِ کرم ہر خانہ پُر کریں",
+      "cancel": "منسوخ کریں",
+      "saving": "محفوظ ہو رہا ہے…",
+      "add": "شامل کریں"
+    }
+  },
+  "availability": {
+    "title": "دستیابی",
+    "availableNow": "ابھی دستیاب",
+    "availableNowSubtitle": "فوری (ASAP) درخواستیں قبول کریں",
+    "weeklyHours": "ہفتہ وار اوقات",
+    "available": "دستیاب",
+    "off": "بند",
+    "startTime": "آغاز کا وقت",
+    "endTime": "اختتام کا وقت",
+    "save": "دستیابی محفوظ کریں",
+    "saved": "دستیابی محفوظ ہو گئی",
+    "endAfterStart": "{day}: اختتام کا وقت آغاز کے وقت کے بعد ہونا چاہیے",
+    "days": {
+      "monday": "پیر",
+      "tuesday": "منگل",
+      "wednesday": "بدھ",
+      "thursday": "جمعرات",
+      "friday": "جمعہ",
+      "saturday": "ہفتہ",
+      "sunday": "اتوار"
+    }
+  },
+  "profile": {
+    "title": "میری پروفائل",
+    "edit": "ترمیم",
+    "reviews": "{count, plural, one {(# تبصرہ)} other {(# تبصرے)}}",
+    "ratePerVisit": "فی وزٹ فیس",
+    "experience": "تجربہ",
+    "experienceYears": "{years, plural, one {# سال} other {# سال}}",
+    "none": "—",
+    "licenseNumber": "لائسنس نمبر",
+    "issuingBody": "جاری کنندہ ادارہ",
+    "about": "تعارف",
+    "noBio": "ابھی کوئی تعارف نہیں۔ خاندانوں سے اپنا تعارف کرانے کے لیے ترمیم پر ٹیپ کریں۔",
+    "serviceAreas": "خدمت کے علاقے",
+    "noServiceAreas": "کوئی خدمت کا علاقہ مقرر نہیں۔",
+    "specialty": {
+      "nursing": "نرسنگ",
+      "physiotherapy": "فزیوتھراپی",
+      "postSurgeryCare": "آپریشن کے بعد کی دیکھ بھال",
+      "elderlyCare": "بزرگوں کی دیکھ بھال",
+      "doctor": "ڈاکٹر"
+    },
+    "editor": {
+      "specialty": "تخصص",
+      "chooseSpecialty": "تخصص منتخب کریں",
+      "ratePerVisit": "فی وزٹ فیس (روپے)",
+      "ratePerVisitHint": "مثلاً 1500",
+      "rateError": "کم از کم 10 روپے فیس درج کریں",
+      "bio": "تعارف",
+      "bioHint": "خاندانوں کو اپنے تجربے اور طریقۂ کار کے بارے میں بتائیں",
+      "cancel": "منسوخ کریں",
+      "save": "محفوظ کریں",
+      "updated": "پروفائل اپ ڈیٹ ہو گئی"
+    }
+  },
+  "reports": {
+    "title": "حفاظتی رپورٹس",
+    "reportAnIssue": "مسئلہ رپورٹ کریں",
+    "reportSubmitted": "رپورٹ جمع ہو گئی",
+    "priorityWithLabel": "{priority} ترجیح",
+    "empty": {
+      "title": "کوئی رپورٹ نہیں",
+      "text": "آپ کی رپورٹ کردہ شکایات یہاں ظاہر ہوں گی۔"
+    },
+    "status": {
+      "resolved": "حل شدہ",
+      "inReview": "زیرِ جائزہ",
+      "open": "کھلا"
+    },
+    "priority": {
+      "low": "کم",
+      "medium": "درمیانہ",
+      "high": "زیادہ",
+      "critical": "نازک"
+    },
+    "dialog": {
+      "title": "مسئلہ رپورٹ کریں",
+      "visitId": "وزٹ آئی ڈی",
+      "visitIdHint": "متعلقہ وزٹ",
+      "priority": "ترجیح",
+      "whatHappened": "کیا ہوا؟",
+      "whatHappenedHint": "مسئلے کی وضاحت کریں",
+      "required": "وزٹ آئی ڈی اور وضاحت درکار ہے",
+      "cancel": "منسوخ کریں",
+      "submitting": "جمع ہو رہا ہے…",
+      "submit": "جمع کریں"
+    }
+  },
+  "notifications": {
+    "title": "اطلاعات",
+    "markAllRead": "سب پڑھا ہوا نشان زد کریں",
+    "marking": "نشان زد ہو رہا ہے…",
+    "allCaughtUp": "سب کچھ پڑھ لیا گیا",
+    "fallbackTitle": "اطلاع",
+    "empty": {
+      "title": "کوئی اطلاع نہیں",
+      "text": "آپ کے وزٹس کے بارے میں اپ ڈیٹس یہاں ظاہر ہوں گی۔"
+    },
+    "when": {
+      "justNow": "ابھی ابھی",
+      "minutesAgo": "{n} منٹ پہلے",
+      "hoursAgo": "{n} گھنٹے پہلے",
+      "daysAgo": "{n} دن پہلے"
+    }
+  },
+  "more": {
+    "title": "مزید",
+    "yourProfile": "آپ کی پروفائل",
+    "earnings": "آمدنی",
+    "availability": "دستیابی",
+    "myProfile": "میری پروفائل",
+    "reports": "رپورٹس",
+    "notifications": "اطلاعات",
+    "settings": "ترتیبات",
+    "helpSupport": "مدد اور معاونت",
+    "signOut": "سائن آؤٹ"
+  },
+  "status": {
+    "signOut": "سائن آؤٹ",
+    "underReview": "آپ کی درخواست زیرِ جائزہ ہے",
+    "underReviewBody": "ہماری ٹیم آپ کے لائسنس اور دستاویزات کی تصدیق کر رہی ہے۔ اس میں عموماً 1–2 کاروباری دن لگتے ہیں۔ منظوری ملتے ہی ہم آپ کو مطلع کر دیں گے۔",
+    "checkStatus": "صورتحال دیکھیں"
+  }
+}

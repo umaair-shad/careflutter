@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/shadows.dart';
@@ -20,10 +21,10 @@ import '../domain/booking.dart';
 import '../domain/visit.dart';
 
 const _services = [
-  (specialty: 'NURSING', label: 'Nursing', icon: LucideIcons.stethoscope, tone: _Tone.teal),
-  (specialty: 'PHYSIOTHERAPY', label: 'Physiotherapy', icon: LucideIcons.activity, tone: _Tone.mint),
-  (specialty: 'POST_SURGERY_CARE', label: 'Post-surgery', icon: LucideIcons.heartHandshake, tone: _Tone.marigold),
-  (specialty: 'ELDERLY_CARE', label: 'Elderly care', icon: LucideIcons.accessibility, tone: _Tone.sand),
+  (specialty: 'NURSING', nameKey: 'nursing', icon: LucideIcons.stethoscope, tone: _Tone.teal),
+  (specialty: 'PHYSIOTHERAPY', nameKey: 'physiotherapy', icon: LucideIcons.activity, tone: _Tone.mint),
+  (specialty: 'POST_SURGERY_CARE', nameKey: 'postSurgery', icon: LucideIcons.heartHandshake, tone: _Tone.marigold),
+  (specialty: 'ELDERLY_CARE', nameKey: 'elderly', icon: LucideIcons.accessibility, tone: _Tone.sand),
 ];
 
 enum _Tone { teal, mint, marigold, sand }
@@ -107,16 +108,17 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: Space.xl),
                   SectionHeader(title: t('mobileCustomer.home.servicesTitle')),
                   _ServiceGrid(
+                    t: t,
                     onTap: (_) =>
                         ref.read(customerTabProvider.notifier).select(1),
                   ),
                   const SizedBox(height: Space.xl),
                   SectionHeader(
-                    title: 'Upcoming visits',
+                    title: t('p4Customer.home.upcomingTitle'),
                     action: TextButton(
                       onPressed: () =>
                           ref.read(customerTabProvider.notifier).select(2),
-                      child: AppText('See all',
+                      child: AppText(t('p4Customer.home.seeAll'),
                           variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
                           color: c.brand(700)),
@@ -283,7 +285,8 @@ class _EmergencyCard extends StatelessWidget {
 }
 
 class _ServiceGrid extends StatelessWidget {
-  const _ServiceGrid({required this.onTap});
+  const _ServiceGrid({required this.t, required this.onTap});
+  final Translate t;
   final ValueChanged<String> onTap;
 
   @override
@@ -314,7 +317,8 @@ class _ServiceGrid extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _ServiceTile(icon: s.icon, tone: s.tone),
-                  AppText(s.label, weight: AppFontWeight.bold, maxLines: 1),
+                  AppText(t('p4Customer.home.services.${s.nameKey}'),
+                      weight: AppFontWeight.bold, maxLines: 1),
                 ],
               ),
             ),
@@ -350,7 +354,7 @@ class _ServiceTile extends StatelessWidget {
 
 class _UpcomingVisits extends ConsumerWidget {
   const _UpcomingVisits({required this.t});
-  final dynamic t;
+  final Translate t;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -407,7 +411,7 @@ class _UpcomingVisits extends ConsumerWidget {
             children: [
               for (var i = 0; i < upcoming.length; i++) ...[
                 if (i > 0) Divider(height: 1, color: c.border, indent: Space.lg, endIndent: Space.lg),
-                _VisitRow(v: upcoming[i].v, b: upcoming[i].b),
+                _VisitRow(t: t, v: upcoming[i].v, b: upcoming[i].b),
               ],
             ],
           ),
@@ -418,7 +422,8 @@ class _UpcomingVisits extends ConsumerWidget {
 }
 
 class _VisitRow extends StatelessWidget {
-  const _VisitRow({required this.v, required this.b});
+  const _VisitRow({required this.t, required this.v, required this.b});
+  final Translate t;
   final Visit v;
   final Booking b;
 
@@ -432,10 +437,10 @@ class _VisitRow extends StatelessWidget {
   }
 
   String _service(String s) => switch (s) {
-        'NURSING' => 'Nursing',
-        'PHYSIOTHERAPY' => 'Physiotherapy',
-        'POST_SURGERY_CARE' => 'Post-surgery care',
-        'ELDERLY_CARE' => 'Elderly care',
+        'NURSING' => t('p4Customer.home.service.nursing'),
+        'PHYSIOTHERAPY' => t('p4Customer.home.service.physiotherapy'),
+        'POST_SURGERY_CARE' => t('p4Customer.home.service.postSurgery'),
+        'ELDERLY_CARE' => t('p4Customer.home.service.elderly'),
         _ => s,
       };
 
@@ -487,7 +492,10 @@ class _VisitRow extends StatelessWidget {
                       color: confirmed ? c.feedback('success50') : c.accent(50),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: AppText(confirmed ? 'Confirmed' : 'Requested',
+                    child: AppText(
+                        confirmed
+                            ? t('p4Customer.home.status.confirmed')
+                            : t('p4Customer.home.status.requested'),
                         variant: TypeVariant.caption,
                         weight: AppFontWeight.bold,
                         color: confirmed ? c.feedback('success700') : c.accent(700)),

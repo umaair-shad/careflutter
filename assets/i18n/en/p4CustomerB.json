@@ -1,0 +1,125 @@
+{
+  "patients": {
+    "title": "My patients",
+    "addTooltip": "Add patient",
+    "emptyTitle": "No patients yet",
+    "emptyText": "Add the people you book care for.",
+    "add": "Add patient",
+    "relationSelf": "You",
+    "relationFamily": "Family member",
+    "patientFallback": "Patient",
+    "years": "{n, plural, one {# yr} other {# yrs}}"
+  },
+  "patientForm": {
+    "editTitle": "Edit patient",
+    "addTitle": "Add patient",
+    "nameLabel": "Name",
+    "nameHint": "Full name",
+    "nameRequired": "Name is required.",
+    "relationship": "Relationship",
+    "relationSelf": "Self",
+    "relationFamily": "Family member",
+    "dobLabel": "Date of birth",
+    "dobPlaceholder": "Select a date",
+    "genderLabel": "Gender",
+    "genderPlaceholder": "Optional",
+    "genderMale": "Male",
+    "genderFemale": "Female",
+    "genderOther": "Other",
+    "medicalLabel": "Medical context",
+    "medicalHint": "Conditions, allergies, notes (optional)",
+    "saveChanges": "Save changes",
+    "saved": "Patient saved"
+  },
+  "addresses": {
+    "title": "Saved addresses",
+    "addTooltip": "Add address",
+    "emptyTitle": "No saved addresses",
+    "emptyText": "Save where you want care delivered.",
+    "add": "Add address",
+    "addressFallback": "Address"
+  },
+  "addressForm": {
+    "editTitle": "Edit address",
+    "addTitle": "Add address",
+    "labelLabel": "Label",
+    "labelHint": "Home, Office… (optional)",
+    "lineLabel": "Address line",
+    "lineHint": "House, street, area",
+    "lineRequired": "Address line is required.",
+    "cityLabel": "City",
+    "cityPlaceholder": "Select a city",
+    "cityRequired": "City is required.",
+    "locationLabel": "Location (optional)",
+    "updateLocation": "Update current location",
+    "useLocation": "Use my current location",
+    "pinnedAt": "Pinned at {lat}, {lng}",
+    "saveChanges": "Save changes",
+    "saved": "Address saved"
+  },
+  "payments": {
+    "title": "Payments",
+    "emptyTitle": "No payments yet",
+    "emptyText": "Payments for your visits will appear here.",
+    "service": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgery": "Post-surgery care",
+      "elderly": "Elderly care",
+      "doctor": "Doctor visit"
+    },
+    "method": {
+      "cash": "Cash",
+      "card": "Card"
+    },
+    "status": {
+      "paid": "Paid",
+      "failed": "Failed",
+      "refunded": "Refunded",
+      "pending": "Pending"
+    },
+    "confirmCashTitle": "Confirm cash payment?",
+    "confirmTitle": "Confirm payment?",
+    "confirmCashBody": "Confirm that you have paid the caregiver {amount} in cash.",
+    "confirmBody": "Confirm that this card payment of {amount} has completed.",
+    "notYet": "Not yet",
+    "confirm": "Confirm",
+    "confirmed": "Payment confirmed",
+    "confirmCashBtn": "Confirm cash payment",
+    "confirmBtn": "Confirm payment"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "allCaughtUp": "All caught up",
+    "updateError": "Could not update notifications",
+    "emptyTitle": "No notifications",
+    "emptyText": "Updates about your bookings will appear here.",
+    "fallback": "Notification",
+    "justNow": "Just now"
+  },
+  "editProfile": {
+    "title": "Edit profile",
+    "nameLabel": "Full name",
+    "nameHint": "Your name",
+    "nameRequired": "Please enter your name",
+    "emailLabel": "Email (optional)",
+    "preferredLanguage": "Preferred language",
+    "saveChanges": "Save changes",
+    "saved": "Profile updated",
+    "saveError": "Could not save profile"
+  },
+  "account": {
+    "title": "Account",
+    "nameFallback": "Your account",
+    "patients": "My patients",
+    "addresses": "Saved addresses",
+    "payments": "Payments",
+    "disputes": "Disputes",
+    "editProfile": "Edit profile",
+    "language": "Language",
+    "settings": "Settings",
+    "help": "Help & support",
+    "signOut": "Sign out"
+  }
+}

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -12,27 +14,28 @@ import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 
-String _service(String s) => switch (s) {
-      'NURSING' => 'Nursing',
-      'PHYSIOTHERAPY' => 'Physiotherapy',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care',
+String _service(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Customer.bookings.service.nursing'),
+      'PHYSIOTHERAPY' => t('p4Customer.bookings.service.physiotherapy'),
+      'POST_SURGERY_CARE' => t('p4Customer.bookings.service.postSurgery'),
+      'ELDERLY_CARE' => t('p4Customer.bookings.service.elderly'),
       _ => s,
     };
 
-({Color bg, Color fg, String label}) _status(BuildContext ctx, String s) {
+({Color bg, Color fg, String label}) _status(
+    BuildContext ctx, Translate t, String s) {
   final c = ctx.care;
   switch (s) {
     case 'CONFIRMED':
     case 'IN_PROGRESS':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Active');
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookings.status.active'));
     case 'COMPLETED':
-      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookings.status.completed'));
     case 'CANCELLED':
     case 'DECLINED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookings.status.cancelled'));
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookings.status.requested'));
   }
 }
 
@@ -41,9 +44,10 @@ class BookingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(customerBookingsProvider);
     return AppScreen(
-      title: 'Bookings',
+      title: t('p4Customer.bookings.title'),
       scroll: false,
       child: async.when(
         loading: () => ListView(
@@ -58,11 +62,11 @@ class BookingsScreen extends ConsumerWidget {
             ErrorView(error: e, onRetry: () => ref.invalidate(customerBookingsProvider)),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: EmptyView(
                 icon: LucideIcons.calendarClock,
-                title: 'No bookings yet',
-                text: 'Your care bookings will appear here.',
+                title: t('p4Customer.bookings.emptyTitle'),
+                text: t('p4Customer.bookings.emptyText'),
               ),
             );
           }
@@ -71,7 +75,7 @@ class BookingsScreen extends ConsumerWidget {
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _BookingCard(item: items[i]),
+              itemBuilder: (_, i) => _BookingCard(t: t, item: items[i]),
             ),
           );
         },
@@ -81,14 +85,15 @@ class BookingsScreen extends ConsumerWidget {
 }
 
 class _BookingCard extends StatelessWidget {
-  const _BookingCard({required this.item});
+  const _BookingCard({required this.t, required this.item});
+  final Translate t;
   final CustomerBookingListItem item;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final b = item.booking;
-    final st = _status(context, b.status);
+    final st = _status(context, t, b.status);
     return PressScale(
       onTap: () => context.push('/customer/booking/${b.id}'),
       scale: 0.99,
@@ -114,7 +119,7 @@ class _BookingCard extends StatelessWidget {
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
-                  child: AppText(_service(b.serviceType),
+                  child: AppText(_service(t, b.serviceType),
                       weight: AppFontWeight.bold, maxLines: 1),
                 ),
                 Container(
@@ -138,7 +143,8 @@ class _BookingCard extends StatelessWidget {
                     variant: TypeVariant.small, color: c.textMuted),
                 const Spacer(),
                 AppText(
-                    '${item.visits.length} visit${item.visits.length == 1 ? '' : 's'}',
+                    t('p4Customer.bookings.visits',
+                        {'n': item.visits.length}),
                     variant: TypeVariant.small,
                     weight: AppFontWeight.semibold,
                     color: c.brand(700)),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -62,9 +63,10 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
   }
 
   Future<void> _save() async {
+    final t = ref.read(translateProvider);
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Name is required.');
+      setState(() => _nameError = t('p4CustomerB.patientForm.nameRequired'));
       return;
     }
     setState(() {
@@ -102,7 +104,7 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
       }
       if (!mounted) return;
       ref.invalidate(customerPatientsProvider);
-      AppToast.show(context, 'Patient saved');
+      AppToast.show(context, t('p4CustomerB.patientForm.saved'));
       widget.onDone?.call();
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -115,17 +117,20 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final editing = widget.existing != null;
 
     return AppScreen(
-      title: editing ? 'Edit patient' : 'Add patient',
+      title: editing
+          ? t('p4CustomerB.patientForm.editTitle')
+          : t('p4CustomerB.patientForm.addTitle'),
       showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppTextField(
-            label: 'Name',
-            hint: 'Full name',
+            label: t('p4CustomerB.patientForm.nameLabel'),
+            hint: t('p4CustomerB.patientForm.nameHint'),
             controller: _name,
             textInputAction: TextInputAction.next,
             errorText: _nameError,
@@ -134,7 +139,7 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
             },
           ),
           const SizedBox(height: Space.lg),
-          AppText('Relationship',
+          AppText(t('p4CustomerB.patientForm.relationship'),
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
               color: c.textMuted),
@@ -142,42 +147,46 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
           Segmented<PatientRelation>(
             value: _relationship,
             onChanged: (v) => setState(() => _relationship = v),
-            options: const [
-              SegmentOption(PatientRelation.self, 'Self'),
-              SegmentOption(PatientRelation.familyMember, 'Family member'),
+            options: [
+              SegmentOption(PatientRelation.self,
+                  t('p4CustomerB.patientForm.relationSelf')),
+              SegmentOption(PatientRelation.familyMember,
+                  t('p4CustomerB.patientForm.relationFamily')),
             ],
           ),
           const SizedBox(height: Space.lg),
           AppDateField(
-            label: 'Date of birth',
+            label: t('p4CustomerB.patientForm.dobLabel'),
             value: _dob,
-            placeholder: 'Select a date',
+            placeholder: t('p4CustomerB.patientForm.dobPlaceholder'),
             lastDate: DateTime.now(),
             onChanged: (d) => setState(() => _dob = d),
           ),
           const SizedBox(height: Space.lg),
           AppSelectField<String>(
-            label: 'Gender',
+            label: t('p4CustomerB.patientForm.genderLabel'),
             value: _gender,
-            placeholder: 'Optional',
-            title: 'Gender',
-            options: const [
-              (value: 'MALE', label: 'Male'),
-              (value: 'FEMALE', label: 'Female'),
-              (value: 'OTHER', label: 'Other'),
+            placeholder: t('p4CustomerB.patientForm.genderPlaceholder'),
+            title: t('p4CustomerB.patientForm.genderLabel'),
+            options: [
+              (value: 'MALE', label: t('p4CustomerB.patientForm.genderMale')),
+              (value: 'FEMALE', label: t('p4CustomerB.patientForm.genderFemale')),
+              (value: 'OTHER', label: t('p4CustomerB.patientForm.genderOther')),
             ],
             onChanged: (v) => setState(() => _gender = v),
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'Medical context',
-            hint: 'Conditions, allergies, notes (optional)',
+            label: t('p4CustomerB.patientForm.medicalLabel'),
+            hint: t('p4CustomerB.patientForm.medicalHint'),
             controller: _medical,
             keyboardType: TextInputType.multiline,
           ),
           const SizedBox(height: Space.xl),
           AppButton(
-            label: editing ? 'Save changes' : 'Add patient',
+            label: editing
+                ? t('p4CustomerB.patientForm.saveChanges')
+                : t('p4CustomerB.patientForm.addTitle'),
             icon: LucideIcons.check,
             block: true,
             loading: _saving,

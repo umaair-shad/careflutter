@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
@@ -17,12 +19,12 @@ final caregiverProfileProvider = FutureProvider.autoDispose
   return ref.watch(customerApiProvider).getCaregiver(id);
 });
 
-String specialtyLabel(String s) => switch (s) {
-      'NURSING' => 'Registered Nurse',
-      'PHYSIOTHERAPY' => 'Physiotherapist',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care attendant',
-      'DOCTOR' => 'Doctor',
+String specialtyLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Customer.caregiverProfile.role.nurse'),
+      'PHYSIOTHERAPY' => t('p4Customer.caregiverProfile.role.physiotherapist'),
+      'POST_SURGERY_CARE' => t('p4Customer.caregiverProfile.role.postSurgery'),
+      'ELDERLY_CARE' => t('p4Customer.caregiverProfile.role.elderly'),
+      'DOCTOR' => t('p4Customer.caregiverProfile.role.doctor'),
       _ => s,
     };
 
@@ -37,6 +39,7 @@ class CaregiverProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverProfileProvider(caregiverId));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -48,7 +51,7 @@ class CaregiverProfileScreen extends ConsumerWidget {
         error: (e, _) => SafeArea(
           child: Column(
             children: [
-              const _TopBar(),
+              _TopBar(t: t),
               Expanded(
                   child: ErrorView(
                       error: e,
@@ -59,33 +62,37 @@ class CaregiverProfileScreen extends ConsumerWidget {
         ),
         data: (profile) {
           final cg = profile.caregiver;
-          final name = cg.user.fullName.isEmpty ? 'Caregiver' : cg.user.fullName;
+          final name = cg.user.fullName.isEmpty
+              ? t('p4Customer.caregiverProfile.caregiverFallback')
+              : cg.user.fullName;
           return SafeArea(
             bottom: false,
             child: Column(
               children: [
-                const _TopBar(),
+                _TopBar(t: t),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(
                         Space.lg, Space.sm, Space.lg, Space.xxl),
                     children: [
-                      _Header(cg: cg, name: name),
+                      _Header(t: t, cg: cg, name: name),
                       const SizedBox(height: Space.xl),
-                      _StatRow(cg: cg),
+                      _StatRow(t: t, cg: cg),
                       const SizedBox(height: Space.xl),
                       if ((cg.bio ?? '').isNotEmpty) ...[
-                        const SectionHeader(title: 'About'),
+                        SectionHeader(
+                            title: t('p4Customer.caregiverProfile.about')),
                         AppText(cg.bio!, color: c.textMuted),
                         const SizedBox(height: Space.xl),
                       ],
                       _LicenseCard(
+                          t: t,
                           licenseBody: profile.licenseBody,
                           licenseNumber: profile.licenseNumber),
                     ],
                   ),
                 ),
-                _BookBar(cg: cg, onBook: onBook),
+                _BookBar(t: t, cg: cg, onBook: onBook),
               ],
             ),
           );
@@ -97,7 +104,8 @@ class CaregiverProfileScreen extends ConsumerWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
+  const _TopBar({required this.t});
+  final Translate t;
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -110,7 +118,8 @@ class _TopBar extends StatelessWidget {
             icon: Icon(LucideIcons.arrowLeft, color: c.text),
           ),
           const Spacer(),
-          AppText('Caregiver', weight: AppFontWeight.bold),
+          AppText(t('p4Customer.caregiverProfile.topbar'),
+              weight: AppFontWeight.bold),
           const Spacer(),
           IconButton(
             onPressed: () {},
@@ -123,7 +132,8 @@ class _TopBar extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.cg, required this.name});
+  const _Header({required this.t, required this.cg, required this.name});
+  final Translate t;
   final CaregiverSearchItem cg;
   final String name;
 
@@ -163,7 +173,7 @@ class _Header extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
                     color: c.brand(50), borderRadius: BorderRadius.circular(999)),
-                child: AppText(specialtyLabel(cg.specialty),
+                child: AppText(specialtyLabel(t, cg.specialty),
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
                     color: c.brand(700)),
@@ -181,7 +191,7 @@ class _Header extends StatelessWidget {
                       variant: TypeVariant.title,
                       weight: AppFontWeight.extrabold,
                       color: c.brand(700)),
-                  AppText(' / visit',
+                  AppText(t('p4Customer.caregiverProfile.perVisit'),
                       variant: TypeVariant.small, color: c.textMuted),
                 ],
               ),
@@ -194,16 +204,21 @@ class _Header extends StatelessWidget {
 }
 
 class _StatRow extends StatelessWidget {
-  const _StatRow({required this.cg});
+  const _StatRow({required this.t, required this.cg});
+  final Translate t;
   final CaregiverSearchItem cg;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final stats = [
-      (value: '${cg.experienceYears ?? 0}yr+', label: 'Experience'),
-      (value: '${cg.ratingCount}', label: 'Reviews'),
-      (value: cg.ratingAverage, label: 'Rating'),
+      (
+        value: t('p4Customer.caregiverProfile.experienceValue',
+            {'n': cg.experienceYears ?? 0}),
+        label: t('p4Customer.caregiverProfile.experience')
+      ),
+      (value: '${cg.ratingCount}', label: t('p4Customer.caregiverProfile.reviews')),
+      (value: cg.ratingAverage, label: t('p4Customer.caregiverProfile.rating')),
     ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: Space.lg),
@@ -238,7 +253,11 @@ class _StatRow extends StatelessWidget {
 }
 
 class _LicenseCard extends StatelessWidget {
-  const _LicenseCard({required this.licenseBody, required this.licenseNumber});
+  const _LicenseCard(
+      {required this.t,
+      required this.licenseBody,
+      required this.licenseNumber});
+  final Translate t;
   final String licenseBody;
   final String licenseNumber;
 
@@ -260,9 +279,13 @@ class _LicenseCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText('$licenseBody verified',
+                AppText(
+                    t('p4Customer.caregiverProfile.verified',
+                        {'body': licenseBody}),
                     weight: AppFontWeight.bold, color: c.brand(800)),
-                AppText('License $licenseNumber',
+                AppText(
+                    t('p4Customer.caregiverProfile.license',
+                        {'number': licenseNumber}),
                     variant: TypeVariant.small, color: c.brand(700)),
               ],
             ),
@@ -274,7 +297,8 @@ class _LicenseCard extends StatelessWidget {
 }
 
 class _BookBar extends StatelessWidget {
-  const _BookBar({required this.cg, required this.onBook});
+  const _BookBar({required this.t, required this.cg, required this.onBook});
+  final Translate t;
   final CaregiverSearchItem cg;
   final void Function(CaregiverSearchItem)? onBook;
 
@@ -291,7 +315,7 @@ class _BookBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Space.lg),
           child: AppButton(
-            label: 'Book this caregiver',
+            label: t('p4Customer.caregiverProfile.book'),
             icon: LucideIcons.calendarDays,
             block: true,
             onPressed: onBook == null ? null : () => onBook!(cg),

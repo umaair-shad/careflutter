@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -52,9 +53,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _save() async {
+    final t = ref.read(translateProvider);
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Please enter your name');
+      setState(() => _nameError = t('p4CustomerB.editProfile.nameRequired'));
       return;
     }
     setState(() {
@@ -70,11 +72,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         await ref.read(authControllerProvider.notifier).reloadMe();
       } catch (_) {/* the save already succeeded */}
       if (!mounted) return;
-      AppToast.show(context, 'Profile updated');
+      AppToast.show(context, t('p4CustomerB.editProfile.saved'));
       widget.onDone?.call();
     } catch (_) {
       if (mounted) {
-        AppToast.show(context, 'Could not save profile', error: true);
+        AppToast.show(context, t('p4CustomerB.editProfile.saveError'),
+            error: true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -84,29 +87,30 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     return AppScreen(
-      title: 'Edit profile',
+      title: t('p4CustomerB.editProfile.title'),
       showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppTextField(
-            label: 'Full name',
-            hint: 'Your name',
+            label: t('p4CustomerB.editProfile.nameLabel'),
+            hint: t('p4CustomerB.editProfile.nameHint'),
             controller: _name,
             textInputAction: TextInputAction.next,
             errorText: _nameError,
           ),
           const SizedBox(height: Space.lg),
           AppTextField(
-            label: 'Email (optional)',
+            label: t('p4CustomerB.editProfile.emailLabel'),
             hint: 'you@example.com',
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
           ),
           const SizedBox(height: Space.lg),
-          AppText('Preferred language',
+          AppText(t('p4CustomerB.editProfile.preferredLanguage'),
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
               color: c.textMuted),
@@ -121,7 +125,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ),
           const SizedBox(height: Space.xxl),
           AppButton(
-            label: 'Save changes',
+            label: t('p4CustomerB.editProfile.saveChanges'),
             icon: LucideIcons.check,
             block: true,
             loading: _saving,

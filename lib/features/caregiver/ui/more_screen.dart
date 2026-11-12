@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -17,10 +18,11 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final name = me?.fullName.trim().isNotEmpty == true
         ? me!.fullName
-        : 'Your profile';
+        : t('p4CaregiverB.more.yourProfile');
     final initials = name.trim().isEmpty
         ? '?'
         : name
@@ -32,7 +34,7 @@ class MoreScreen extends ConsumerWidget {
             .toUpperCase();
 
     return AppScreen(
-      title: 'More',
+      title: t('p4CaregiverB.more.title'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -74,39 +76,39 @@ class MoreScreen extends ConsumerWidget {
           _MenuGroup(children: [
             _MenuRow(
                 icon: LucideIcons.wallet,
-                label: 'Earnings',
+                label: t('p4CaregiverB.more.earnings'),
                 onTap: () => context.push('/caregiver/earnings')),
             _MenuRow(
                 icon: LucideIcons.calendarClock,
-                label: 'Availability',
+                label: t('p4CaregiverB.more.availability'),
                 onTap: () => context.push('/caregiver/availability')),
             _MenuRow(
                 icon: LucideIcons.userRound,
-                label: 'My profile',
+                label: t('p4CaregiverB.more.myProfile'),
                 onTap: () => context.push('/caregiver/profile')),
           ]),
           const SizedBox(height: Space.md),
           _MenuGroup(children: [
             _MenuRow(
                 icon: LucideIcons.fileText,
-                label: 'Reports',
+                label: t('p4CaregiverB.more.reports'),
                 onTap: () => context.push('/caregiver/reports')),
             _MenuRow(
                 icon: LucideIcons.bell,
-                label: 'Notifications',
+                label: t('p4CaregiverB.more.notifications'),
                 onTap: () => context.push('/caregiver/notifications')),
             _MenuRow(
                 icon: LucideIcons.settings,
-                label: 'Settings',
+                label: t('p4CaregiverB.more.settings'),
                 onTap: () => context.push('/settings')),
             _MenuRow(
                 icon: LucideIcons.circleHelp,
-                label: 'Help & support',
+                label: t('p4CaregiverB.more.helpSupport'),
                 onTap: () => context.push('/help')),
           ]),
           const SizedBox(height: Space.xl),
           AppButton(
-            label: 'Sign out',
+            label: t('p4CaregiverB.more.signOut'),
             variant: ButtonVariant.dangerOutline,
             icon: LucideIcons.logOut,
             onPressed: () =>

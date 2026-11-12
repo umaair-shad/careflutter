@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -26,13 +28,14 @@ class AddressesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final async = ref.watch(customerAddressesProvider);
 
     return AppScreen(
-      title: 'Saved addresses',
+      title: t('p4CustomerB.addresses.title'),
       scroll: false,
       trailing: IconButton(
-        tooltip: 'Add address',
+        tooltip: t('p4CustomerB.addresses.addTooltip'),
         onPressed: onAddAddress, // TODO(route)
         icon: Icon(LucideIcons.mapPinPlus, color: c.brand(700)),
       ),
@@ -53,10 +56,10 @@ class AddressesScreen extends ConsumerWidget {
             return Center(
               child: EmptyView(
                 icon: LucideIcons.mapPinOff,
-                title: 'No saved addresses',
-                text: 'Save where you want care delivered.',
+                title: t('p4CustomerB.addresses.emptyTitle'),
+                text: t('p4CustomerB.addresses.emptyText'),
                 action: AppButton(
-                  label: 'Add address',
+                  label: t('p4CustomerB.addresses.add'),
                   icon: LucideIcons.plus,
                   onPressed: onAddAddress, // TODO(route)
                 ),
@@ -71,6 +74,7 @@ class AddressesScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
               itemBuilder: (_, i) => _AddressCard(
                 address: addresses[i],
+                t: t,
                 onTap: () => onOpenAddress?.call(addresses[i].id), // TODO(route)
               ),
             ),
@@ -82,8 +86,9 @@ class AddressesScreen extends ConsumerWidget {
 }
 
 class _AddressCard extends StatelessWidget {
-  const _AddressCard({required this.address, required this.onTap});
+  const _AddressCard({required this.address, required this.t, required this.onTap});
   final Address address;
+  final Translate t;
   final VoidCallback onTap;
 
   @override
@@ -91,7 +96,7 @@ class _AddressCard extends StatelessWidget {
     final c = context.care;
     final label = (address.label?.trim().isNotEmpty ?? false)
         ? address.label!.trim()
-        : 'Address';
+        : t('p4CustomerB.addresses.addressFallback');
 
     return PressScale(
       onTap: onTap,

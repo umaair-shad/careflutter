@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/shadows.dart';
@@ -53,10 +55,10 @@ String _ymd(DateTime d) =>
 String _period() {
   final h = DateTime.now().hour;
   return h < 12
-      ? 'Good morning'
+      ? 'morning'
       : h < 17
-          ? 'Good afternoon'
-          : 'Good evening';
+          ? 'afternoon'
+          : 'evening';
 }
 
 /// Rupees from integer paisa, grouped with thousands separators.
@@ -77,12 +79,12 @@ const _activeStatuses = {
   VisitStatus.inProgress,
 };
 
-String _service(Specialty s) => switch (s) {
-      Specialty.nursing => 'Nursing',
-      Specialty.physiotherapy => 'Physiotherapy',
-      Specialty.postSurgeryCare => 'Post-surgery care',
-      Specialty.elderlyCare => 'Elderly care',
-      Specialty.doctor => 'Doctor visit',
+String _service(Translate t, Specialty s) => switch (s) {
+      Specialty.nursing => t('p4Caregiver.service.nursing'),
+      Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
+      Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
+      Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
+      Specialty.doctor => t('p4Caregiver.service.doctor'),
     };
 
 /// Caregiver home: a teal greeting band with a notifications bell, then an
@@ -93,10 +95,14 @@ class TodayScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final full = me?.fullName.trim() ?? '';
     final first = full.isEmpty ? null : full.split(RegExp(r'\s+')).first;
-    final greeting = first != null ? '${_period()}, $first' : _period();
+    final greeting = first != null
+        ? t('p4Caregiver.today.greetingNamed',
+            {'period': _period(), 'name': first})
+        : t('p4Caregiver.today.greeting', {'period': _period()});
     final async = ref.watch(_todayProvider);
 
     return RefreshIndicator(
@@ -136,7 +142,7 @@ class TodayScreen extends ConsumerWidget {
                           color: Colors.white,
                           maxLines: 1),
                       const SizedBox(height: 2),
-                      AppText('Here is your day at a glance',
+                      AppText(t('p4Caregiver.today.subtitle'),
                           variant: TypeVariant.small,
                           color: CareColors.brandFixed(100),
                           maxLines: 1),
@@ -173,6 +179,7 @@ class _TodayBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final active = data.visits
         .where((v) => _activeStatuses.contains(v.visit.status))
         .toList();
@@ -187,7 +194,7 @@ class _TodayBody extends StatelessWidget {
           _ActiveVisitCard(item: active.first),
           const SizedBox(height: Space.xl),
         ],
-        SectionHeader(title: "Today's visits"),
+        SectionHeader(title: t('p4Caregiver.today.todaysVisits')),
         if (data.visits.isEmpty)
           Container(
             decoration: BoxDecoration(
@@ -195,10 +202,10 @@ class _TodayBody extends StatelessWidget {
               borderRadius: BorderRadius.circular(Radii.lg),
               border: Border.all(color: context.care.border),
             ),
-            child: const EmptyView(
+            child: EmptyView(
               icon: LucideIcons.calendarCheck,
-              title: 'No visits today',
-              text: 'New visits will show up here once scheduled.',
+              title: t('p4Caregiver.today.emptyTitle'),
+              text: t('p4Caregiver.today.emptyText'),
             ),
           )
         else
@@ -256,12 +263,13 @@ class _BellButton extends StatelessWidget {
   }
 }
 
-class _ActiveVisitCard extends StatelessWidget {
+class _ActiveVisitCard extends ConsumerWidget {
   const _ActiveVisitCard({required this.item});
   final CaregiverVisitListItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
@@ -296,7 +304,7 @@ class _ActiveVisitCard extends StatelessWidget {
                             shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 6),
-                      AppText('In progress',
+                      AppText(t('p4Caregiver.status.inProgress'),
                           variant: TypeVariant.caption,
                           weight: AppFontWeight.bold,
                           color: Colors.white),
@@ -316,7 +324,7 @@ class _ActiveVisitCard extends StatelessWidget {
                 maxLines: 1),
             const SizedBox(height: 2),
             AppText(
-                '${_service(item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
+                '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
                 variant: TypeVariant.small,
                 color: CareColors.brandFixed(100),
                 maxLines: 1),
@@ -359,7 +367,7 @@ class _VisitList extends StatelessWidget {
 }
 
 ({Color bg, Color fg, String label}) _visitStatus(
-    BuildContext ctx, VisitStatus s) {
+    BuildContext ctx, Translate t, VisitStatus s) {
   final c = ctx.care;
   switch (s) {
     case VisitStatus.enRoute:
@@ -368,37 +376,46 @@ class _VisitList extends StatelessWidget {
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Active'
+        label: t('p4Caregiver.status.active')
       );
     case VisitStatus.checkedOut:
     case VisitStatus.completed:
-      return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+      return (
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Caregiver.status.completed')
+      );
     case VisitStatus.declined:
     case VisitStatus.cancelled:
       return (
         bg: c.dangerSoft,
         fg: c.feedback('danger700'),
-        label: 'Cancelled'
+        label: t('p4Caregiver.status.cancelled')
       );
     case VisitStatus.confirmed:
       return (
         bg: c.feedback('success50'),
         fg: c.feedback('success700'),
-        label: 'Confirmed'
+        label: t('p4Caregiver.status.confirmed')
       );
     case VisitStatus.requested:
-      return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+      return (
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.requested')
+      );
   }
 }
 
-class _VisitRow extends StatelessWidget {
+class _VisitRow extends ConsumerWidget {
   const _VisitRow({required this.item});
   final CaregiverVisitListItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
-    final st = _visitStatus(context, item.visit.status);
+    final st = _visitStatus(context, t, item.visit.status);
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
       scale: 0.99,
@@ -425,7 +442,7 @@ class _VisitRow extends StatelessWidget {
                       weight: AppFontWeight.bold, maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(
-                      '${_service(item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
+                      '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1),
@@ -451,13 +468,14 @@ class _VisitRow extends StatelessWidget {
   }
 }
 
-class _PendingRequestsTile extends StatelessWidget {
+class _PendingRequestsTile extends ConsumerWidget {
   const _PendingRequestsTile({required this.count, required this.onTap});
   final int count;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final has = count > 0;
     return PressScale(
@@ -488,12 +506,12 @@ class _PendingRequestsTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText('Pending requests',
+                  AppText(t('p4Caregiver.today.pendingRequests'),
                       weight: AppFontWeight.bold, maxLines: 1),
                   AppText(
                       has
-                          ? '$count awaiting your response'
-                          : "You're all caught up",
+                          ? t('p4Caregiver.today.awaiting', {'count': count})
+                          : t('p4Caregiver.today.caughtUp'),
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1),
@@ -526,12 +544,13 @@ class _PendingRequestsTile extends StatelessWidget {
   }
 }
 
-class _EarningsTile extends StatelessWidget {
+class _EarningsTile extends ConsumerWidget {
   const _EarningsTile({required this.earnings});
   final Earnings earnings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
       onTap: () => context.push('/caregiver/earnings'),
@@ -560,7 +579,7 @@ class _EarningsTile extends StatelessWidget {
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
-                  child: AppText('Available to withdraw',
+                  child: AppText(t('p4Caregiver.today.availableToWithdraw'),
                       weight: AppFontWeight.semibold, maxLines: 1),
                 ),
                 Icon(LucideIcons.chevronRight, color: c.textMuted),
@@ -578,21 +597,21 @@ class _EarningsTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: _EarningStat(
-                    label: 'Pending',
+                    label: t('p4Caregiver.today.statPending'),
                     value: _rupees(earnings.pendingAmount),
                   ),
                 ),
                 Container(width: 1, height: 32, color: c.border),
                 Expanded(
                   child: _EarningStat(
-                    label: 'Lifetime',
+                    label: t('p4Caregiver.today.statLifetime'),
                     value: _rupees(earnings.lifetimeEarnings),
                   ),
                 ),
                 Container(width: 1, height: 32, color: c.border),
                 Expanded(
                   child: _EarningStat(
-                    label: 'Visits',
+                    label: t('p4Caregiver.today.statVisits'),
                     value: '${earnings.lifetimeVisits}',
                   ),
                 ),

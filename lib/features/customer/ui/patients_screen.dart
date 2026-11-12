@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -12,9 +14,9 @@ import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/patient.dart';
 
-String _relationshipLabel(String r) => switch (r) {
-      'SELF' => 'You',
-      'FAMILY_MEMBER' => 'Family member',
+String _relationshipLabel(Translate t, String r) => switch (r) {
+      'SELF' => t('p4CustomerB.patients.relationSelf'),
+      'FAMILY_MEMBER' => t('p4CustomerB.patients.relationFamily'),
       _ => r,
     };
 
@@ -53,13 +55,14 @@ class PatientsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final async = ref.watch(customerPatientsProvider);
 
     return AppScreen(
-      title: 'My patients',
+      title: t('p4CustomerB.patients.title'),
       scroll: false,
       trailing: IconButton(
-        tooltip: 'Add patient',
+        tooltip: t('p4CustomerB.patients.addTooltip'),
         onPressed: onAddPatient, // TODO(route)
         icon: Icon(LucideIcons.userPlus, color: c.brand(700)),
       ),
@@ -80,10 +83,10 @@ class PatientsScreen extends ConsumerWidget {
             return Center(
               child: EmptyView(
                 icon: LucideIcons.users,
-                title: 'No patients yet',
-                text: 'Add the people you book care for.',
+                title: t('p4CustomerB.patients.emptyTitle'),
+                text: t('p4CustomerB.patients.emptyText'),
                 action: AppButton(
-                  label: 'Add patient',
+                  label: t('p4CustomerB.patients.add'),
                   icon: LucideIcons.plus,
                   onPressed: onAddPatient, // TODO(route)
                 ),
@@ -98,6 +101,7 @@ class PatientsScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
               itemBuilder: (_, i) => _PatientCard(
                 patient: patients[i],
+                t: t,
                 onTap: () => onOpenPatient?.call(patients[i].id), // TODO(route)
               ),
             ),
@@ -109,18 +113,21 @@ class PatientsScreen extends ConsumerWidget {
 }
 
 class _PatientCard extends StatelessWidget {
-  const _PatientCard({required this.patient, required this.onTap});
+  const _PatientCard({required this.patient, required this.t, required this.onTap});
   final PatientProfile patient;
+  final Translate t;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final name = patient.name.isEmpty ? 'Patient' : patient.name;
+    final name = patient.name.isEmpty
+        ? t('p4CustomerB.patients.patientFallback')
+        : patient.name;
     final age = _ageFrom(patient.dateOfBirth);
     final meta = [
-      _relationshipLabel(patient.relationship),
-      if (age != null) '$age yrs',
+      _relationshipLabel(t, patient.relationship),
+      if (age != null) t('p4CustomerB.patients.years', {'n': age}),
     ].join(' · ');
 
     return PressScale(

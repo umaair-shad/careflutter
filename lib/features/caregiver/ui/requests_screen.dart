@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/shadows.dart';
@@ -24,12 +26,12 @@ final _requestsProvider =
   return res.items;
 });
 
-String _service(Specialty s) => switch (s) {
-      Specialty.nursing => 'Nursing',
-      Specialty.physiotherapy => 'Physiotherapy',
-      Specialty.postSurgeryCare => 'Post-surgery care',
-      Specialty.elderlyCare => 'Elderly care',
-      Specialty.doctor => 'Doctor visit',
+String _service(Translate t, Specialty s) => switch (s) {
+      Specialty.nursing => t('p4Caregiver.service.nursing'),
+      Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
+      Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
+      Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
+      Specialty.doctor => t('p4Caregiver.service.doctor'),
     };
 
 String _date(String iso) {
@@ -59,9 +61,10 @@ class RequestsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(_requestsProvider);
     return AppScreen(
-      title: 'Requests',
+      title: t('p4Caregiver.requests.title'),
       scroll: false,
       child: async.when(
         loading: () => ListView(
@@ -77,11 +80,11 @@ class RequestsScreen extends ConsumerWidget {
             error: e, onRetry: () => ref.invalidate(_requestsProvider)),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: EmptyView(
                 icon: LucideIcons.inbox,
-                title: 'No new requests',
-                text: 'Incoming booking requests will appear here.',
+                title: t('p4Caregiver.requests.emptyTitle'),
+                text: t('p4Caregiver.requests.emptyText'),
               ),
             );
           }
@@ -121,7 +124,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
           .read(caregiverApiProvider)
           .acceptBooking(widget.item.booking.id);
       if (!mounted) return;
-      AppToast.show(context, 'Request accepted');
+      AppToast.show(context, ref.read(translateProvider)('p4Caregiver.requests.accepted'));
       ref.invalidate(_requestsProvider);
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -137,7 +140,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
           .read(caregiverApiProvider)
           .declineBooking(widget.item.booking.id);
       if (!mounted) return;
-      AppToast.show(context, 'Request declined');
+      AppToast.show(context, ref.read(translateProvider)('p4Caregiver.requests.declined'));
       ref.invalidate(_requestsProvider);
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -148,6 +151,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     final b = widget.item.booking;
     final patient = widget.item.patient;
@@ -181,7 +185,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                   children: [
                     AppText(patient.name,
                         weight: AppFontWeight.bold, maxLines: 1),
-                    AppText(_service(b.serviceType),
+                    AppText(_service(t, b.serviceType),
                         variant: TypeVariant.small,
                         color: c.textMuted,
                         maxLines: 1),
@@ -213,14 +217,14 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               children: [
                 _MetaRow(
                   icon: LucideIcons.calendarDays,
-                  label: 'Date',
+                  label: t('p4Caregiver.requests.date'),
                   value:
                       '${_date(b.startDate)}${b.startDate == b.endDate ? '' : ' – ${_date(b.endDate)}'}',
                 ),
                 const SizedBox(height: Space.sm),
                 _MetaRow(
                   icon: LucideIcons.clock,
-                  label: 'Time',
+                  label: t('p4Caregiver.requests.time'),
                   value: '${b.timeWindowStart}–${b.timeWindowEnd}',
                 ),
               ],
@@ -231,7 +235,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
             children: [
               Expanded(
                 child: AppButton(
-                  label: 'Decline',
+                  label: t('p4Caregiver.requests.decline'),
                   variant: ButtonVariant.dangerOutline,
                   icon: LucideIcons.x,
                   loading: _declining,
@@ -241,7 +245,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               const SizedBox(width: Space.md),
               Expanded(
                 child: AppButton(
-                  label: 'Accept',
+                  label: t('p4Caregiver.requests.accept'),
                   variant: ButtonVariant.success,
                   icon: LucideIcons.check,
                   loading: _accepting,

@@ -1,0 +1,180 @@
+{
+  "earnings": {
+    "title": "Earnings",
+    "availableToWithdraw": "Available to withdraw",
+    "paymentsReady": "{count, plural, one {# payment ready} other {# payments ready}}",
+    "requestPayout": "Request payout",
+    "totalEarned": "Total earned",
+    "pending": "Pending",
+    "payoutAccounts": "Payout accounts",
+    "addAccount": "Add account",
+    "noAccounts": "No payout accounts yet. Add one to withdraw earnings.",
+    "recentPayouts": "Recent payouts",
+    "noPayouts": "Your payout requests will appear here.",
+    "nothingAvailable": "Nothing available to withdraw yet",
+    "addAccountFirst": "Add a payout account first",
+    "payoutRequested": "Payout requested",
+    "accountAdded": "Account added",
+    "bankAccount": "Bank account",
+    "mobileWallet": "Mobile wallet",
+    "status": {
+      "paid": "Paid",
+      "transferred": "Transferred",
+      "processing": "Processing",
+      "rejected": "Rejected",
+      "requested": "Requested"
+    },
+    "dialog": {
+      "requestTitle": "Request payout",
+      "withdrawTo": "Withdraw {amount} to:",
+      "payoutAccount": "Payout account",
+      "chooseAccount": "Choose account",
+      "cancel": "Cancel",
+      "requesting": "Requesting…",
+      "confirm": "Confirm"
+    },
+    "addDialog": {
+      "title": "Add payout account",
+      "bank": "Bank",
+      "wallet": "Wallet",
+      "bankName": "Bank name",
+      "bankNameHint": "e.g. HBL",
+      "walletProvider": "Wallet provider",
+      "walletProviderHint": "e.g. JazzCash",
+      "accountTitle": "Account title",
+      "accountTitleHint": "Name on the account",
+      "bankNumber": "Account number / IBAN",
+      "bankNumberHint": "Account number",
+      "mobileNumber": "Mobile number",
+      "mobileNumberHint": "03xxxxxxxxx",
+      "fillEveryField": "Please fill in every field",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "add": "Add"
+    }
+  },
+  "availability": {
+    "title": "Availability",
+    "availableNow": "Available now",
+    "availableNowSubtitle": "Accept immediate (ASAP) requests",
+    "weeklyHours": "Weekly hours",
+    "available": "Available",
+    "off": "Off",
+    "startTime": "Start time",
+    "endTime": "End time",
+    "save": "Save availability",
+    "saved": "Availability saved",
+    "endAfterStart": "{day}: end time must be after the start time",
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    }
+  },
+  "profile": {
+    "title": "My profile",
+    "edit": "Edit",
+    "reviews": "{count, plural, one {(# review)} other {(# reviews)}}",
+    "ratePerVisit": "Rate per visit",
+    "experience": "Experience",
+    "experienceYears": "{years, plural, one {# year} other {# years}}",
+    "none": "—",
+    "licenseNumber": "License number",
+    "issuingBody": "Issuing body",
+    "about": "About",
+    "noBio": "No bio yet. Tap Edit to introduce yourself to families.",
+    "serviceAreas": "Service areas",
+    "noServiceAreas": "No service areas set.",
+    "specialty": {
+      "nursing": "Nursing",
+      "physiotherapy": "Physiotherapy",
+      "postSurgeryCare": "Post-surgery care",
+      "elderlyCare": "Elderly care",
+      "doctor": "Doctor"
+    },
+    "editor": {
+      "specialty": "Specialty",
+      "chooseSpecialty": "Choose specialty",
+      "ratePerVisit": "Rate per visit (Rs)",
+      "ratePerVisitHint": "e.g. 1500",
+      "rateError": "Enter a rate of at least Rs 10",
+      "bio": "Bio",
+      "bioHint": "Tell families about your experience and approach",
+      "cancel": "Cancel",
+      "save": "Save",
+      "updated": "Profile updated"
+    }
+  },
+  "reports": {
+    "title": "Safety reports",
+    "reportAnIssue": "Report an issue",
+    "reportSubmitted": "Report submitted",
+    "priorityWithLabel": "{priority} priority",
+    "empty": {
+      "title": "No reports",
+      "text": "Issues you report will appear here."
+    },
+    "status": {
+      "resolved": "Resolved",
+      "inReview": "In review",
+      "open": "Open"
+    },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "dialog": {
+      "title": "Report an issue",
+      "visitId": "Visit ID",
+      "visitIdHint": "The related visit",
+      "priority": "Priority",
+      "whatHappened": "What happened?",
+      "whatHappenedHint": "Describe the issue",
+      "required": "Visit ID and a description are required",
+      "cancel": "Cancel",
+      "submitting": "Submitting…",
+      "submit": "Submit"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "marking": "Marking…",
+    "allCaughtUp": "All caught up",
+    "fallbackTitle": "Notification",
+    "empty": {
+      "title": "No notifications",
+      "text": "Updates about your visits will appear here."
+    },
+    "when": {
+      "justNow": "Just now",
+      "minutesAgo": "{n}m ago",
+      "hoursAgo": "{n}h ago",
+      "daysAgo": "{n}d ago"
+    }
+  },
+  "more": {
+    "title": "More",
+    "yourProfile": "Your profile",
+    "earnings": "Earnings",
+    "availability": "Availability",
+    "myProfile": "My profile",
+    "reports": "Reports",
+    "notifications": "Notifications",
+    "settings": "Settings",
+    "helpSupport": "Help & support",
+    "signOut": "Sign out"
+  },
+  "status": {
+    "signOut": "Sign out",
+    "underReview": "Your application is under review",
+    "underReviewBody": "Our team is verifying your license and documents. This usually takes 1–2 business days. We'll notify you the moment you're approved.",
+    "checkStatus": "Check status"
+  }
+}
