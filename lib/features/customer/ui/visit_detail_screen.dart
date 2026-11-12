@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/realtime/realtime_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -41,30 +43,31 @@ const _months = [
 ];
 
 /// The ordered visit lifecycle used by the step tracker.
+/// Each entry is (wire status, p4Customer.visitDetail.tracker key suffix).
 const List<(String, String)> _trackerSteps = [
-  ('REQUESTED', 'Requested'),
-  ('CONFIRMED', 'Confirmed'),
-  ('EN_ROUTE', 'En route'),
-  ('CHECKED_IN', 'Checked in'),
-  ('IN_PROGRESS', 'In progress'),
-  ('COMPLETED', 'Completed'),
+  ('REQUESTED', 'requested'),
+  ('CONFIRMED', 'confirmed'),
+  ('EN_ROUTE', 'enRoute'),
+  ('CHECKED_IN', 'checkedIn'),
+  ('IN_PROGRESS', 'inProgress'),
+  ('COMPLETED', 'completed'),
 ];
 
-String _serviceLabel(String s) => switch (s) {
-      'NURSING' => 'Nursing',
-      'PHYSIOTHERAPY' => 'Physiotherapy',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care',
-      'DOCTOR' => 'Doctor visit',
+String _serviceLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Customer.visitDetail.service.nursing'),
+      'PHYSIOTHERAPY' => t('p4Customer.visitDetail.service.physiotherapy'),
+      'POST_SURGERY_CARE' => t('p4Customer.visitDetail.service.postSurgery'),
+      'ELDERLY_CARE' => t('p4Customer.visitDetail.service.elderly'),
+      'DOCTOR' => t('p4Customer.visitDetail.service.doctor'),
       _ => s,
     };
 
-String _specialtyLabel(String s) => switch (s) {
-      'NURSING' => 'Registered Nurse',
-      'PHYSIOTHERAPY' => 'Physiotherapist',
-      'POST_SURGERY_CARE' => 'Post-surgery care',
-      'ELDERLY_CARE' => 'Elderly care attendant',
-      'DOCTOR' => 'Doctor',
+String _specialtyLabel(Translate t, String s) => switch (s) {
+      'NURSING' => t('p4Customer.visitDetail.role.nurse'),
+      'PHYSIOTHERAPY' => t('p4Customer.visitDetail.role.physiotherapist'),
+      'POST_SURGERY_CARE' => t('p4Customer.visitDetail.role.postSurgery'),
+      'ELDERLY_CARE' => t('p4Customer.visitDetail.role.elderly'),
+      'DOCTOR' => t('p4Customer.visitDetail.role.doctor'),
       _ => s,
     };
 
@@ -100,7 +103,8 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
   bool _submitting = false;
 
   Future<void> _rate() async {
-    final rating = await _showStarPicker(context);
+    final t = ref.read(translateProvider);
+    final rating = await _showStarPicker(context, t);
     if (rating == null) return;
     setState(() => _submitting = true);
     try {
@@ -109,7 +113,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           .reviewVisit(widget.visitId, ReviewInput(rating: rating));
       if (!mounted) return;
       ref.invalidate(visitDetailProvider(widget.visitId));
-      AppToast.show(context, 'Thanks for your review');
+      AppToast.show(context, t('p4Customer.visitDetail.thanksReview'));
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);
@@ -134,16 +138,16 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
   void _call() {
     // Audio call to the caregiver; the server resolves the callee from the
     // visit's other participant, so only the visitId is needed.
-    ref
-        .read(callControllerProvider.notifier)
-        .startCall(widget.visitId, peerName: 'Caregiver');
+    ref.read(callControllerProvider.notifier).startCall(widget.visitId,
+        peerName: ref.read(translateProvider)('p4Customer.visitDetail.caregiverPeer'));
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final async = ref.watch(visitDetailProvider(widget.visitId));
     return AppScreen(
-      title: 'Visit details',
+      title: t('p4Customer.visitDetail.title'),
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
@@ -151,12 +155,12 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: 'Call caregiver',
+            tooltip: t('p4Customer.visitDetail.callCaregiver'),
             onPressed: _call,
             icon: Icon(LucideIcons.phone, color: context.care.primaryText),
           ),
           IconButton(
-            tooltip: 'Safety & SOS',
+            tooltip: t('p4Customer.visitDetail.safetyTooltip'),
             onPressed: _safety,
             icon: Icon(LucideIcons.siren, color: context.care.danger),
           ),
@@ -174,6 +178,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
   }
 
   Widget _content(BuildContext context, CustomerVisitDetail detail) {
+    final t = ref.watch(translateProvider);
     final v = detail.visit;
     final b = detail.booking.booking;
     final completed = v.status == 'COMPLETED';
@@ -187,7 +192,8 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
       children: [
         _HeaderCard(
-          service: _serviceLabel(b.serviceType),
+          t: t,
+          service: _serviceLabel(t, b.serviceType),
           date: _fmtDate(v.scheduledDate),
           time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
           status: v.status,
@@ -205,29 +211,29 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         if (cancelled)
           _NoticeCard(
             icon: LucideIcons.circleX,
-            text: 'This visit was cancelled.',
+            text: t('p4Customer.visitDetail.cancelledNotice'),
           )
         else
           _Section(
-            title: 'Status',
-            child: _StepTracker(visit: v, history: detail.statusHistory),
+            title: t('p4Customer.visitDetail.statusTitle'),
+            child: _StepTracker(t: t, visit: v, history: detail.statusHistory),
           ),
         const SizedBox(height: Space.lg),
         _Section(
-          title: 'Caregiver',
+          title: t('p4Customer.visitDetail.caregiver'),
           child: _Tile(
             icon: LucideIcons.shieldPlus,
-            title: _specialtyLabel(b.serviceType),
-            subtitle: 'Your caregiver',
+            title: _specialtyLabel(t, b.serviceType),
+            subtitle: t('p4Customer.visitDetail.yourCaregiver'),
           ),
         ),
         const SizedBox(height: Space.lg),
         _Section(
-          title: 'Patient',
+          title: t('p4Customer.visitDetail.patient'),
           child: _Tile(
             icon: LucideIcons.user,
             title: detail.booking.patient.name.isEmpty
-                ? 'Patient'
+                ? t('p4Customer.visitDetail.patientFallback')
                 : detail.booking.patient.name,
             subtitle: detail.booking.address.city,
           ),
@@ -235,7 +241,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         if (detail.note != null) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: 'Visit notes',
+            title: t('p4Customer.visitDetail.visitNotes'),
             child: _NoteCard(
               summary: detail.note!.summary,
               submittedAt: detail.note!.submittedAt,
@@ -243,23 +249,22 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           ),
         ],
         const SizedBox(height: Space.lg),
-        _MedicalOrders(visitId: widget.visitId),
+        _MedicalOrders(t: t, visitId: widget.visitId),
         if (completed) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: 'Your review',
+            title: t('p4Customer.visitDetail.yourReview'),
             child: detail.review != null
                 ? _ReviewCard(review: detail.review!)
                 : Column(
                     children: [
                       _MutedCard(
                         icon: LucideIcons.star,
-                        text: 'How was this visit? Your feedback helps other '
-                            'families.',
+                        text: t('p4Customer.visitDetail.reviewPrompt'),
                       ),
                       const SizedBox(height: Space.md),
                       AppButton(
-                        label: 'Rate visit',
+                        label: t('p4Customer.visitDetail.rateVisit'),
                         icon: LucideIcons.star,
                         block: true,
                         loading: _submitting,
@@ -341,15 +346,17 @@ class _OnTheWaySectionState extends ConsumerState<_OnTheWaySection> {
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final fix = _fix;
     final hasFix = fix != null && fix.lat != 0 && fix.lng != 0;
     return _Section(
-      title: 'On the way',
+      title: t('p4Customer.visitDetail.onTheWay'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_enRoute) ...[
-            _EtaBanner(eta: fix?.etaMinutes, estimate: fix?.estimate ?? false),
+            _EtaBanner(
+                t: t, eta: fix?.etaMinutes, estimate: fix?.estimate ?? false),
             const SizedBox(height: Space.md),
           ],
           if (hasFix)
@@ -371,7 +378,9 @@ class _OnTheWaySectionState extends ConsumerState<_OnTheWaySection> {
 /// A prominent "Arrives in ~X min" banner. Falls back to a plain "On the way"
 /// line when no ETA is available yet; phrases a fallback estimate as "about".
 class _EtaBanner extends StatelessWidget {
-  const _EtaBanner({required this.eta, required this.estimate});
+  const _EtaBanner(
+      {required this.t, required this.eta, required this.estimate});
+  final Translate t;
   final int? eta;
   final bool estimate;
 
@@ -380,11 +389,11 @@ class _EtaBanner extends StatelessWidget {
     final c = context.care;
     final String label;
     if (eta == null) {
-      label = 'On the way';
+      label = t('p4Customer.visitDetail.eta.onTheWay');
     } else if (estimate) {
-      label = 'Arrives in about $eta min';
+      label = t('p4Customer.visitDetail.eta.about', {'n': eta});
     } else {
-      label = 'Arrives in ~$eta min';
+      label = t('p4Customer.visitDetail.eta.exact', {'n': eta});
     }
     return Container(
       padding:
@@ -418,8 +427,8 @@ class _EtaBanner extends StatelessWidget {
                     color: c.accent(700)),
                 AppText(
                   eta == null
-                      ? 'Your caregiver is heading to you.'
-                      : 'Your caregiver is on the way.',
+                      ? t('p4Customer.visitDetail.eta.headingToYou')
+                      : t('p4Customer.visitDetail.eta.onTheWaySub'),
                   variant: TypeVariant.caption,
                   color: c.accent(600),
                 ),
@@ -432,7 +441,7 @@ class _EtaBanner extends StatelessWidget {
   }
 }
 
-Future<int?> _showStarPicker(BuildContext context) {
+Future<int?> _showStarPicker(BuildContext context, Translate t) {
   final c = context.care;
   return showDialog<int>(
     context: context,
@@ -443,12 +452,12 @@ Future<int?> _showStarPicker(BuildContext context) {
           backgroundColor: c.surface,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-          title: AppText('Rate this visit',
+          title: AppText(t('p4Customer.visitDetail.ratePicker.title'),
               variant: TypeVariant.lead, weight: AppFontWeight.bold),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppText('Tap a star to rate.',
+              AppText(t('p4Customer.visitDetail.ratePicker.hint'),
                   variant: TypeVariant.small, color: c.textMuted),
               const SizedBox(height: Space.lg),
               Row(
@@ -476,14 +485,14 @@ Future<int?> _showStarPicker(BuildContext context) {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: AppText('Cancel',
+              child: AppText(t('p4Customer.visitDetail.ratePicker.cancel'),
                   weight: AppFontWeight.semibold, color: c.textMuted),
             ),
             TextButton(
               onPressed: rating == 0
                   ? null
                   : () => Navigator.of(dialogCtx).pop(rating),
-              child: AppText('Submit',
+              child: AppText(t('p4Customer.visitDetail.ratePicker.submit'),
                   weight: AppFontWeight.bold,
                   color: rating == 0 ? c.textMuted : c.brand(700)),
             ),
@@ -517,28 +526,28 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
 
   Future<void> _send() async {
     final c = context.care;
+    final t = ref.read(translateProvider);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: c.surface,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText('Send an SOS?',
+        title: AppText(t('p4Customer.visitDetail.sos.confirmTitle'),
             variant: TypeVariant.lead, weight: AppFontWeight.bold),
         content: AppText(
-          'This alerts the CareSaath safety team and your emergency contacts '
-          'about this visit right away. Only use it in a real emergency.',
+          t('p4Customer.visitDetail.sos.confirmBody'),
           color: c.textMuted,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText('Cancel',
+            child: AppText(t('p4Customer.visitDetail.sos.cancel'),
                 weight: AppFontWeight.semibold, color: c.textMuted),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText('Send SOS',
+            child: AppText(t('p4Customer.visitDetail.sos.send'),
                 weight: AppFontWeight.bold, color: c.feedback('danger700')),
           ),
         ],
@@ -568,6 +577,7 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     final insets = MediaQuery.of(context).viewInsets.bottom;
     final sent = _sent;
     return Padding(
@@ -591,7 +601,7 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
               ),
               const SizedBox(height: Space.lg),
               if (sent != null)
-                _SosSuccess(admins: sent.admins, contacts: sent.contacts)
+                _SosSuccess(t: t, admins: sent.admins, contacts: sent.contacts)
               else ...[
                 Row(
                   children: [
@@ -612,12 +622,12 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppText('Safety & SOS',
+                          AppText(t('p4Customer.visitDetail.sos.title'),
                               variant: TypeVariant.title,
                               weight: AppFontWeight.bold),
                           const SizedBox(height: 2),
                           AppText(
-                              'Alert our team and your emergency contacts.',
+                              t('p4Customer.visitDetail.sos.subtitle'),
                               variant: TypeVariant.small, color: c.textMuted),
                         ],
                       ),
@@ -626,14 +636,14 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                 ),
                 const SizedBox(height: Space.lg),
                 AppTextField(
-                  label: 'Add a note (optional)',
-                  hint: "What's happening? (optional)",
+                  label: t('p4Customer.visitDetail.sos.noteLabel'),
+                  hint: t('p4Customer.visitDetail.sos.noteHint'),
                   controller: _note,
                   keyboardType: TextInputType.multiline,
                 ),
                 const SizedBox(height: Space.xl),
                 AppButton(
-                  label: 'Send SOS',
+                  label: t('p4Customer.visitDetail.sos.send'),
                   icon: LucideIcons.siren,
                   variant: ButtonVariant.danger,
                   block: true,
@@ -642,7 +652,7 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                 ),
                 const SizedBox(height: Space.sm),
                 AppText(
-                  'Use only in a real emergency.',
+                  t('p4Customer.visitDetail.sos.onlyEmergency'),
                   variant: TypeVariant.caption,
                   color: c.textMuted,
                   align: TextAlign.center,
@@ -657,7 +667,9 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
 }
 
 class _SosSuccess extends StatelessWidget {
-  const _SosSuccess({required this.admins, required this.contacts});
+  const _SosSuccess(
+      {required this.t, required this.admins, required this.contacts});
+  final Translate t;
   final int admins;
   final int contacts;
 
@@ -665,15 +677,16 @@ class _SosSuccess extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final parts = <String>[
-      if (admins > 0) 'our safety team',
+      if (admins > 0) t('p4Customer.visitDetail.sos.safetyTeam'),
       if (contacts > 0)
-        '$contacts emergency contact${contacts == 1 ? '' : 's'}',
+        t('p4Customer.visitDetail.sos.contacts', {'n': contacts}),
     ];
     final who = parts.isEmpty
-        ? 'our safety team'
+        ? t('p4Customer.visitDetail.sos.safetyTeam')
         : parts.length == 1
             ? parts.first
-            : '${parts.first} and ${parts.last}';
+            : t('p4Customer.visitDetail.sos.joinAnd',
+                {'a': parts.first, 'b': parts.last});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -687,16 +700,16 @@ class _SosSuccess extends StatelessWidget {
               color: c.feedback('success700'), size: 28),
         ),
         const SizedBox(height: Space.md),
-        AppText('Help is on the way',
+        AppText(t('p4Customer.visitDetail.sos.successTitle'),
             variant: TypeVariant.title,
             weight: AppFontWeight.bold,
             align: TextAlign.center),
         const SizedBox(height: Space.xs),
-        AppText('We notified $who. Stay where you are if it is safe to do so.',
+        AppText(t('p4Customer.visitDetail.sos.notified', {'who': who}),
             color: c.textMuted, align: TextAlign.center),
         const SizedBox(height: Space.xl),
         AppButton(
-          label: 'Done',
+          label: t('p4Customer.visitDetail.sos.done'),
           block: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -707,11 +720,13 @@ class _SosSuccess extends StatelessWidget {
 
 class _HeaderCard extends StatelessWidget {
   const _HeaderCard({
+    required this.t,
     required this.service,
     required this.date,
     required this.time,
     required this.status,
   });
+  final Translate t;
   final String service;
   final String date;
   final String time;
@@ -721,19 +736,19 @@ class _HeaderCard extends StatelessWidget {
     final c = ctx.care;
     switch (status) {
       case 'COMPLETED':
-        return (bg: c.brand(50), fg: c.brand(700), label: 'Completed');
+        return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.visitDetail.status.completed'));
       case 'IN_PROGRESS':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'In progress');
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.inProgress'));
       case 'CHECKED_IN':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Checked in');
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.checkedIn'));
       case 'EN_ROUTE':
-        return (bg: c.accent(50), fg: c.accent(700), label: 'En route');
+        return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.visitDetail.status.enRoute'));
       case 'CONFIRMED':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: 'Confirmed');
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.confirmed'));
       case 'CANCELLED':
-        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: 'Cancelled');
+        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.visitDetail.status.cancelled'));
       default:
-        return (bg: c.accent(50), fg: c.accent(700), label: 'Requested');
+        return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.visitDetail.status.requested'));
     }
   }
 
@@ -790,7 +805,9 @@ class _HeaderCard extends StatelessWidget {
 }
 
 class _StepTracker extends StatelessWidget {
-  const _StepTracker({required this.visit, required this.history});
+  const _StepTracker(
+      {required this.t, required this.visit, required this.history});
+  final Translate t;
   final Visit visit;
   final List<VisitStatusHistory> history;
 
@@ -815,7 +832,7 @@ class _StepTracker extends StatelessWidget {
         children: [
           for (var i = 0; i < _trackerSteps.length; i++)
             _StepRow(
-              label: _trackerSteps[i].$2,
+              label: t('p4Customer.visitDetail.tracker.${_trackerSteps[i].$2}'),
               at: times[_trackerSteps[i].$1],
               isFirst: i == 0,
               isLast: i == _trackerSteps.length - 1,
@@ -1067,16 +1084,17 @@ class _ReviewCard extends StatelessWidget {
 }
 
 class _MedicalOrders extends ConsumerWidget {
-  const _MedicalOrders({required this.visitId});
+  const _MedicalOrders({required this.t, required this.visitId});
+  final Translate t;
   final String visitId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(visitMedicalOrdersProvider(visitId));
     return async.when(
-      loading: () => const _Section(
-        title: 'Medical orders',
-        child: Skeleton(height: 72),
+      loading: () => _Section(
+        title: t('p4Customer.visitDetail.orders.title'),
+        child: const Skeleton(height: 72),
       ),
       // A visit with no orders (or an unauthorized/absent endpoint) simply
       // shows nothing rather than an error block.
@@ -1084,12 +1102,13 @@ class _MedicalOrders extends ConsumerWidget {
       data: (orders) {
         if (orders.isEmpty) return const SizedBox.shrink();
         return _Section(
-          title: 'Medical orders · ${orders.length}',
+          title: t('p4Customer.visitDetail.orders.titleCount',
+              {'n': orders.length}),
           child: Column(
             children: [
               for (var i = 0; i < orders.length; i++) ...[
                 if (i > 0) const SizedBox(height: Space.sm),
-                _OrderCard(order: orders[i]),
+                _OrderCard(t: t, order: orders[i]),
               ],
             ],
           ),
@@ -1100,7 +1119,8 @@ class _MedicalOrders extends ConsumerWidget {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order});
+  const _OrderCard({required this.t, required this.order});
+  final Translate t;
   final MedicalOrder order;
 
   @override
@@ -1117,7 +1137,7 @@ class _OrderCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if ((order.diagnosis ?? '').isNotEmpty) ...[
-            AppText('Diagnosis',
+            AppText(t('p4Customer.visitDetail.orders.diagnosis'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.bold,
                 color: c.textMuted),
@@ -1127,7 +1147,7 @@ class _OrderCard extends StatelessWidget {
           if (order.medicines.isNotEmpty) ...[
             if ((order.diagnosis ?? '').isNotEmpty)
               const SizedBox(height: Space.md),
-            AppText('Medicines',
+            AppText(t('p4Customer.visitDetail.orders.medicines'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.bold,
                 color: c.textMuted),
@@ -1162,7 +1182,7 @@ class _OrderCard extends StatelessWidget {
           ],
           if (order.labTests.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            AppText('Lab tests',
+            AppText(t('p4Customer.visitDetail.orders.labTests'),
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.bold,
                 color: c.textMuted),
