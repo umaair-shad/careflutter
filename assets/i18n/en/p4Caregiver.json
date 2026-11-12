@@ -34,7 +34,17 @@
     "statVisits": "Visits",
     "stAvailable": "Available",
     "stToday": "Today",
-    "stRequests": "Requests"
+    "stRequests": "Requests",
+    "withdraw": "Withdraw",
+    "newRequests": "New requests",
+    "quickActions": "Quick actions",
+    "qaAvailability": "Availability",
+    "qaEarnings": "Earnings",
+    "qaReports": "Reports",
+    "qaProfile": "Profile",
+    "availableBalance": "Available balance",
+    "greatWork": "Great work",
+    "lifetimeNote": "{n} visits completed · Rs {amt} earned"
   },
   "requests": {
     "title": "Requests",

@@ -26,7 +26,6 @@ typedef _TodayData = ({
   Earnings earnings,
 });
 
-/// Reads everything the Today screen renders in parallel.
 final _todayProvider = FutureProvider.autoDispose<_TodayData>((ref) async {
   final api = ref.watch(caregiverApiProvider);
   final today = _ymd(DateTime.now());
@@ -52,7 +51,6 @@ String _period() {
   return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
 }
 
-/// Rupees from integer paisa, grouped with thousands separators.
 String _rupees(int paisa) {
   final r = (paisa / 100).round();
   final s = r.abs().toString();
@@ -78,8 +76,6 @@ String _service(Translate t, Specialty s) => switch (s) {
       Specialty.doctor => t('p4Caregiver.service.doctor'),
     };
 
-/// Premium caregiver home: a gradient hero with avatar + greeting, floating
-/// animated stat tiles, an active-visit card, today's schedule and earnings.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -118,10 +114,10 @@ class TodayScreen extends ConsumerWidget {
         padding: EdgeInsets.zero,
         children: [
           GradientHeader(
-            minHeight: 200,
+            minHeight: 148,
             child: Row(
               children: [
-                Avatar(name: full, onDark: true, size: 50),
+                Avatar(name: full, onDark: true, size: 48),
                 const SizedBox(width: Space.md),
                 Expanded(
                   child: Column(
@@ -147,7 +143,7 @@ class TodayScreen extends ConsumerWidget {
             ),
           ),
           Transform.translate(
-            offset: const Offset(0, -34),
+            offset: const Offset(0, -28),
             child: Padding(
               padding:
                   const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xxl),
@@ -174,8 +170,9 @@ class _TodayBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    final active =
-        data.visits.where((v) => _activeStatuses.contains(v.visit.status)).toList();
+    final active = data.visits
+        .where((v) => _activeStatuses.contains(v.visit.status))
+        .toList();
     final scheduled = data.visits
         .where((v) => !_activeStatuses.contains(v.visit.status))
         .toList();
@@ -183,41 +180,31 @@ class _TodayBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Floating animated stat tiles.
+        Entrance(child: _BalanceCard(earnings: data.earnings)),
+        const SizedBox(height: Space.md),
+        // Two vibrant metric cards.
         Row(
           children: [
             Expanded(
               child: Entrance(
-                child: StatTile(
-                  filled: true,
-                  icon: LucideIcons.wallet,
-                  value: _rupees(data.earnings.availableAmount),
-                  label: t('p4Caregiver.today.stAvailable'),
-                  onTap: () => context.push('/caregiver/earnings'),
-                ),
-              ),
-            ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Entrance(
                 delay: const Duration(milliseconds: 70),
-                child: StatTile(
+                child: _MetricCard(
                   icon: LucideIcons.calendarCheck,
-                  tint: c.accent(500),
                   value: '${data.visits.length}',
-                  label: t('p4Caregiver.today.stToday'),
+                  label: t('p4Caregiver.today.todaysVisits'),
+                  colors: [c.accent(500), c.accent(700)],
                 ),
               ),
             ),
-            const SizedBox(width: Space.sm),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 140),
-                child: StatTile(
+                child: _MetricCard(
                   icon: LucideIcons.clipboardList,
-                  tint: c.feedback('info600'),
                   value: '${data.requestCount}',
-                  label: t('p4Caregiver.today.stRequests'),
+                  label: t('p4Caregiver.today.newRequests'),
+                  colors: [c.feedback('info600'), c.feedback('info700')],
                   onTap: () =>
                       ref.read(caregiverTabProvider.notifier).select(1),
                 ),
@@ -226,53 +213,421 @@ class _TodayBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.xl),
+        // Quick actions.
+        Entrance(
+          delay: const Duration(milliseconds: 180),
+          child: _QuickActions(t: t),
+        ),
+        const SizedBox(height: Space.xl),
         if (active.isNotEmpty) ...[
           Entrance(
-            delay: const Duration(milliseconds: 180),
+            delay: const Duration(milliseconds: 220),
             child: _ActiveVisitCard(item: active.first),
           ),
           const SizedBox(height: Space.xl),
         ],
         SectionHeader(title: t('p4Caregiver.today.todaysVisits')),
         if (data.visits.isEmpty)
-          PremiumCard(
-            padding: EdgeInsets.zero,
-            child: EmptyView(
-              icon: LucideIcons.calendarCheck,
-              title: t('p4Caregiver.today.emptyTitle'),
-              text: t('p4Caregiver.today.emptyText'),
-            ),
-          )
+          _EmptyToday(t: t)
         else
           _ScheduleCard(items: scheduled.isEmpty ? active : scheduled),
-        const SizedBox(height: Space.xl),
-        _EarningsCard(earnings: data.earnings),
       ],
+    );
+  }
+}
+
+/// The focal balance card: a deep teal gradient with a marigold glow, the
+/// available balance, a withdraw CTA and inline lifetime stats.
+class _BalanceCard extends ConsumerWidget {
+  const _BalanceCard({required this.earnings});
+  final Earnings earnings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    return PressScale(
+      onTap: () => context.push('/caregiver/earnings'),
+      scale: 0.99,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.brand(700), c.brand(900)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                  color: c.brand(900).withValues(alpha: 0.35),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10)),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -30,
+                top: -40,
+                child: _blob(CareColors.accentFixed(400), 150, 0.28),
+              ),
+              Positioned(
+                left: -40,
+                bottom: -50,
+                child: _blob(CareColors.brandFixed(300), 160, 0.22),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(Space.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(Radii.sm + 2)),
+                          child: const Icon(LucideIcons.wallet,
+                              color: Colors.white, size: 19),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: AppText(
+                              t('p4Caregiver.today.availableBalance'),
+                              weight: AppFontWeight.semibold,
+                              color: CareColors.brandFixed(100),
+                              maxLines: 1),
+                        ),
+                        _WithdrawPill(label: t('p4Caregiver.today.withdraw')),
+                      ],
+                    ),
+                    const SizedBox(height: Space.md),
+                    AppText(_rupees(earnings.availableAmount),
+                        variant: TypeVariant.display,
+                        weight: AppFontWeight.extrabold,
+                        color: Colors.white,
+                        numeric: true,
+                        maxLines: 1),
+                    const SizedBox(height: Space.lg),
+                    Row(
+                      children: [
+                        _MiniStat(
+                            label: t('p4Caregiver.today.statPending'),
+                            value: _rupees(earnings.pendingAmount)),
+                        _vdiv(),
+                        _MiniStat(
+                            label: t('p4Caregiver.today.statLifetime'),
+                            value: _rupees(earnings.lifetimeEarnings)),
+                        _vdiv(),
+                        _MiniStat(
+                            label: t('p4Caregiver.today.statVisits'),
+                            value: '${earnings.lifetimeVisits}'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _vdiv() => Container(
+      width: 1,
+      height: 30,
+      color: Colors.white.withValues(alpha: 0.18),
+      margin: const EdgeInsets.symmetric(horizontal: Space.sm));
+
+  Widget _blob(Color color, double size, double opacity) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [
+            color.withValues(alpha: opacity),
+            color.withValues(alpha: 0),
+          ]),
+        ),
+      );
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppText(value,
+              weight: AppFontWeight.bold,
+              color: Colors.white,
+              numeric: true,
+              maxLines: 1),
+          const SizedBox(height: 1),
+          AppText(label,
+              variant: TypeVariant.caption,
+              color: Colors.white.withValues(alpha: 0.7),
+              maxLines: 1),
+        ],
+      ),
+    );
+  }
+}
+
+class _WithdrawPill extends StatelessWidget {
+  const _WithdrawPill({required this.label});
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.extrabold,
+              color: context.care.brand(800)),
+          const SizedBox(width: 3),
+          Icon(LucideIcons.arrowRight,
+              size: 13, color: context.care.brand(800)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A vibrant gradient metric card with a big number and a decorative shape.
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.colors,
+    this.onTap,
+  });
+  final IconData icon;
+  final String value;
+  final String label;
+  final List<Color> colors;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.lg + 4),
+      child: Container(
+        height: 120,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+          boxShadow: [
+            BoxShadow(
+                color: colors.last.withValues(alpha: 0.32),
+                blurRadius: 16,
+                offset: const Offset(0, 7)),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -18,
+              bottom: -18,
+              child: Icon(icon,
+                  size: 86, color: Colors.white.withValues(alpha: 0.14)),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(Radii.sm)),
+                    child: Icon(icon, size: 17, color: Colors.white),
+                  ),
+                  const Spacer(),
+                  AppText(value,
+                      variant: TypeVariant.h1,
+                      weight: AppFontWeight.extrabold,
+                      color: Colors.white,
+                      numeric: true,
+                      maxLines: 1),
+                  AppText(label,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.semibold,
+                      color: Colors.white.withValues(alpha: 0.9),
+                      maxLines: 1),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return card;
+    return PressScale(onTap: onTap!, scale: 0.98, child: card);
+  }
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.t});
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Row(
+      children: [
+        _QuickAction(
+            icon: LucideIcons.zap,
+            label: t('p4Caregiver.today.qaAvailability'),
+            color: c.accent(600),
+            onTap: () => context.push('/caregiver/availability')),
+        _QuickAction(
+            icon: LucideIcons.wallet,
+            label: t('p4Caregiver.today.qaEarnings'),
+            color: c.brand(700),
+            onTap: () => context.push('/caregiver/earnings')),
+        _QuickAction(
+            icon: LucideIcons.shieldAlert,
+            label: t('p4Caregiver.today.qaReports'),
+            color: c.feedback('danger600'),
+            onTap: () => context.push('/caregiver/reports')),
+        _QuickAction(
+            icon: LucideIcons.userRound,
+            label: t('p4Caregiver.today.qaProfile'),
+            color: c.feedback('info600'),
+            onTap: () => context.push('/caregiver/profile')),
+      ],
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Expanded(
+      child: PressScale(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Container(
+              height: 56,
+              width: 56,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: c.isDark ? 0.22 : 0.12),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(height: 6),
+            AppText(label,
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted,
+                maxLines: 1,
+                align: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyToday extends StatelessWidget {
+  const _EmptyToday({required this.t});
+  final Translate t;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PremiumCard(
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  colors: [c.brand(50), c.accent(50)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(LucideIcons.calendarCheck,
+                color: c.brand(600), size: 26),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(t('p4Caregiver.today.emptyTitle'),
+                    weight: AppFontWeight.bold, maxLines: 1),
+                const SizedBox(height: 2),
+                AppText(t('p4Caregiver.today.emptyText'),
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 2),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _TodaySkeleton extends StatelessWidget {
   const _TodaySkeleton();
-
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-        Row(
-          children: [
-            Expanded(child: Skeleton(height: 104, radius: 18)),
-            SizedBox(width: Space.sm),
-            Expanded(child: Skeleton(height: 104, radius: 18)),
-            SizedBox(width: Space.sm),
-            Expanded(child: Skeleton(height: 104, radius: 18)),
-          ],
-        ),
+        Skeleton(height: 168, radius: 24),
+        SizedBox(height: Space.md),
+        Row(children: [
+          Expanded(child: Skeleton(height: 120, radius: 18)),
+          SizedBox(width: Space.md),
+          Expanded(child: Skeleton(height: 120, radius: 18)),
+        ]),
         SizedBox(height: Space.xl),
-        Skeleton(height: 150, radius: 20),
+        Skeleton(height: 72, radius: 16),
         SizedBox(height: Space.xl),
-        Skeleton(height: 140, radius: 20),
+        Skeleton(height: 120, radius: 20),
       ],
     );
   }
@@ -280,7 +635,6 @@ class _TodaySkeleton extends StatelessWidget {
 
 class _BellButton extends StatelessWidget {
   const _BellButton();
-
   @override
   Widget build(BuildContext context) {
     return PressScale(
@@ -312,7 +666,7 @@ class _ActiveVisitCard extends ConsumerWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [c.brand(700), c.brand(900)],
+        colors: [c.feedback('success600'), c.feedback('success700')],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,7 +677,7 @@ class _ActiveVisitCard extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
+                  color: Colors.white.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(Radii.pill),
                 ),
                 child: Row(
@@ -332,9 +686,8 @@ class _ActiveVisitCard extends ConsumerWidget {
                     Container(
                       width: 7,
                       height: 7,
-                      decoration: BoxDecoration(
-                          color: CareColors.accentFixed(400),
-                          shape: BoxShape.circle),
+                      decoration: const BoxDecoration(
+                          color: Colors.white, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 6),
                     AppText(t('p4Caregiver.status.inProgress'),
@@ -349,7 +702,7 @@ class _ActiveVisitCard extends ConsumerWidget {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
+                    color: Colors.white.withValues(alpha: 0.2),
                     shape: BoxShape.circle),
                 child: const Icon(LucideIcons.arrowRight,
                     color: Colors.white, size: 17),
@@ -365,14 +718,13 @@ class _ActiveVisitCard extends ConsumerWidget {
           const SizedBox(height: 3),
           Row(
             children: [
-              const Icon(LucideIcons.clock,
-                  color: Colors.white70, size: 14),
+              const Icon(LucideIcons.clock, color: Colors.white70, size: 14),
               const SizedBox(width: 5),
               Flexible(
                 child: AppText(
                     '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
                     variant: TypeVariant.small,
-                    color: CareColors.brandFixed(100),
+                    color: Colors.white.withValues(alpha: 0.9),
                     maxLines: 1),
               ),
             ],
@@ -466,24 +818,23 @@ class _VisitRow extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.lg),
         child: Row(
           children: [
-            // Time block.
             Container(
-              width: 52,
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              width: 54,
+              padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(
-                color: c.brand(50),
+                gradient: LinearGradient(
+                    colors: [c.brand(500), c.brand(700)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight),
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(item.visit.timeWindowStart,
-                      variant: TypeVariant.small,
-                      weight: AppFontWeight.extrabold,
-                      color: c.brand(700),
-                      numeric: true,
-                      maxLines: 1),
-                ],
+              child: Center(
+                child: AppText(item.visit.timeWindowStart,
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.extrabold,
+                    color: Colors.white,
+                    numeric: true,
+                    maxLines: 1),
               ),
             ),
             const SizedBox(width: Space.md),
@@ -517,102 +868,6 @@ class _VisitRow extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _EarningsCard extends ConsumerWidget {
-  const _EarningsCard({required this.earnings});
-  final Earnings earnings;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    return PremiumCard(
-      onTap: () => context.push('/caregiver/earnings'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                    color: c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child:
-                    Icon(LucideIcons.wallet, color: c.brand(700), size: 19),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: AppText(t('p4Caregiver.today.availableToWithdraw'),
-                    weight: AppFontWeight.semibold, maxLines: 1),
-              ),
-              Icon(LucideIcons.chevronRight, color: c.textMuted),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          AppText(_rupees(earnings.availableAmount),
-              variant: TypeVariant.h1,
-              weight: AppFontWeight.extrabold,
-              color: c.brand(700),
-              numeric: true,
-              maxLines: 1),
-          const SizedBox(height: Space.lg),
-          Row(
-            children: [
-              Expanded(
-                child: _EarningStat(
-                  label: t('p4Caregiver.today.statPending'),
-                  value: _rupees(earnings.pendingAmount),
-                ),
-              ),
-              Container(width: 1, height: 34, color: c.border),
-              Expanded(
-                child: _EarningStat(
-                  label: t('p4Caregiver.today.statLifetime'),
-                  value: _rupees(earnings.lifetimeEarnings),
-                ),
-              ),
-              Container(width: 1, height: 34, color: c.border),
-              Expanded(
-                child: _EarningStat(
-                  label: t('p4Caregiver.today.statVisits'),
-                  value: '${earnings.lifetimeVisits}',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EarningStat extends StatelessWidget {
-  const _EarningStat({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Column(
-      children: [
-        AppText(value,
-            weight: AppFontWeight.bold,
-            numeric: true,
-            maxLines: 1,
-            align: TextAlign.center),
-        const SizedBox(height: 2),
-        AppText(label,
-            variant: TypeVariant.caption,
-            color: c.textMuted,
-            maxLines: 1,
-            align: TextAlign.center),
-      ],
     );
   }
 }

@@ -34,7 +34,17 @@
     "statVisits": "دورے",
     "stAvailable": "دستیاب",
     "stToday": "آج",
-    "stRequests": "درخواستیں"
+    "stRequests": "درخواستیں",
+    "withdraw": "نکالیں",
+    "newRequests": "نئی درخواستیں",
+    "quickActions": "فوری اقدامات",
+    "qaAvailability": "دستیابی",
+    "qaEarnings": "کمائی",
+    "qaReports": "رپورٹس",
+    "qaProfile": "پروفائل",
+    "availableBalance": "دستیاب رقم",
+    "greatWork": "شاباش",
+    "lifetimeNote": "{n} وزٹس مکمل · Rs {amt} کمائے"
   },
   "requests": {
     "title": "درخواستیں",
