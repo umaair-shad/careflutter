@@ -87,19 +87,20 @@ class _MapEmbedState extends State<MapEmbed> {
 
   void _load() {
     setState(() => _loading = true);
-    if (_dark == true) {
-      // Google's embed has no dark style; invert the bright map and rotate the
-      // hue back so it reads as a proper dark map instead of a white glare.
-      _controller.loadHtmlString('''
+    // Google's `output=embed` map MUST be inside an <iframe> (loading it as the
+    // top page is rejected with "must be used in an iframe"), so always wrap it.
+    // In dark mode, invert + hue-rotate so it reads as a dark map, not a glare.
+    final dark = _dark == true;
+    final bg = dark ? '#0D1312' : '#eef2f1';
+    final filter = dark
+        ? 'filter:invert(92%) hue-rotate(180deg) brightness(.95) contrast(.9)'
+        : '';
+    _controller.loadHtmlString('''
 <!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;height:100%;background:#0D1312;overflow:hidden}
-iframe{border:0;width:100%;height:100%;
-filter:invert(92%) hue-rotate(180deg) brightness(.95) contrast(.9)}</style>
+<style>html,body{margin:0;height:100%;background:$bg;overflow:hidden}
+iframe{border:0;width:100%;height:100%;$filter}</style>
 </head><body><iframe src="$_url" loading="lazy"></iframe></body></html>''');
-    } else {
-      _controller.loadRequest(Uri.parse(_url));
-    }
   }
 
   @override

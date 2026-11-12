@@ -27,10 +27,11 @@ class Segmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: c.ink(100),
-        borderRadius: BorderRadius.circular(Radii.md),
+        color: c.surfaceMuted,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: options.map((o) {
@@ -39,21 +40,28 @@ class Segmented<T> extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged(o.value),
-              child: Container(
-                height: 40,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                height: 32,
                 alignment: Alignment.center,
                 decoration: on
                     ? BoxDecoration(
-                        color: c.surface,
-                        borderRadius: BorderRadius.circular(Radii.sm),
+                        color: c.brand(700),
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                              color: c.brand(700).withValues(alpha: 0.28),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2)),
+                        ],
                       )
                     : null,
                 child: AppText(
                   o.label,
-                  variant: TypeVariant.small,
-                  weight: on ? AppFontWeight.bold : AppFontWeight.semibold,
-                  color: on ? c.brand(800) : c.ink(500),
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  color: on ? Colors.white : c.textMuted,
                   align: TextAlign.center,
                   maxLines: 1,
                 ),

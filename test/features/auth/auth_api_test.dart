@@ -49,7 +49,7 @@ void main() {
     expect((a.calls.single.body as Map)['code'], '123456');
   });
 
-  test('getMe(caregiver) GETs /caregiver/me', () async {
+  test('getMe(caregiver) GETs /customer/me (works for any role)', () async {
     final a = RecordingAdapter((o) => (
           200,
           {'id': 'c1', 'phone': '+92', 'role': 'CAREGIVER', 'fullName': 'Ali'}
@@ -59,7 +59,7 @@ void main() {
     final me = await api.getMe(AppRole.caregiver);
     expect(me.role, 'CAREGIVER');
     expect(a.calls.single.method, 'GET');
-    expect(a.calls.single.path, '/caregiver/me');
+    expect(a.calls.single.path, '/customer/me');
   });
 
   test('signup POSTs /auth/signup with role', () async {
