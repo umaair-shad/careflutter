@@ -30,6 +30,13 @@ class Env {
   static String get apiOrigin =>
       apiBaseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
 
+  /// Shared API access key the backend requires on every request
+  /// (`x-api-key` header for REST, `apiKey` query for the socket). Supplied at
+  /// build time — `--dart-define=API_ACCESS_KEY=...` — so the secret stays out
+  /// of source control. Empty when the backend doesn't enforce one.
+  static const String apiAccessKey =
+      String.fromEnvironment('API_ACCESS_KEY', defaultValue: '');
+
   /// Whether this is a release build.
   static bool get isRelease => kReleaseMode;
 }

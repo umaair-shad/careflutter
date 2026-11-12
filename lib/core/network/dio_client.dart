@@ -12,7 +12,11 @@ Dio createDio(SessionStore store, {HttpClientAdapter? adapter}) {
     receiveTimeout: const Duration(seconds: 25),
     sendTimeout: const Duration(seconds: 25),
     contentType: Headers.jsonContentType,
-    headers: const {'ngrok-skip-browser-warning': '1'},
+    headers: {
+      'ngrok-skip-browser-warning': '1',
+      // Backend's shared API access gate (no-op when unset).
+      if (Env.apiAccessKey.isNotEmpty) 'x-api-key': Env.apiAccessKey,
+    },
   );
 
   final dio = Dio(base);

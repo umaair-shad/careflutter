@@ -36,15 +36,16 @@ class RealtimeService {
     final token = _ref.read(activeSessionStoreProvider)?.get()?.accessToken;
     if (token == null) return;
 
-    final socket = io.io(
-      Env.apiOrigin,
-      io.OptionBuilder()
-          .setTransports(['websocket'])
-          .disableAutoConnect()
-          .setAuth({'token': token})
-          .enableReconnection()
-          .build(),
-    );
+    final builder = io.OptionBuilder()
+        .setTransports(['websocket'])
+        .disableAutoConnect()
+        .setAuth({'token': token})
+        .enableReconnection();
+    // The gateway's access gate wants the shared key as a query param.
+    if (Env.apiAccessKey.isNotEmpty) {
+      builder.setQuery({'apiKey': Env.apiAccessKey});
+    }
+    final socket = io.io(Env.apiOrigin, builder.build());
 
     socket.onConnect((_) => debugPrint('[rt] connected'));
     socket.on('ready', (_) {
