@@ -37,6 +37,14 @@ class Env {
   static const String apiAccessKey =
       String.fromEnvironment('API_ACCESS_KEY', defaultValue: '');
 
+  /// Serve every API read from the in-app fixture layer instead of the network
+  /// (`--dart-define=MOCK_DATA=true`), so the UI can be reviewed with realistic
+  /// data. Defaults to false: a normal build always talks to the live API.
+  ///
+  /// Remove this constant, `core/network/mock_interceptor.dart` and the single
+  /// `if (Env.mockData)` line in `dio_client.dart` to drop the layer entirely.
+  static const bool mockData = bool.fromEnvironment('MOCK_DATA');
+
   /// Whether this is a release build.
   static bool get isRelease => kReleaseMode;
 }

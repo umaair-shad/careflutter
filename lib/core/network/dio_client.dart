@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../config/env.dart';
 import '../session/session_store.dart';
 import 'auth_interceptor.dart';
+import 'mock_interceptor.dart';
 
 /// Builds a [Dio] bound to one role's [SessionStore], with the auth/token-refresh
 /// interceptor wired in. `adapter` is for tests (a fake HTTP adapter).
@@ -29,6 +30,9 @@ Dio createDio(SessionStore store, {HttpClientAdapter? adapter}) {
     refreshDio.httpClientAdapter = adapter;
   }
 
+  // UI-redesign fixtures (--dart-define=MOCK_DATA=true). Added first so a
+  // mocked call is resolved before the auth interceptor can refresh a token.
+  if (Env.mockData) dio.interceptors.add(MockInterceptor());
   dio.interceptors.add(AuthInterceptor(store, refreshDio));
   return dio;
 }
