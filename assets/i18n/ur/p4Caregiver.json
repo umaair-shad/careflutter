@@ -44,7 +44,20 @@
     "qaProfile": "پروفائل",
     "availableBalance": "دستیاب رقم",
     "greatWork": "شاباش",
-    "lifetimeNote": "{n} وزٹس مکمل · Rs {amt} کمائے"
+    "lifetimeNote": "{n} وزٹس مکمل · Rs {amt} کمائے",
+    "nextVisit": "اگلی وزٹ",
+    "setAvailability": "دستیابی سیٹ کریں",
+    "availableToday": "آج دستیاب",
+    "visitsCount": "{n} وزٹس",
+    "viewSchedule": "شیڈول دیکھیں",
+    "seeAll": "سب دیکھیں",
+    "qaSchedule": "میرا شیڈول",
+    "qaSupport": "سپورٹ",
+    "upcomingVisit": "آنے والی وزٹ",
+    "viewDetails": "تفصیلات دیکھیں",
+    "live": "لائیو",
+    "encourageTitle": "آپ کی دیکھ بھال فرق پیدا کرتی ہے",
+    "encourageText": "CareSaath کا حصہ بننے کا شکریہ"
   },
   "requests": {
     "title": "درخواستیں",

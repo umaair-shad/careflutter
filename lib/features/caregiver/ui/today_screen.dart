@@ -5,11 +5,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
@@ -51,17 +51,6 @@ String _period() {
   return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
 }
 
-String _rupees(int paisa) {
-  final r = (paisa / 100).round();
-  final s = r.abs().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-    buf.write(s[i]);
-  }
-  return 'Rs ${r < 0 ? '-' : ''}$buf';
-}
-
 const _activeStatuses = {
   VisitStatus.enRoute,
   VisitStatus.checkedIn,
@@ -84,12 +73,8 @@ class TodayScreen extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final full = me?.fullName.trim() ?? '';
-    final first = full.isEmpty ? null : full.split(RegExp(r'\s+')).first;
-    final greeting = first != null
-        ? t('p4Caregiver.today.greetingNamed',
-            {'period': _period(), 'name': first})
-        : t('p4Caregiver.today.greeting', {'period': _period()});
     final async = ref.watch(_todayProvider);
+    final topPad = MediaQuery.of(context).padding.top;
 
     return RefreshIndicator(
       color: context.care.brand(700),
@@ -113,52 +98,120 @@ class TodayScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          GradientHeader(
-            minHeight: 148,
-            child: Row(
-              children: [
-                Avatar(name: full, onDark: true, size: 48),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText(greeting,
-                          variant: TypeVariant.h2,
-                          weight: AppFontWeight.extrabold,
-                          color: Colors.white,
-                          maxLines: 1),
-                      const SizedBox(height: 2),
-                      AppText(t('p4Caregiver.today.subtitle'),
-                          variant: TypeVariant.small,
-                          color: CareColors.brandFixed(100),
-                          maxLines: 1),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: Space.sm),
-                const _BellButton(),
-              ],
-            ),
-          ),
-          Transform.translate(
-            offset: const Offset(0, -28),
-            child: Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xxl),
-              child: async.when(
-                loading: () => const _TodaySkeleton(),
-                error: (e, _) => ErrorView(
+          // Top area carries a soft mint wash + decorative blobs, like the brand sheet.
+          _TopArea(name: full, topPad: topPad, t: t),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                Space.lg, Space.lg, Space.lg, Space.xxl),
+            child: async.when(
+              loading: () => const _TodaySkeleton(),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.only(top: Space.lg),
+                child: ErrorView(
                     error: e, onRetry: () => ref.invalidate(_todayProvider)),
-                data: (data) => _TodayBody(ref: ref, data: data),
               ),
+              data: (data) => _TodayBody(ref: ref, data: data),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Branded header: logo row, greeting and name, over a soft mint wash.
+class _TopArea extends StatelessWidget {
+  const _TopArea(
+      {required this.name, required this.topPad, required this.t});
+  final String name;
+  final double topPad;
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        width: double.infinity,
+        color: c.brand(50),
+        child: Stack(
+          children: [
+            // Soft decorative blobs.
+            Positioned(
+              right: -40,
+              top: -50,
+              child: _blob(c.brand(100), 170),
+            ),
+            Positioned(
+              right: 40,
+              bottom: -70,
+              child: _blob(c.brand(100).withValues(alpha: 0.7), 140),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  Space.lg, topPad + Space.md, Space.lg, Space.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const LogoMark(size: 34, variant: LogoVariant.onLight),
+                      const SizedBox(width: Space.sm),
+                      const Wordmark(size: 21),
+                      const Spacer(),
+                      PressScale(
+                        onTap: () => context.push('/caregiver/notifications'),
+                        child: Icon(LucideIcons.bell, size: 23, color: c.text),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Avatar(name: name, size: 40),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xl),
+                  AppText('${t('p4Caregiver.today.greeting', {
+                        'period': _period()
+                      })},',
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.regular,
+                      color: c.text,
+                      maxLines: 1),
+                  if (name.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: AppText(name,
+                              variant: TypeVariant.h1,
+                              weight: AppFontWeight.extrabold,
+                              color: c.text,
+                              maxLines: 1),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(LucideIcons.badgeCheck,
+                            size: 20, color: c.brand(600)),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: Space.sm),
+                  AppText(t('p4Caregiver.today.subtitle'),
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _blob(Color color, double size) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
 }
 
 class _TodayBody extends StatelessWidget {
@@ -169,314 +222,153 @@ class _TodayBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
-    final c = context.care;
     final active = data.visits
         .where((v) => _activeStatuses.contains(v.visit.status))
         .toList();
     final scheduled = data.visits
         .where((v) => !_activeStatuses.contains(v.visit.status))
         .toList();
+    final ordered = [...active, ...scheduled];
+    final focus = ordered.isEmpty ? null : ordered.first;
+    final rest = ordered.length > 1
+        ? ordered.sublist(1)
+        : const <CaregiverVisitListItem>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Entrance(child: _BalanceCard(earnings: data.earnings)),
-        const SizedBox(height: Space.md),
-        // Two vibrant metric cards.
-        Row(
-          children: [
-            Expanded(
-              child: Entrance(
-                delay: const Duration(milliseconds: 70),
-                child: _MetricCard(
-                  icon: LucideIcons.calendarCheck,
-                  value: '${data.visits.length}',
-                  label: t('p4Caregiver.today.todaysVisits'),
-                  colors: [c.accent(500), c.accent(700)],
-                ),
-              ),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Entrance(
-                delay: const Duration(milliseconds: 140),
-                child: _MetricCard(
-                  icon: LucideIcons.clipboardList,
-                  value: '${data.requestCount}',
-                  label: t('p4Caregiver.today.newRequests'),
-                  colors: [c.feedback('info600'), c.feedback('info700')],
-                  onTap: () =>
-                      ref.read(caregiverTabProvider.notifier).select(1),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.xl),
-        // Quick actions.
         Entrance(
-          delay: const Duration(milliseconds: 180),
-          child: _QuickActions(t: t),
+          child: _AvailableTodayCard(
+            count: data.visits.length,
+            onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
+          ),
         ),
         const SizedBox(height: Space.xl),
-        if (active.isNotEmpty) ...[
-          Entrance(
-            delay: const Duration(milliseconds: 220),
-            child: _ActiveVisitCard(item: active.first),
+        Entrance(
+          delay: const Duration(milliseconds: 60),
+          child: _SectionHead(
+            title: t('p4Caregiver.today.quickActions'),
+            action: t('p4Caregiver.today.seeAll'),
+            onAction: () => ref.read(caregiverTabProvider.notifier).select(4),
           ),
-          const SizedBox(height: Space.xl),
-        ],
-        SectionHeader(title: t('p4Caregiver.today.todaysVisits')),
-        if (data.visits.isEmpty)
-          _EmptyToday(t: t)
+        ),
+        const SizedBox(height: Space.md),
+        Entrance(
+          delay: const Duration(milliseconds: 90),
+          child: _QuickTiles(t: t, ref: ref),
+        ),
+        const SizedBox(height: Space.xl),
+        Entrance(
+          delay: const Duration(milliseconds: 120),
+          child: _SectionHead(
+            title: t('p4Caregiver.today.upcomingVisit'),
+            action: rest.isEmpty ? null : t('p4Caregiver.today.seeAll'),
+            onAction: () => ref.read(caregiverTabProvider.notifier).select(2),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        if (focus != null)
+          Entrance(
+            delay: const Duration(milliseconds: 150),
+            child: _UpcomingVisit(item: focus, live: active.isNotEmpty),
+          )
         else
-          _ScheduleCard(items: scheduled.isEmpty ? active : scheduled),
+          Entrance(
+              delay: const Duration(milliseconds: 150), child: _NoVisits(t: t)),
+        if (rest.isNotEmpty) ...[
+          const SizedBox(height: Space.md),
+          Entrance(
+            delay: const Duration(milliseconds: 180),
+            child: _ScheduleList(items: rest),
+          ),
+        ],
+        const SizedBox(height: Space.xl),
+        Entrance(
+          delay: const Duration(milliseconds: 220),
+          child: _EncourageBanner(t: t),
+        ),
       ],
     );
   }
 }
 
-/// The focal balance card: a deep teal gradient with a marigold glow, the
-/// available balance, a withdraw CTA and inline lifetime stats.
-class _BalanceCard extends ConsumerWidget {
-  const _BalanceCard({required this.earnings});
-  final Earnings earnings;
+/// The single deep-teal hero: how much care is on today, with a white CTA.
+class _AvailableTodayCard extends ConsumerWidget {
+  const _AvailableTodayCard({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
-      onTap: () => context.push('/caregiver/earnings'),
+      onTap: onTap,
       scale: 0.99,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c.brand(700), c.brand(900)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                  color: c.brand(900).withValues(alpha: 0.35),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10)),
-            ],
-          ),
-          child: Stack(
-            children: [
-              Positioned(
-                right: -30,
-                top: -40,
-                child: _blob(CareColors.accentFixed(400), 150, 0.28),
-              ),
-              Positioned(
-                left: -40,
-                bottom: -50,
-                child: _blob(CareColors.brandFixed(300), 160, 0.22),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(Space.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(Radii.sm + 2)),
-                          child: const Icon(LucideIcons.wallet,
-                              color: Colors.white, size: 19),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        Expanded(
-                          child: AppText(
-                              t('p4Caregiver.today.availableBalance'),
-                              weight: AppFontWeight.semibold,
-                              color: CareColors.brandFixed(100),
-                              maxLines: 1),
-                        ),
-                        _WithdrawPill(label: t('p4Caregiver.today.withdraw')),
-                      ],
-                    ),
-                    const SizedBox(height: Space.md),
-                    AppText(_rupees(earnings.availableAmount),
-                        variant: TypeVariant.display,
-                        weight: AppFontWeight.extrabold,
-                        color: Colors.white,
-                        numeric: true,
-                        maxLines: 1),
-                    const SizedBox(height: Space.lg),
-                    Row(
-                      children: [
-                        _MiniStat(
-                            label: t('p4Caregiver.today.statPending'),
-                            value: _rupees(earnings.pendingAmount)),
-                        _vdiv(),
-                        _MiniStat(
-                            label: t('p4Caregiver.today.statLifetime'),
-                            value: _rupees(earnings.lifetimeEarnings)),
-                        _vdiv(),
-                        _MiniStat(
-                            label: t('p4Caregiver.today.statVisits'),
-                            value: '${earnings.lifetimeVisits}'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _vdiv() => Container(
-      width: 1,
-      height: 30,
-      color: Colors.white.withValues(alpha: 0.18),
-      margin: const EdgeInsets.symmetric(horizontal: Space.sm));
-
-  Widget _blob(Color color, double size, double opacity) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [
-            color.withValues(alpha: opacity),
-            color.withValues(alpha: 0),
-          ]),
-        ),
-      );
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value});
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppText(value,
-              weight: AppFontWeight.bold,
-              color: Colors.white,
-              numeric: true,
-              maxLines: 1),
-          const SizedBox(height: 1),
-          AppText(label,
-              variant: TypeVariant.caption,
-              color: Colors.white.withValues(alpha: 0.7),
-              maxLines: 1),
-        ],
-      ),
-    );
-  }
-}
-
-class _WithdrawPill extends StatelessWidget {
-  const _WithdrawPill({required this.label});
-  final String label;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppText(label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.extrabold,
-              color: context.care.brand(800)),
-          const SizedBox(width: 3),
-          Icon(LucideIcons.arrowRight,
-              size: 13, color: context.care.brand(800)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A vibrant gradient metric card with a big number and a decorative shape.
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.colors,
-    this.onTap,
-  });
-  final IconData icon;
-  final String value;
-  final String label;
-  final List<Color> colors;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.lg + 4),
       child: Container(
-        height: 120,
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-          ),
+          color: c.brand(700),
+          borderRadius: BorderRadius.circular(Radii.xl),
           boxShadow: [
             BoxShadow(
-                color: colors.last.withValues(alpha: 0.32),
-                blurRadius: 16,
-                offset: const Offset(0, 7)),
+              color: c.brand(900).withValues(alpha: 0.25),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
-        child: Stack(
+        child: Row(
           children: [
-            Positioned(
-              right: -18,
-              bottom: -18,
-              child: Icon(icon,
-                  size: 86, color: Colors.white.withValues(alpha: 0.14)),
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(Radii.md + 2),
+              ),
+              child: const Icon(LucideIcons.calendarDays,
+                  color: Colors.white, size: 25),
             ),
-            Padding(
-              padding: const EdgeInsets.all(Space.md),
+            const SizedBox(width: Space.md),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(Radii.sm)),
-                    child: Icon(icon, size: 17, color: Colors.white),
-                  ),
-                  const Spacer(),
-                  AppText(value,
-                      variant: TypeVariant.h1,
+                  AppText(t('p4Caregiver.today.availableToday'),
+                      variant: TypeVariant.small,
+                      color: Colors.white.withValues(alpha: 0.82),
+                      maxLines: 1),
+                  const SizedBox(height: 1),
+                  AppText(
+                      t('p4Caregiver.today.visitsCount', {'n': count}),
+                      variant: TypeVariant.title,
                       weight: AppFontWeight.extrabold,
                       color: Colors.white,
-                      numeric: true,
                       maxLines: 1),
-                  AppText(label,
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Space.md, vertical: Space.sm + 1),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(Radii.pill),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(t('p4Caregiver.today.viewSchedule'),
                       variant: TypeVariant.caption,
-                      weight: AppFontWeight.semibold,
-                      color: Colors.white.withValues(alpha: 0.9),
-                      maxLines: 1),
+                      weight: AppFontWeight.bold,
+                      color: c.brand(800)),
+                  const SizedBox(width: 2),
+                  Icon(LucideIcons.chevronRight,
+                      size: 15, color: c.brand(800)),
                 ],
               ),
             ),
@@ -484,55 +376,91 @@ class _MetricCard extends StatelessWidget {
         ),
       ),
     );
-    if (onTap == null) return card;
-    return PressScale(onTap: onTap!, scale: 0.98, child: card);
   }
 }
 
-class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.t});
-  final Translate t;
+/// Bold section title with an optional "See All →" link.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({required this.title, this.action, this.onAction});
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     return Row(
       children: [
-        _QuickAction(
-            icon: LucideIcons.zap,
-            label: t('p4Caregiver.today.qaAvailability'),
-            color: c.accent(600),
-            onTap: () => context.push('/caregiver/availability')),
-        _QuickAction(
-            icon: LucideIcons.wallet,
-            label: t('p4Caregiver.today.qaEarnings'),
-            color: c.brand(700),
-            onTap: () => context.push('/caregiver/earnings')),
-        _QuickAction(
-            icon: LucideIcons.shieldAlert,
-            label: t('p4Caregiver.today.qaReports'),
-            color: c.feedback('danger600'),
-            onTap: () => context.push('/caregiver/reports')),
-        _QuickAction(
-            icon: LucideIcons.userRound,
-            label: t('p4Caregiver.today.qaProfile'),
-            color: c.feedback('info600'),
-            onTap: () => context.push('/caregiver/profile')),
+        Expanded(
+          child: AppText(title,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              color: c.text,
+              maxLines: 1),
+        ),
+        if (action != null && onAction != null)
+          PressScale(
+            onTap: onAction!,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(action!,
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.bold,
+                    color: c.primaryText),
+                const SizedBox(width: 3),
+                Icon(LucideIcons.arrowRight, size: 16, color: c.primaryText),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
+/// Four mint tiles with teal icons — the warm, scannable shortcut row.
+class _QuickTiles extends StatelessWidget {
+  const _QuickTiles({required this.t, required this.ref});
+  final Translate t;
+  final WidgetRef ref;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _QuickTile(
+          icon: LucideIcons.calendarDays,
+          label: t('p4Caregiver.today.qaSchedule'),
+          onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
+        ),
+        const SizedBox(width: Space.sm),
+        _QuickTile(
+          icon: LucideIcons.zap,
+          label: t('p4Caregiver.today.qaAvailability'),
+          onTap: () => context.push('/caregiver/availability'),
+        ),
+        const SizedBox(width: Space.sm),
+        _QuickTile(
+          icon: LucideIcons.wallet,
+          label: t('p4Caregiver.today.qaEarnings'),
+          onTap: () => context.push('/caregiver/earnings'),
+        ),
+        const SizedBox(width: Space.sm),
+        _QuickTile(
+          icon: LucideIcons.headphones,
+          label: t('p4Caregiver.today.qaSupport'),
+          onTap: () => context.push('/help'),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickTile extends StatelessWidget {
+  const _QuickTile(
+      {required this.icon, required this.label, required this.onTap});
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -544,19 +472,20 @@ class _QuickAction extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              height: 56,
-              width: 56,
+              height: 64,
+              width: double.infinity,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: c.isDark ? 0.22 : 0.12),
-                borderRadius: BorderRadius.circular(18),
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.lg),
               ),
-              child: Icon(icon, color: color, size: 24),
+              child: Icon(icon, color: c.brand(700), size: 25),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 7),
             AppText(label,
                 variant: TypeVariant.caption,
                 weight: AppFontWeight.semibold,
-                color: c.textMuted,
+                color: c.text,
                 maxLines: 1,
                 align: TextAlign.center),
           ],
@@ -566,44 +495,326 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-class _EmptyToday extends StatelessWidget {
-  const _EmptyToday({required this.t});
+/// The upcoming (or live) visit, as a white card with a right-side action.
+class _UpcomingVisit extends ConsumerWidget {
+  const _UpcomingVisit({required this.item, required this.live});
+  final CaregiverVisitListItem item;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    return PressScale(
+      onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
+      scale: 0.99,
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+              child: Avatar(name: item.patient.name, size: 54),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(item.patient.name,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.extrabold,
+                      maxLines: 1),
+                  const SizedBox(height: 1),
+                  AppText(_service(t, item.booking.serviceType),
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Icon(LucideIcons.clock, size: 13, color: c.textMuted),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: AppText(
+                            '${item.visit.timeWindowStart} – ${item.visit.timeWindowEnd}',
+                            variant: TypeVariant.caption,
+                            color: c.textMuted,
+                            numeric: true,
+                            maxLines: 1),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (live) ...[
+                  _LivePill(t: t),
+                  const SizedBox(height: Space.sm),
+                ],
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Space.md, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.navigation,
+                          size: 13, color: c.primaryText),
+                      const SizedBox(width: 5),
+                      AppText(t('p4Caregiver.today.viewDetails'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.text),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LivePill extends StatelessWidget {
+  const _LivePill({required this.t});
   final Translate t;
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return PremiumCard(
+    final green = c.feedback('success600');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.feedback('success50'),
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  colors: [c.brand(50), c.accent(50)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(LucideIcons.calendarCheck,
-                color: c.brand(600), size: 26),
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: green, shape: BoxShape.circle),
           ),
+          const SizedBox(width: 5),
+          AppText(t('p4Caregiver.today.live'),
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: green),
+        ],
+      ),
+    );
+  }
+}
+
+/// Remaining visits for the day, as a compact bordered list.
+class _ScheduleList extends StatelessWidget {
+  const _ScheduleList({required this.items});
+  final List<CaregiverVisitListItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
+            _VisitRow(item: items[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitRow extends ConsumerWidget {
+  const _VisitRow({required this.item});
+  final CaregiverVisitListItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    return PressScale(
+      onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
+      scale: 0.995,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(LucideIcons.clock, size: 18, color: c.brand(700)),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(item.patient.name,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
+                  const SizedBox(height: 2),
+                  AppText(
+                      '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}',
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                      maxLines: 1),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Illustrated, warm empty state for a day with nothing booked.
+class _NoVisits extends StatelessWidget {
+  const _NoVisits({required this.t});
+  final Translate t;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      width: double.infinity,
+      padding:
+          const EdgeInsets.symmetric(vertical: Space.xl, horizontal: Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration:
+                BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+            child: Icon(LucideIcons.calendarCheck,
+                size: 30, color: c.brand(600)),
+          ),
+          const SizedBox(height: Space.md),
+          AppText(t('p4Caregiver.today.emptyTitle'),
+              variant: TypeVariant.body,
+              weight: AppFontWeight.extrabold,
+              align: TextAlign.center),
+          const SizedBox(height: 4),
+          AppText(t('p4Caregiver.today.emptyText'),
+              variant: TypeVariant.small,
+              color: c.textMuted,
+              align: TextAlign.center),
+          const SizedBox(height: Space.lg),
+          PressScale(
+            onTap: () => context.push('/caregiver/availability'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Space.lg, vertical: Space.sm + 2),
+              decoration: BoxDecoration(
+                color: c.brand(700),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: AppText(t('p4Caregiver.today.setAvailability'),
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.bold,
+                  color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The human note at the bottom of the day — mint, warm, no numbers.
+class _EncourageBanner extends StatelessWidget {
+  const _EncourageBanner({required this.t});
+  final Translate t;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.heartPulse, size: 26, color: c.brand(700)),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText(t('p4Caregiver.today.emptyTitle'),
-                    weight: AppFontWeight.bold, maxLines: 1),
-                const SizedBox(height: 2),
-                AppText(t('p4Caregiver.today.emptyText'),
+                AppText(t('p4Caregiver.today.encourageTitle'),
                     variant: TypeVariant.small,
+                    weight: AppFontWeight.extrabold,
+                    color: c.brand(800),
+                    maxLines: 1),
+                const SizedBox(height: 1),
+                AppText(t('p4Caregiver.today.encourageText'),
+                    variant: TypeVariant.caption,
                     color: c.textMuted,
                     maxLines: 2),
               ],
             ),
           ),
+          Icon(LucideIcons.leaf, size: 26, color: c.brand(200)),
         ],
       ),
     );
@@ -616,258 +827,27 @@ class _TodaySkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        Skeleton(height: 168, radius: 24),
-        SizedBox(height: Space.md),
-        Row(children: [
-          Expanded(child: Skeleton(height: 120, radius: 18)),
-          SizedBox(width: Space.md),
-          Expanded(child: Skeleton(height: 120, radius: 18)),
-        ]),
-        SizedBox(height: Space.xl),
-        Skeleton(height: 72, radius: 16),
-        SizedBox(height: Space.xl),
-        Skeleton(height: 120, radius: 20),
+      children: [
+        const Skeleton(height: 84, radius: Radii.xl),
+        const SizedBox(height: Space.xl),
+        const Skeleton(height: 18, width: 130),
+        const SizedBox(height: Space.md),
+        Row(
+          children: List.generate(
+            4,
+            (i) => Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: i == 3 ? 0 : Space.sm),
+                child: const Skeleton(height: 64, radius: Radii.lg),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.xl),
+        const Skeleton(height: 18, width: 130),
+        const SizedBox(height: Space.md),
+        const Skeleton(height: 92, radius: Radii.lg),
       ],
-    );
-  }
-}
-
-class _BellButton extends StatelessWidget {
-  const _BellButton();
-  @override
-  Widget build(BuildContext context) {
-    return PressScale(
-      onTap: () => context.push('/caregiver/notifications'),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-        ),
-        child: const Icon(LucideIcons.bell, color: Colors.white, size: 21),
-      ),
-    );
-  }
-}
-
-class _ActiveVisitCard extends ConsumerWidget {
-  const _ActiveVisitCard({required this.item});
-  final CaregiverVisitListItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    return PremiumCard(
-      onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [c.feedback('success600'), c.feedback('success700')],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(Radii.pill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                          color: Colors.white, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    AppText(t('p4Caregiver.status.inProgress'),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: Colors.white),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    shape: BoxShape.circle),
-                child: const Icon(LucideIcons.arrowRight,
-                    color: Colors.white, size: 17),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.lg),
-          AppText(item.patient.name,
-              variant: TypeVariant.title,
-              weight: AppFontWeight.extrabold,
-              color: Colors.white,
-              maxLines: 1),
-          const SizedBox(height: 3),
-          Row(
-            children: [
-              const Icon(LucideIcons.clock, color: Colors.white70, size: 14),
-              const SizedBox(width: 5),
-              Flexible(
-                child: AppText(
-                    '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}–${item.visit.timeWindowEnd}',
-                    variant: TypeVariant.small,
-                    color: Colors.white.withValues(alpha: 0.9),
-                    maxLines: 1),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScheduleCard extends StatelessWidget {
-  const _ScheduleCard({required this.items});
-  final List<CaregiverVisitListItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PremiumCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              Divider(
-                  height: 1,
-                  color: c.border,
-                  indent: Space.lg,
-                  endIndent: Space.lg),
-            _VisitRow(item: items[i]),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-({Color bg, Color fg, String label}) _visitStatus(
-    BuildContext ctx, Translate t, VisitStatus s) {
-  final c = ctx.care;
-  switch (s) {
-    case VisitStatus.enRoute:
-    case VisitStatus.checkedIn:
-    case VisitStatus.inProgress:
-      return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.active')
-      );
-    case VisitStatus.checkedOut:
-    case VisitStatus.completed:
-      return (
-        bg: c.brand(50),
-        fg: c.brand(700),
-        label: t('p4Caregiver.status.completed')
-      );
-    case VisitStatus.declined:
-    case VisitStatus.cancelled:
-      return (
-        bg: c.dangerSoft,
-        fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.cancelled')
-      );
-    case VisitStatus.confirmed:
-      return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.confirmed')
-      );
-    case VisitStatus.requested:
-      return (
-        bg: c.accent(50),
-        fg: c.accent(700),
-        label: t('p4Caregiver.status.requested')
-      );
-  }
-}
-
-class _VisitRow extends ConsumerWidget {
-  const _VisitRow({required this.item});
-  final CaregiverVisitListItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    final st = _visitStatus(context, t, item.visit.status);
-    return PressScale(
-      onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
-      scale: 0.99,
-      child: Padding(
-        padding: const EdgeInsets.all(Space.lg),
-        child: Row(
-          children: [
-            Container(
-              width: 54,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    colors: [c.brand(500), c.brand(700)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: Center(
-                child: AppText(item.visit.timeWindowStart,
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.extrabold,
-                    color: Colors.white,
-                    numeric: true,
-                    maxLines: 1),
-              ),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(item.patient.name,
-                      weight: AppFontWeight.bold, maxLines: 1),
-                  const SizedBox(height: 2),
-                  AppText(_service(t, item.booking.serviceType),
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1),
-                ],
-              ),
-            ),
-            const SizedBox(width: Space.sm),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                  color: st.bg,
-                  borderRadius: BorderRadius.circular(Radii.pill)),
-              child: AppText(st.label,
-                  variant: TypeVariant.caption,
-                  weight: AppFontWeight.bold,
-                  color: st.fg),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
