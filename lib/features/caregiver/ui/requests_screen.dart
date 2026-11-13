@@ -94,6 +94,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
+    final pendingCount = ref.watch(_pendingProvider).value?.length ?? 0;
     return AppScreen(
       title: t('p4Caregiver.requests.title'),
       scroll: false,
@@ -104,7 +105,11 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
             value: _tab,
             onChanged: (v) => setState(() => _tab = v),
             options: [
-              SegmentOption(_Tab.pending, t('p4CgReq.tabPending')),
+              SegmentOption(
+                  _Tab.pending,
+                  pendingCount > 0
+                      ? '${t('p4CgReq.tabPending')} ($pendingCount)'
+                      : t('p4CgReq.tabPending')),
               SegmentOption(_Tab.history, t('p4CgReq.tabHistory')),
             ],
           ),
@@ -399,22 +404,50 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final isRecurring =
         b.type == BookingType.recurring || b.recurrenceRule != null;
 
-    return PremiumCard(
+    // "Urgent" once the respond-by deadline is inside two hours.
+    final urgent = deadline != null &&
+        deadline.difference(DateTime.now()).inMinutes <= 120;
+
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              _StateChip(
+                label: urgent
+                    ? t('p4CgReq.urgent')
+                    : t('p4CgReq.newRequest'),
+                fg: urgent ? c.feedback('danger600') : c.brand(700),
+                bg: urgent ? c.dangerSoft : c.brand(50),
+              ),
+              const Spacer(),
+              if (deadline != null) _CountdownChip(deadline: deadline),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 54,
+                height: 54,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: c.feedback('info600')
-                        .withValues(alpha: c.isDark ? 0.24 : 0.12),
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.userRound,
-                    color: c.feedback('info600'), size: 22),
+                    color: c.brand(50), shape: BoxShape.circle),
+                child: Avatar(name: patient.name, size: 54),
               ),
               const SizedBox(width: Space.md),
               Expanded(
@@ -423,7 +456,10 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppText(patient.name,
-                        weight: AppFontWeight.bold, maxLines: 1),
+                        variant: TypeVariant.lead,
+                        weight: AppFontWeight.extrabold,
+                        maxLines: 1),
+                    const SizedBox(height: 1),
                     AppText(_service(t, b.serviceType),
                         variant: TypeVariant.small,
                         color: c.textMuted,
@@ -431,11 +467,47 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                   ],
                 ),
               ),
-              if (deadline != null) _CountdownChip(deadline: deadline),
             ],
           ),
           const SizedBox(height: Space.md),
-          // Badges + earnings.
+          // Where and when, inline like the brand sheet.
+          Row(
+            children: [
+              Icon(LucideIcons.mapPin, size: 14, color: c.textMuted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: AppText(widget.item.address.city,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 1),
+              ),
+              const SizedBox(width: Space.md),
+              Icon(LucideIcons.clock, size: 14, color: c.textMuted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: AppText('${b.timeWindowStart} – ${b.timeWindowEnd}',
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    numeric: true,
+                    maxLines: 1),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Icon(LucideIcons.calendarDays, size: 14, color: c.textMuted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: AppText(
+                    '${_date(b.startDate)}${b.startDate == b.endDate ? '' : ' – ${_date(b.endDate)}'}',
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 1),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
           Wrap(
             spacing: Space.sm,
             runSpacing: Space.sm,
@@ -464,43 +536,12 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
             ],
           ),
           const SizedBox(height: Space.md),
-          Container(
-            padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
-              color: c.surfaceMuted,
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Column(
-              children: [
-                _MetaRow(
-                  icon: LucideIcons.calendarDays,
-                  label: t('p4Caregiver.requests.date'),
-                  value:
-                      '${_date(b.startDate)}${b.startDate == b.endDate ? '' : ' – ${_date(b.endDate)}'}',
-                ),
-                const SizedBox(height: Space.sm),
-                _MetaRow(
-                  icon: LucideIcons.clock,
-                  label: t('p4Caregiver.requests.time'),
-                  value: '${b.timeWindowStart}–${b.timeWindowEnd}',
-                ),
-                const SizedBox(height: Space.sm),
-                _MetaRow(
-                  icon: LucideIcons.mapPin,
-                  label: t('p4CgReq.location'),
-                  value: widget.item.address.city,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Space.md),
           Row(
             children: [
               Expanded(
                 child: AppButton(
                   label: t('p4Caregiver.requests.decline'),
-                  variant: ButtonVariant.dangerOutline,
-                  icon: LucideIcons.x,
+                  variant: ButtonVariant.secondary,
                   loading: _declining,
                   onPressed: _busy ? null : _openDeclineSheet,
                 ),
@@ -509,8 +550,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               Expanded(
                 child: AppButton(
                   label: t('p4Caregiver.requests.accept'),
-                  variant: ButtonVariant.success,
-                  icon: LucideIcons.check,
+                  variant: ButtonVariant.primary,
                   loading: _accepting,
                   onPressed: _busy ? null : _accept,
                 ),
@@ -519,6 +559,30 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Small state pill — "New Request" (mint) or "Urgent" (red).
+class _StateChip extends StatelessWidget {
+  const _StateChip(
+      {required this.label, required this.fg, required this.bg});
+  final String label;
+  final Color fg;
+  final Color bg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: AppText(label,
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.bold,
+          color: fg),
     );
   }
 }
@@ -768,31 +832,3 @@ class _ReasonChip extends StatelessWidget {
   }
 }
 
-class _MetaRow extends StatelessWidget {
-  const _MetaRow(
-      {required this.icon, required this.label, required this.value});
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: c.textMuted),
-        const SizedBox(width: Space.sm),
-        AppText(label, variant: TypeVariant.small, color: c.textMuted),
-        const Spacer(),
-        Flexible(
-          child: AppText(value,
-              variant: TypeVariant.small,
-              weight: AppFontWeight.semibold,
-              numeric: true,
-              maxLines: 1,
-              align: TextAlign.right),
-        ),
-      ],
-    );
-  }
-}

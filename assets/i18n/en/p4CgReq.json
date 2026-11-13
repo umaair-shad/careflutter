@@ -27,5 +27,7 @@
   "filterDate": "Filter by date",
   "clear": "Clear",
   "noMatches": "No matching visits",
-  "noMatchesText": "Try a different date or search term."
+  "noMatchesText": "Try a different date or search term.",
+  "newRequest": "New Request",
+  "urgent": "Urgent"
 }

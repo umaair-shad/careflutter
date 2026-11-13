@@ -27,11 +27,10 @@ class Segmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: c.border),
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
       ),
       child: Row(
         children: options.map((o) {
@@ -43,23 +42,17 @@ class Segmented<T> extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 curve: Curves.easeOut,
-                height: 32,
+                height: 42,
                 alignment: Alignment.center,
                 decoration: on
                     ? BoxDecoration(
                         color: c.brand(700),
-                        borderRadius: BorderRadius.circular(Radii.sm),
-                        boxShadow: [
-                          BoxShadow(
-                              color: c.brand(700).withValues(alpha: 0.28),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2)),
-                        ],
+                        borderRadius: BorderRadius.circular(Radii.md),
                       )
                     : null,
                 child: AppText(
                   o.label,
-                  variant: TypeVariant.caption,
+                  variant: TypeVariant.small,
                   weight: AppFontWeight.bold,
                   color: on ? Colors.white : c.textMuted,
                   align: TextAlign.center,
