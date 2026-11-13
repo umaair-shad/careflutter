@@ -217,8 +217,32 @@ Object? _fixture(
     ];
   }
 
+  // ---- auth ---------------------------------------------------------------
+  // Mock mode is for offline design/QA review, so sign-in must not depend on a
+  // real SMS: any phone + any 6-digit code is accepted and issues mock tokens.
+  if (method == 'POST') {
+    switch (path) {
+      case '/auth/otp/request':
+      case '/auth/signup':
+        return <String, dynamic>{};
+      case '/auth/otp/verify':
+      case '/auth/signup/verify':
+      case '/auth/refresh':
+        return _tokens;
+      case '/auth/logout':
+        return <String, dynamic>{};
+    }
+  }
+
   return null;
 }
+
+/// Mock token pair. The JWT-looking strings are inert placeholders — they are
+/// never sent anywhere real, because every mocked route resolves locally.
+const Map<String, dynamic> _tokens = {
+  'accessToken': 'mock.access.token',
+  'refreshToken': 'mock.refresh.token',
+};
 
 // ===========================================================================
 // Query helpers

@@ -57,20 +57,14 @@ class HeroBand extends StatelessWidget {
 
 class _HeartBandPainter extends CustomPainter {
   static const _b700 = Color(0xFF135C54);
-  static const _b800 = Color(0xFF134A45);
-  static const _b950 = Color(0xFF072522);
   static const _accent = Color(0xFFF5B544);
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final grad = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [_b700, _b800, _b950],
-      stops: [0, 0.55, 1],
-    );
-    canvas.drawRect(rect, Paint()..shader = grad.createShader(rect));
+    // Solid brand teal — the band is the screen's single filled hero, so it
+    // reads as one calm colour rather than a gradient.
+    canvas.drawRect(rect, Paint()..color = _b700);
 
     // Oversized faint mark bleeding off the trailing edge.
     canvas.save();
@@ -114,18 +108,14 @@ class FeatureIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = tone == FeatureTone.teal
-        ? [CareColors.brandFixed(500), CareColors.brandFixed(800)]
-        : [CareColors.accentFixed(400), CareColors.accentFixed(600)];
+    final fill = tone == FeatureTone.teal
+        ? CareColors.brandFixed(700)
+        : CareColors.accentFixed(500);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
+        color: fill,
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       alignment: Alignment.center,

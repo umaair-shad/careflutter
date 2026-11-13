@@ -14,6 +14,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
@@ -125,6 +126,32 @@ Future<void> _openMaps(
           error: true);
     }
   }
+}
+
+/// Soft status pill with a semantic dot, used by the visit hero.
+Widget _statusChip(BuildContext context, ({Color bg, Color fg, String label}) st) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: st.bg,
+      borderRadius: BorderRadius.circular(Radii.pill),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: st.fg, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        AppText(st.label,
+            variant: TypeVariant.caption,
+            weight: AppFontWeight.bold,
+            color: st.fg),
+      ],
+    ),
+  );
 }
 
 ({Color bg, Color fg, String label}) _chip(
@@ -369,29 +396,35 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     );
   }
 
-  Future<void> _checkOut() => _run(() async {
-        final ok = await _confirm(
-          title: _t('p4Caregiver.detail.checkOutTitle'),
-          message: _t('p4Caregiver.detail.checkOutMessage'),
-          cta: _t('p4Caregiver.detail.checkOut'),
-        );
-        if (ok != true) return;
-        await ref
-            .read(caregiverApiProvider)
-            .checkOut(_id, const CheckInInput(method: CheckMethod.gps));
-        if (!mounted) return;
-        _refresh();
-        AppToast.show(context, _t('p4Caregiver.detail.checkedOutToast'));
-      });
+  Future<void> _checkOut() async {
+    final ok = await _confirm(
+      title: _t('p4Caregiver.detail.checkOutTitle'),
+      message: _t('p4Caregiver.detail.checkOutMessage'),
+      cta: _t('p4Caregiver.detail.checkOut'),
+    );
+    if (ok != true) return;
+    await _run(() async {
+      await ref
+          .read(caregiverApiProvider)
+          .checkOut(_id, const CheckInInput(method: CheckMethod.gps));
+      if (!mounted) return;
+      _refresh();
+      AppToast.show(context, _t('p4Caregiver.detail.checkedOutToast'));
+    });
+  }
 
-  Future<void> _addNote() => _run(() async {
-        final summary = await _askNote();
-        if (summary == null || summary.isEmpty) return;
-        await ref.read(caregiverApiProvider).addVisitNote(_id, summary);
-        if (!mounted) return;
-        _refresh();
-        AppToast.show(context, _t('p4Caregiver.detail.noteSaved'));
-      });
+  // Ask first, then run: keeping the prompt outside `_run` means the page's
+  // primary button doesn't sit spinning while the sheet is open.
+  Future<void> _addNote() async {
+    final summary = await _askNote();
+    if (summary == null || summary.isEmpty) return;
+    await _run(() async {
+      await ref.read(caregiverApiProvider).addVisitNote(_id, summary);
+      if (!mounted) return;
+      _refresh();
+      AppToast.show(context, _t('p4Caregiver.detail.noteSaved'));
+    });
+  }
 
   void _call() {
     // Audio call to the customer; the server resolves the callee from the
@@ -661,38 +694,32 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   Future<String?> _askOtp({required String sentTo}) {
     final t = _t;
-    final c = context.care;
     final controller = TextEditingController();
-    return showDialog<String>(
+    return showAppSheet<String>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(t('p4Caregiver.detail.enterCode'),
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppText(t('p4Caregiver.detail.codeSent', {'sentTo': sentTo}),
-                variant: TypeVariant.small, color: c.textMuted),
-            const SizedBox(height: Space.lg),
-            OtpField(
-              controller: controller,
-              onCompleted: (code) => Navigator.of(dialogCtx).pop(code),
+      title: t('p4Caregiver.detail.enterCode'),
+      subtitle: t('p4Caregiver.detail.codeSent', {'sentTo': sentTo}),
+      body: (sheetCtx) => OtpField(
+        controller: controller,
+        onCompleted: (code) => Navigator.of(sheetCtx).pop(code),
+      ),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.cancel'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: AppText(t('p4Caregiver.detail.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(controller.text.trim()),
-            child: AppText(t('p4Caregiver.detail.checkIn'),
-                weight: AppFontWeight.bold, color: c.brand(700)),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.checkIn'),
+              variant: ButtonVariant.primary,
+              onPressed: () =>
+                  Navigator.of(sheetCtx).pop(controller.text.trim()),
+            ),
           ),
         ],
       ),
@@ -701,41 +728,34 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   Future<String?> _askNote() {
     final t = _t;
-    final c = context.care;
     final controller = TextEditingController();
-    return showDialog<String>(
+    return showAppSheet<String>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(t('p4Caregiver.detail.noteTitle'),
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppText(t('p4Caregiver.detail.notePrompt'),
-                variant: TypeVariant.small, color: c.textMuted),
-            const SizedBox(height: Space.lg),
-            AppTextField(
-              hint: t('p4Caregiver.detail.noteHint'),
-              controller: controller,
-              keyboardType: TextInputType.multiline,
-              autofocus: true,
+      title: t('p4Caregiver.detail.noteTitle'),
+      subtitle: t('p4Caregiver.detail.notePrompt'),
+      body: (_) => AppTextField(
+        hint: t('p4Caregiver.detail.noteHint'),
+        controller: controller,
+        keyboardType: TextInputType.multiline,
+        autofocus: true,
+      ),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.cancel'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: AppText(t('p4Caregiver.detail.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(controller.text.trim()),
-            child: AppText(t('p4Caregiver.detail.save'),
-                weight: AppFontWeight.bold, color: c.brand(700)),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.save'),
+              variant: ButtonVariant.primary,
+              onPressed: () =>
+                  Navigator.of(sheetCtx).pop(controller.text.trim()),
+            ),
           ),
         ],
       ),
@@ -747,26 +767,27 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     required String message,
     required String cta,
   }) {
-    final c = context.care;
-    return showDialog<bool>(
+    return showAppSheet<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(title,
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: AppText(message, variant: TypeVariant.small, color: c.textMuted),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText(_t('p4Caregiver.detail.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
+      title: title,
+      subtitle: message,
+      body: (_) => const SizedBox.shrink(),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: _t('p4Caregiver.detail.cancel'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText(cta,
-                weight: AppFontWeight.bold, color: c.brand(700)),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: cta,
+              variant: ButtonVariant.primary,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
           ),
         ],
       ),
@@ -774,9 +795,8 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 }
 
-/// A rich teal gradient hero: patient avatar + name, service, a glanceable
-/// status pill and a big, unmistakable "current status" block, then the date
-/// and time. White text on brand — the premium replacement for the flat card.
+/// Visit identity: status pill, patient avatar + name, service/relation meta,
+/// then the date and time under a hairline.
 class _HeroHeader extends ConsumerWidget {
   const _HeroHeader({
     required this.patientName,
@@ -819,6 +839,15 @@ class _HeroHeader extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Status sits on its own row so a long patient name keeps the
+              // full width instead of being truncated beside the chip.
+              Row(
+                children: [
+                  const Spacer(),
+                  _statusChip(context, st),
+                ],
+              ),
+              const SizedBox(height: Space.sm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -840,37 +869,12 @@ class _HeroHeader extends ConsumerWidget {
                             variant: TypeVariant.title,
                             weight: AppFontWeight.extrabold,
                             color: c.text,
-                            maxLines: 1),
+                            maxLines: 2),
                         const SizedBox(height: 3),
                         AppText(meta.isEmpty ? service : '$service · $meta',
                             variant: TypeVariant.small,
                             color: c.textMuted,
                             maxLines: 1),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: st.bg,
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                              color: st.fg, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 5),
-                        AppText(st.label,
-                            variant: TypeVariant.caption,
-                            weight: AppFontWeight.bold,
-                            color: st.fg),
                       ],
                     ),
                   ),

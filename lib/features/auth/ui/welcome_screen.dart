@@ -130,7 +130,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               const SizedBox(height: Space.md),
                               _RoleRow(
                                 icon: LucideIcons.heartHandshake,
-                                tone: FeatureTone.marigold,
+                                tone: FeatureTone.teal,
                                 title: t('mobile.welcome.caregiverTitle'),
                                 text: t('mobile.welcome.caregiverText'),
                                 selectedLabel: t('p4Auth.welcome.selected'),
