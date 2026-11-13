@@ -571,7 +571,7 @@ class _UpcomingVisit extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (live) ...[
-                  _LivePill(t: t),
+                  _LivePill(t: t, item: item),
                   const SizedBox(height: Space.sm),
                 ],
                 Container(
@@ -604,13 +604,37 @@ class _UpcomingVisit extends ConsumerWidget {
   }
 }
 
+/// Says what is actually happening and when — "Checked in · 20m ago" — rather
+/// than a generic, attention-grabbing "Live" badge.
 class _LivePill extends StatelessWidget {
-  const _LivePill({required this.t});
+  const _LivePill({required this.t, required this.item});
   final Translate t;
+  final CaregiverVisitListItem item;
+
+  /// Elapsed time since the most recent lifecycle stamp, or null if unknown.
+  String? _since() {
+    final v = item.visit;
+    final stamp = v.checkInAt ?? v.enRouteAt;
+    if (stamp == null) return null;
+    final dt = DateTime.tryParse(stamp);
+    if (dt == null) return null;
+    final mins = DateTime.now().difference(dt.toLocal()).inMinutes;
+    if (mins < 1) return t('p4Caregiver.today.agoNow');
+    if (mins < 60) return t('p4Caregiver.today.agoM', {'n': mins});
+    return t('p4Caregiver.today.agoH', {'n': mins ~/ 60});
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final green = c.feedback('success600');
+    final status = switch (item.visit.status) {
+      VisitStatus.enRoute => t('p4Caregiver.status.enRoute'),
+      VisitStatus.checkedIn => t('p4Caregiver.status.checkedIn'),
+      VisitStatus.inProgress => t('p4Caregiver.status.inProgress'),
+      _ => t('p4Caregiver.status.active'),
+    };
+    final since = _since();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
@@ -626,7 +650,7 @@ class _LivePill extends StatelessWidget {
             decoration: BoxDecoration(color: green, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
-          AppText(t('p4Caregiver.today.live'),
+          AppText(since == null ? status : '$status · $since',
               variant: TypeVariant.caption,
               weight: AppFontWeight.bold,
               color: green),

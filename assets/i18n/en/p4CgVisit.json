@@ -79,5 +79,57 @@
     "locating": "Getting your location…",
     "notifTitle": "Notification preferences",
     "notifSubtitle": "Choose what you're notified about"
+  },
+  "note": {
+    "title": "Write the visit note",
+    "desc": "The family sees this summary. Submitting it completes the visit, and it can't be edited later.",
+    "placeholder": "e.g. Vitals: BP 130/85, sugar 140 fasting. Medication given: insulin 14 units…",
+    "label": "Visit note",
+    "paymentRequired": "The visit can't be completed until the payment is verified — card settled, or cash confirmed by both sides.",
+    "submit": "Submit & complete visit",
+    "counter": "{n}/4000",
+    "prompts": {
+      "vitals": {
+        "label": "Vitals",
+        "prefix": "Vitals:"
+      },
+      "medication": {
+        "label": "Medication given",
+        "prefix": "Medication given:"
+      },
+      "care": {
+        "label": "Care provided",
+        "prefix": "Care provided:"
+      },
+      "observations": {
+        "label": "Observations",
+        "prefix": "Observations:"
+      },
+      "advice": {
+        "label": "Advice to family",
+        "prefix": "Advice to family:"
+      }
+    }
+  },
+  "cash": {
+    "title": "Cash payment",
+    "amountLabel": "Collect from the family",
+    "pendingHint": "Confirm only after the family has handed you the cash.",
+    "waitingCustomer": "You confirmed. Waiting for the family to confirm handing over the cash.",
+    "receipt": "Download receipt",
+    "confirm": "Confirm cash received",
+    "confirmTitle": "Confirm cash received?",
+    "confirmDescription": "You received {amount} in cash for this visit.",
+    "confirmNote": "The payment is marked as paid and the family is notified. This can't be undone.",
+    "confirmYes": "Yes, I received it",
+    "confirmedToast": "Cash payment confirmed",
+    "received": "Cash received",
+    "receivedAt": "Cash received · {time}"
+  },
+  "viewer": {
+    "title": "Prescription",
+    "openExternal": "Open in browser",
+    "cantOpen": "Could not open this file",
+    "copyLink": "Copy link"
   }
 }

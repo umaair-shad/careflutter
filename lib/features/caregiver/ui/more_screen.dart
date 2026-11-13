@@ -16,13 +16,16 @@ import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 
-/// GET /caregiver/profile — seeds the live-location (accepting-immediate) toggle.
+/// GET /caregiver/profile — the single source of truth that seeds both
+/// work-status toggles (available now / share live location), since each one
+/// writes the same server flag (`acceptingImmediate`).
 final cgShareStatusProvider = FutureProvider.autoDispose<bool>((ref) async {
   final p = await ref.watch(caregiverApiProvider).getProfile();
   return p.acceptingImmediate;
 });
 
-/// Caregiver menu: profile summary, navigation rows, and sign out.
+/// Caregiver menu: profile summary, the day-to-day work switches, navigation
+/// rows, and sign out.
 ///
 /// A menu has no single dominant element, so it carries no teal hero: the
 /// warmth comes from mint avatar/icon chips on calm bordered groups.
@@ -47,7 +50,7 @@ class MoreScreen extends ConsumerWidget {
           const SizedBox(height: Space.lg),
           const Entrance(
             delay: Duration(milliseconds: 50),
-            child: _ShareLocationCard(),
+            child: _WorkStatusGroup(),
           ),
           const SizedBox(height: Space.xl),
           Entrance(
@@ -173,20 +176,46 @@ class _IdentityCard extends StatelessWidget {
   }
 }
 
-/// A live-location switch: opting in shares a GPS fix and flags the caregiver as
-/// accepting immediate (ASAP) requests, so nearby families can book on the spot.
-class _ShareLocationCard extends ConsumerStatefulWidget {
-  const _ShareLocationCard();
+/// The day-to-day work switches, grouped: "available now" (opt in to immediate
+/// ASAP requests) and "share live location" (which shares a GPS fix first, so
+/// nearby families can book on the spot).
+///
+/// Both write the same server flag — `PUT /caregiver/available-now` →
+/// `acceptingImmediate` — so they share one optimistic override seeded by
+/// [cgShareStatusProvider] and can never drift apart.
+class _WorkStatusGroup extends ConsumerStatefulWidget {
+  const _WorkStatusGroup();
 
   @override
-  ConsumerState<_ShareLocationCard> createState() => _ShareLocationCardState();
+  ConsumerState<_WorkStatusGroup> createState() => _WorkStatusGroupState();
 }
 
-class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
+class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
   bool? _override;
   bool _busy = false;
+  bool _togglingNow = false;
 
-  Future<void> _toggle(bool v) async {
+  /// Available now — relocated from the availability screen: optimistic flip,
+  /// authoritative value from the response, rollback + toast on failure.
+  Future<void> _toggleNow(bool v) async {
+    setState(() {
+      _override = v;
+      _togglingNow = true;
+    });
+    try {
+      final res = await ref.read(caregiverApiProvider).setAvailableNow(v);
+      if (!mounted) return;
+      setState(() => _override = res.acceptingImmediate);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _override = !v);
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _togglingNow = false);
+    }
+  }
+
+  Future<void> _toggleShareLocation(bool v) async {
     final t = ref.read(translateProvider);
     setState(() {
       _override = v;
@@ -218,39 +247,67 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
     final async = ref.watch(cgShareStatusProvider);
     final on = _override ?? async.value ?? false;
-    // On: the panel becomes a soft mint surface — the warm "you're visible now"
-    // state, with no gradient and no second accent colour.
+    final working = _busy || _togglingNow;
+    return _MenuGroup(children: [
+      _ToggleRow(
+        icon: LucideIcons.zap,
+        label: t('p4CaregiverB.availability.availableNow'),
+        subtitle: t('p4CaregiverB.availability.availableNowSubtitle'),
+        value: on,
+        onChanged: working ? null : _toggleNow,
+      ),
+      _ToggleRow(
+        icon: LucideIcons.locateFixed,
+        label: t('p4CgVisit.prefs.shareLocationTitle'),
+        subtitle: _busy
+            ? t('p4CgVisit.prefs.locating')
+            : on
+                ? t('p4CgVisit.prefs.shareLocationOn')
+                : t('p4CgVisit.prefs.shareLocationSubtitle'),
+        value: on,
+        onChanged: working ? null : _toggleShareLocation,
+      ),
+    ]);
+  }
+}
+
+/// One switch row: mint icon chip, bold label, muted explanation, switch. On:
+/// the row becomes a soft mint panel — the warm "you're live now" state, with
+/// no gradient and no second accent colour.
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
     return Container(
       padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: on ? c.brand(50) : c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: on ? c.brand(100) : c.border),
-        boxShadow: on
-            ? null
-            : [
-                BoxShadow(
-                  color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-      ),
+      color: value ? c.brand(50) : c.surface,
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: on ? c.brand(100) : c.brand(50),
+              color: value ? c.brand(100) : c.brand(50),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child: Icon(LucideIcons.locateFixed, color: c.brand(700), size: 22),
+            child: Icon(icon, color: c.brand(700), size: 19),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -258,26 +315,21 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText(t('p4CgVisit.prefs.shareLocationTitle'),
-                    weight: AppFontWeight.bold, maxLines: 1),
+                AppText(label, weight: AppFontWeight.bold, maxLines: 1),
                 const SizedBox(height: 2),
-                AppText(
-                    _busy
-                        ? t('p4CgVisit.prefs.locating')
-                        : on
-                            ? t('p4CgVisit.prefs.shareLocationOn')
-                            : t('p4CgVisit.prefs.shareLocationSubtitle'),
+                AppText(subtitle,
                     variant: TypeVariant.small,
-                    color: c.textMuted),
+                    color: c.textMuted,
+                    maxLines: 2),
               ],
             ),
           ),
           const SizedBox(width: Space.sm),
           Switch(
-            value: on,
+            value: value,
             activeThumbColor: Colors.white,
             activeTrackColor: c.brand(600),
-            onChanged: _busy ? null : _toggle,
+            onChanged: onChanged,
           ),
         ],
       ),
@@ -294,6 +346,7 @@ class _MenuGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg + 2),

@@ -14,15 +14,22 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/chat_api.dart';
 import '../data/chat_providers.dart';
 import '../domain/chat_models.dart';
-import 'conversations_list.dart' show Avatar;
-import 'message_bubble.dart';
+import 'chat_format.dart';
 
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/// Messages from the same sender land in one visual run while they stay inside
+/// this window (and the same calendar day).
+const _groupWindow = Duration(minutes: 5);
+
+/// Bubbles never cross this share of the screen width.
+const _bubbleMaxWidthFactor = 0.78;
 
 /// A booking-scoped chat thread with a counterpart person. New messages route to
 /// the conversation's `activeBookingId`; when that is null the thread is
@@ -200,6 +207,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: Space.md),
+            const _SheetHandle(),
             const SizedBox(height: Space.sm),
             _SheetTile(
               icon: LucideIcons.image,
@@ -293,6 +302,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: Space.md),
+            const _SheetHandle(),
+            const SizedBox(height: Space.sm),
             // Emoji toggle row.
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -370,7 +381,14 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         titleSpacing: 0,
         title: Row(
           children: [
-            Avatar(name: name, size: 34),
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+              child: Avatar(name: name, size: 36),
+            ),
             const SizedBox(width: Space.sm),
             Expanded(
               child: Column(
@@ -423,16 +441,13 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   return ListView(
                     children: [
                       const SizedBox(height: Space.xxxl),
-                      EmptyView(
-                        icon: LucideIcons.messageSquare,
-                        title: t('p4Chat.thread.empty.title'),
-                        text: t('p4Chat.thread.empty.text'),
-                      ),
+                      _ThreadEmpty(t: t),
                     ],
                   );
                 }
-                // items are newest-first; reverse the list view so newest sits
-                // at the bottom.
+                // items are newest-first; the list is reversed so index 0 sits
+                // at the bottom. items[i + 1] is therefore the message *above*
+                // (older) and items[i - 1] the one *below* (newer).
                 return ListView.builder(
                   reverse: true,
                   padding: const EdgeInsets.symmetric(
@@ -441,16 +456,38 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   itemBuilder: (_, i) {
                     final m = items[i];
                     final isMine = me != null && m.senderId == me;
-                    return MessageBubble(
-                      message: m,
-                      isMine: isMine,
-                      currentUserId: me,
-                      t: t,
-                      onLongPress: () => _openMessageMenu(m, isMine),
-                      onReact: (emoji) => _react(m, emoji),
-                      onImageTap: m.url == null
-                          ? null
-                          : () => _openImage(m.url!),
+                    final older = i + 1 < items.length ? items[i + 1] : null;
+                    final newer = i > 0 ? items[i - 1] : null;
+
+                    // A day chip goes above the first message of each calendar
+                    // day (and above the oldest message we have).
+                    final newDay =
+                        older == null || !_sameDay(m.createdAt, older.createdAt);
+                    final showDay = newDay && m.createdAt != null;
+                    // Runs: same sender, same day, within _groupWindow.
+                    final runStart = older == null || !_sameRun(m, older);
+                    final runEnd = newer == null || !_sameRun(m, newer);
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showDay)
+                          _DaySeparator(label: _dayLabel(m.createdAt!, t))
+                        else
+                          SizedBox(height: runStart ? Space.sm : 2),
+                        _MessageRow(
+                          message: m,
+                          isMine: isMine,
+                          counterpartName: name,
+                          currentUserId: me,
+                          runEnd: runEnd,
+                          t: t,
+                          onLongPress: () => _openMessageMenu(m, isMine),
+                          onReact: (emoji) => _react(m, emoji),
+                          onImageTap:
+                              m.url == null ? null : () => _openImage(m.url!),
+                        ),
+                      ],
                     );
                   },
                 );
@@ -497,7 +534,480 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   }
 }
 
+// ---- Grouping helpers -------------------------------------------------------
+
+bool _sameDay(DateTime? a, DateTime? b) =>
+    a != null &&
+    b != null &&
+    a.year == b.year &&
+    a.month == b.month &&
+    a.day == b.day;
+
+/// Two messages belong to the same visual run when the same person sent them on
+/// the same day inside [_groupWindow]. A message without a timestamp never
+/// groups (the model allows a null `createdAt`).
+bool _sameRun(ChatMessage a, ChatMessage b) {
+  if (a.senderId != b.senderId) return false;
+  final ta = a.createdAt;
+  final tb = b.createdAt;
+  if (ta == null || tb == null) return false;
+  if (!_sameDay(ta, tb)) return false;
+  return ta.difference(tb).abs() <= _groupWindow;
+}
+
+const _monthKeys = [
+  'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+  'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+];
+
+/// Day-separator label: "Today"/"Yesterday" for the two most recent days
+/// (shared `labels.time` keys), otherwise the chat namespace's month/day form.
+String _dayLabel(DateTime at, Translate t) {
+  final now = DateTime.now();
+  final day = DateTime(at.year, at.month, at.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return t('labels.time.today');
+  if (diff == 1) return t('labels.time.yesterday');
+  final month = t('p4Chat.time.months.${_monthKeys[at.month - 1]}');
+  return t('p4Chat.time.monthDay', {'month': month, 'day': at.day});
+}
+
 // ---- Private widgets --------------------------------------------------------
+
+/// A centred mint pill marking the start of a calendar day.
+class _DaySeparator extends StatelessWidget {
+  const _DaySeparator({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.md),
+      child: Center(
+        child: Container(
+          padding:
+              const EdgeInsets.symmetric(horizontal: Space.md, vertical: 5),
+          decoration: BoxDecoration(
+            color: c.brand(50),
+            borderRadius: BorderRadius.circular(Radii.pill),
+          ),
+          child: AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.semibold,
+              color: c.textMuted,
+              maxLines: 1),
+        ),
+      ),
+    );
+  }
+}
+
+/// One row of the thread: the counterpart's avatar (on the last bubble of an
+/// incoming run only) plus the bubble and its reaction chips.
+class _MessageRow extends StatelessWidget {
+  const _MessageRow({
+    required this.message,
+    required this.isMine,
+    required this.counterpartName,
+    required this.currentUserId,
+    required this.runEnd,
+    required this.t,
+    required this.onLongPress,
+    required this.onReact,
+    this.onImageTap,
+  });
+
+  final ChatMessage message;
+  final bool isMine;
+  final String counterpartName;
+  final String? currentUserId;
+
+  /// True on the newest bubble of a run — the one that carries the avatar,
+  /// the timestamp and the ticks.
+  final bool runEnd;
+  final Translate t;
+  final VoidCallback onLongPress;
+  final ValueChanged<String> onReact;
+  final VoidCallback? onImageTap;
+
+  static const double _avatarSize = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    final column = Column(
+      crossAxisAlignment:
+          isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onLongPress: onLongPress,
+          child: _Bubble(
+            message: message,
+            isMine: isMine,
+            showMeta: runEnd || message.editedAt != null,
+            t: t,
+            onImageTap: onImageTap,
+          ),
+        ),
+        if (message.reactions.isNotEmpty)
+          _Reactions(
+            reactions: message.reactions,
+            currentUserId: currentUserId,
+            onReact: onReact,
+          ),
+      ],
+    );
+
+    if (isMine) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [Expanded(child: column)],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        SizedBox(
+          width: _avatarSize,
+          child: runEnd
+              ? Avatar(name: counterpartName, size: _avatarSize)
+              : null,
+        ),
+        const SizedBox(width: Space.sm),
+        Expanded(child: column),
+      ],
+    );
+  }
+}
+
+/// The bubble itself: teal + white for mine, surface + hairline for theirs,
+/// with the corner nearest the sender squared off.
+class _Bubble extends StatelessWidget {
+  const _Bubble({
+    required this.message,
+    required this.isMine,
+    required this.showMeta,
+    required this.t,
+    this.onImageTap,
+  });
+
+  final ChatMessage message;
+  final bool isMine;
+  final bool showMeta;
+  final Translate t;
+  final VoidCallback? onImageTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final bg = isMine ? c.brand(700) : c.surface;
+    final fg = isMine ? Colors.white : c.text;
+    final subFg =
+        isMine ? Colors.white.withValues(alpha: 0.7) : c.textMuted;
+    final isPhoto = message.type == MessageType.image && !message.isDeleted;
+
+    return Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * _bubbleMaxWidthFactor,
+      ),
+      padding: isPhoto
+          ? const EdgeInsets.all(Space.xs)
+          : const EdgeInsets.symmetric(
+              horizontal: Space.md, vertical: Space.sm),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(18),
+          topRight: const Radius.circular(18),
+          bottomLeft: Radius.circular(isMine ? 18 : 6),
+          bottomRight: Radius.circular(isMine ? 6 : 18),
+        ),
+        border: isMine ? null : Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (message.replyTo != null)
+            _ReplyPreviewBlock(message.replyTo!, isMine: isMine, t: t),
+          _content(context, fg, subFg),
+          if (showMeta) ...[
+            const SizedBox(height: 2),
+            _meta(subFg),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, Color fg, Color subFg) {
+    if (message.isDeleted) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.ban, size: 14, color: subFg),
+          const SizedBox(width: Space.xs),
+          AppText(t('p4Chat.bubble.deleted'),
+              variant: TypeVariant.small, color: subFg),
+        ],
+      );
+    }
+
+    switch (message.type) {
+      case MessageType.text:
+        return AppText(message.body ?? '',
+            variant: TypeVariant.body, color: fg);
+
+      case MessageType.image:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PressScale(
+              onTap: onImageTap,
+              scale: 0.99,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.md + 2),
+                child: message.url == null
+                    ? _mediaFallback(context, LucideIcons.image)
+                    : Image.network(
+                        message.url!,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (ctx, child, progress) =>
+                            progress == null
+                                ? child
+                                : _mediaFallback(ctx, LucideIcons.image),
+                        errorBuilder: (ctx, _, _) =>
+                            _mediaFallback(ctx, LucideIcons.imageOff),
+                      ),
+              ),
+            ),
+            if ((message.body ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(
+                    top: Space.xs, left: Space.xs, right: Space.xs),
+                child: AppText(message.body!,
+                    variant: TypeVariant.body, color: fg),
+              ),
+          ],
+        );
+
+      case MessageType.file:
+        return _FileRow(
+          icon: LucideIcons.fileText,
+          title: t('p4Chat.bubble.document'),
+          subtitle: formatBytes(message.sizeBytes),
+          fg: fg,
+          subFg: subFg,
+          caption: message.body,
+        );
+
+      case MessageType.voice:
+        return _FileRow(
+          icon: LucideIcons.mic,
+          title: t('p4Chat.bubble.voice'),
+          subtitle: formatBytes(message.sizeBytes),
+          fg: fg,
+          subFg: subFg,
+          caption: message.body,
+          leadingPlay: true,
+        );
+    }
+  }
+
+  Widget _mediaFallback(BuildContext context, IconData icon) {
+    final c = context.care;
+    return Container(
+      width: 200,
+      height: 150,
+      alignment: Alignment.center,
+      color: c.surfaceMuted,
+      child: Icon(icon, color: c.textMuted, size: 32),
+    );
+  }
+
+  /// Time bottom-right, plus the delivery/read tick on my own messages
+  /// (`readAt` is the only delivery state the model carries).
+  Widget _meta(Color subFg) {
+    final time = message.createdAt == null ? '' : clockTime(message.createdAt!);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        if (message.editedAt != null && !message.isDeleted) ...[
+          AppText(t('p4Chat.bubble.edited'),
+              variant: TypeVariant.caption, color: subFg),
+          const SizedBox(width: Space.xs),
+        ],
+        AppText(time, variant: TypeVariant.caption, color: subFg, numeric: true),
+        if (isMine && !message.isDeleted) ...[
+          const SizedBox(width: 3),
+          Icon(
+            message.isRead ? LucideIcons.checkCheck : LucideIcons.check,
+            size: 14,
+            color: subFg,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The quoted message shown at the top of a reply bubble.
+class _ReplyPreviewBlock extends StatelessWidget {
+  const _ReplyPreviewBlock(this.reply, {required this.isMine, required this.t});
+  final ReplyPreview reply;
+  final bool isMine;
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final base = isMine ? Colors.white : c.text;
+    final accent = isMine ? Colors.white.withValues(alpha: 0.6) : c.brand(700);
+    final preview = reply.isDeleted
+        ? t('p4Chat.bubble.deleted')
+        : switch (reply.type) {
+            MessageType.image => t('p4Chat.media.photo'),
+            MessageType.file => t('p4Chat.media.file'),
+            MessageType.voice => t('p4Chat.media.voice'),
+            MessageType.text => reply.body ?? '',
+          };
+    return Container(
+      margin: const EdgeInsets.only(bottom: Space.xs),
+      padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
+      decoration: BoxDecoration(
+        color: base.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(Radii.sm),
+        border: Border(left: BorderSide(color: accent, width: 3)),
+      ),
+      child: AppText(
+        preview,
+        variant: TypeVariant.small,
+        color: base.withValues(alpha: 0.85),
+        maxLines: 2,
+      ),
+    );
+  }
+}
+
+/// A document / voice attachment line inside a bubble.
+class _FileRow extends StatelessWidget {
+  const _FileRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.fg,
+    required this.subFg,
+    this.caption,
+    this.leadingPlay = false,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color fg;
+  final Color subFg;
+  final String? caption;
+  final bool leadingPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(leadingPlay ? LucideIcons.play : icon, size: 22, color: fg),
+            const SizedBox(width: Space.sm),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(title,
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.semibold,
+                      color: fg,
+                      maxLines: 1),
+                  if (subtitle.isNotEmpty)
+                    AppText(subtitle,
+                        variant: TypeVariant.caption, color: subFg),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if ((caption ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.xs),
+            child: AppText(caption!, variant: TypeVariant.body, color: fg),
+          ),
+      ],
+    );
+  }
+}
+
+/// Reaction chips under a bubble, grouped by emoji with counts.
+class _Reactions extends StatelessWidget {
+  const _Reactions({
+    required this.reactions,
+    required this.currentUserId,
+    required this.onReact,
+  });
+  final List<MessageReaction> reactions;
+  final String? currentUserId;
+  final ValueChanged<String> onReact;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final counts = <String, int>{};
+    final mine = <String>{};
+    for (final r in reactions) {
+      counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
+      if (currentUserId != null && r.userId == currentUserId) mine.add(r.emoji);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: Space.xs,
+        children: [
+          for (final entry in counts.entries)
+            PressScale(
+              onTap: () => onReact(entry.key),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: mine.contains(entry.key) ? c.brand(50) : c.surface,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                  border: Border.all(
+                    color: mine.contains(entry.key) ? c.brand(700) : c.border,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(entry.key, style: const TextStyle(fontSize: 13)),
+                    if (entry.value > 1) ...[
+                      const SizedBox(width: 3),
+                      AppText('${entry.value}',
+                          variant: TypeVariant.caption,
+                          color: c.textMuted,
+                          numeric: true),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _TypingBar extends StatelessWidget {
   const _TypingBar({required this.name, required this.t});
@@ -519,6 +1029,8 @@ class _TypingBar extends StatelessWidget {
   }
 }
 
+/// The pinned composer: one pill field carrying the attachment action, with a
+/// round teal send button beside it.
 class _Composer extends StatelessWidget {
   const _Composer({
     required this.t,
@@ -587,45 +1099,62 @@ class _Composer extends StatelessWidget {
               _ReplyChip(replyTo!, onCancel: onCancelReply, t: t),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                  Space.sm, Space.sm, Space.sm, Space.sm),
+                  Space.md, Space.sm, Space.md, Space.sm),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  _CircleIconButton(
-                    icon: LucideIcons.plus,
-                    onTap: enabled ? onAttach : null,
-                  ),
-                  const SizedBox(width: Space.xs),
                   Expanded(
                     child: Container(
-                      constraints: const BoxConstraints(maxHeight: 120),
+                      constraints: const BoxConstraints(maxHeight: 128),
                       decoration: BoxDecoration(
                         color: c.surfaceMuted,
-                        borderRadius: BorderRadius.circular(Radii.xl),
+                        borderRadius: BorderRadius.circular(Radii.pill),
                         border: Border.all(color: c.border),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: Space.lg, vertical: Space.sm),
-                      child: TextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        enabled: enabled,
-                        onChanged: onChanged,
-                        minLines: 1,
-                        maxLines: 5,
-                        textInputAction: TextInputAction.newline,
-                        style: TextStyle(
-                            fontFamily: kFontFamily, fontSize: 16, color: c.text),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
-                          hintText: t('p4Chat.thread.messageHint'),
-                          hintStyle: TextStyle(color: c.textMuted),
-                        ),
+                      padding: const EdgeInsets.fromLTRB(4, 2, Space.md, 2),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _PillAction(
+                            icon: LucideIcons.paperclip,
+                            onTap: enabled ? onAttach : null,
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: controller,
+                              focusNode: focusNode,
+                              enabled: enabled,
+                              onChanged: onChanged,
+                              minLines: 1,
+                              maxLines: 5,
+                              textInputAction: TextInputAction.newline,
+                              style: TextStyle(
+                                  fontFamily: kFontFamily,
+                                  fontSize: 16,
+                                  color: c.text),
+                              // The app theme decorates inputs with a border;
+                              // a chat pill draws its own, so every border slot
+                              // is cleared (and `filled` turned off) to stop a
+                              // second outline showing through.
+                              decoration: InputDecoration(
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                    vertical: Space.sm),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                filled: false,
+                                hintText: t('p4Chat.thread.messageHint'),
+                                hintStyle: TextStyle(color: c.textMuted),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: Space.xs),
+                  const SizedBox(width: Space.sm),
                   _SendButton(
                     loading: loading,
                     onTap: enabled ? onSend : null,
@@ -658,10 +1187,15 @@ class _ReplyChip extends StatelessWidget {
             MessageType.text => message.body ?? '',
           };
     return Container(
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, 0),
+      margin: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, 0),
+      padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.xs, Space.sm),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
       child: Row(
         children: [
-          Container(width: 3, height: 32, color: c.primary),
+          Container(width: 3, height: 32, color: c.brand(700)),
           const SizedBox(width: Space.sm),
           Expanded(
             child: Column(
@@ -670,8 +1204,8 @@ class _ReplyChip extends StatelessWidget {
               children: [
                 AppText(t('p4Chat.thread.replyingTo'),
                     variant: TypeVariant.caption,
-                    weight: AppFontWeight.semibold,
-                    color: c.primaryText),
+                    weight: AppFontWeight.bold,
+                    color: c.brand(800)),
                 AppText(preview,
                     variant: TypeVariant.small,
                     color: c.textMuted,
@@ -689,8 +1223,9 @@ class _ReplyChip extends StatelessWidget {
   }
 }
 
-class _CircleIconButton extends StatelessWidget {
-  const _CircleIconButton({required this.icon, this.onTap});
+/// The attachment action that lives inside the composer pill.
+class _PillAction extends StatelessWidget {
+  const _PillAction({required this.icon, this.onTap});
   final IconData icon;
   final VoidCallback? onTap;
 
@@ -700,15 +1235,12 @@ class _CircleIconButton extends StatelessWidget {
     return PressScale(
       onTap: onTap,
       child: Container(
-        width: 42,
-        height: 42,
+        width: 38,
+        height: 38,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.surfaceMuted,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.border),
-        ),
-        child: Icon(icon, size: 20, color: onTap == null ? c.textMuted : c.text),
+        color: Colors.transparent,
+        child: Icon(icon,
+            size: 20, color: onTap == null ? c.textSubtle : c.brand(700)),
       ),
     );
   }
@@ -722,25 +1254,46 @@ class _SendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final on = onTap != null;
     return PressScale(
       onTap: onTap,
       child: Container(
-        width: 42,
-        height: 42,
+        width: 44,
+        height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: onTap == null ? c.surfaceMuted : c.primary,
+          color: on ? c.brand(700) : c.surfaceMuted,
           shape: BoxShape.circle,
+          border: on ? null : Border.all(color: c.border),
         ),
         child: loading
-            ? SizedBox(
+            ? const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2.2, color: c.onPrimary),
+                    strokeWidth: 2.2, color: Colors.white),
               )
             : Icon(LucideIcons.arrowUp,
-                size: 20, color: onTap == null ? c.textMuted : c.onPrimary),
+                size: 20, color: on ? Colors.white : c.textMuted),
+      ),
+    );
+  }
+}
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Center(
+      child: Container(
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: c.borderStrong,
+          borderRadius: BorderRadius.circular(Radii.pill),
+        ),
       ),
     );
   }
@@ -761,22 +1314,71 @@ class _SheetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final color = danger ? c.danger : c.text;
+    final color = danger ? c.feedback('danger600') : c.text;
+    final tint = danger ? c.dangerSoft : c.brand(50);
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: Space.xl, vertical: Space.md),
+            horizontal: Space.xl, vertical: Space.sm + 2),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: Space.lg),
+            Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: tint,
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(icon, size: 19, color: color),
+            ),
+            const SizedBox(width: Space.md),
             AppText(label,
                 variant: TypeVariant.body,
                 weight: AppFontWeight.semibold,
                 color: color),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Empty thread: a mint disc, a bold line and a muted line.
+class _ThreadEmpty extends StatelessWidget {
+  const _ThreadEmpty({required this.t});
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.xl, vertical: Space.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration:
+                BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+            child: Icon(LucideIcons.messageSquare,
+                size: 30, color: c.brand(700)),
+          ),
+          const SizedBox(height: Space.md),
+          AppText(t('p4Chat.thread.empty.title'),
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              align: TextAlign.center),
+          const SizedBox(height: 4),
+          AppText(t('p4Chat.thread.empty.text'),
+              variant: TypeVariant.small,
+              color: c.textMuted,
+              align: TextAlign.center),
+        ],
       ),
     );
   }
@@ -795,9 +1397,9 @@ class _MessagesLoading extends StatelessWidget {
           Align(
             alignment: i.isEven ? Alignment.centerLeft : Alignment.centerRight,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.sm),
+              padding: const EdgeInsets.symmetric(vertical: Space.xs + 2),
               child: Skeleton(
-                  height: 40, width: 180 - (i * 10).toDouble(), radius: 16),
+                  height: 42, width: 190 - (i * 12).toDouble(), radius: 18),
             ),
           ),
       ],

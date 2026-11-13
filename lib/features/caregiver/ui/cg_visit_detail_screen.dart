@@ -438,15 +438,32 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         );
   }
 
+  /// Opens the prescription properly: images render in an in-app zoomable
+  /// viewer; anything else (PDFs) hands off to the browser. Copying the link
+  /// stays available as a fallback rather than being the only behaviour.
   Future<void> _openPrescription(PrescriptionDocument doc) async {
     try {
       final link = await ref
           .read(caregiverApiProvider)
           .prescriptionUrl(doc.bookingId, doc.id);
       if (!mounted) return;
-      await Clipboard.setData(ClipboardData(text: link.url));
+      if (doc.mimeType.startsWith('image/')) {
+        await showDialog<void>(
+          context: context,
+          barrierColor: Colors.black.withValues(alpha: 0.92),
+          builder: (_) => _PrescriptionViewer(url: link.url, t: _t),
+        );
+        return;
+      }
+      final uri = Uri.tryParse(link.url);
+      final opened = uri != null &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!mounted) return;
-      AppToast.show(context, _t('p4Caregiver.detail.prescriptionCopied'));
+      if (!opened) {
+        await Clipboard.setData(ClipboardData(text: link.url));
+        if (!mounted) return;
+        AppToast.show(context, _t('p4Caregiver.detail.prescriptionCopied'));
+      }
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
     }
@@ -552,6 +569,19 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             ),
           ),
         ],
+        // Cash handover — renders itself only when a cash payment is actually
+        // collectable at this point in the visit.
+        Entrance(
+          delay: const Duration(milliseconds: 150),
+          child: Padding(
+            padding: const EdgeInsets.only(top: Space.lg),
+            child: _CashCard(
+              visitId: _id,
+              status: v.status,
+              payments: detail.payments,
+            ),
+          ),
+        ),
         if (!terminal) ...[
           const SizedBox(height: Space.lg),
           Entrance(
@@ -727,38 +757,19 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 
   Future<String?> _askNote() {
-    final t = _t;
-    final controller = TextEditingController();
-    return showAppSheet<String>(
+    // The web gates completion on a verified payment; surface the same warning.
+    final paid = ref
+            .read(cgVisitDetailProvider(_id))
+            .value
+            ?.payments
+            .any((p) => p.status == PaymentStatus.paid) ??
+        false;
+    return showModalBottomSheet<String>(
       context: context,
-      title: t('p4Caregiver.detail.noteTitle'),
-      subtitle: t('p4Caregiver.detail.notePrompt'),
-      body: (_) => AppTextField(
-        hint: t('p4Caregiver.detail.noteHint'),
-        controller: controller,
-        keyboardType: TextInputType.multiline,
-        autofocus: true,
-      ),
-      actions: (sheetCtx) => Row(
-        children: [
-          Expanded(
-            child: AppButton(
-              label: t('p4Caregiver.detail.cancel'),
-              variant: ButtonVariant.secondary,
-              onPressed: () => Navigator.of(sheetCtx).pop(),
-            ),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: AppButton(
-              label: t('p4Caregiver.detail.save'),
-              variant: ButtonVariant.primary,
-              onPressed: () =>
-                  Navigator.of(sheetCtx).pop(controller.text.trim()),
-            ),
-          ),
-        ],
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: context.care.scrim,
+      builder: (_) => _NoteSheet(paid: paid),
     );
   }
 
@@ -2196,6 +2207,481 @@ class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Grouped thousands with a currency prefix (amounts arrive in paisa).
+String _money(int paisa) {
+  final r = (paisa / 100).round();
+  final s = r.abs().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return 'Rs ${r < 0 ? '-' : ''}$b';
+}
+
+/// Full-screen zoomable prescription image, with a hand-off to the browser.
+class _PrescriptionViewer extends StatelessWidget {
+  const _PrescriptionViewer({required this.url, required this.t});
+  final String url;
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog.fullscreen(
+      backgroundColor: Colors.transparent,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: Center(
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_, child, progress) => progress == null
+                      ? child
+                      : const Center(
+                          child: SizedBox(
+                            width: 26,
+                            height: 26,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.4, color: Colors.white),
+                          ),
+                        ),
+                  errorBuilder: (_, _, _) => Center(
+                    child: AppText(t('p4CgVisit.viewer.cantOpen'),
+                        color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + Space.sm,
+            left: Space.md,
+            right: Space.md,
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppText(t('p4CgVisit.viewer.title'),
+                      variant: TypeVariant.lead,
+                      weight: AppFontWeight.extrabold,
+                      color: Colors.white),
+                ),
+                IconButton(
+                  onPressed: () {
+                    final uri = Uri.tryParse(url);
+                    if (uri != null) {
+                      launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  icon: const Icon(LucideIcons.externalLink,
+                      color: Colors.white, size: 22),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(LucideIcons.x, color: Colors.white, size: 24),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The visit-note composer, matching the web flow: key-point chips that seed
+/// the text, a roomy text area with a 4000-character budget, the
+/// payment-must-be-verified warning, and a submit that stays disabled until
+/// something has actually been written.
+class _NoteSheet extends ConsumerStatefulWidget {
+  const _NoteSheet({required this.paid});
+  final bool paid;
+
+  @override
+  ConsumerState<_NoteSheet> createState() => _NoteSheetState();
+}
+
+class _NoteSheetState extends ConsumerState<_NoteSheet> {
+  static const _maxLen = 4000;
+  static const _prompts = [
+    'vitals',
+    'medication',
+    'care',
+    'observations',
+    'advice',
+  ];
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Appends a prompt prefix on its own line, then parks the caret after it.
+  void _append(String prefix) {
+    final s = _controller.text;
+    final next = s.isEmpty
+        ? '$prefix '
+        : (s.endsWith('\n') ? '$s$prefix ' : '$s\n$prefix ');
+    _controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    final len = _controller.text.characters.length;
+    final canSubmit = _controller.text.trim().isNotEmpty;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg,
+            Space.lg + MediaQuery.paddingOf(context).bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+              AppText(t('p4CgVisit.note.title'),
+                  variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+              const SizedBox(height: 4),
+              AppText(t('p4CgVisit.note.desc'),
+                  variant: TypeVariant.small, color: c.textMuted),
+              if (!widget.paid) ...[
+                const SizedBox(height: Space.md),
+                Container(
+                  padding: const EdgeInsets.all(Space.md),
+                  decoration: BoxDecoration(
+                    color: c.accent(50),
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(LucideIcons.triangleAlert,
+                          size: 16, color: c.accent(700)),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: AppText(t('p4CgVisit.note.paymentRequired'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.semibold,
+                            color: c.accent(700)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  for (final k in _prompts)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          _append(t('p4CgVisit.note.prompts.$k.prefix')),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: c.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.plus,
+                                size: 13, color: c.brand(700)),
+                            const SizedBox(width: 4),
+                            AppText(t('p4CgVisit.note.prompts.$k.label'),
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.bold,
+                                color: c.brand(700)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.md),
+              TextField(
+                controller: _controller,
+                minLines: 6,
+                maxLines: 10,
+                maxLength: _maxLen,
+                autofocus: true,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                style: TextStyle(
+                    fontFamily: kFontFamily, fontSize: 15, color: c.text),
+                decoration: InputDecoration(
+                  hintText: t('p4CgVisit.note.placeholder'),
+                  counterText: '',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: Space.sm),
+              AppText(t('p4CgVisit.note.counter', {'n': len}),
+                  variant: TypeVariant.caption,
+                  color: len >= _maxLen ? c.feedback('danger600') : c.textMuted,
+                  numeric: true),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: t('p4Caregiver.detail.cancel'),
+                      variant: ButtonVariant.secondary,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AppButton(
+                      label: t('p4CgVisit.note.submit'),
+                      variant: ButtonVariant.primary,
+                      onPressed: canSubmit
+                          ? () =>
+                              Navigator.of(context).pop(_controller.text.trim())
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cash handover, mirroring the web rules exactly:
+/// * only shown once the caregiver is at the home (checked in or later) and a
+///   CASH payment exists that is still PENDING or already PAID;
+/// * PAID  -> confirmation line plus the receipt download;
+/// * caregiver already confirmed -> waiting on the family;
+/// * otherwise -> the confirm action behind an explicit, irreversible prompt.
+class _CashCard extends ConsumerStatefulWidget {
+  const _CashCard({required this.visitId, required this.status, required this.payments});
+  final String visitId;
+  final VisitStatus status;
+  final List<VisitPaymentSummary> payments;
+
+  @override
+  ConsumerState<_CashCard> createState() => _CashCardState();
+}
+
+class _CashCardState extends ConsumerState<_CashCard> {
+  static const _allowed = {
+    VisitStatus.checkedIn,
+    VisitStatus.inProgress,
+    VisitStatus.checkedOut,
+    VisitStatus.completed,
+  };
+  bool _busy = false;
+
+  VisitPaymentSummary? get _payment {
+    for (final p in widget.payments) {
+      if (p.method == PaymentMethod.cash &&
+          (p.status == PaymentStatus.pending ||
+              p.status == PaymentStatus.paid)) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _confirm(VisitPaymentSummary payment) async {
+    final t = ref.read(translateProvider);
+    final ok = await showAppSheet<bool>(
+      context: context,
+      title: t('p4CgVisit.cash.confirmTitle'),
+      subtitle: t('p4CgVisit.cash.confirmDescription',
+          {'amount': _money(payment.amount)}),
+      body: (_) => AppText(t('p4CgVisit.cash.confirmNote'),
+          variant: TypeVariant.small, color: context.care.textMuted),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.cancel'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4CgVisit.cash.confirmYes'),
+              variant: ButtonVariant.primary,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(caregiverApiProvider).confirmCash(payment.id);
+      if (!mounted) return;
+      ref.invalidate(cgVisitDetailProvider(widget.visitId));
+      AppToast.show(context, t('p4CgVisit.cash.confirmedToast'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final payment = _payment;
+    if (payment == null || !_allowed.contains(widget.status)) {
+      return const SizedBox.shrink();
+    }
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+
+    return _Section(
+      icon: LucideIcons.banknote,
+      tint: c.brand(600),
+      title: t('p4CgVisit.cash.title'),
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: AppText(t('p4CgVisit.cash.amountLabel'),
+                      variant: TypeVariant.small, color: c.textMuted),
+                ),
+                AppText(_money(payment.amount),
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.extrabold,
+                    numeric: true),
+              ],
+            ),
+            const SizedBox(height: Space.md),
+            if (payment.status == PaymentStatus.paid) ...[
+              _banner(
+                c: c,
+                bg: c.feedback('success50'),
+                fg: c.feedback('success600'),
+                icon: LucideIcons.circleCheck,
+                text: payment.paidAt == null
+                    ? t('p4CgVisit.cash.received')
+                    : t('p4CgVisit.cash.receivedAt',
+                        {'time': _fmtDateTime(payment.paidAt!)}),
+              ),
+              const SizedBox(height: Space.md),
+              AppButton(
+                label: t('p4CgVisit.cash.receipt'),
+                variant: ButtonVariant.secondary,
+                block: true,
+                onPressed: () => _receipt(payment),
+              ),
+            ] else if (payment.caregiverConfirmedAt != null)
+              _banner(
+                c: c,
+                bg: c.accent(50),
+                fg: c.accent(700),
+                icon: LucideIcons.hourglass,
+                text: t('p4CgVisit.cash.waitingCustomer'),
+              )
+            else ...[
+              AppText(t('p4CgVisit.cash.pendingHint'),
+                  variant: TypeVariant.small, color: c.textMuted),
+              const SizedBox(height: Space.md),
+              AppButton(
+                label: t('p4CgVisit.cash.confirm'),
+                icon: LucideIcons.banknote,
+                block: true,
+                loading: _busy,
+                onPressed: _busy ? null : () => _confirm(payment),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _receipt(VisitPaymentSummary payment) async {
+    final t = ref.read(translateProvider);
+    try {
+      await ref.read(caregiverApiProvider).paymentReceipt(payment.id);
+      if (!mounted) return;
+      AppToast.show(context, t('p4CgVisit.cash.receipt'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    }
+  }
+
+  Widget _banner({
+    required dynamic c,
+    required Color bg,
+    required Color fg,
+    required IconData icon,
+    required String text,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: AppText(text,
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: fg),
+          ),
+        ],
       ),
     );
   }

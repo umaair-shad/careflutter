@@ -57,7 +57,10 @@
     "viewDetails": "تفصیلات دیکھیں",
     "live": "لائیو",
     "encourageTitle": "آپ کی دیکھ بھال فرق پیدا کرتی ہے",
-    "encourageText": "CareSaath کا حصہ بننے کا شکریہ"
+    "encourageText": "CareSaath کا حصہ بننے کا شکریہ",
+    "agoNow": "ابھی",
+    "agoM": "{n} منٹ پہلے",
+    "agoH": "{n} گھنٹے پہلے"
   },
   "requests": {
     "title": "درخواستیں",

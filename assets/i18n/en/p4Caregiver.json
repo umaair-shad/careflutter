@@ -57,7 +57,10 @@
     "viewDetails": "View Details",
     "live": "Live",
     "encourageTitle": "Your care makes a difference",
-    "encourageText": "Thank you for being a part of CareSaath"
+    "encourageText": "Thank you for being a part of CareSaath",
+    "agoNow": "just now",
+    "agoM": "{n}m ago",
+    "agoH": "{n}h ago"
   },
   "requests": {
     "title": "Requests",

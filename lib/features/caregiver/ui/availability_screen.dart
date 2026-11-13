@@ -73,8 +73,12 @@ String _ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// Weekly availability editor: day rows with one or more time windows, a
-/// "copy Monday to all" shortcut, an "available now" switch, and a time-off
-/// (blocked dates) section. Mint surfaces, bordered lists, dark-mode aware.
+/// "copy Monday to all" shortcut, and a time-off (blocked dates) section. Mint
+/// surfaces, bordered lists, dark-mode aware.
+///
+/// The live work-status switches (available now / share live location) are
+/// day-to-day controls rather than schedule editing, so they live together on
+/// the More screen (`more_screen.dart`); this screen is schedule only.
 class AvailabilityScreen extends ConsumerWidget {
   const AvailabilityScreen({super.key});
 
@@ -89,8 +93,6 @@ class AvailabilityScreen extends ConsumerWidget {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 80, radius: Radii.lg + 2),
-            SizedBox(height: Space.xl),
             Skeleton(height: 18, width: 140),
             SizedBox(height: Space.md),
             Skeleton(height: 320, radius: Radii.lg + 2),
@@ -133,9 +135,7 @@ class _AvailabilityEditor extends ConsumerStatefulWidget {
 class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
   late final Map<int, _DayState> _state;
   late final List<AvailabilityBlock> _blocks;
-  bool _availableNow = false;
   bool _saving = false;
-  bool _togglingNow = false;
 
   @override
   void initState() {
@@ -157,27 +157,6 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
       }
     }
     _blocks = [...widget.initial.blocks];
-    // TODO: GET /caregiver/availability does not return the accepting-immediate
-    // flag (it lives on MyCaregiverProfile). Seed optimistically; the switch is
-    // authoritative once toggled.
-  }
-
-  Future<void> _toggleNow(bool v) async {
-    setState(() {
-      _availableNow = v;
-      _togglingNow = true;
-    });
-    try {
-      final res = await ref.read(caregiverApiProvider).setAvailableNow(v);
-      if (!mounted) return;
-      setState(() => _availableNow = res.acceptingImmediate);
-    } on ApiError catch (e) {
-      if (!mounted) return;
-      setState(() => _availableNow = !v);
-      AppToast.show(context, e.message, error: true);
-    } finally {
-      if (mounted) setState(() => _togglingNow = false);
-    }
   }
 
   void _copyMondayToAll() {
@@ -282,77 +261,11 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
     final activeDays = _days.where((d) => _state[d.dow]!.on).length;
-    final on = _availableNow;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Available now — a mint panel with a teal tile; the chip carries the
-        // live state so the switch stays the only control.
-        Entrance(
-          child: Container(
-            padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.lg + 2),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(Radii.md)),
-                  child: Icon(LucideIcons.zap, color: c.brand(700), size: 22),
-                ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: AppText(
-                                t('p4CaregiverB.availability.availableNow'),
-                                weight: AppFontWeight.bold,
-                                color: c.text,
-                                maxLines: 1),
-                          ),
-                          const SizedBox(width: Space.sm),
-                          _StateChip(
-                            label: on
-                                ? t('p4CaregiverB.availability.available')
-                                : t('p4CaregiverB.availability.off'),
-                            on: on,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      AppText(
-                          t('p4CaregiverB.availability.availableNowSubtitle'),
-                          variant: TypeVariant.small,
-                          color: c.textMuted,
-                          maxLines: 2),
-                    ],
-                  ),
-                ),
-                Switch(
-                  value: _availableNow,
-                  activeThumbColor: c.brand(700),
-                  activeTrackColor: c.brand(200),
-                  onChanged: _togglingNow ? null : _toggleNow,
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: Space.xl),
         _SectionHead(
           title: t('p4CaregiverB.availability.weeklyHours'),
           trailing: _CountPill(label: '$activeDays / 7'),
