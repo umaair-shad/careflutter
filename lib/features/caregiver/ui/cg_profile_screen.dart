@@ -1233,13 +1233,6 @@ class _StatCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1501,13 +1494,6 @@ class _InfoCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: Column(
         children: [
@@ -1574,13 +1560,6 @@ class _BlockCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: child,
     );

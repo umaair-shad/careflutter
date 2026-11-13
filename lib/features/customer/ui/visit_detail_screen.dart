@@ -9,7 +9,6 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/realtime/realtime_service.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -1173,7 +1172,6 @@ class _HeaderCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
-        boxShadow: Shadows.card(dark: c.isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

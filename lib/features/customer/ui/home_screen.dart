@@ -550,7 +550,6 @@ class _ServiceGrid extends StatelessWidget {
                 color: c.surface,
                 borderRadius: BorderRadius.circular(Radii.lg),
                 border: Border.all(color: c.border),
-                boxShadow: Shadows.card(dark: c.isDark),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,7 +639,6 @@ class _UpcomingVisits extends ConsumerWidget {
             color: c.surface,
             borderRadius: BorderRadius.circular(Radii.lg),
             border: Border.all(color: c.border),
-            boxShadow: Shadows.card(dark: c.isDark),
           ),
           child: Column(
             children: [

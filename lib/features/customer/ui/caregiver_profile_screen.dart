@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
@@ -209,7 +208,6 @@ class _Header extends StatelessWidget {
             image: cg.photoUrl != null
                 ? DecorationImage(image: NetworkImage(cg.photoUrl!), fit: BoxFit.cover)
                 : null,
-            boxShadow: Shadows.card(dark: c.isDark),
           ),
           alignment: Alignment.center,
           child: cg.photoUrl == null
@@ -349,7 +347,6 @@ class _StatRow extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
-        boxShadow: Shadows.card(dark: c.isDark),
       ),
       child: Row(
         children: [
@@ -443,7 +440,6 @@ class _AvailabilityCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
-        boxShadow: Shadows.card(dark: c.isDark),
       ),
       child: Column(
         children: [
@@ -533,7 +529,6 @@ class _RecentVisits extends ConsumerWidget {
             color: c.surface,
             borderRadius: BorderRadius.circular(Radii.lg),
             border: Border.all(color: c.border),
-            boxShadow: Shadows.card(dark: c.isDark),
           ),
           child: Column(
             children: [

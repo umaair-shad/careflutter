@@ -244,13 +244,18 @@ class PremiumCard extends StatelessWidget {
         color: gradient == null ? c.surface : null,
         borderRadius: BorderRadius.circular(Radii.lg + 4),
         border: gradient == null ? Border.all(color: c.border) : null,
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow.withValues(alpha: c.isDark ? 0.5 : 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        // A bordered surface already separates itself; stacking a drop shadow
+        // on top of the hairline reads as a grey halo in lists. Only the
+        // borderless (filled) variant gets a soft lift.
+        boxShadow: gradient == null
+            ? null
+            : [
+                BoxShadow(
+                  color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.10),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: child,
     );
