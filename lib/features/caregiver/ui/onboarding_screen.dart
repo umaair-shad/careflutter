@@ -9,14 +9,16 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
-import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
@@ -190,30 +192,25 @@ class _CaregiverOnboardingScreenState
 
   /// Lets the caregiver choose a photo or a PDF, returning its bytes + metadata.
   Future<({List<int> bytes, String name, String mime})?> _pickFile() async {
-    final source = await showModalBottomSheet<_DocSource>(
+    // The app's sheet idiom (grab handle, title, subtitle) rather than a
+    // centred dialog or a bare list of tiles.
+    final source = await showAppSheet<_DocSource>(
       context: context,
-      backgroundColor: context.care.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: Space.md),
-            ListTile(
-              leading: const Icon(LucideIcons.image),
-              title: AppText(_t('p4Caregiver.onboarding.choosePhoto')),
-              onTap: () => Navigator.of(ctx).pop(_DocSource.image),
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.fileText),
-              title: AppText(_t('p4Caregiver.onboarding.chooseFile')),
-              onTap: () => Navigator.of(ctx).pop(_DocSource.file),
-            ),
-            const SizedBox(height: Space.sm),
-          ],
-        ),
+      title: _t('p4Caregiver.onboarding.verificationDocuments'),
+      subtitle: _t('p4Caregiver.onboarding.verificationDocumentsText'),
+      body: (ctx) => _SourceGroup(
+        children: [
+          _SourceRow(
+            icon: LucideIcons.image,
+            label: _t('p4Caregiver.onboarding.choosePhoto'),
+            onTap: () => Navigator.of(ctx).pop(_DocSource.image),
+          ),
+          _SourceRow(
+            icon: LucideIcons.fileText,
+            label: _t('p4Caregiver.onboarding.chooseFile'),
+            onTap: () => Navigator.of(ctx).pop(_DocSource.file),
+          ),
+        ],
       ),
     );
     if (source == null) return null;
@@ -294,122 +291,127 @@ class _CaregiverOnboardingScreenState
         children: [
           Entrance(child: _IntroCard()),
           const SizedBox(height: Space.xl),
-          AppTextField(
-            label: t('p4Caregiver.onboarding.fullName'),
-            hint: t('p4Caregiver.onboarding.fullNameHint'),
-            controller: _name,
-            textInputAction: TextInputAction.next,
-            errorText: _shown('name', _nameError),
-            onChanged: (_) => _mark('name'),
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4Caregiver.onboarding.cnic'),
-            hint: '35201-1234567-1',
-            controller: _cnic,
-            keyboardType: TextInputType.number,
-            inputFormatters: [_CnicFormatter()],
-            textInputAction: TextInputAction.next,
-            errorText: _shown('cnic', _cnicError),
-            onChanged: (_) => _mark('cnic'),
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4Caregiver.onboarding.licenseNumber'),
-            hint: t('p4Caregiver.onboarding.licenseNumberHint'),
-            controller: _license,
-            textInputAction: TextInputAction.next,
-            errorText: _shown('license', _licenseError),
-            onChanged: (_) => _mark('license'),
-          ),
-          const SizedBox(height: Space.lg),
-          AppSelectField<LicenseBody>(
-            label: t('p4Caregiver.onboarding.licenseBody'),
-            title: t('p4Caregiver.onboarding.licenseBody'),
-            placeholder: t('p4Caregiver.onboarding.licenseBodyPlaceholder'),
-            value: _licenseBody,
-            errorText: _shown('licenseBody', _licenseBodyError),
-            options: const [
-              (value: LicenseBody.pmdc, label: 'PMDC'),
-              (value: LicenseBody.pnc, label: 'PNC'),
-            ],
-            onChanged: (v) {
-              _mark('licenseBody');
-              setState(() => _licenseBody = v);
-            },
-          ),
-          const SizedBox(height: Space.lg),
-          AppSelectField<Specialty>(
-            label: t('p4Caregiver.onboarding.specialty'),
-            title: t('p4Caregiver.onboarding.specialty'),
-            placeholder: t('p4Caregiver.onboarding.specialtyPlaceholder'),
-            value: _specialty,
-            errorText: _shown('specialty', _specialtyError),
-            options: [
-              (value: Specialty.nursing, label: t('p4Caregiver.service.nursing')),
-              (
-                value: Specialty.physiotherapy,
-                label: t('p4Caregiver.service.physiotherapy')
+          Entrance(
+            delay: const Duration(milliseconds: 60),
+            child: _FormCard(children: [
+              AppTextField(
+                label: t('p4Caregiver.onboarding.fullName'),
+                hint: t('p4Caregiver.onboarding.fullNameHint'),
+                controller: _name,
+                textInputAction: TextInputAction.next,
+                errorText: _shown('name', _nameError),
+                onChanged: (_) => _mark('name'),
               ),
-              (
-                value: Specialty.postSurgeryCare,
-                label: t('p4Caregiver.service.postSurgeryCare')
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Caregiver.onboarding.cnic'),
+                hint: '35201-1234567-1',
+                controller: _cnic,
+                keyboardType: TextInputType.number,
+                inputFormatters: [_CnicFormatter()],
+                textInputAction: TextInputAction.next,
+                errorText: _shown('cnic', _cnicError),
+                onChanged: (_) => _mark('cnic'),
               ),
-              (
-                value: Specialty.elderlyCare,
-                label: t('p4Caregiver.service.elderlyCare')
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Caregiver.onboarding.licenseNumber'),
+                hint: t('p4Caregiver.onboarding.licenseNumberHint'),
+                controller: _license,
+                textInputAction: TextInputAction.next,
+                errorText: _shown('license', _licenseError),
+                onChanged: (_) => _mark('license'),
               ),
-            ],
-            onChanged: (v) {
-              _mark('specialty');
-              setState(() => _specialty = v);
-            },
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4Caregiver.onboarding.experience'),
-            hint: t('p4Caregiver.onboarding.experienceHint'),
-            controller: _experience,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4Caregiver.onboarding.rate'),
-            hint: t('p4Caregiver.onboarding.rateHint'),
-            controller: _rate,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            textInputAction: TextInputAction.next,
-            errorText: _shown('rate', _rateError),
-            onChanged: (_) => _mark('rate'),
-          ),
-          const SizedBox(height: Space.lg),
-          AppSelectField<String>(
-            label: t('p4Caregiver.onboarding.serviceCity'),
-            title: t('p4Caregiver.onboarding.serviceCity'),
-            placeholder: t('p4Caregiver.onboarding.serviceCityPlaceholder'),
-            value: _city,
-            errorText: _shown('city', _cityError),
-            options: [
-              for (final city in _cities) (value: city, label: city),
-            ],
-            onChanged: (v) {
-              _mark('city');
-              setState(() => _city = v);
-            },
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4Caregiver.onboarding.bio'),
-            hint: t('p4Caregiver.onboarding.bioHint'),
-            controller: _bio,
-            keyboardType: TextInputType.multiline,
+              const SizedBox(height: Space.lg),
+              AppSelectField<LicenseBody>(
+                label: t('p4Caregiver.onboarding.licenseBody'),
+                title: t('p4Caregiver.onboarding.licenseBody'),
+                placeholder: t('p4Caregiver.onboarding.licenseBodyPlaceholder'),
+                value: _licenseBody,
+                errorText: _shown('licenseBody', _licenseBodyError),
+                options: const [
+                  (value: LicenseBody.pmdc, label: 'PMDC'),
+                  (value: LicenseBody.pnc, label: 'PNC'),
+                ],
+                onChanged: (v) {
+                  _mark('licenseBody');
+                  setState(() => _licenseBody = v);
+                },
+              ),
+              const SizedBox(height: Space.lg),
+              AppSelectField<Specialty>(
+                label: t('p4Caregiver.onboarding.specialty'),
+                title: t('p4Caregiver.onboarding.specialty'),
+                placeholder: t('p4Caregiver.onboarding.specialtyPlaceholder'),
+                value: _specialty,
+                errorText: _shown('specialty', _specialtyError),
+                options: [
+                  (value: Specialty.nursing, label: t('p4Caregiver.service.nursing')),
+                  (
+                    value: Specialty.physiotherapy,
+                    label: t('p4Caregiver.service.physiotherapy')
+                  ),
+                  (
+                    value: Specialty.postSurgeryCare,
+                    label: t('p4Caregiver.service.postSurgeryCare')
+                  ),
+                  (
+                    value: Specialty.elderlyCare,
+                    label: t('p4Caregiver.service.elderlyCare')
+                  ),
+                ],
+                onChanged: (v) {
+                  _mark('specialty');
+                  setState(() => _specialty = v);
+                },
+              ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Caregiver.onboarding.experience'),
+                hint: t('p4Caregiver.onboarding.experienceHint'),
+                controller: _experience,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Caregiver.onboarding.rate'),
+                hint: t('p4Caregiver.onboarding.rateHint'),
+                controller: _rate,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                errorText: _shown('rate', _rateError),
+                onChanged: (_) => _mark('rate'),
+              ),
+              const SizedBox(height: Space.lg),
+              AppSelectField<String>(
+                label: t('p4Caregiver.onboarding.serviceCity'),
+                title: t('p4Caregiver.onboarding.serviceCity'),
+                placeholder: t('p4Caregiver.onboarding.serviceCityPlaceholder'),
+                value: _city,
+                errorText: _shown('city', _cityError),
+                options: [
+                  for (final city in _cities) (value: city, label: city),
+                ],
+                onChanged: (v) {
+                  _mark('city');
+                  setState(() => _city = v);
+                },
+              ),
+              const SizedBox(height: Space.lg),
+              AppTextField(
+                label: t('p4Caregiver.onboarding.bio'),
+                hint: t('p4Caregiver.onboarding.bioHint'),
+                controller: _bio,
+                keyboardType: TextInputType.multiline,
+              ),
+            ]),
           ),
           const SizedBox(height: Space.xl),
           Entrance(
-            delay: const Duration(milliseconds: 80),
+            delay: const Duration(milliseconds: 120),
             child: _DocsSection(
               docs: _docs,
               uploading: _uploadingDoc,
@@ -438,6 +440,110 @@ class _CaregiverOnboardingScreenState
 }
 
 enum _DocSource { image, file }
+
+/// The bordered panel the registration fields sit in — one calm surface
+/// instead of a long run of loose inputs.
+class _FormCard extends StatelessWidget {
+  const _FormCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// The bordered group of choices inside the document-source sheet.
+class _SourceGroup extends StatelessWidget {
+  const _SourceGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md,
+                ),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One choice row in the document-source sheet.
+class _SourceRow extends StatelessWidget {
+  const _SourceRow(
+      {required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(icon, size: 20, color: c.brand(700)),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppText(label,
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.bold,
+                  maxLines: 1),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 String _docLabel(Translate t, DocType type) => switch (type) {
       DocType.license => t('p4Caregiver.onboarding.docLicense'),
@@ -477,53 +583,26 @@ class _DocsSection extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final c = context.care;
     const types = [DocType.license, DocType.cnicCopy];
-    return PremiumCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.feedback('info600')
-                      .withValues(alpha: c.isDark ? 0.24 : 0.12),
-                  borderRadius: BorderRadius.circular(Radii.md),
-                ),
-                child: Icon(LucideIcons.upload,
-                    color: c.feedback('info600'), size: 20),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppText(t('p4Caregiver.onboarding.verificationDocuments'),
-                        weight: AppFontWeight.bold),
-                    const SizedBox(height: 2),
-                    AppText(
-                        t('p4Caregiver.onboarding.verificationDocumentsText'),
-                        variant: TypeVariant.caption, color: c.textMuted),
-                  ],
-                ),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppText(t('p4Caregiver.onboarding.verificationDocuments'),
+            variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+        const SizedBox(height: Space.xs),
+        AppText(t('p4Caregiver.onboarding.verificationDocumentsText'),
+            variant: TypeVariant.small, color: c.textMuted),
+        const SizedBox(height: Space.md),
+        for (var i = 0; i < types.length; i++) ...[
+          if (i > 0) const SizedBox(height: Space.sm),
+          _DocRow(
+            type: types[i],
+            uploaded: _found(types[i]),
+            busy: uploading == types[i],
+            enabled: uploading == null,
+            onTap: () => onUpload(types[i]),
           ),
-          const SizedBox(height: Space.md),
-          for (var i = 0; i < types.length; i++) ...[
-            if (i > 0) const SizedBox(height: Space.sm),
-            _DocRow(
-              type: types[i],
-              uploaded: _found(types[i]),
-              busy: uploading == types[i],
-              enabled: uploading == null,
-              onTap: () => onUpload(types[i]),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 
@@ -616,16 +695,18 @@ class _DocRow extends ConsumerWidget {
   }
 }
 
+/// The screen's single filled element: a solid teal panel that explains why
+/// these credentials are being asked for. Pinned to the fixed brand teal so it
+/// matches the onboarding green in dark mode too.
 class _IntroCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
-    final c = context.care;
-    return PremiumCard(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [c.brand(700), c.brand(900)],
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: CareColors.brandFixed(700),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,9 +716,8 @@ class _IntroCard extends ConsumerWidget {
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(Radii.md),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
             ),
             child: const Icon(LucideIcons.shieldCheck,
                 color: Colors.white, size: 24),
@@ -655,7 +735,7 @@ class _IntroCard extends ConsumerWidget {
                 AppText(
                   t('p4Caregiver.onboarding.introText'),
                   variant: TypeVariant.small,
-                  color: Colors.white.withValues(alpha: 0.9),
+                  color: CareColors.brandFixed(100),
                 ),
               ],
             ),

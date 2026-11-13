@@ -114,6 +114,10 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
     }
   }
 
+  /// Only the name is required — the submit button stays disabled until it is
+  /// filled in.
+  bool get _canSave => _name.text.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -128,59 +132,83 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
-            label: t('p4CustomerB.patientForm.nameLabel'),
-            hint: t('p4CustomerB.patientForm.nameHint'),
-            controller: _name,
-            textInputAction: TextInputAction.next,
-            errorText: _nameError,
-            onChanged: (_) {
-              if (_nameError != null) setState(() => _nameError = null);
-            },
-          ),
-          const SizedBox(height: Space.lg),
-          AppText(t('p4CustomerB.patientForm.relationship'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.semibold,
-              color: c.textMuted),
-          const SizedBox(height: Space.xs),
-          Segmented<PatientRelation>(
-            value: _relationship,
-            onChanged: (v) => setState(() => _relationship = v),
-            options: [
-              SegmentOption(PatientRelation.self,
-                  t('p4CustomerB.patientForm.relationSelf')),
-              SegmentOption(PatientRelation.familyMember,
-                  t('p4CustomerB.patientForm.relationFamily')),
-            ],
-          ),
-          const SizedBox(height: Space.lg),
-          AppDateField(
-            label: t('p4CustomerB.patientForm.dobLabel'),
-            value: _dob,
-            placeholder: t('p4CustomerB.patientForm.dobPlaceholder'),
-            lastDate: DateTime.now(),
-            onChanged: (d) => setState(() => _dob = d),
-          ),
-          const SizedBox(height: Space.lg),
-          AppSelectField<String>(
-            label: t('p4CustomerB.patientForm.genderLabel'),
-            value: _gender,
-            placeholder: t('p4CustomerB.patientForm.genderPlaceholder'),
-            title: t('p4CustomerB.patientForm.genderLabel'),
-            options: [
-              (value: 'MALE', label: t('p4CustomerB.patientForm.genderMale')),
-              (value: 'FEMALE', label: t('p4CustomerB.patientForm.genderFemale')),
-              (value: 'OTHER', label: t('p4CustomerB.patientForm.genderOther')),
-            ],
-            onChanged: (v) => setState(() => _gender = v),
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4CustomerB.patientForm.medicalLabel'),
-            hint: t('p4CustomerB.patientForm.medicalHint'),
-            controller: _medical,
-            keyboardType: TextInputType.multiline,
+          // One bordered card holds the whole form, so the fields read as a
+          // single surface rather than floating controls.
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTextField(
+                  label: t('p4CustomerB.patientForm.nameLabel'),
+                  hint: t('p4CustomerB.patientForm.nameHint'),
+                  controller: _name,
+                  textInputAction: TextInputAction.next,
+                  errorText: _nameError,
+                  onChanged: (_) => setState(() {
+                    if (_nameError != null) _nameError = null;
+                  }),
+                ),
+                const SizedBox(height: Space.md),
+                AppText(t('p4CustomerB.patientForm.relationship'),
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.semibold,
+                    color: c.textMuted),
+                const SizedBox(height: Space.xs),
+                Segmented<PatientRelation>(
+                  value: _relationship,
+                  onChanged: (v) => setState(() => _relationship = v),
+                  options: [
+                    SegmentOption(PatientRelation.self,
+                        t('p4CustomerB.patientForm.relationSelf')),
+                    SegmentOption(PatientRelation.familyMember,
+                        t('p4CustomerB.patientForm.relationFamily')),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                AppDateField(
+                  label: t('p4CustomerB.patientForm.dobLabel'),
+                  value: _dob,
+                  placeholder: t('p4CustomerB.patientForm.dobPlaceholder'),
+                  lastDate: DateTime.now(),
+                  onChanged: (d) => setState(() => _dob = d),
+                ),
+                const SizedBox(height: Space.md),
+                AppSelectField<String>(
+                  label: t('p4CustomerB.patientForm.genderLabel'),
+                  value: _gender,
+                  placeholder: t('p4CustomerB.patientForm.genderPlaceholder'),
+                  title: t('p4CustomerB.patientForm.genderLabel'),
+                  options: [
+                    (
+                      value: 'MALE',
+                      label: t('p4CustomerB.patientForm.genderMale')
+                    ),
+                    (
+                      value: 'FEMALE',
+                      label: t('p4CustomerB.patientForm.genderFemale')
+                    ),
+                    (
+                      value: 'OTHER',
+                      label: t('p4CustomerB.patientForm.genderOther')
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _gender = v),
+                ),
+                const SizedBox(height: Space.md),
+                AppTextField(
+                  label: t('p4CustomerB.patientForm.medicalLabel'),
+                  hint: t('p4CustomerB.patientForm.medicalHint'),
+                  controller: _medical,
+                  keyboardType: TextInputType.multiline,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: Space.xl),
           AppButton(
@@ -190,7 +218,7 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
             icon: LucideIcons.check,
             block: true,
             loading: _saving,
-            onPressed: _saving ? null : _save,
+            onPressed: (_saving || !_canSave) ? null : _save,
           ),
         ],
       ),

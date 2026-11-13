@@ -23,7 +23,7 @@ class SectionHeader extends StatelessWidget {
             child: AppText(title,
                 variant: TypeVariant.title, weight: AppFontWeight.bold),
           ),
-          if (action != null) action!,
+          ?action,
         ],
       ),
     );

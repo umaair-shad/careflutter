@@ -8,6 +8,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -112,7 +113,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _NotificationCard(item: items[i], t: t),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                child: _NotificationCard(item: items[i], t: t),
+              ),
             ),
           );
         },
@@ -135,7 +139,7 @@ class _NotificationCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: unread ? c.brand(50) : c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: unread ? c.brand(100) : c.border),
       ),
       child: Row(
@@ -144,14 +148,16 @@ class _NotificationCard extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
+              // Mint icon chip; a shade stronger on an unread (mint) card so it
+              // still separates from the surface behind it.
               Container(
                 width: 40,
                 height: 40,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: c.brand(100),
+                    color: unread ? c.brand(100) : c.brand(50),
                     borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.bell,
-                    size: 20, color: c.brand(700)),
+                child: Icon(LucideIcons.bell, size: 20, color: c.brand(700)),
               ),
               if (unread)
                 Positioned(
@@ -163,7 +169,7 @@ class _NotificationCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: c.accent(500),
                       shape: BoxShape.circle,
-                      border: Border.all(color: c.surface, width: 2),
+                      border: Border.all(color: c.brand(50), width: 2),
                     ),
                   ),
                 ),

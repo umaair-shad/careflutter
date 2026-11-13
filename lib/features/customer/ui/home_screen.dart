@@ -536,37 +536,49 @@ class _ServiceGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: Space.md,
-      crossAxisSpacing: Space.md,
-      childAspectRatio: 1.5,
-      children: [
-        for (final s in _services)
-          PressScale(
-            onTap: () => onTap(s.specialty),
-            scale: 0.98,
-            child: Container(
-              padding: const EdgeInsets.all(Space.lg),
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(Radii.lg),
-                border: Border.all(color: c.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _ServiceTile(icon: s.icon),
-                  AppText(t(s.labelKey),
-                      weight: AppFontWeight.bold, maxLines: 1),
-                ],
+    // Compact rows rather than tall half-empty boxes: a service is a label,
+    // not a poster, and the old 2-column grid left the odd tile stranded.
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < _services.length; i++) ...[
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
+            PressScale(
+              onTap: () => onTap(_services[i].specialty),
+              scale: 0.995,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md, vertical: Space.sm + 2),
+                child: Row(
+                  children: [
+                    _ServiceTile(icon: _services[i].icon),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: AppText(t(_services[i].labelKey),
+                          variant: TypeVariant.body,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1),
+                    ),
+                    Icon(LucideIcons.chevronRight,
+                        size: 18, color: c.textSubtle),
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }

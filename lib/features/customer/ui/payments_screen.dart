@@ -8,12 +8,15 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -159,13 +162,17 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                         ),
                       )
                     : RefreshIndicator(
+                        color: context.care.brand(700),
                         onRefresh: () async =>
                             ref.invalidate(customerPaymentsProvider),
                         child: ListView.separated(
                           itemCount: items.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: Space.md),
-                          itemBuilder: (_, i) => _PaymentCard(entry: items[i]),
+                          itemBuilder: (_, i) => Entrance(
+                            delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                            child: _PaymentCard(entry: items[i]),
+                          ),
                         ),
                       ),
               ),
@@ -211,7 +218,7 @@ class _FilterChips extends StatelessWidget {
                   const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 8),
               decoration: BoxDecoration(
                 color: on ? c.brand(700) : c.surface,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(Radii.pill),
                 border: Border.all(color: on ? c.brand(700) : c.border),
               ),
               child: AppText(o.label,
@@ -253,37 +260,35 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
   bool _busy = false;
 
   Future<void> _confirm(bool cash) async {
-    final c = context.care;
     final t = ref.read(translateProvider);
-    final confirmed = await showDialog<bool>(
+    // A bottom sheet rather than a centred alert; same bool? result.
+    final confirmed = await showAppSheet<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(
-            cash
-                ? t('p4CustomerB.payments.confirmCashTitle')
-                : t('p4CustomerB.payments.confirmTitle'),
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: AppText(
-          cash
-              ? t('p4CustomerB.payments.confirmCashBody',
-                  {'amount': _rupees(widget.entry.payment.amount)})
-              : t('p4CustomerB.payments.confirmBody',
-                  {'amount': _rupees(widget.entry.payment.amount)}),
-          color: c.textMuted,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText(t('p4CustomerB.payments.notYet'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
+      title: cash
+          ? t('p4CustomerB.payments.confirmCashTitle')
+          : t('p4CustomerB.payments.confirmTitle'),
+      subtitle: cash
+          ? t('p4CustomerB.payments.confirmCashBody',
+              {'amount': _rupees(widget.entry.payment.amount)})
+          : t('p4CustomerB.payments.confirmBody',
+              {'amount': _rupees(widget.entry.payment.amount)}),
+      body: (_) => const SizedBox.shrink(),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4CustomerB.payments.notYet'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText(t('p4CustomerB.payments.confirm'),
-                weight: AppFontWeight.bold, color: c.brand(700)),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4CustomerB.payments.confirm'),
+              icon: LucideIcons.circleCheck,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
           ),
         ],
       ),
@@ -310,15 +315,12 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
   }
 
   void _openReceipt() {
-    final c = context.care;
-    showModalBottomSheet<void>(
+    final t = ref.read(translateProvider);
+    showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => _ReceiptSheet(entry: widget.entry),
+      title: t('p4Pay.payments.receiptTitle'),
+      subtitle: _receiptNo(widget.entry.payment),
+      body: (_) => _ReceiptSheet(entry: widget.entry),
     );
   }
 
@@ -341,10 +343,10 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
       onTap: _openReceipt,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.all(Space.lg),
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
           border: Border.all(color: c.border),
         ),
         child: Column(
@@ -354,13 +356,13 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                       color: c.brand(50),
                       borderRadius: BorderRadius.circular(Radii.md)),
-                  child: Icon(LucideIcons.wallet, color: c.brand(700), size: 22),
+                  child: Icon(LucideIcons.wallet, color: c.brand(700), size: 20),
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
@@ -368,7 +370,10 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppText(service, weight: AppFontWeight.bold, maxLines: 1),
+                      AppText(service,
+                          variant: TypeVariant.body,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1),
                       const SizedBox(height: 2),
                       AppText(
                         patient.isEmpty
@@ -392,10 +397,11 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                         numeric: true),
                     const SizedBox(height: 4),
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 3),
                       decoration: BoxDecoration(
-                          color: st.bg, borderRadius: BorderRadius.circular(999)),
+                          color: st.bg,
+                          borderRadius: BorderRadius.circular(Radii.pill)),
                       child: AppText(st.label,
                           variant: TypeVariant.caption,
                           weight: AppFontWeight.bold,
@@ -427,9 +433,10 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
   }
 }
 
-/// The receipt-detail sheet: the money breakdown (caregiver share, commission),
-/// the gateway reference, the receipt number and payout status, plus a PDF
-/// download for settled payments.
+/// The body of the receipt-detail sheet (the grab handle, title and receipt
+/// number come from [showAppSheet]): the money breakdown (caregiver share,
+/// commission), the gateway reference and payout status, plus a PDF download
+/// for settled payments.
 class _ReceiptSheet extends ConsumerStatefulWidget {
   const _ReceiptSheet({required this.entry});
   final CustomerPaymentWithVisit entry;
@@ -477,95 +484,90 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
         _serviceLabel(t, widget.entry.visit.booking.booking.serviceType);
     final payout = widget.entry.payoutRequest;
 
-    return SafeArea(
-      child: Padding(
-        padding:
-            const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: c.borderStrong,
-                    borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: Space.lg),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText(t('p4Pay.payments.receiptTitle'),
-                          variant: TypeVariant.title,
-                          weight: AppFontWeight.bold),
-                      AppText(_receiptNo(p),
-                          variant: TypeVariant.small, color: c.textMuted),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                      color: st.bg, borderRadius: BorderRadius.circular(999)),
-                  child: AppText(st.label,
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: st.fg),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.lg),
-            _row(c, t('p4Pay.payments.service'), service),
-            _row(c, t('p4Pay.payments.method'), _methodLabel(t, p.method)),
-            _row(c, t('p4Pay.payments.total'), _rupees(p.amount), strong: true),
-            _row(c, t('p4Pay.payments.caregiverShare'),
-                _rupees(p.caregiverAmount)),
-            _row(c, t('p4Pay.payments.commission'),
-                _rupees(p.commissionAmount)),
-            if ((p.gatewayRef ?? '').isNotEmpty)
-              _row(c, t('p4Pay.payments.gatewayRef'), p.gatewayRef!),
-            if (p.paidAt != null)
-              _row(c, t('p4Pay.payments.paidOn'), _fmtDate(p.paidAt!)),
-            if (payout != null)
-              _row(c, t('p4Pay.payments.payoutStatus'), payout.status),
-            if (p.status == 'PAID') ...[
-              const SizedBox(height: Space.lg),
-              AppButton(
-                label: t('p4Pay.payments.downloadPdf'),
-                icon: LucideIcons.download,
-                block: true,
-                loading: _downloading,
-                onPressed: _downloading ? null : _download,
-              ),
-            ],
-          ],
+    final rows = <Widget>[
+      _row(c, t('p4Pay.payments.service'), service),
+      _row(c, t('p4Pay.payments.method'), _methodLabel(t, p.method)),
+      _row(c, t('p4Pay.payments.total'), _rupees(p.amount), strong: true),
+      _row(c, t('p4Pay.payments.caregiverShare'), _rupees(p.caregiverAmount)),
+      _row(c, t('p4Pay.payments.commission'), _rupees(p.commissionAmount)),
+      if ((p.gatewayRef ?? '').isNotEmpty)
+        _row(c, t('p4Pay.payments.gatewayRef'), p.gatewayRef!),
+      if (p.paidAt != null)
+        _row(c, t('p4Pay.payments.paidOn'), _fmtDate(p.paidAt!)),
+      if (payout != null)
+        _row(c, t('p4Pay.payments.payoutStatus'), payout.status),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+                color: st.bg, borderRadius: BorderRadius.circular(Radii.pill)),
+            child: AppText(st.label,
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: st.fg),
+          ),
         ),
-      ),
+        const SizedBox(height: Space.md),
+        // The breakdown as one bordered surface, hairline-separated.
+        Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.lg + 2),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: c.border,
+                      indent: Space.md,
+                      endIndent: Space.md),
+                rows[i],
+              ],
+            ],
+          ),
+        ),
+        if (p.status == 'PAID') ...[
+          const SizedBox(height: Space.lg),
+          AppButton(
+            label: t('p4Pay.payments.downloadPdf'),
+            icon: LucideIcons.download,
+            block: true,
+            loading: _downloading,
+            onPressed: _downloading ? null : _download,
+          ),
+        ],
+      ],
     );
   }
 
-  Widget _row(dynamic c, String label, String value, {bool strong = false}) =>
+  Widget _row(CareColors c, String label, String value,
+          {bool strong = false}) =>
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+        padding:
+            const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.md),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: AppText(label,
-                  variant: TypeVariant.small, color: c.textMuted),
+              child:
+                  AppText(label, variant: TypeVariant.small, color: c.textMuted),
             ),
             const SizedBox(width: Space.md),
             Flexible(
               child: AppText(value,
-                  weight: strong ? AppFontWeight.extrabold : AppFontWeight.semibold,
+                  weight:
+                      strong ? AppFontWeight.extrabold : AppFontWeight.semibold,
                   color: strong ? c.brand(700) : c.text,
                   align: TextAlign.right,
                   maxLines: 2),

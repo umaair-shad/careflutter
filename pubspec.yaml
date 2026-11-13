@@ -51,6 +51,14 @@ dependencies:
   flutter_webrtc: ^1.6.3
   permission_handler: ^13.0.2
   url_launcher: ^6.3.3
+  # Chat media (exact pins — see lib/features/chat/)
+  record: 7.2.0
+  just_audio: 0.10.6
+  video_player: 2.14.1
+  chewie: 1.17.4
+  emoji_picker_flutter: 4.5.4
+  path_provider: 2.1.6
+  gal: 3.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

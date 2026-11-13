@@ -10,8 +10,10 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -124,7 +126,10 @@ class DisputesScreen extends ConsumerWidget {
                   Space.lg, Space.lg, Space.lg, Space.xxl),
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _DisputeCard(dispute: items[i]),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
+                child: _DisputeCard(dispute: items[i]),
+              ),
             ),
           ),
         ),
@@ -146,15 +151,12 @@ class DisputesScreen extends ConsumerWidget {
   }
 
   void _openRaiseSheet(BuildContext context, WidgetRef ref) {
-    final c = context.care;
-    showModalBottomSheet<void>(
+    final t = ref.read(translateProvider);
+    showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => const _RaiseDisputeSheet(),
+      title: t('p4Misc.disputes.raise'),
+      subtitle: t('p4Misc.disputes.sheetSubtitle'),
+      body: (_) => const _RaiseDisputeSheet(),
     );
   }
 }
@@ -175,10 +177,10 @@ class _DisputeCard extends ConsumerWidget {
                 .substring(0, dispute.visitId.length.clamp(0, 8))
           });
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -201,18 +203,23 @@ class _DisputeCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(visitRef, weight: AppFontWeight.bold, maxLines: 1),
+                    AppText(visitRef,
+                        variant: TypeVariant.body,
+                        weight: AppFontWeight.bold,
+                        maxLines: 1),
                     const SizedBox(height: 2),
                     AppText(_fmtDate(dispute.createdAt),
                         variant: TypeVariant.caption, color: c.textMuted),
                   ],
                 ),
               ),
+              const SizedBox(width: Space.sm),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(999)),
+                    color: st.bg,
+                    borderRadius: BorderRadius.circular(Radii.pill)),
                 child: AppText(st.label,
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
@@ -221,7 +228,8 @@ class _DisputeCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: Space.md),
-          AppText(dispute.description, color: c.text, maxLines: 4),
+          AppText(dispute.description,
+              variant: TypeVariant.small, color: c.text, maxLines: 4),
           if ((dispute.resolutionNote ?? '').isNotEmpty) ...[
             const SizedBox(height: Space.md),
             Container(
@@ -251,8 +259,9 @@ class _DisputeCard extends ConsumerWidget {
   }
 }
 
-/// A bottom sheet that collects the required fields of `raiseDispute`: a visit
-/// (picked from the customer's past bookings) and a description.
+/// The body of the raise-a-dispute sheet (the grab handle, title and subtitle
+/// come from [showAppSheet]). Collects the required fields of `raiseDispute`: a
+/// visit (picked from the customer's past bookings) and a description.
 class _RaiseDisputeSheet extends ConsumerStatefulWidget {
   const _RaiseDisputeSheet();
 
@@ -303,100 +312,83 @@ class _RaiseDisputeSheetState extends ConsumerState<_RaiseDisputeSheet> {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final bookings = ref.watch(customerBookingsProvider);
-    final insets = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: insets),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: c.borderStrong,
-                      borderRadius: BorderRadius.circular(2)),
+    // The stretch column keeps every branch (the skeleton included) full-width
+    // inside the sheet's start-aligned body slot.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bookings.when(
+          loading: () => const Skeleton(height: 52),
+          error: (e, _) => ErrorView(
+            error: e,
+            onRetry: () => ref.invalidate(customerBookingsProvider),
+          ),
+          data: (list) {
+            final visits = _visitOptions(list);
+            if (visits.isEmpty) {
+              // Nothing to dispute yet — a soft mint panel, not an error.
+              return Container(
+                padding: const EdgeInsets.all(Space.md),
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md),
                 ),
-              ),
-              const SizedBox(height: Space.lg),
-              AppText(t('p4Misc.disputes.raise'),
-                  variant: TypeVariant.title, weight: AppFontWeight.bold),
-              const SizedBox(height: Space.xs),
-              AppText(
-                t('p4Misc.disputes.sheetSubtitle'),
-                variant: TypeVariant.small,
-                color: c.textMuted,
-              ),
-              const SizedBox(height: Space.lg),
-              bookings.when(
-                loading: () => const Skeleton(height: 52),
-                error: (e, _) => ErrorView(
-                  error: e,
-                  onRetry: () => ref.invalidate(customerBookingsProvider),
-                ),
-                data: (list) {
-                  final visits = _visitOptions(list);
-                  if (visits.isEmpty) {
-                    return Container(
-                      padding: const EdgeInsets.all(Space.lg),
-                      decoration: BoxDecoration(
-                        color: c.surfaceMuted,
-                        borderRadius: BorderRadius.circular(Radii.md),
-                        border: Border.all(color: c.border),
-                      ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.calendarOff,
+                        size: 18, color: c.brand(700)),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
                       child: AppText(
                         t('p4Misc.disputes.noVisits'),
                         variant: TypeVariant.small,
-                        color: c.textMuted,
+                        color: c.brand(800),
                       ),
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppSelectField<String>(
-                        label: t('p4Misc.disputes.visit'),
-                        title: t('p4Misc.disputes.selectVisit'),
-                        placeholder: t('p4Misc.disputes.chooseVisit'),
-                        icon: LucideIcons.calendar,
-                        value: _visitId,
-                        errorText: _submitted ? _visitError : null,
-                        options: [
-                          for (final v in visits) (value: v.id, label: v.label),
-                        ],
-                        onChanged: (v) => setState(() => _visitId = v),
-                      ),
-                      const SizedBox(height: Space.lg),
-                      AppTextField(
-                        label: t('p4Misc.disputes.whatWrong'),
-                        hint: t('p4Misc.disputes.descHint'),
-                        controller: _description,
-                        keyboardType: TextInputType.multiline,
-                        errorText: _submitted ? _descError : null,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: Space.xl),
-                      AppButton(
-                        label: t('p4Misc.disputes.submit'),
-                        icon: LucideIcons.send,
-                        block: true,
-                        loading: _saving,
-                        onPressed: _saving ? null : () => _submit(visits),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSelectField<String>(
+                  label: t('p4Misc.disputes.visit'),
+                  title: t('p4Misc.disputes.selectVisit'),
+                  placeholder: t('p4Misc.disputes.chooseVisit'),
+                  icon: LucideIcons.calendar,
+                  value: _visitId,
+                  errorText: _submitted ? _visitError : null,
+                  options: [
+                    for (final v in visits) (value: v.id, label: v.label),
+                  ],
+                  onChanged: (v) => setState(() => _visitId = v),
+                ),
+                const SizedBox(height: Space.md),
+                AppTextField(
+                  label: t('p4Misc.disputes.whatWrong'),
+                  hint: t('p4Misc.disputes.descHint'),
+                  controller: _description,
+                  keyboardType: TextInputType.multiline,
+                  errorText: _submitted ? _descError : null,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: Space.lg),
+                AppButton(
+                  label: t('p4Misc.disputes.submit'),
+                  icon: LucideIcons.send,
+                  block: true,
+                  loading: _saving,
+                  onPressed: _saving ? null : () => _submit(visits),
+                ),
+              ],
+            );
+          },
         ),
-      ),
+      ],
     );
   }
 

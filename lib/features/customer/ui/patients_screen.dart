@@ -9,7 +9,9 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -100,11 +102,15 @@ class PatientsScreen extends ConsumerWidget {
             child: ListView.separated(
               itemCount: patients.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _PatientCard(
-                patient: patients[i],
-                t: t,
-                onTap: () => onOpenPatient?.call(patients[i]),
-                onDelete: () => _confirmDeletePatient(context, ref, t, patients[i]),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
+                child: _PatientCard(
+                  patient: patients[i],
+                  t: t,
+                  onTap: () => onOpenPatient?.call(patients[i]),
+                  onDelete: () =>
+                      _confirmDeletePatient(context, ref, t, patients[i]),
+                ),
               ),
             ),
           );
@@ -122,29 +128,33 @@ Future<void> _confirmDeletePatient(
   Translate t,
   PatientProfile patient,
 ) async {
-  final c = context.care;
   final name = patient.name.trim().isEmpty
       ? t('p4CustomerB.patients.patientFallback')
       : patient.name.trim();
-  final confirmed = await showDialog<bool>(
+  // A bottom sheet rather than a centred alert: it rises from the thumb zone
+  // and keeps the list visible behind it.
+  final confirmed = await showAppSheet<bool>(
     context: context,
-    builder: (dialogCtx) => AlertDialog(
-      backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4Contacts.deletePatientTitle'),
-          variant: TypeVariant.title, weight: AppFontWeight.bold),
-      content: AppText(t('p4Contacts.deletePatientMessage', {'name': name}),
-          color: c.textMuted),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogCtx).pop(false),
-          child: AppText(t('p4Contacts.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
+    title: t('p4Contacts.deletePatientTitle'),
+    subtitle: t('p4Contacts.deletePatientMessage', {'name': name}),
+    body: (_) => const SizedBox.shrink(),
+    actions: (sheetCtx) => Row(
+      children: [
+        Expanded(
+          child: AppButton(
+            label: t('p4Contacts.cancel'),
+            variant: ButtonVariant.secondary,
+            onPressed: () => Navigator.of(sheetCtx).pop(false),
+          ),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogCtx).pop(true),
-          child: AppText(t('p4Contacts.remove'),
-              weight: AppFontWeight.bold, color: c.feedback('danger700')),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: AppButton(
+            label: t('p4Contacts.remove'),
+            variant: ButtonVariant.danger,
+            icon: LucideIcons.trash2,
+            onPressed: () => Navigator.of(sheetCtx).pop(true),
+          ),
         ),
       ],
     ),
@@ -201,21 +211,20 @@ class _PatientCard extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
           border: Border.all(color: c.border),
         ),
         child: Row(
           children: [
+            // Mint avatar circle: where this list gets its warmth.
             Container(
-              width: 48,
-              height: 48,
+              width: 44,
+              height: 44,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.brand(100),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
+              decoration:
+                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
               child: AppText(_initials(name),
-                  weight: AppFontWeight.bold, color: c.brand(800)),
+                  weight: AppFontWeight.extrabold, color: c.brand(700)),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -223,7 +232,10 @@ class _PatientCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(name, weight: AppFontWeight.bold, maxLines: 1),
+                  AppText(name,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(meta,
                       variant: TypeVariant.small,
@@ -238,6 +250,7 @@ class _PatientCard extends StatelessWidget {
               icon: Icon(LucideIcons.trash2,
                   size: 19, color: c.feedback('danger600')),
             ),
+            Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
           ],
         ),
       ),

@@ -834,24 +834,16 @@ class _HeroHeader extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: c.surface,
+        // Mint, like the Today focus card — a flat white hero read as blank.
+        color: c.brand(50),
         borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: c.border),
+        border: Border.all(color: c.brand(100)),
       ),
       child: Stack(
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Status sits on its own row so a long patient name keeps the
-              // full width instead of being truncated beside the chip.
-              Row(
-                children: [
-                  const Spacer(),
-                  _statusChip(context, st),
-                ],
-              ),
-              const SizedBox(height: Space.sm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -860,7 +852,7 @@ class _HeroHeader extends ConsumerWidget {
                     height: 54,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                        color: c.brand(50), shape: BoxShape.circle),
+                        color: c.surface, shape: BoxShape.circle),
                     child: Avatar(name: patientName, size: 54),
                   ),
                   const SizedBox(width: Space.md),
@@ -878,14 +870,18 @@ class _HeroHeader extends ConsumerWidget {
                         AppText(meta.isEmpty ? service : '$service · $meta',
                             variant: TypeVariant.small,
                             color: c.textMuted,
-                            maxLines: 1),
+                            maxLines: 2),
+                        const SizedBox(height: Space.sm),
+                        // Status sits under the identity rather than alone on
+                        // its own row, which left the card looking empty.
+                        _statusChip(context, st),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: Space.md),
-              Divider(height: 1, thickness: 1, color: c.border),
+              Divider(height: 1, thickness: 1, color: c.brand(100)),
               const SizedBox(height: Space.md),
               Row(
                 children: [

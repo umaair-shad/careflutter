@@ -81,6 +81,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
+  /// The form is valid once a name is present — the submit button stays
+  /// disabled until then.
+  bool get _canSave => _name.text.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -91,34 +95,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
-            label: t('p4CustomerB.editProfile.nameLabel'),
-            hint: t('p4CustomerB.editProfile.nameHint'),
-            controller: _name,
-            textInputAction: TextInputAction.next,
-            errorText: _nameError,
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTextField(
+                  label: t('p4CustomerB.editProfile.nameLabel'),
+                  hint: t('p4CustomerB.editProfile.nameHint'),
+                  controller: _name,
+                  textInputAction: TextInputAction.next,
+                  errorText: _nameError,
+                  onChanged: (_) => setState(() {
+                    if (_nameError != null) _nameError = null;
+                  }),
+                ),
+                const SizedBox(height: Space.md),
+                AppText(t('p4CustomerB.editProfile.preferredLanguage'),
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.semibold,
+                    color: c.textMuted),
+                const SizedBox(height: Space.xs),
+                Segmented<String>(
+                  value: _lang,
+                  onChanged: (v) => setState(() => _lang = v),
+                  options: const [
+                    SegmentOption('EN', 'English'),
+                    SegmentOption('UR', 'اردو'),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: Space.lg),
-          AppText(t('p4CustomerB.editProfile.preferredLanguage'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.semibold,
-              color: c.textMuted),
-          const SizedBox(height: Space.xs),
-          Segmented<String>(
-            value: _lang,
-            onChanged: (v) => setState(() => _lang = v),
-            options: const [
-              SegmentOption('EN', 'English'),
-              SegmentOption('UR', 'اردو'),
-            ],
-          ),
-          const SizedBox(height: Space.xxl),
+          const SizedBox(height: Space.xl),
           AppButton(
             label: t('p4CustomerB.editProfile.saveChanges'),
             icon: LucideIcons.check,
             block: true,
             loading: _saving,
-            onPressed: _saving ? null : _save,
+            onPressed: (_saving || !_canSave) ? null : _save,
           ),
         ],
       ),

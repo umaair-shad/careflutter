@@ -71,10 +71,10 @@ void main() {
     final api = MockAuthApi();
     final c = await buildScope(api);
     final router = GoRouter(initialLocation: '/welcome', routes: [
-      GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
+      GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
       GoRoute(
           path: '/signup',
-          builder: (_, __) => const Scaffold(body: Text('SIGNUP PAGE'))),
+          builder: (context, state) => const Scaffold(body: Text('SIGNUP PAGE'))),
     ]);
     await tester.pumpWidget(appWith(c, router));
     await tester.pumpAndSettle();
@@ -105,10 +105,10 @@ void main() {
 
     final c = await buildScope(api);
     final router = GoRouter(initialLocation: '/login', routes: [
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
           path: '/customer',
-          builder: (_, __) => const Scaffold(body: Text('HOME'))),
+          builder: (context, state) => const Scaffold(body: Text('HOME'))),
     ]);
     await tester.pumpWidget(appWith(c, router));
     await tester.pumpAndSettle();

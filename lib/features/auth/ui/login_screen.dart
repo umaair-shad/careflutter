@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
@@ -150,47 +151,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   // ---- phone step ----------------------------------------------------------
 
-  Widget _phoneBody(dynamic t, CareColors c) {
+  Widget _phoneBody(Translate t, CareColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
-        AppText(t('p4Auth.login.enterMobile'),
-            variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
-        const SizedBox(height: Space.xs),
-        AppText(t('p4Auth.login.enterMobileSubtitle'),
-            variant: TypeVariant.small, color: c.textMuted),
-        const SizedBox(height: Space.xl),
-        AppTextField(
-          label: t('shared.login.stepPhone'),
-          hint: '03xx xxxxxxx',
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(11),
-          ],
-          autofocus: true,
-          onChanged: (_) => setState(() => _error = null),
-          onSubmitted: (_) => _sendCode(),
-          errorText: _error,
-          prefix: _FlagPrefix(),
-        ),
-        const SizedBox(height: Space.sm),
-        Row(
+        _FormCard(
           children: [
-            Icon(LucideIcons.lock, size: 15, color: c.textMuted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: AppText(t('customerA.login.footerNote'),
-                  variant: TypeVariant.small, color: c.textMuted),
+            AppText(t('p4Auth.login.enterMobile'),
+                variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+            const SizedBox(height: Space.xs),
+            AppText(t('p4Auth.login.enterMobileSubtitle'),
+                variant: TypeVariant.small, color: c.textMuted),
+            const SizedBox(height: Space.lg),
+            AppTextField(
+              label: t('shared.login.stepPhone'),
+              hint: '03xx xxxxxxx',
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(11),
+              ],
+              autofocus: true,
+              onChanged: (_) => setState(() => _error = null),
+              onSubmitted: (_) => _sendCode(),
+              errorText: _error,
+              prefix: const _FlagPrefix(),
             ),
           ],
         ),
+        const SizedBox(height: Space.md),
+        _SoftNote(
+            icon: LucideIcons.lock, text: t('customerA.login.footerNote')),
       ]),
     );
   }
 
-  Widget _phoneFooter(dynamic t, CareColors c) {
+  Widget _phoneFooter(Translate t, CareColors c) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -213,7 +210,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               TextSpan(
                   text: t('mobile.login.createAccount'),
                   style: TextStyle(
-                      color: c.brand(700),
+                      color: c.primaryText,
                       fontWeight: FontWeight.w700,
                       fontFamily: kFontFamily)),
             ]),
@@ -226,36 +223,46 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   // ---- otp step ------------------------------------------------------------
 
-  Widget _otpBody(dynamic t, CareColors c) {
+  Widget _otpBody(Translate t, CareColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
-        OtpField(
-          length: 6,
-          hasError: _error != null,
-          onChanged: (v) => setState(() {
-            _code = v;
-            _error = null;
-          }),
-          onCompleted: _verify,
-        ),
-        const SizedBox(height: Space.lg),
-        if (_error != null)
-          AppText(_error!,
-              variant: TypeVariant.small,
-              color: c.feedback('danger700'),
-              align: TextAlign.center),
-        const SizedBox(height: Space.sm),
-        _ResendRow(
-          seconds: _resendIn,
-          onResend: _sendCode,
-          t: t,
+        _FormCard(
+          children: [
+            AppText(t('shared.login.stepVerify'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted),
+            const SizedBox(height: Space.md),
+            OtpField(
+              length: 6,
+              hasError: _error != null,
+              onChanged: (v) => setState(() {
+                _code = v;
+                _error = null;
+              }),
+              onCompleted: _verify,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: Space.md),
+              AppText(_error!,
+                  variant: TypeVariant.small,
+                  color: c.feedback('danger700'),
+                  align: TextAlign.center),
+            ],
+            const SizedBox(height: Space.lg),
+            _ResendRow(
+              seconds: _resendIn,
+              onResend: _sendCode,
+              t: t,
+            ),
+          ],
         ),
       ]),
     );
   }
 
-  Widget _otpFooter(dynamic t, CareColors c) {
+  Widget _otpFooter(Translate t, CareColors c) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -271,28 +278,89 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: AppText(t('mobile.login.editNumber'),
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
-              color: c.brand(700)),
+              color: c.primaryText),
         ),
       ],
     );
   }
 }
 
-class _FlagPrefix extends StatelessWidget {
+/// The white form panel the auth fields sit in: a bordered surface, no shadow
+/// (the teal hero above is the screen's only filled element).
+class _FormCard extends StatelessWidget {
+  const _FormCard({required this.children});
+  final List<Widget> children;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: Space.md, right: Space.sm),
-      child: Row(
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// A soft mint reassurance panel (icon chip + one line of copy).
+class _SoftNote extends StatelessWidget {
+  const _SoftNote({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
+      child: Row(
         children: [
-          const Text('🇵🇰', style: TextStyle(fontSize: 18)),
-          const SizedBox(width: 6),
-          AppText('+92',
-              weight: AppFontWeight.semibold, color: context.care.text),
-          const SizedBox(width: 4),
-          Container(width: 1, height: 22, color: context.care.border),
+          Icon(icon, size: 16, color: c.brand(700)),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: AppText(text,
+                variant: TypeVariant.small, color: c.brand(800)),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// The `+92` dial-code affordance pinned inside the phone field. Pinned to LTR
+/// so the flag and the dial code never swap places in Urdu.
+class _FlagPrefix extends StatelessWidget {
+  const _FlagPrefix();
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.only(left: Space.md, right: Space.sm),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('🇵🇰', style: TextStyle(fontSize: 18)),
+            const SizedBox(width: 6),
+            AppText('+92',
+                weight: AppFontWeight.semibold, color: context.care.text),
+            const SizedBox(width: 4),
+            Container(width: 1, height: 22, color: context.care.border),
+          ],
+        ),
       ),
     );
   }
@@ -303,7 +371,7 @@ class _ResendRow extends StatelessWidget {
       {required this.seconds, required this.onResend, required this.t});
   final int seconds;
   final VoidCallback onResend;
-  final dynamic t;
+  final Translate t;
 
   @override
   Widget build(BuildContext context) {
@@ -311,24 +379,36 @@ class _ResendRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        AppText(t('shared.login.didntGet'),
-            variant: TypeVariant.small, color: c.textMuted),
+        Flexible(
+          child: AppText(t('shared.login.didntGet'),
+              variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
+        ),
         const SizedBox(width: Space.sm),
         if (seconds > 0)
-          AppText(
-            t('shared.login.resendIn',
-                {'time': '0:${seconds.toString().padLeft(2, '0')}'}),
-            variant: TypeVariant.small,
-            weight: AppFontWeight.semibold,
-            color: c.textMuted,
+          Flexible(
+            child: AppText(
+              t('shared.login.resendIn',
+                  {'time': '0:${seconds.toString().padLeft(2, '0')}'}),
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: c.textMuted,
+              maxLines: 1,
+            ),
           )
         else
-          GestureDetector(
-            onTap: onResend,
-            child: AppText(t('shared.login.resend'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.brand(700)),
+          Flexible(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onResend,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: AppText(t('shared.login.resend'),
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.bold,
+                    color: c.primaryText,
+                    maxLines: 1),
+              ),
+            ),
           ),
       ],
     );

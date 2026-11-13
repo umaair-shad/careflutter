@@ -10,7 +10,8 @@
     "viewProfile": "View",
     "sortRating": "Top rated",
     "sortPrice": "Lowest price",
-    "sortExperience": "Most experienced"
+    "sortExperience": "Most experienced",
+    "sortTitle": "Sort by"
   },
   "bookings": {
     "searchHint": "Search by service",

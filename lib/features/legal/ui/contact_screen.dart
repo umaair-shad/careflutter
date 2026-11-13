@@ -7,9 +7,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/toast.dart';
 
 // TODO(real contact): swap these Care Saath support placeholders for the real
@@ -54,50 +54,56 @@ class ContactScreen extends ConsumerWidget {
           AppText(tr('eyebrow').toUpperCase(),
               variant: TypeVariant.caption,
               weight: AppFontWeight.extrabold,
-              color: c.brand(600)),
+              color: c.primaryText),
           const SizedBox(height: Space.sm),
           AppText(tr('heroTitle'),
               variant: TypeVariant.h1, weight: AppFontWeight.extrabold),
           const SizedBox(height: Space.md),
           AppText(tr('intro'), color: c.textMuted),
-          const SizedBox(height: Space.xl),
+          const SizedBox(height: Space.xxl),
 
           // ---- Channels -------------------------------------------------
           AppText(tr('getInTouch'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted),
-          const SizedBox(height: Space.sm),
-          _ContactRow(
-            icon: LucideIcons.phone,
-            label: tr('call'),
-            value: _supportPhone,
-            onTap: () => _launch(
-                context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
-          ),
-          const SizedBox(height: Space.sm),
-          _ContactRow(
-            icon: LucideIcons.messageCircle,
-            label: tr('whatsapp'),
-            value: _supportPhone,
-            onTap: () => _launch(
-                context,
-                Uri.parse(
-                    'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
-                cantOpen),
-          ),
-          const SizedBox(height: Space.sm),
-          _ContactRow(
-            icon: LucideIcons.mail,
-            label: tr('email'),
-            value: _supportEmail,
-            onTap: () =>
-                _launch(context, Uri.parse('mailto:$_supportEmail'), cantOpen),
+              variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+          const SizedBox(height: Space.md),
+          Entrance(
+            child: _RowGroup(
+              children: [
+                _ContactRow(
+                  icon: LucideIcons.phone,
+                  label: tr('call'),
+                  value: _supportPhone,
+                  onTap: () => _launch(
+                      context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
+                ),
+                _ContactRow(
+                  icon: LucideIcons.messageCircle,
+                  label: tr('whatsapp'),
+                  value: _supportPhone,
+                  onTap: () => _launch(
+                      context,
+                      Uri.parse(
+                          'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
+                      cantOpen),
+                ),
+                _ContactRow(
+                  icon: LucideIcons.mail,
+                  label: tr('email'),
+                  value: _supportEmail,
+                  onTap: () => _launch(
+                      context, Uri.parse('mailto:$_supportEmail'), cantOpen),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: Space.md),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(LucideIcons.clock, size: 15, color: c.textSubtle),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(LucideIcons.clock, size: 15, color: c.textSubtle),
+              ),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: AppText(tr('hoursNote'),
@@ -105,15 +111,55 @@ class ContactScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: Space.xl),
+          const SizedBox(height: Space.xxl),
 
           // ---- Emergency notice ----------------------------------------
-          _EmergencyNotice(
-            title: tr('emergencyTitle'),
-            body: tr('emergencyBody'),
+          Entrance(
+            delay: const Duration(milliseconds: 90),
+            child: _EmergencyNotice(
+              title: tr('emergencyTitle'),
+              body: tr('emergencyBody'),
+            ),
           ),
           const SizedBox(height: Space.lg),
         ],
+      ),
+    );
+  }
+}
+
+/// A bordered surface holding contact rows split by hairlines.
+class _RowGroup extends StatelessWidget {
+  const _RowGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md,
+                ),
+              children[i],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -136,14 +182,9 @@ class _ContactRow extends StatelessWidget {
     final c = context.care;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.lg),
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: Space.md, vertical: Space.md),
         child: Row(
           children: [
             Container(
@@ -161,8 +202,13 @@ class _ContactRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(label, weight: AppFontWeight.bold, maxLines: 1),
-                  const SizedBox(height: 2),
+                  AppText(label,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
+                  const SizedBox(height: 1),
+                  // AppText pins digit-only strings to LTR, so the support
+                  // number never reorders in Urdu.
                   AppText(value,
                       variant: TypeVariant.small,
                       color: c.textMuted,
@@ -171,7 +217,8 @@ class _ContactRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
+            const SizedBox(width: Space.sm),
+            Icon(LucideIcons.chevronRight, color: c.textSubtle, size: 18),
           ],
         ),
       ),
@@ -179,7 +226,8 @@ class _ContactRow extends StatelessWidget {
   }
 }
 
-/// A high-visibility card warning that Care Saath is not an emergency service.
+/// A high-visibility notice that Care Saath is not an emergency service — the
+/// page's single filled element, in solid marigold (never a gradient).
 class _EmergencyNotice extends StatelessWidget {
   const _EmergencyNotice({required this.title, required this.body});
   final String title;
@@ -189,11 +237,11 @@ class _EmergencyNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     // Fixed (light-palette) marigold so white text stays legible in both
     // themes — the same approach the brand hero chrome uses.
-    return PremiumCard(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [CareColors.accentFixed(600), CareColors.accentFixed(700)],
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: CareColors.accentFixed(700),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +251,7 @@ class _EmergencyNotice extends StatelessWidget {
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.22),
+              color: Colors.white.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
             child: const Icon(LucideIcons.siren, color: Colors.white, size: 24),
@@ -214,7 +262,7 @@ class _EmergencyNotice extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppText(title,
-                    variant: TypeVariant.title,
+                    variant: TypeVariant.lead,
                     weight: AppFontWeight.extrabold,
                     color: Colors.white),
                 const SizedBox(height: Space.xs),

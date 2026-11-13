@@ -91,66 +91,66 @@ class _OtpFieldState extends State<OtpField>
     final c = context.care;
     final text = _controller.text;
 
-    Widget boxes = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(widget.length, (i) {
-        final filled = i < text.length;
-        final isActive = _focus.hasFocus &&
-            (i == text.length || (i == widget.length - 1 && filled));
-        final hasError = widget.hasError;
+    Widget boxes = Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(widget.length, (i) {
+            final filled = i < text.length;
+            final isActive = _focus.hasFocus &&
+                (i == text.length || (i == widget.length - 1 && filled));
+            final hasError = widget.hasError;
 
-        Color border;
-        Color bg;
-        double borderW;
-        if (hasError) {
-          border = c.danger;
-          bg = c.dangerSoft;
-          borderW = 2;
-        } else if (isActive) {
-          border = c.focus;
-          bg = c.surface;
-          borderW = 2;
-        } else if (filled) {
-          border = c.brand(300);
-          bg = c.brand(50);
-          borderW = 1;
-        } else {
-          border = c.border;
-          bg = c.surfaceMuted;
-          borderW = 1;
-        }
+            Color border;
+            Color bg;
+            double borderW;
+            if (hasError) {
+              border = c.danger;
+              bg = c.dangerSoft;
+              borderW = 2;
+            } else if (isActive) {
+              border = c.focus;
+              bg = c.surface;
+              borderW = 2;
+            } else if (filled) {
+              border = c.brand(300);
+              bg = c.brand(50);
+              borderW = 1;
+            } else {
+              border = c.border;
+              bg = c.surfaceMuted;
+              borderW = 1;
+            }
 
-        return Padding(
-          padding: EdgeInsets.only(right: i == widget.length - 1 ? 0 : Space.sm),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            width: 48,
-            height: 58,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(Radii.md),
-              border: Border.all(color: border, width: borderW),
-              boxShadow: isActive && !hasError
-                  ? [
-                      BoxShadow(
-                          color: c.focus.withValues(alpha: 0.16),
-                          blurRadius: 10),
-                    ]
-                  : null,
-            ),
-            child: Text(
-              filled ? text[i] : '',
-              style: TextStyle(
-                fontFamily: kFontFamily,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: c.text,
+            return Padding(
+              padding: EdgeInsets.only(right: i == widget.length - 1 ? 0 : Space.sm),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: 46,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  border: Border.all(color: border, width: borderW),
+                ),
+                child: Text(
+                  filled ? text[i] : '',
+                  style: TextStyle(
+                    fontFamily: kFontFamily,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: c.text,
+                  ),
+                ),
               ),
-            ),
-          ),
-        );
-      }),
+            );
+          }),
+        ),
+      ),
     );
 
     // Invisible field over the boxes: it holds focus and feeds the keyboard.

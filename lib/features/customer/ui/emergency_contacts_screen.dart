@@ -9,6 +9,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -114,15 +115,11 @@ class EmergencyContactsScreen extends ConsumerWidget {
 
   Future<void> _openAddSheet(
       BuildContext context, WidgetRef ref, Translate t) async {
-    final c = context.care;
-    final added = await showModalBottomSheet<bool>(
+    final added = await showAppSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => const _AddContactSheet(),
+      title: t('p4Contacts.sheetTitle'),
+      subtitle: t('p4Contacts.sheetSubtitle'),
+      body: (_) => const _AddContactSheet(),
     );
     if (added == true && context.mounted) {
       ref.invalidate(customerEmergencyContactsProvider);
@@ -136,30 +133,30 @@ class EmergencyContactsScreen extends ConsumerWidget {
     Translate t,
     EmergencyContact contact,
   ) async {
-    final c = context.care;
     final name = contact.name.trim().isEmpty ? '—' : contact.name.trim();
-    final confirmed = await showDialog<bool>(
+    // Bottom sheet instead of a centred alert — same semantics, same bool?.
+    final confirmed = await showAppSheet<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(t('p4Contacts.deleteTitle'),
-            variant: TypeVariant.title, weight: AppFontWeight.bold),
-        content: AppText(
-          t('p4Contacts.deleteMessage', {'name': name}),
-          color: c.textMuted,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText(t('p4Contacts.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
+      title: t('p4Contacts.deleteTitle'),
+      subtitle: t('p4Contacts.deleteMessage', {'name': name}),
+      body: (_) => const SizedBox.shrink(),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4Contacts.cancel'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText(t('p4Contacts.remove'),
-                weight: AppFontWeight.bold, color: c.feedback('danger700')),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4Contacts.remove'),
+              variant: ButtonVariant.danger,
+              icon: LucideIcons.trash2,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
           ),
         ],
       ),
@@ -190,7 +187,7 @@ class _NoteBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.feedback('warning50'),
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.feedback('warning200')),
       ),
       child: Row(
@@ -240,32 +237,25 @@ class _ContactCard extends StatelessWidget {
     final c = context.care;
     final name = contact.name.trim().isEmpty ? '—' : contact.name.trim();
     final relationship = contact.relationship?.trim();
-    return PremiumCard(
+    return Container(
       padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
       child: Row(
         children: [
+          // A mint initials circle — the gradient tile it replaces fought with
+          // the rest of the app and lost legibility in dark mode.
           Container(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [c.accent(400), c.accent(600)],
-              ),
-              borderRadius: BorderRadius.circular(Radii.md),
-              boxShadow: [
-                BoxShadow(
-                  color: c.accent(500).withValues(alpha: 0.35),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+            decoration:
+                BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
             child: AppText(_initials,
-                weight: AppFontWeight.extrabold,
-                color: const Color(0xFFFFFFFF)),
+                weight: AppFontWeight.extrabold, color: c.brand(700)),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -273,7 +263,10 @@ class _ContactCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText(name, weight: AppFontWeight.bold, maxLines: 1),
+                AppText(name,
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.bold,
+                    maxLines: 1),
                 const SizedBox(height: 3),
                 Row(
                   children: [
@@ -294,10 +287,10 @@ class _ContactCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: Space.sm, vertical: 2),
+                        horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
                       color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.sm),
+                      borderRadius: BorderRadius.circular(Radii.pill),
                     ),
                     child: AppText(relationship,
                         variant: TypeVariant.caption,
@@ -320,8 +313,9 @@ class _ContactCard extends StatelessWidget {
   }
 }
 
-/// Bottom-sheet form to add an emergency contact. Calls the API directly and
-/// pops `true` on success so the caller can refresh + toast.
+/// The body of the add-emergency-contact sheet (the grab handle, title and
+/// subtitle come from [showAppSheet]). Calls the API directly and pops `true`
+/// on success so the caller can refresh + toast.
 class _AddContactSheet extends ConsumerStatefulWidget {
   const _AddContactSheet();
 
@@ -387,118 +381,74 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
     }
   }
 
+  /// A name and a phone number are required; the save button stays disabled
+  /// until both are present.
+  bool get _canSave =>
+      _name.text.trim().isNotEmpty && _phone.text.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: Space.lg,
-          right: Space.lg,
-          top: Space.md,
-          bottom: Space.lg + MediaQuery.viewInsetsOf(context).bottom,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          label: t('p4Contacts.nameLabel'),
+          hint: t('p4Contacts.nameHint'),
+          controller: _name,
+          textInputAction: TextInputAction.next,
+          autofocus: true,
+          errorText: _nameError,
+          onChanged: (_) => setState(() {
+            if (_nameError != null) _nameError = null;
+          }),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(height: Space.md),
+        AppTextField(
+          label: t('p4Contacts.phoneLabel'),
+          hint: t('p4Contacts.phoneHint'),
+          controller: _phone,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.done,
+          errorText: _phoneError,
+          onChanged: (_) => setState(() {
+            if (_phoneError != null) _phoneError = null;
+          }),
+        ),
+        const SizedBox(height: Space.md),
+        AppSelectField<String>(
+          label: t('p4Contacts.relationshipLabel'),
+          title: t('p4Contacts.relationshipTitle'),
+          placeholder: t('p4Contacts.relationshipPlaceholder'),
+          icon: LucideIcons.users,
+          value: _relationship,
+          options: _relationshipOptions(t),
+          onChanged: (v) => setState(() => _relationship = v),
+        ),
+        const SizedBox(height: Space.lg),
+        Row(
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+            Expanded(
+              child: AppButton(
+                label: t('p4Contacts.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed:
+                    _saving ? null : () => Navigator.of(context).pop(false),
               ),
             ),
-            const SizedBox(height: Space.lg),
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: c.accent(100),
-                    borderRadius: BorderRadius.circular(Radii.md),
-                  ),
-                  child: Icon(LucideIcons.shieldPlus,
-                      size: 20, color: c.accent(700)),
-                ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText(t('p4Contacts.sheetTitle'),
-                          variant: TypeVariant.title,
-                          weight: AppFontWeight.bold,
-                          maxLines: 1),
-                      AppText(t('p4Contacts.sheetSubtitle'),
-                          variant: TypeVariant.small,
-                          color: c.textMuted,
-                          maxLines: 2),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.lg),
-            AppTextField(
-              label: t('p4Contacts.nameLabel'),
-              hint: t('p4Contacts.nameHint'),
-              controller: _name,
-              textInputAction: TextInputAction.next,
-              autofocus: true,
-              errorText: _nameError,
-              onChanged: (_) {
-                if (_nameError != null) setState(() => _nameError = null);
-              },
-            ),
-            const SizedBox(height: Space.md),
-            AppTextField(
-              label: t('p4Contacts.phoneLabel'),
-              hint: t('p4Contacts.phoneHint'),
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.done,
-              errorText: _phoneError,
-              onChanged: (_) {
-                if (_phoneError != null) setState(() => _phoneError = null);
-              },
-            ),
-            const SizedBox(height: Space.md),
-            AppSelectField<String>(
-              label: t('p4Contacts.relationshipLabel'),
-              title: t('p4Contacts.relationshipTitle'),
-              placeholder: t('p4Contacts.relationshipPlaceholder'),
-              icon: LucideIcons.users,
-              value: _relationship,
-              options: _relationshipOptions(t),
-              onChanged: (v) => setState(() => _relationship = v),
-            ),
-            const SizedBox(height: Space.xl),
-            AppButton(
-              label: t('p4Contacts.save'),
-              icon: LucideIcons.check,
-              block: true,
-              loading: _saving,
-              onPressed: _saving ? null : () => _save(t),
-            ),
-            const SizedBox(height: Space.sm),
-            AppButton(
-              label: t('p4Contacts.cancel'),
-              variant: ButtonVariant.ghost,
-              block: true,
-              onPressed:
-                  _saving ? null : () => Navigator.of(context).pop(false),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: t('p4Contacts.save'),
+                icon: LucideIcons.check,
+                loading: _saving,
+                onPressed: (_saving || !_canSave) ? null : () => _save(t),
+              ),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

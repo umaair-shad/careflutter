@@ -54,3 +54,6 @@ app.*.map.json
 **/google-services.json
 **/GoogleService-Info.plist
 /lib/firebase_options.dart
+
+# Session exports
+*-this-session-*.txt

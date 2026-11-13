@@ -314,13 +314,6 @@ class _AvailableTodayCard extends ConsumerWidget {
         decoration: BoxDecoration(
           color: CareColors.brandFixed(700),
           borderRadius: BorderRadius.circular(Radii.xl),
-          boxShadow: [
-            BoxShadow(
-              color: c.brand(900).withValues(alpha: 0.25),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
         ),
         child: Row(
           children: [

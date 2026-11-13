@@ -7,9 +7,9 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
@@ -159,26 +159,25 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
   }
 }
 
-/// Chooses an on-theme icon + accent colour for a notification by its event.
-({IconData icon, Color color}) _glyphFor(BuildContext ctx, AppNotification n) {
-  final c = ctx.care;
+/// Chooses an on-theme icon for a notification by its event. Every chip is
+/// mint with a teal glyph — the icon alone tells the rows apart, so the list
+/// stays calm instead of turning into a colour chart.
+IconData _glyphFor(AppNotification n) {
   final e = n.event.toLowerCase();
   if (e.contains('payout') || e.contains('payment') || e.contains('earning')) {
-    return (icon: LucideIcons.wallet, color: c.feedback('success600'));
+    return LucideIcons.wallet;
   }
   if (e.contains('booking') || e.contains('request')) {
-    return (icon: LucideIcons.clipboardList, color: c.feedback('info600'));
+    return LucideIcons.clipboardList;
   }
   if (e.contains('visit') || e.contains('schedule')) {
-    return (icon: LucideIcons.calendarCheck, color: c.brand(600));
+    return LucideIcons.calendarCheck;
   }
-  if (e.contains('review') || e.contains('rating')) {
-    return (icon: LucideIcons.star, color: c.accent(600));
-  }
+  if (e.contains('review') || e.contains('rating')) return LucideIcons.star;
   if (e.contains('cancel') || e.contains('declin') || e.contains('alert')) {
-    return (icon: LucideIcons.triangleAlert, color: c.feedback('danger600'));
+    return LucideIcons.triangleAlert;
   }
-  return (icon: LucideIcons.bell, color: c.brand(600));
+  return LucideIcons.bell;
 }
 
 class _NotificationCard extends StatelessWidget {
@@ -190,27 +189,27 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final unread = item.readAt == null;
-    final g = _glyphFor(context, item);
-    return PremiumCard(
-      gradient: unread
-          ? LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c.brand(50), c.surface],
-            )
-          : null,
+    final icon = _glyphFor(item);
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        // Unread rows sit on a soft mint wash; read rows on plain surface.
+        color: unread ? c.brand(50) : c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: unread ? c.brand(200) : c.border),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: g.color.withValues(alpha: c.isDark ? 0.24 : 0.12),
+              color: unread ? c.surface : c.brand(50),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child: Icon(g.icon, size: 20, color: g.color),
+            child: Icon(icon, size: 20, color: c.brand(700)),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -222,7 +221,9 @@ class _NotificationCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: AppText(_titleFor(t, item),
-                          weight: AppFontWeight.bold, maxLines: 1),
+                          variant: TypeVariant.body,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1),
                     ),
                     if (unread) ...[
                       const SizedBox(width: Space.sm),
@@ -243,10 +244,10 @@ class _NotificationCard extends StatelessWidget {
                 const SizedBox(height: Space.xs),
                 Row(
                   children: [
-                    Icon(LucideIcons.clock, size: 12, color: c.textMuted),
+                    Icon(LucideIcons.clock, size: 12, color: c.textSubtle),
                     const SizedBox(width: 4),
                     AppText(_fmtWhen(t, item.sentAt ?? item.createdAt),
-                        variant: TypeVariant.caption, color: c.textMuted),
+                        variant: TypeVariant.caption, color: c.textSubtle),
                   ],
                 ),
               ],
@@ -279,7 +280,7 @@ class _MarkAllAction extends StatelessWidget {
                 : t('p4CaregiverB.notifications.markAllRead'),
             variant: TypeVariant.small,
             weight: AppFontWeight.bold,
-            color: c.brand(700)),
+            color: c.primaryText),
       ),
     );
   }

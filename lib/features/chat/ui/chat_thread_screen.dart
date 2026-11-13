@@ -13,14 +13,23 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/chat_api.dart';
 import '../data/chat_providers.dart';
+import '../data/chat_uploads.dart';
+import '../data/voice_player.dart';
 import '../domain/chat_models.dart';
+import 'chat_composer.dart';
 import 'chat_format.dart';
+import 'chat_media.dart';
+import 'photo_viewer.dart';
+import 'upload_bubble.dart';
+import 'video_view.dart';
+import 'voice_note.dart';
 
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -28,13 +37,14 @@ const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 /// this window (and the same calendar day).
 const _groupWindow = Duration(minutes: 5);
 
-/// Bubbles never cross this share of the screen width.
-const _bubbleMaxWidthFactor = 0.78;
+/// Server-side cap for chat media; checked here so a huge file is refused
+/// before it is read into memory.
+const int _maxMediaBytes = 200 * 1024 * 1024;
 
 /// A booking-scoped chat thread with a counterpart person. New messages route to
 /// the conversation's `activeBookingId`; when that is null the thread is
-/// read-only. Text + media (photo/file), replies, reactions, read ticks and
-/// live typing are all wired to the realtime gateway.
+/// read-only. Text, media (photo/video/file/voice), replies, reactions, read
+/// ticks and live typing are all wired to the realtime gateway.
 class ChatThreadScreen extends ConsumerStatefulWidget {
   const ChatThreadScreen({
     super.key,
@@ -75,6 +85,11 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   @override
   void dispose() {
     _sendTyping(false);
+    // Leaving the thread stops whatever voice note was playing; the uploads
+    // queue is app-scoped on purpose and keeps running.
+    try {
+      ref.read(voicePlayerProvider.notifier).stop();
+    } catch (_) {/* provider already gone */}
     _typingStopTimer?.cancel();
     _otherTypingClearTimer?.cancel();
     _rtSub?.cancel();
@@ -195,40 +210,43 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   // ---- Media attachments ----------------------------------------------------
 
   void _openAttachSheet() {
-    final c = context.care;
     final t = ref.read(translateProvider);
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: Space.md),
-            const _SheetHandle(),
-            const SizedBox(height: Space.sm),
-            _SheetTile(
-              icon: LucideIcons.image,
-              label: t('p4Chat.attach.photo'),
-              onTap: () {
-                Navigator.pop(sheetCtx);
-                _pickPhoto();
-              },
-            ),
-            _SheetTile(
-              icon: LucideIcons.paperclip,
-              label: t('p4Chat.attach.file'),
-              onTap: () {
-                Navigator.pop(sheetCtx);
-                _pickFile();
-              },
-            ),
-            const SizedBox(height: Space.sm),
-          ],
-        ),
+      title: t('mobile.chat.attach'),
+      subtitle: t('mobile.chat.attachHint'),
+      body: (sheetCtx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SheetTile(
+            icon: LucideIcons.image,
+            label: t('mobile.chat.photoFromGallery'),
+            inset: Space.xs,
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              _pickPhoto();
+            },
+          ),
+          _SheetTile(
+            icon: LucideIcons.video,
+            label: t('mobile.chat.videoFromGallery'),
+            inset: Space.xs,
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              _pickVideo();
+            },
+          ),
+          _SheetTile(
+            icon: LucideIcons.paperclip,
+            label: t('mobile.chat.document'),
+            inset: Space.xs,
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              _pickFile();
+            },
+          ),
+        ],
       ),
     );
   }
@@ -237,52 +255,76 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     try {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (x == null) return;
-      final bytes = await x.readAsBytes();
-      await _upload(PickedMedia(
-        bytes: bytes,
-        filename: x.name,
-        mimeType: x.mimeType ?? _guessMime(x.name),
-      ));
+      await _enqueueXFile(x);
     } catch (e) {
       if (mounted) AppToast.show(context, _msg(e), error: true);
     }
+  }
+
+  Future<void> _pickVideo() async {
+    try {
+      final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
+      if (x == null) return;
+      await _enqueueXFile(x);
+    } catch (e) {
+      if (mounted) AppToast.show(context, _msg(e), error: true);
+    }
+  }
+
+  Future<void> _enqueueXFile(XFile x) async {
+    if (!await _withinLimit(await x.length())) return;
+    final bytes = await x.readAsBytes();
+    _enqueue(PickedMedia(
+      bytes: bytes,
+      filename: x.name,
+      mimeType: x.mimeType ?? guessMime(x.name),
+    ));
   }
 
   Future<void> _pickFile() async {
     try {
       final f = await FilePicker.pickFile();
       if (f == null) return;
+      final len = await f.length() ?? 0;
+      if (!await _withinLimit(len)) return;
       final bytes = await f.readAsBytes();
-      await _upload(PickedMedia(
+      _enqueue(PickedMedia(
         bytes: bytes,
         filename: f.name,
-        mimeType: _guessMime(f.name),
+        mimeType: guessMime(f.name),
       ));
     } catch (e) {
       if (mounted) AppToast.show(context, _msg(e), error: true);
     }
   }
 
-  Future<void> _upload(PickedMedia media) async {
-    final bookingId = _convo?.activeBookingId;
-    if (bookingId == null || _busy) return;
-    final caption = _composer.text.trim();
-    setState(() => _busy = true);
-    try {
-      await ref.read(chatApiProvider).uploadMedia(
-            bookingId,
-            media,
-            caption: caption.isEmpty ? null : caption,
-            replyToId: _replyTo?.id,
-          );
-      _composer.clear();
-      setState(() => _replyTo = null);
-      _refreshMessages();
-    } catch (e) {
-      if (mounted) AppToast.show(context, _msg(e), error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+  Future<bool> _withinLimit(int bytes) async {
+    if (bytes <= _maxMediaBytes) return true;
+    if (mounted) {
+      AppToast.show(
+          context, ref.read(translateProvider)('mobile.common.chatFileTooBig'),
+          error: true);
     }
+    return false;
+  }
+
+  /// Hands a picked file to the upload queue. The caption and reply are taken
+  /// from the composer the moment it is queued, then cleared, so the user can
+  /// carry on typing while bytes go out.
+  void _enqueue(PickedMedia media) {
+    final bookingId = _convo?.activeBookingId;
+    if (bookingId == null) return;
+    final caption = _composer.text.trim();
+    ref.read(chatUploadsProvider.notifier).enqueue(
+          bookingId: bookingId,
+          counterpartUserId: _counterpartId,
+          media: media,
+          caption: caption.isEmpty ? null : caption,
+          replyToId: _replyTo?.id,
+        );
+    _composer.clear();
+    _sendTyping(false);
+    if (mounted) setState(() => _replyTo = null);
   }
 
   // ---- Long-press menu ------------------------------------------------------
@@ -375,6 +417,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final canSend = convo?.activeBookingId != null;
     final convoLoading = convosAsync.isLoading && convo == null;
 
+    // Outgoing uploads for this thread, oldest first.
+    final uploads = [
+      for (final u in ref.watch(chatUploadsProvider))
+        if (u.counterpartUserId == _counterpartId) u,
+    ];
+
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
@@ -437,7 +485,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               ),
               data: (page) {
                 final items = page.items;
-                if (items.isEmpty) {
+                if (items.isEmpty && uploads.isEmpty) {
                   return ListView(
                     children: [
                       const SizedBox(height: Space.xxxl),
@@ -445,19 +493,58 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     ],
                   );
                 }
+
+                // Every photo in the loaded page, oldest first — the gallery the
+                // viewer swipes through — plus where each message sits in it.
+                final photos = <ChatPhoto>[];
+                final photoIndex = <String, int>{};
+                for (var k = items.length - 1; k >= 0; k--) {
+                  final m = items[k];
+                  if (m.type != MessageType.image ||
+                      m.isDeleted ||
+                      m.url == null) {
+                    continue;
+                  }
+                  photoIndex[m.id] = photos.length;
+                  photos.add((
+                    url: m.url!,
+                    caption: (m.body ?? '').isEmpty ? null : m.body,
+                  ));
+                }
+
                 // items are newest-first; the list is reversed so index 0 sits
                 // at the bottom. items[i + 1] is therefore the message *above*
-                // (older) and items[i - 1] the one *below* (newer).
+                // (older) and items[i - 1] the one *below* (newer). Pending
+                // uploads occupy the indexes below the newest message.
                 return ListView.builder(
                   reverse: true,
                   padding: const EdgeInsets.symmetric(
                       horizontal: Space.md, vertical: Space.md),
-                  itemCount: items.length,
+                  itemCount: items.length + uploads.length,
                   itemBuilder: (_, i) {
-                    final m = items[i];
+                    if (i < uploads.length) {
+                      final task = uploads[uploads.length - 1 - i];
+                      return Padding(
+                        padding: const EdgeInsets.only(top: Space.sm),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: UploadBubble(
+                                    key: ValueKey(task.id), task: task),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final mi = i - uploads.length;
+                    final m = items[mi];
                     final isMine = me != null && m.senderId == me;
-                    final older = i + 1 < items.length ? items[i + 1] : null;
-                    final newer = i > 0 ? items[i - 1] : null;
+                    final older = mi + 1 < items.length ? items[mi + 1] : null;
+                    final newer = mi > 0 ? items[mi - 1] : null;
 
                     // A day chip goes above the first message of each calendar
                     // day (and above the oldest message we have).
@@ -484,8 +571,22 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                           t: t,
                           onLongPress: () => _openMessageMenu(m, isMine),
                           onReact: (emoji) => _react(m, emoji),
-                          onImageTap:
-                              m.url == null ? null : () => _openImage(m.url!),
+                          onImageTap: photoIndex.containsKey(m.id)
+                              ? () => openPhotoViewer(
+                                    context,
+                                    photos: photos,
+                                    initialIndex: photoIndex[m.id]!,
+                                  )
+                              : null,
+                          onVideoTap: isVideoMessage(m) && m.url != null
+                              ? () => openVideoPlayer(
+                                    context,
+                                    url: m.url!,
+                                    caption: (m.body ?? '').isEmpty
+                                        ? null
+                                        : m.body,
+                                  )
+                              : null,
                         ),
                       ],
                     );
@@ -495,35 +596,20 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             ),
           ),
           if (_otherTyping) _TypingBar(name: name, t: t),
-          _Composer(
-            t: t,
+          ChatComposer(
             controller: _composer,
             focusNode: _focus,
             enabled: canSend && !_busy,
-            loading: _busy,
+            sending: _busy,
             readOnly: !canSend && !convoLoading,
             replyTo: _replyTo,
             onChanged: _onComposerChanged,
             onAttach: _openAttachSheet,
             onSend: _send,
             onCancelReply: () => setState(() => _replyTo = null),
+            onVoice: _enqueue,
           ),
         ],
-      ),
-    );
-  }
-
-  void _openImage(String url) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.9),
-      builder: (dialogCtx) => GestureDetector(
-        onTap: () => Navigator.pop(dialogCtx),
-        child: InteractiveViewer(
-          child: Center(
-            child: Image.network(url, fit: BoxFit.contain),
-          ),
-        ),
       ),
     );
   }
@@ -617,6 +703,7 @@ class _MessageRow extends StatelessWidget {
     required this.onLongPress,
     required this.onReact,
     this.onImageTap,
+    this.onVideoTap,
   });
 
   final ChatMessage message;
@@ -631,6 +718,7 @@ class _MessageRow extends StatelessWidget {
   final VoidCallback onLongPress;
   final ValueChanged<String> onReact;
   final VoidCallback? onImageTap;
+  final VoidCallback? onVideoTap;
 
   static const double _avatarSize = 28;
 
@@ -649,6 +737,7 @@ class _MessageRow extends StatelessWidget {
             showMeta: runEnd || message.editedAt != null,
             t: t,
             onImageTap: onImageTap,
+            onVideoTap: onVideoTap,
           ),
         ),
         if (message.reactions.isNotEmpty)
@@ -691,6 +780,7 @@ class _Bubble extends StatelessWidget {
     required this.showMeta,
     required this.t,
     this.onImageTap,
+    this.onVideoTap,
   });
 
   final ChatMessage message;
@@ -698,34 +788,26 @@ class _Bubble extends StatelessWidget {
   final bool showMeta;
   final Translate t;
   final VoidCallback? onImageTap;
+  final VoidCallback? onVideoTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final bg = isMine ? c.brand(700) : c.surface;
     final fg = isMine ? Colors.white : c.text;
     final subFg =
         isMine ? Colors.white.withValues(alpha: 0.7) : c.textMuted;
-    final isPhoto = message.type == MessageType.image && !message.isDeleted;
+    final tight = !message.isDeleted &&
+        (message.type == MessageType.image || isVideoMessage(message));
 
     return Container(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * _bubbleMaxWidthFactor,
+        maxWidth: MediaQuery.sizeOf(context).width * kBubbleMaxWidthFactor,
       ),
-      padding: isPhoto
+      padding: tight
           ? const EdgeInsets.all(Space.xs)
           : const EdgeInsets.symmetric(
               horizontal: Space.md, vertical: Space.sm),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(18),
-          topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(isMine ? 18 : 6),
-          bottomRight: Radius.circular(isMine ? 6 : 18),
-        ),
-        border: isMine ? null : Border.all(color: c.border),
-      ),
+      decoration: chatBubbleDecoration(c, isMine: isMine),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -784,17 +866,27 @@ class _Bubble extends StatelessWidget {
                       ),
               ),
             ),
-            if ((message.body ?? '').isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(
-                    top: Space.xs, left: Space.xs, right: Space.xs),
-                child: AppText(message.body!,
-                    variant: TypeVariant.body, color: fg),
-              ),
+            _caption(fg),
           ],
         );
 
       case MessageType.file:
+        // `video/*` arrives as FILE (see `messageTypeForMime`), so a video is a
+        // file message that gets a poster instead of a document row.
+        if (isVideoMessage(message) && message.url != null) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              VideoThumb(
+                key: ValueKey('video-${message.id}'),
+                url: message.url!,
+                onTap: onVideoTap ?? () {},
+              ),
+              _caption(fg),
+            ],
+          );
+        }
         return _FileRow(
           icon: LucideIcons.fileText,
           title: t('p4Chat.bubble.document'),
@@ -805,16 +897,34 @@ class _Bubble extends StatelessWidget {
         );
 
       case MessageType.voice:
-        return _FileRow(
-          icon: LucideIcons.mic,
-          title: t('p4Chat.bubble.voice'),
-          subtitle: formatBytes(message.sizeBytes),
-          fg: fg,
-          subFg: subFg,
-          caption: message.body,
-          leadingPlay: true,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            VoiceNoteBubble(
+              message: message,
+              isMine: isMine,
+              fg: fg,
+              subFg: subFg,
+            ),
+            if ((message.body ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.xs),
+                child: AppText(message.body!,
+                    variant: TypeVariant.body, color: fg),
+              ),
+          ],
         );
     }
+  }
+
+  Widget _caption(Color fg) {
+    if ((message.body ?? '').isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(
+          top: Space.xs, left: Space.xs, right: Space.xs),
+      child: AppText(message.body!, variant: TypeVariant.body, color: fg),
+    );
   }
 
   Widget _mediaFallback(BuildContext context, IconData icon) {
@@ -893,7 +1003,7 @@ class _ReplyPreviewBlock extends StatelessWidget {
   }
 }
 
-/// A document / voice attachment line inside a bubble.
+/// A document attachment line inside a bubble.
 class _FileRow extends StatelessWidget {
   const _FileRow({
     required this.icon,
@@ -902,7 +1012,6 @@ class _FileRow extends StatelessWidget {
     required this.fg,
     required this.subFg,
     this.caption,
-    this.leadingPlay = false,
   });
   final IconData icon;
   final String title;
@@ -910,7 +1019,6 @@ class _FileRow extends StatelessWidget {
   final Color fg;
   final Color subFg;
   final String? caption;
-  final bool leadingPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -921,7 +1029,7 @@ class _FileRow extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(leadingPlay ? LucideIcons.play : icon, size: 22, color: fg),
+            Icon(icon, size: 22, color: fg),
             const SizedBox(width: Space.sm),
             Flexible(
               child: Column(
@@ -1029,257 +1137,6 @@ class _TypingBar extends StatelessWidget {
   }
 }
 
-/// The pinned composer: one pill field carrying the attachment action, with a
-/// round teal send button beside it.
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.t,
-    required this.controller,
-    required this.focusNode,
-    required this.enabled,
-    required this.loading,
-    required this.readOnly,
-    required this.replyTo,
-    required this.onChanged,
-    required this.onAttach,
-    required this.onSend,
-    required this.onCancelReply,
-  });
-
-  final Translate t;
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final bool enabled;
-  final bool loading;
-  final bool readOnly;
-  final ChatMessage? replyTo;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onAttach;
-  final VoidCallback onSend;
-  final VoidCallback onCancelReply;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-
-    if (readOnly) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(
-          color: c.surface,
-          border: Border(top: BorderSide(color: c.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(LucideIcons.lock, size: 16, color: c.textMuted),
-              const SizedBox(width: Space.sm),
-              AppText(t('p4Chat.thread.bookingEnded'),
-                  variant: TypeVariant.small, color: c.textMuted),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (replyTo != null)
-              _ReplyChip(replyTo!, onCancel: onCancelReply, t: t),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Space.md, Space.sm, Space.md, Space.sm),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Container(
-                      constraints: const BoxConstraints(maxHeight: 128),
-                      decoration: BoxDecoration(
-                        color: c.surfaceMuted,
-                        borderRadius: BorderRadius.circular(Radii.pill),
-                        border: Border.all(color: c.border),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(4, 2, Space.md, 2),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _PillAction(
-                            icon: LucideIcons.paperclip,
-                            onTap: enabled ? onAttach : null,
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: controller,
-                              focusNode: focusNode,
-                              enabled: enabled,
-                              onChanged: onChanged,
-                              minLines: 1,
-                              maxLines: 5,
-                              textInputAction: TextInputAction.newline,
-                              style: TextStyle(
-                                  fontFamily: kFontFamily,
-                                  fontSize: 16,
-                                  color: c.text),
-                              // The app theme decorates inputs with a border;
-                              // a chat pill draws its own, so every border slot
-                              // is cleared (and `filled` turned off) to stop a
-                              // second outline showing through.
-                              decoration: InputDecoration(
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                    vertical: Space.sm),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                filled: false,
-                                hintText: t('p4Chat.thread.messageHint'),
-                                hintStyle: TextStyle(color: c.textMuted),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  _SendButton(
-                    loading: loading,
-                    onTap: enabled ? onSend : null,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReplyChip extends StatelessWidget {
-  const _ReplyChip(this.message, {required this.onCancel, required this.t});
-  final ChatMessage message;
-  final VoidCallback onCancel;
-  final Translate t;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final preview = message.isDeleted
-        ? t('p4Chat.bubble.deleted')
-        : switch (message.type) {
-            MessageType.image => t('p4Chat.media.photo'),
-            MessageType.file => t('p4Chat.media.file'),
-            MessageType.voice => t('p4Chat.media.voice'),
-            MessageType.text => message.body ?? '',
-          };
-    return Container(
-      margin: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, 0),
-      padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.xs, Space.sm),
-      decoration: BoxDecoration(
-        color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Row(
-        children: [
-          Container(width: 3, height: 32, color: c.brand(700)),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(t('p4Chat.thread.replyingTo'),
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: c.brand(800)),
-                AppText(preview,
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 1),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: Icon(LucideIcons.x, size: 18, color: c.textMuted),
-            onPressed: onCancel,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The attachment action that lives inside the composer pill.
-class _PillAction extends StatelessWidget {
-  const _PillAction({required this.icon, this.onTap});
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PressScale(
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        color: Colors.transparent,
-        child: Icon(icon,
-            size: 20, color: onTap == null ? c.textSubtle : c.brand(700)),
-      ),
-    );
-  }
-}
-
-class _SendButton extends StatelessWidget {
-  const _SendButton({required this.onTap, required this.loading});
-  final VoidCallback? onTap;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final on = onTap != null;
-    return PressScale(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? c.brand(700) : c.surfaceMuted,
-          shape: BoxShape.circle,
-          border: on ? null : Border.all(color: c.border),
-        ),
-        child: loading
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2.2, color: Colors.white),
-              )
-            : Icon(LucideIcons.arrowUp,
-                size: 20, color: on ? Colors.white : c.textMuted),
-      ),
-    );
-  }
-}
-
 class _SheetHandle extends StatelessWidget {
   const _SheetHandle();
 
@@ -1305,11 +1162,15 @@ class _SheetTile extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.danger = false,
+    this.inset = Space.xl,
   });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool danger;
+
+  /// Horizontal inset — smaller inside [showAppSheet], which already pads.
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
@@ -1319,8 +1180,8 @@ class _SheetTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-            horizontal: Space.xl, vertical: Space.sm + 2),
+        padding:
+            EdgeInsets.symmetric(horizontal: inset, vertical: Space.sm + 2),
         child: Row(
           children: [
             Container(
@@ -1405,26 +1266,4 @@ class _MessagesLoading extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Best-effort MIME inference from a filename extension.
-String _guessMime(String filename) {
-  final dot = filename.lastIndexOf('.');
-  final ext = dot == -1 ? '' : filename.substring(dot + 1).toLowerCase();
-  return switch (ext) {
-    'jpg' || 'jpeg' => 'image/jpeg',
-    'png' => 'image/png',
-    'gif' => 'image/gif',
-    'webp' => 'image/webp',
-    'heic' => 'image/heic',
-    'pdf' => 'application/pdf',
-    'mp4' => 'video/mp4',
-    'mov' => 'video/quicktime',
-    'm4a' => 'audio/mp4',
-    'mp3' => 'audio/mpeg',
-    'aac' => 'audio/aac',
-    'wav' => 'audio/wav',
-    'ogg' || 'oga' => 'audio/ogg',
-    _ => 'application/octet-stream',
-  };
 }

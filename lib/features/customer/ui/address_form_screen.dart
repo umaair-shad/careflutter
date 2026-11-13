@@ -148,11 +148,17 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     }
   }
 
+  /// The address line and a city are required — the submit button stays
+  /// disabled until both are present.
+  bool get _canSave =>
+      _line.text.trim().isNotEmpty && (_city?.trim().isNotEmpty ?? false);
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final editing = widget.existing != null;
+    final hasCoords = _coordLat != null && _coordLng != null;
 
     return AppScreen(
       title: editing
@@ -162,70 +168,109 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
-            label: t('p4CustomerB.addressForm.labelLabel'),
-            hint: t('p4CustomerB.addressForm.labelHint'),
-            controller: _label,
-            textInputAction: TextInputAction.next,
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTextField(
+                  label: t('p4CustomerB.addressForm.labelLabel'),
+                  hint: t('p4CustomerB.addressForm.labelHint'),
+                  controller: _label,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: Space.md),
+                AppTextField(
+                  label: t('p4CustomerB.addressForm.lineLabel'),
+                  hint: t('p4CustomerB.addressForm.lineHint'),
+                  controller: _line,
+                  keyboardType: TextInputType.streetAddress,
+                  textInputAction: TextInputAction.next,
+                  errorText: _lineError,
+                  onChanged: (_) => setState(() {
+                    if (_lineError != null) _lineError = null;
+                  }),
+                ),
+                const SizedBox(height: Space.md),
+                AppSelectField<String>(
+                  label: t('p4CustomerB.addressForm.cityLabel'),
+                  value: _city,
+                  placeholder: t('p4CustomerB.addressForm.cityPlaceholder'),
+                  title: t('p4CustomerB.addressForm.cityLabel'),
+                  errorText: _cityError,
+                  options: [
+                    for (final city in _cities) (value: city, label: city),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _city = v;
+                    _cityError = null;
+                  }),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            label: t('p4CustomerB.addressForm.lineLabel'),
-            hint: t('p4CustomerB.addressForm.lineHint'),
-            controller: _line,
-            keyboardType: TextInputType.streetAddress,
-            textInputAction: TextInputAction.next,
-            errorText: _lineError,
-            onChanged: (_) {
-              if (_lineError != null) setState(() => _lineError = null);
-            },
-          ),
-          const SizedBox(height: Space.lg),
-          AppSelectField<String>(
-            label: t('p4CustomerB.addressForm.cityLabel'),
-            value: _city,
-            placeholder: t('p4CustomerB.addressForm.cityPlaceholder'),
-            title: t('p4CustomerB.addressForm.cityLabel'),
-            errorText: _cityError,
-            options: [
-              for (final city in _cities) (value: city, label: city),
-            ],
-            onChanged: (v) => setState(() {
-              _city = v;
-              _cityError = null;
-            }),
-          ),
-          const SizedBox(height: Space.lg),
+          const SizedBox(height: Space.xl),
           // Coordinates are captured from the device GPS (and shown on the map
           // preview); the raw values ride in the hidden _lat/_lng controllers.
           AppText(t('p4CustomerB.addressForm.locationLabel'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.semibold,
-              color: c.textMuted),
-          const SizedBox(height: Space.sm),
-          AppButton(
-            label: (_coordLat != null && _coordLng != null)
-                ? t('p4CustomerB.addressForm.updateLocation')
-                : t('p4CustomerB.addressForm.useLocation'),
-            icon: LucideIcons.locateFixed,
-            variant: ButtonVariant.secondary,
-            block: true,
-            loading: _locating,
-            onPressed: _locating ? null : _useCurrentLocation,
-          ),
-          if (_coordLat != null && _coordLng != null) ...[
-            const SizedBox(height: Space.md),
-            MapEmbed(lat: _coordLat!, lng: _coordLng!, height: 224),
-            const SizedBox(height: Space.xs),
-            AppText(
-              t('p4CustomerB.addressForm.pinnedAt', {
-                'lat': _coordLat!.toStringAsFixed(5),
-                'lng': _coordLng!.toStringAsFixed(5),
-              }),
-              variant: TypeVariant.caption,
-              color: c.textMuted,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              color: c.text),
+          const SizedBox(height: Space.md),
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              border: Border.all(color: c.border),
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (hasCoords) ...[
+                  MapEmbed(
+                      lat: _coordLat!,
+                      lng: _coordLng!,
+                      height: 224,
+                      radius: Radii.md),
+                  const SizedBox(height: Space.sm),
+                  Row(
+                    children: [
+                      Icon(LucideIcons.mapPin, size: 14, color: c.brand(700)),
+                      const SizedBox(width: Space.xs),
+                      Expanded(
+                        child: AppText(
+                          t('p4CustomerB.addressForm.pinnedAt', {
+                            'lat': _coordLat!.toStringAsFixed(5),
+                            'lng': _coordLng!.toStringAsFixed(5),
+                          }),
+                          variant: TypeVariant.caption,
+                          color: c.textMuted,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                ],
+                AppButton(
+                  label: hasCoords
+                      ? t('p4CustomerB.addressForm.updateLocation')
+                      : t('p4CustomerB.addressForm.useLocation'),
+                  icon: LucideIcons.locateFixed,
+                  variant: ButtonVariant.secondary,
+                  block: true,
+                  loading: _locating,
+                  onPressed: _locating ? null : _useCurrentLocation,
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: Space.xl),
           AppButton(
             label: editing
@@ -234,7 +279,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             icon: LucideIcons.check,
             block: true,
             loading: _saving,
-            onPressed: _saving ? null : _save,
+            onPressed: (_saving || !_canSave) ? null : _save,
           ),
         ],
       ),

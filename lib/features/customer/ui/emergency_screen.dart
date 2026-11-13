@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/map_embed.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -275,19 +276,20 @@ class _DisclaimerBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // White only as content ON the solid danger fill.
           Container(
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
                 color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
-            child: const Icon(LucideIcons.siren,
-                color: Colors.white, size: 20),
+            child: const Icon(LucideIcons.siren, color: Colors.white, size: 20),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -323,14 +325,15 @@ class _SelectorSection extends StatelessWidget {
           children: [
             Expanded(
               child: AppText(title,
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.bold,
-                  color: c.textMuted),
+                  variant: TypeVariant.lead,
+                  weight: AppFontWeight.extrabold,
+                  color: c.text,
+                  maxLines: 1),
             ),
             ?trailing,
           ],
         ),
-        const SizedBox(height: Space.sm),
+        const SizedBox(height: Space.md),
         if (emptyText != null)
           AppText(emptyText!,
               variant: TypeVariant.small, color: c.textMuted)
@@ -443,8 +446,11 @@ class _NearbyResults extends ConsumerWidget {
         }
         return Column(
           children: [
-            for (final n in items) ...[
-              _NearbyCard(t: t, item: n, onBook: onBook),
+            for (var i = 0; i < items.length; i++) ...[
+              Entrance(
+                delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
+                child: _NearbyCard(t: t, item: items[i], onBook: onBook),
+              ),
               const SizedBox(height: Space.md),
             ],
           ],
@@ -490,7 +496,7 @@ class _NearbyCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -498,12 +504,13 @@ class _NearbyCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              // Mint avatar circle, or the caregiver's photo when there is one.
               Container(
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: c.brand(100),
-                  borderRadius: BorderRadius.circular(Radii.md),
+                  color: c.brand(50),
+                  shape: BoxShape.circle,
                   image: cg.photoUrl != null
                       ? DecorationImage(
                           image: NetworkImage(cg.photoUrl!), fit: BoxFit.cover)
@@ -512,7 +519,7 @@ class _NearbyCard extends StatelessWidget {
                 alignment: Alignment.center,
                 child: cg.photoUrl == null
                     ? AppText(initials,
-                        weight: AppFontWeight.bold, color: c.brand(800))
+                        weight: AppFontWeight.extrabold, color: c.brand(700))
                     : null,
               ),
               const SizedBox(width: Space.md),
@@ -525,7 +532,9 @@ class _NearbyCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: AppText(name,
-                              weight: AppFontWeight.bold, maxLines: 1),
+                              variant: TypeVariant.body,
+                              weight: AppFontWeight.extrabold,
+                              maxLines: 1),
                         ),
                         if (item.availableNow) _AvailableBadge(t: t),
                       ],

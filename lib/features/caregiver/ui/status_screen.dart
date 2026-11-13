@@ -9,6 +9,8 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/content_width.dart';
+import '../../../shared/widgets/hero_band.dart';
 import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
@@ -43,6 +45,9 @@ class CaregiverStatusScreen extends ConsumerStatefulWidget {
 }
 
 class _State extends ConsumerState<CaregiverStatusScreen> {
+  /// How far the body overlaps the teal band's rounded bottom.
+  static const _overlap = 28.0;
+
   bool _checking = false;
 
   Future<void> _check() async {
@@ -86,98 +91,109 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          GradientHeader(
-            minHeight: 320,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () =>
-                        ref.read(authControllerProvider.notifier).signOut(),
-                    icon: const Icon(LucideIcons.logOut,
-                        size: 18, color: Colors.white),
-                    label: AppText(t('p4CaregiverB.status.signOut'),
-                        color: Colors.white, weight: AppFontWeight.semibold),
-                  ),
-                ),
-                const SizedBox(height: Space.sm),
-                Center(
-                  child: Column(
-                    children: [
-                      if (name.isNotEmpty) ...[
-                        Avatar(name: name, onDark: true, size: 64),
-                        const SizedBox(height: Space.lg),
-                      ],
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.25)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(badgeIcon, size: 13, color: badgeTint),
-                            const SizedBox(width: 6),
-                            AppText(badgeLabel,
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.bold,
-                                color: Colors.white),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: Space.md),
-                      AppText(title,
-                          variant: TypeVariant.h1,
-                          weight: AppFontWeight.extrabold,
+          // The screen's single filled element: a solid teal band (no gradient)
+          // carrying the sign-out action, the caregiver and their status.
+          HeroBand(
+            overlap: _overlap,
+            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+            child: ContentWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          ref.read(authControllerProvider.notifier).signOut(),
+                      icon: const Icon(LucideIcons.logOut,
+                          size: 18, color: Colors.white),
+                      label: AppText(t('p4CaregiverB.status.signOut'),
+                          variant: TypeVariant.small,
                           color: Colors.white,
-                          align: TextAlign.center),
-                    ],
+                          weight: AppFontWeight.semibold),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: Space.md),
+                  Center(
+                    child: Column(
+                      children: [
+                        if (name.isNotEmpty) ...[
+                          Avatar(name: name, onDark: true, size: 64),
+                          const SizedBox(height: Space.lg),
+                        ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(Radii.pill),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(badgeIcon, size: 13, color: badgeTint),
+                              const SizedBox(width: 6),
+                              AppText(badgeLabel,
+                                  variant: TypeVariant.caption,
+                                  weight: AppFontWeight.bold,
+                                  color: Colors.white),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: Space.md),
+                        AppText(title,
+                            variant: TypeVariant.h1,
+                            weight: AppFontWeight.extrabold,
+                            color: Colors.white,
+                            align: TextAlign.center),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Transform.translate(
-            offset: const Offset(0, -28),
-            child: Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  switch (status) {
-                    _CgStatus.pending => const _PendingBody(),
-                    _CgStatus.rejected => const _RejectedBody(),
-                    _CgStatus.suspended => const _SuspendedBody(),
-                  },
-                  const SizedBox(height: Space.xxl),
-                  AppButton(
-                    label: t('p4CaregiverB.status.checkStatus'),
-                    icon: LucideIcons.refreshCw,
-                    block: true,
-                    loading: _checking,
-                    onPressed: _check,
-                  ),
-                  if (status != _CgStatus.pending) ...[
-                    const SizedBox(height: Space.md),
+            offset: const Offset(0, -_overlap),
+            child: ContentWidth(
+              child: Padding(
+                padding:
+                    const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    switch (status) {
+                      _CgStatus.pending => const _PendingBody(),
+                      _CgStatus.rejected => const _RejectedBody(),
+                      _CgStatus.suspended => const _SuspendedBody(),
+                    },
+                    const SizedBox(height: Space.xxl),
                     AppButton(
-                      label: t('p4CgVisit.status.contactSupport'),
-                      icon: LucideIcons.lifeBuoy,
-                      variant: ButtonVariant.secondary,
+                      label: t('p4CaregiverB.status.checkStatus'),
+                      icon: LucideIcons.refreshCw,
                       block: true,
-                      onPressed: () => context.push('/help'),
+                      loading: _checking,
+                      onPressed: _check,
                     ),
+                    if (status != _CgStatus.pending) ...[
+                      const SizedBox(height: Space.md),
+                      AppButton(
+                        label: t('p4CgVisit.status.contactSupport'),
+                        icon: LucideIcons.lifeBuoy,
+                        variant: ButtonVariant.secondary,
+                        block: true,
+                        onPressed: () => context.push('/help'),
+                      ),
+                    ],
+                    const SizedBox(height: Space.lg),
+                    const Center(
+                        child:
+                            LogoMark(size: 28, variant: LogoVariant.onLight)),
                   ],
-                  const SizedBox(height: Space.lg),
-                  const Center(
-                      child: LogoMark(size: 28, variant: LogoVariant.onLight)),
-                ],
+                ),
               ),
             ),
           ),

@@ -8,11 +8,12 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/domain/app_role.dart';
@@ -146,32 +147,50 @@ class _PrefsFormState extends ConsumerState<_PrefsForm> {
     final t = ref.watch(translateProvider);
     final channels = _channels;
 
+    final c = context.care;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Entrance(child: _IntroCard(t: t)),
         const SizedBox(height: Space.xl),
         AppText(t('p4Prefs.channelsHeading'),
-            variant: TypeVariant.small,
-            weight: AppFontWeight.bold,
-            color: context.care.textMuted),
-        const SizedBox(height: Space.sm),
-        for (var i = 0; i < channels.length; i++) ...[
-          Entrance(
-            delay: Duration(milliseconds: 60 + i * 55),
-            child: _ChannelTile(
-              t: t,
-              channel: channels[i],
-              value: _values[channels[i]] ?? true,
-              saving: _saving.contains(channels[i]),
-              onChanged: (v) => _toggle(channels[i], v),
+            variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+        const SizedBox(height: Space.md),
+        Entrance(
+          delay: const Duration(milliseconds: 60),
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < channels.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: c.border,
+                      indent: Space.md,
+                      endIndent: Space.md,
+                    ),
+                  _ChannelRow(
+                    t: t,
+                    channel: channels[i],
+                    value: _values[channels[i]] ?? true,
+                    saving: _saving.contains(channels[i]),
+                    onChanged: (v) => _toggle(channels[i], v),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (i < channels.length - 1) const SizedBox(height: Space.md),
-        ],
+        ),
         const SizedBox(height: Space.xl),
         Entrance(
-          delay: const Duration(milliseconds: 220),
+          delay: const Duration(milliseconds: 160),
           child: _SafetyNote(t: t),
         ),
       ],
@@ -179,19 +198,20 @@ class _PrefsFormState extends ConsumerState<_PrefsForm> {
   }
 }
 
-/// A hero card framing what this screen controls.
+/// The screen's single filled element: a solid teal panel framing what these
+/// preferences control. Pinned to the fixed brand teal so it matches the
+/// onboarding green in dark mode too.
 class _IntroCard extends StatelessWidget {
   const _IntroCard({required this.t});
   final Translate t;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
-    return PremiumCard(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [c.brand(700), c.brand(500)],
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: CareColors.brandFixed(700),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
       ),
       child: Row(
         children: [
@@ -200,7 +220,7 @@ class _IntroCard extends StatelessWidget {
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.22),
+              color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
             child: const Icon(LucideIcons.bellRing,
@@ -219,7 +239,7 @@ class _IntroCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 AppText(t('p4Prefs.intro.text'),
                     variant: TypeVariant.small,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: CareColors.brandFixed(100),
                     maxLines: 3),
               ],
             ),
@@ -230,9 +250,10 @@ class _IntroCard extends StatelessWidget {
   }
 }
 
-/// Icon + title + sub-text + switch for a single delivery channel.
-class _ChannelTile extends StatelessWidget {
-  const _ChannelTile({
+/// One settings row for a delivery channel: mint icon chip, label + sub-text,
+/// and the switch (with an inline spinner while the PATCH is in flight).
+class _ChannelRow extends StatelessWidget {
+  const _ChannelRow({
     required this.t,
     required this.channel,
     required this.value,
@@ -249,21 +270,21 @@ class _ChannelTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final meta = _meta(context, channel);
-    return PremiumCard(
+    final meta = _meta(channel);
+    return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg, vertical: Space.md),
+          horizontal: Space.md, vertical: Space.sm),
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: meta.tint.withValues(alpha: c.isDark ? 0.24 : 0.12),
+              color: c.brand(50),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child: Icon(meta.icon, size: 20, color: meta.tint),
+            child: Icon(meta.icon, size: 20, color: c.brand(700)),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -272,10 +293,12 @@ class _ChannelTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AppText(t('p4Prefs.channel.${meta.key}.title'),
-                    weight: AppFontWeight.bold, maxLines: 1),
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.bold,
+                    maxLines: 1),
                 const SizedBox(height: 1),
                 AppText(t('p4Prefs.channel.${meta.key}.desc'),
-                    variant: TypeVariant.caption,
+                    variant: TypeVariant.small,
                     color: c.textMuted,
                     maxLines: 2),
               ],
@@ -316,13 +339,13 @@ class _SafetyNote extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.danger.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.shieldAlert, size: 20, color: c.danger),
+          Icon(LucideIcons.shieldAlert, size: 20, color: c.feedback('danger600')),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
@@ -331,11 +354,11 @@ class _SafetyNote extends StatelessWidget {
               children: [
                 AppText(t('p4Prefs.safetyNote.title'),
                     weight: AppFontWeight.bold,
-                    variant: TypeVariant.small,
-                    color: c.danger),
+                    variant: TypeVariant.body,
+                    color: c.feedback('danger700')),
                 const SizedBox(height: 2),
                 AppText(t('p4Prefs.safetyNote.text'),
-                    variant: TypeVariant.caption, color: c.textMuted),
+                    variant: TypeVariant.small, color: c.textMuted),
               ],
             ),
           ),
@@ -345,27 +368,18 @@ class _SafetyNote extends StatelessWidget {
   }
 }
 
-/// Icon, tint and i18n key for a channel.
-({IconData icon, Color tint, String key}) _meta(
-    BuildContext ctx, NotificationChannelPref channel) {
-  final c = ctx.care;
+/// Icon and i18n key for a channel. Every chip is mint with a teal glyph — the
+/// icon alone carries the channel, so the list stays calm.
+({IconData icon, String key}) _meta(NotificationChannelPref channel) {
   switch (channel) {
     case NotificationChannelPref.push:
-      return (icon: LucideIcons.smartphone, tint: c.brand(600), key: 'push');
+      return (icon: LucideIcons.smartphone, key: 'push');
     case NotificationChannelPref.email:
-      return (icon: LucideIcons.mail, tint: c.feedback('info600'), key: 'email');
+      return (icon: LucideIcons.mail, key: 'email');
     case NotificationChannelPref.sms:
-      return (
-        icon: LucideIcons.messageSquare,
-        tint: c.feedback('success600'),
-        key: 'sms'
-      );
+      return (icon: LucideIcons.messageSquare, key: 'sms');
     case NotificationChannelPref.whatsapp:
-      return (
-        icon: LucideIcons.messageCircle,
-        tint: c.feedback('success600'),
-        key: 'whatsapp'
-      );
+      return (icon: LucideIcons.messageCircle, key: 'whatsapp');
   }
 }
 
@@ -375,15 +389,16 @@ class _PrefsLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Skeleton(height: 92, radius: 20),
-        const SizedBox(height: Space.xl),
-        for (var i = 0; i < 4; i++) ...[
-          const Skeleton(height: 70, radius: 20),
-          if (i < 3) const SizedBox(height: Space.md),
-        ],
+        Skeleton(height: 78, radius: 18),
+        SizedBox(height: Space.xl),
+        Skeleton(height: 20, width: 160, radius: 8),
+        SizedBox(height: Space.md),
+        Skeleton(height: 232, radius: 18),
+        SizedBox(height: Space.xl),
+        Skeleton(height: 86, radius: 18),
       ],
     );
   }

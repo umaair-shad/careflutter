@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
@@ -66,9 +67,23 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                   AppText(t('p4Customer.findCare.title'),
                       variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
                   const SizedBox(height: Space.md),
-                  _SearchField(
-                    t: t,
-                    onChanged: (v) => setState(() => _query = v),
+                  // Sort lives beside the search field, so the screen keeps a
+                  // single row of chips instead of two stacked filter rows.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SearchField(
+                          t: t,
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      _SortButton(
+                        t: t,
+                        selected: _sort,
+                        onSelect: (s) => setState(() => _sort = s),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -140,11 +155,6 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                   }
                   return Column(
                     children: [
-                      _SortFilter(
-                        t: t,
-                        selected: _sort,
-                        onSelect: (s) => setState(() => _sort = s),
-                      ),
                       Expanded(
                         child: list.isEmpty
                             ? Center(
@@ -222,37 +232,68 @@ class _SearchField extends StatelessWidget {
 /// current results. A leading "All cities" chip clears the filter.
 enum _Sort { rating, price, experience }
 
-/// Compact sort row — three chips that fit a phone, replacing the old
-/// variable-length city list.
-class _SortFilter extends StatelessWidget {
-  const _SortFilter(
+/// Compact sort control: one icon button that opens a sheet of options,
+/// so the screen keeps a single chip row.
+class _SortButton extends StatelessWidget {
+  const _SortButton(
       {required this.t, required this.selected, required this.onSelect});
   final Translate t;
   final _Sort selected;
   final ValueChanged<_Sort> onSelect;
 
+  static const _options = [
+    (_Sort.rating, 'p4Lists.findCare.sortRating'),
+    (_Sort.price, 'p4Lists.findCare.sortPrice'),
+    (_Sort.experience, 'p4Lists.findCare.sortExperience'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, 0),
-        children: [
-          for (final e in const [
-            (_Sort.rating, 'p4Lists.findCare.sortRating'),
-            (_Sort.price, 'p4Lists.findCare.sortPrice'),
-            (_Sort.experience, 'p4Lists.findCare.sortExperience'),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(right: Space.sm),
-              child: _Chip(
-                label: t(e.$2),
-                selected: selected == e.$1,
-                onTap: () => onSelect(e.$1),
+    final c = context.care;
+    return PressScale(
+      onTap: () => showAppSheet<void>(
+        context: context,
+        title: t('p4Lists.findCare.sortTitle'),
+        body: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final o in _options)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  onSelect(o.$1);
+                  Navigator.of(sheetCtx).pop();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: AppText(t(o.$2),
+                            variant: TypeVariant.body,
+                            weight: selected == o.$1
+                                ? AppFontWeight.bold
+                                : AppFontWeight.regular),
+                      ),
+                      if (selected == o.$1)
+                        Icon(LucideIcons.check,
+                            size: 18, color: c.primaryText),
+                    ],
+                  ),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
+      ),
+      child: Container(
+        height: 52,
+        width: 52,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.brand(50),
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+        child: Icon(LucideIcons.arrowUpDown, size: 19, color: c.brand(700)),
       ),
     );
   }

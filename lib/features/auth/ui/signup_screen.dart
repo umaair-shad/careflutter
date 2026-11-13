@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
@@ -150,49 +151,54 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     );
   }
 
-  Widget _formBody(dynamic t, CareColors c, String roleLabel) {
+  Widget _formBody(Translate t, CareColors c, String roleLabel) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
-        _RolePill(label: roleLabel, caregiver: _role == AppRole.caregiver),
-        const SizedBox(height: Space.lg),
-        AppTextField(
-          label: t('p4Auth.signup.fullName'),
-          hint: t('p4Auth.signup.fullNameHint'),
-          controller: _name,
-          autofocus: true,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _nameError = null),
-          errorText: _nameError,
-        ),
-        const SizedBox(height: Space.lg),
-        AppTextField(
-          label: t('p4Auth.signup.emailOptional'),
-          hint: t('p4Auth.signup.emailHint'),
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _emailError = null),
-          errorText: _emailError,
-        ),
-        const SizedBox(height: Space.lg),
-        AppTextField(
-          label: t('shared.login.stepPhone'),
-          hint: '03xx xxxxxxx',
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(11),
+        _FormCard(
+          children: [
+            _RolePill(label: roleLabel, caregiver: _role == AppRole.caregiver),
+            const SizedBox(height: Space.lg),
+            AppTextField(
+              label: t('p4Auth.signup.fullName'),
+              hint: t('p4Auth.signup.fullNameHint'),
+              controller: _name,
+              autofocus: true,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() => _nameError = null),
+              errorText: _nameError,
+            ),
+            const SizedBox(height: Space.lg),
+            AppTextField(
+              label: t('p4Auth.signup.emailOptional'),
+              hint: t('p4Auth.signup.emailHint'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() => _emailError = null),
+              errorText: _emailError,
+            ),
+            const SizedBox(height: Space.lg),
+            AppTextField(
+              label: t('shared.login.stepPhone'),
+              hint: '03xx xxxxxxx',
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(11),
+              ],
+              onChanged: (_) => setState(() => _phoneError = null),
+              errorText: _phoneError,
+              prefix: const _FlagPrefix(),
+            ),
           ],
-          onChanged: (_) => setState(() => _phoneError = null),
-          errorText: _phoneError,
         ),
       ]),
     );
   }
 
-  Widget _formFooter(dynamic t, CareColors c) {
+  Widget _formFooter(Translate t, CareColors c) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -222,42 +228,104 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           child: AppText(t('p4Auth.signup.haveAccount'),
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
-              color: c.brand(700)),
+              color: c.primaryText),
         ),
         const TermsNote(),
       ],
     );
   }
 
-  Widget _otpBody(dynamic t, CareColors c) {
+  Widget _otpBody(Translate t, CareColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
-        OtpField(
-          length: 6,
-          hasError: _error != null,
-          onChanged: (v) => setState(() {
-            _code = v;
-            _error = null;
-          }),
-          onCompleted: _verify,
+        _FormCard(
+          children: [
+            AppText(t('shared.login.stepVerify'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted),
+            const SizedBox(height: Space.md),
+            OtpField(
+              length: 6,
+              hasError: _error != null,
+              onChanged: (v) => setState(() {
+                _code = v;
+                _error = null;
+              }),
+              onCompleted: _verify,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: Space.md),
+              AppText(_error!,
+                  variant: TypeVariant.small,
+                  color: c.feedback('danger700'),
+                  align: TextAlign.center),
+            ],
+          ],
         ),
-        const SizedBox(height: Space.lg),
-        if (_error != null)
-          AppText(_error!,
-              variant: TypeVariant.small,
-              color: c.feedback('danger700'),
-              align: TextAlign.center),
       ]),
     );
   }
 
-  Widget _otpFooter(dynamic t, CareColors c) {
+  Widget _otpFooter(Translate t, CareColors c) {
     return AppButton(
       label: t('shared.login.verify'),
       block: true,
       loading: _loading,
       onPressed: _code.length == 6 ? () => _verify() : null,
+    );
+  }
+}
+
+/// The white form panel the signup fields sit in: a bordered surface, no
+/// shadow (the teal hero above is the screen's only filled element).
+class _FormCard extends StatelessWidget {
+  const _FormCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// The `+92` dial-code affordance pinned inside the phone field. Pinned to LTR
+/// so the flag and the dial code never swap places in Urdu.
+class _FlagPrefix extends StatelessWidget {
+  const _FlagPrefix();
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.only(left: Space.md, right: Space.sm),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('🇵🇰', style: TextStyle(fontSize: 18)),
+            const SizedBox(width: 6),
+            AppText('+92',
+                weight: AppFontWeight.semibold, color: context.care.text),
+            const SizedBox(width: 4),
+            Container(width: 1, height: 22, color: context.care.border),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -346,7 +414,7 @@ class _TermsCheckState extends State<_TermsCheck> {
     final base = TextStyle(
         color: c.textMuted, fontFamily: kFontFamily, fontSize: 13);
     final link = TextStyle(
-        color: c.brand(700),
+        color: c.primaryText,
         fontWeight: FontWeight.w700,
         fontFamily: kFontFamily,
         fontSize: 13);

@@ -9,9 +9,11 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/segmented.dart';
@@ -108,28 +110,34 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   Future<void> _pickPrescription() async {
     final t = ref.read(translateProvider);
     final c = context.care;
-    final source = await showModalBottomSheet<String>(
+    final source = await showAppSheet<String>(
       context: context,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (ctx) => SafeArea(
+      title: t('p4Pay.book.addPrescription'),
+      subtitle: t('p4Pay.book.prescriptionHint'),
+      body: (sheetCtx) => Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          border: Border.all(color: c.border),
+        ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: Space.md),
-            ListTile(
-              leading: const Icon(LucideIcons.image),
-              title: AppText(t('p4Pay.book.fromGallery')),
-              onTap: () => Navigator.of(ctx).pop('image'),
+            _SourceRow(
+              icon: LucideIcons.image,
+              label: t('p4Pay.book.fromGallery'),
+              onTap: () => Navigator.of(sheetCtx).pop('image'),
             ),
-            ListTile(
-              leading: const Icon(LucideIcons.fileText),
-              title: AppText(t('p4Pay.book.fromFiles')),
-              onTap: () => Navigator.of(ctx).pop('file'),
+            Divider(
+                height: 1,
+                thickness: 1,
+                color: c.border,
+                indent: Space.md,
+                endIndent: Space.md),
+            _SourceRow(
+              icon: LucideIcons.fileText,
+              label: t('p4Pay.book.fromFiles'),
+              onTap: () => Navigator.of(sheetCtx).pop('file'),
             ),
-            const SizedBox(height: Space.sm),
           ],
         ),
       ),
@@ -271,7 +279,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           Expanded(
             child: ListView(
               children: [
-                SectionHeader(title: t('p4Customer.book.whoNeedsCare')),
+                _SectionHead(t('p4Customer.book.whoNeedsCare')),
                 patients.when(
                   loading: () => const Skeleton(height: 56),
                   error: (e, _) => ErrorView(
@@ -291,7 +299,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         ),
                 ),
                 const SizedBox(height: Space.xl),
-                SectionHeader(title: t('p4Customer.book.where')),
+                _SectionHead(t('p4Customer.book.where')),
                 addresses.when(
                   loading: () => const Skeleton(height: 56),
                   error: (e, _) => ErrorView(
@@ -312,7 +320,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         ),
                 ),
                 const SizedBox(height: Space.xl),
-                SectionHeader(title: t('p4Pay.book.bookingType')),
+                _SectionHead(t('p4Pay.book.bookingType')),
                 Segmented<_BookType>(
                   value: _type,
                   onChanged: (v) => setState(() => _type = v),
@@ -333,7 +341,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                 ],
                 const SizedBox(height: Space.xl),
                 if (_type == _BookType.recurring) ...[
-                  SectionHeader(title: t('p4Pay.book.dateRange')),
+                  _SectionHead(t('p4Pay.book.dateRange')),
                   Row(
                     children: [
                       Expanded(
@@ -369,7 +377,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     ],
                   ),
                   const SizedBox(height: Space.xl),
-                  SectionHeader(title: t('p4Pay.book.whichDays')),
+                  _SectionHead(t('p4Pay.book.whichDays')),
                   _WeekdayPicker(
                     t: t,
                     selected: _weekdays,
@@ -380,7 +388,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     }),
                   ),
                 ] else ...[
-                  SectionHeader(title: t('p4Customer.book.chooseDate')),
+                  _SectionHead(t('p4Customer.book.chooseDate')),
                   _DatePicker(
                       date: _date, onSelect: (d) => setState(() => _date = d)),
                 ],
@@ -388,7 +396,11 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: SectionHeader(title: t('p4Customer.book.chooseTime')),
+                      child: AppText(t('p4Customer.book.chooseTime'),
+                          variant: TypeVariant.lead,
+                          weight: AppFontWeight.extrabold,
+                          color: c.text,
+                          maxLines: 1),
                     ),
                     GestureDetector(
                       onTap: () => setState(() => _customTime = !_customTime),
@@ -412,7 +424,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: Space.sm),
+                const SizedBox(height: Space.md),
                 if (_customTime)
                   _CustomTimeRow(
                     t: t,
@@ -427,7 +439,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       selected: _slot,
                       onSelect: (i) => setState(() => _slot = i)),
                 const SizedBox(height: Space.xl),
-                SectionHeader(title: t('p4Pay.book.promoCode')),
+                _SectionHead(t('p4Pay.book.promoCode')),
                 AppTextField(
                   hint: t('p4Pay.book.promoHint'),
                   controller: _promo,
@@ -435,7 +447,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   textInputAction: TextInputAction.done,
                 ),
                 const SizedBox(height: Space.xl),
-                SectionHeader(title: t('p4Pay.book.prescription')),
+                _SectionHead(t('p4Pay.book.prescription')),
                 _PrescriptionPicker(
                   t: t,
                   name: _prescription?.name,
@@ -446,17 +458,34 @@ class _BookScreenState extends ConsumerState<BookScreen> {
               ],
             ),
           ),
+          // The figure that matters, on a soft mint panel — the Confirm button
+          // below stays the only solid teal element on the screen.
           if (widget.ratePerVisit != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: Space.sm),
-              child: Row(
-                children: [
-                  AppText(t('p4Customer.book.total'),
-                      color: context.care.textMuted),
-                  const Spacer(),
-                  AppText('Rs ${(widget.ratePerVisit! / 100).round()}',
-                      variant: TypeVariant.title, weight: AppFontWeight.extrabold),
-                ],
+              padding: const EdgeInsets.only(bottom: Space.md),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md, vertical: Space.md),
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.lg + 2),
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.receipt, size: 18, color: c.brand(700)),
+                    const SizedBox(width: Space.sm),
+                    AppText(t('p4Customer.book.total'),
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.semibold,
+                        color: c.brand(800)),
+                    const Spacer(),
+                    AppText('Rs ${(widget.ratePerVisit! / 100).round()}',
+                        variant: TypeVariant.title,
+                        weight: AppFontWeight.extrabold,
+                        color: c.brand(800),
+                        numeric: true),
+                  ],
+                ),
               ),
             ),
           AppButton(
@@ -467,6 +496,68 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           ),
           const SizedBox(height: Space.sm),
         ],
+      ),
+    );
+  }
+}
+
+/// Bold section title, with no decorative icon beside the heading.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.md),
+      child: AppText(title,
+          variant: TypeVariant.lead,
+          weight: AppFontWeight.extrabold,
+          color: context.care.text,
+          maxLines: 1),
+    );
+  }
+}
+
+/// A settings-style row (mint icon chip + bold label + chevron) used by the
+/// "where is the prescription from" sheet.
+class _SourceRow extends StatelessWidget {
+  const _SourceRow(
+      {required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: onTap,
+      scale: 0.995,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(icon, size: 20, color: c.brand(700)),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppText(label,
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.bold,
+                  maxLines: 1),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
+          ],
+        ),
       ),
     );
   }
@@ -484,7 +575,7 @@ class _InfoBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.accent(50),
-        borderRadius: BorderRadius.circular(Radii.md),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.accent(200)),
       ),
       child: Row(

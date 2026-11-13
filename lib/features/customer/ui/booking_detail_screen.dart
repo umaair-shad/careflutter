@@ -13,6 +13,7 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
@@ -163,16 +164,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   bool _cancelling = false;
 
   Future<void> _cancel() async {
-    final c = context.care;
     final t = ref.read(translateProvider);
-    final reason = await showModalBottomSheet<String>(
+    final reason = await showAppSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => const _CancelSheet(),
+      title: t('p4Customer.bookingDetail.cancelTitle'),
+      subtitle: t('p4Customer.bookingDetail.cancelBody'),
+      body: (_) => const _CancelSheet(),
     );
     if (reason == null) return;
 
@@ -209,15 +206,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           error: true);
       return;
     }
-    final c = context.care;
-    await showModalBottomSheet<void>(
+    final t = ref.read(translateProvider);
+    await showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => _RescheduleSheet(
+      title: t('p4Customer.bookingDetail.rescheduleTitle'),
+      subtitle: t('p4Customer.bookingDetail.rescheduleSubtitle'),
+      body: (_) => _RescheduleSheet(
         bookingId: widget.bookingId,
         visits: reschedulable,
         onDone: widget.onChanged,
@@ -427,10 +421,10 @@ class _SummaryCard extends StatelessWidget {
     final st = _bookingStatus(context, t, booking.status);
     final total = (booking.rateSnapshot - booking.discountAmount).clamp(0, 1 << 31);
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -439,25 +433,29 @@ class _SummaryCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                     color: c.brand(50),
                     borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.stethoscope,
-                    color: c.brand(700), size: 24),
+                child:
+                    Icon(LucideIcons.stethoscope, color: c.brand(700), size: 20),
               ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: AppText(_serviceLabel(t, booking.serviceType),
                     variant: TypeVariant.lead,
-                    weight: AppFontWeight.bold,
+                    weight: AppFontWeight.extrabold,
                     maxLines: 2),
               ),
+              const SizedBox(width: Space.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(999)),
+                    color: st.bg,
+                    borderRadius: BorderRadius.circular(Radii.pill)),
                 child: AppText(st.label,
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
@@ -465,8 +463,8 @@ class _SummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: Space.lg),
-          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.md),
+          Divider(height: 1, thickness: 1, color: c.border),
           const SizedBox(height: Space.md),
           Row(
             children: [
@@ -515,11 +513,12 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: Space.sm),
+          padding: const EdgeInsets.only(bottom: Space.md),
           child: AppText(title,
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted),
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              color: c.text,
+              maxLines: 1),
         ),
         child,
       ],
@@ -537,13 +536,19 @@ class _InfoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: c.border, indent: Space.lg, endIndent: Space.lg),
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
             rows[i],
           ],
         ],
@@ -566,17 +571,37 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Padding(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: c.brand(600)),
+          // Mint icon chip — the warmth in these otherwise plain rows.
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(icon, size: 20, color: c.brand(700)),
+          ),
           const SizedBox(width: Space.md),
-          AppText(label, variant: TypeVariant.small, color: c.textMuted),
-          const SizedBox(width: Space.md),
-          const Spacer(),
-          Flexible(
-            child: AppText(value,
-                weight: AppFontWeight.semibold, align: TextAlign.right, maxLines: 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(label,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 1),
+                const SizedBox(height: 1),
+                AppText(value,
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.bold,
+                    maxLines: 2),
+              ],
+            ),
           ),
         ],
       ),
@@ -634,7 +659,7 @@ class _AddressCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -713,7 +738,7 @@ class _CaregiverCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -753,9 +778,10 @@ class _CaregiverCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.md),
+          // The one solid-teal element on this screen: the single thing the
+          // customer is most likely to want to do here.
           AppButton(
             label: t('p4Pay.bookingDetail.messageCaregiver'),
-            variant: ButtonVariant.secondary,
             icon: LucideIcons.messageCircle,
             block: true,
             onPressed: onMessage,
@@ -779,7 +805,7 @@ class _Tile extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Row(
@@ -850,7 +876,7 @@ class _VisitTile extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
           border: Border.all(color: c.border),
         ),
         child: Row(
@@ -893,7 +919,7 @@ class _VisitTile extends StatelessWidget {
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                             color: st.bg,
-                            borderRadius: BorderRadius.circular(999)),
+                            borderRadius: BorderRadius.circular(Radii.pill)),
                         child: AppText(st.label,
                             variant: TypeVariant.caption,
                             weight: AppFontWeight.bold,
@@ -905,7 +931,7 @@ class _VisitTile extends StatelessWidget {
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                               color: pay.bg,
-                              borderRadius: BorderRadius.circular(999)),
+                              borderRadius: BorderRadius.circular(Radii.pill)),
                           child: AppText(pay.label,
                               variant: TypeVariant.caption,
                               weight: AppFontWeight.bold,
@@ -948,7 +974,7 @@ class _PrescriptionTile extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Row(
@@ -958,10 +984,9 @@ class _PrescriptionTile extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: c.accent(50),
+                color: c.brand(50),
                 borderRadius: BorderRadius.circular(Radii.md)),
-            child: Icon(LucideIcons.fileText,
-                color: c.accent(600), size: 20),
+            child: Icon(LucideIcons.fileText, color: c.brand(700), size: 20),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -970,7 +995,9 @@ class _PrescriptionTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AppText(t('p4Customer.bookingDetail.prescription'),
-                    weight: AppFontWeight.semibold, maxLines: 1),
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.bold,
+                    maxLines: 1),
                 const SizedBox(height: 2),
                 AppText('${_fmtDate(doc.createdAt)} · $kb KB',
                     variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
@@ -994,7 +1021,7 @@ class _NoticeCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
@@ -1022,7 +1049,7 @@ class _MutedCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
@@ -1046,7 +1073,7 @@ class _WaitingBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.accent(50),
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.accent(200)),
       ),
       child: Row(
@@ -1097,7 +1124,7 @@ class _DueBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
@@ -1118,7 +1145,8 @@ class _DueBanner extends StatelessWidget {
   }
 }
 
-/// The cancel sheet: an optional reason, then confirm. Returns the reason string
+/// The body of the cancel sheet (the grab handle, title and subtitle come from
+/// [showAppSheet]): an optional reason, then confirm. Returns the reason string
 /// (possibly empty) when confirmed, or null when dismissed.
 class _CancelSheet extends ConsumerStatefulWidget {
   const _CancelSheet();
@@ -1138,67 +1166,47 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
-    final insets = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: insets),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: c.borderStrong,
-                      borderRadius: BorderRadius.circular(2)),
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          label: t('p4Pay.bookingDetail.cancelReason'),
+          hint: t('p4Pay.bookingDetail.cancelReasonHint'),
+          controller: _reason,
+          keyboardType: TextInputType.multiline,
+        ),
+        const SizedBox(height: Space.lg),
+        // Secondary "keep" + destructive "cancel", the app's confirmation pair.
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4Customer.bookingDetail.keepBooking'),
+                variant: ButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).pop(),
               ),
-              const SizedBox(height: Space.lg),
-              AppText(t('p4Customer.bookingDetail.cancelTitle'),
-                  variant: TypeVariant.title, weight: AppFontWeight.bold),
-              const SizedBox(height: Space.xs),
-              AppText(t('p4Customer.bookingDetail.cancelBody'),
-                  variant: TypeVariant.small, color: c.textMuted),
-              const SizedBox(height: Space.lg),
-              AppTextField(
-                label: t('p4Pay.bookingDetail.cancelReason'),
-                hint: t('p4Pay.bookingDetail.cancelReasonHint'),
-                controller: _reason,
-                keyboardType: TextInputType.multiline,
-              ),
-              const SizedBox(height: Space.xl),
-              AppButton(
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
                 label: t('p4Customer.bookingDetail.cancelBooking'),
                 variant: ButtonVariant.danger,
                 icon: LucideIcons.x,
-                block: true,
-                onPressed: () =>
-                    Navigator.of(context).pop(_reason.text.trim()),
+                onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
               ),
-              const SizedBox(height: Space.sm),
-              AppButton(
-                label: t('p4Customer.bookingDetail.keepBooking'),
-                variant: ButtonVariant.ghost,
-                block: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }
 
-/// Bottom sheet that reschedules a visit: pick the visit (if more than one is
-/// reschedulable), a new date and a time window, then PATCH the booking.
+/// The body of the reschedule sheet (chrome from [showAppSheet]): pick the
+/// visit (if more than one is reschedulable), a new date and a time window,
+/// then PATCH the booking.
 class _RescheduleSheet extends ConsumerStatefulWidget {
   const _RescheduleSheet({
     required this.bookingId,
@@ -1261,123 +1269,97 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final insets = MediaQuery.of(context).viewInsets.bottom;
     final multi = widget.visits.length > 1;
     final today = DateTime.now();
-    return Padding(
-      padding: EdgeInsets.only(bottom: insets),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: c.borderStrong,
-                      borderRadius: BorderRadius.circular(2)),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (multi) ...[
+          AppSelectField<String>(
+            label: t('p4Customer.bookingDetail.whichVisit'),
+            title: t('p4Customer.bookingDetail.selectVisit'),
+            icon: LucideIcons.calendarDays,
+            value: _visitId,
+            options: [
+              for (final v in widget.visits)
+                (
+                  value: v.id,
+                  label:
+                      '${_fmtDate(v.scheduledDate)} · ${v.timeWindowStart}–${v.timeWindowEnd}'
                 ),
-              ),
-              const SizedBox(height: Space.lg),
-              AppText(t('p4Customer.bookingDetail.rescheduleTitle'),
-                  variant: TypeVariant.title, weight: AppFontWeight.bold),
-              const SizedBox(height: Space.xs),
-              AppText(t('p4Customer.bookingDetail.rescheduleSubtitle'),
-                  variant: TypeVariant.small, color: c.textMuted),
-              const SizedBox(height: Space.lg),
-              if (multi) ...[
-                AppSelectField<String>(
-                  label: t('p4Customer.bookingDetail.whichVisit'),
-                  title: t('p4Customer.bookingDetail.selectVisit'),
-                  icon: LucideIcons.calendarDays,
-                  value: _visitId,
-                  options: [
-                    for (final v in widget.visits)
-                      (
-                        value: v.id,
-                        label:
-                            '${_fmtDate(v.scheduledDate)} · ${v.timeWindowStart}–${v.timeWindowEnd}'
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _visitId = v),
-                ),
-                const SizedBox(height: Space.lg),
-              ],
-              AppDateField(
-                label: t('p4Customer.bookingDetail.newDate'),
-                value: _date,
-                firstDate: DateTime(today.year, today.month, today.day),
-                lastDate: DateTime(today.year + 1, today.month, today.day),
-                errorText: _submitted ? _dateError : null,
-                onChanged: (d) => setState(() => _date = d),
-              ),
-              const SizedBox(height: Space.lg),
-              AppText(t('p4Customer.bookingDetail.timeWindow'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: c.textMuted),
-              const SizedBox(height: Space.sm),
-              Wrap(
-                spacing: Space.sm,
-                runSpacing: Space.sm,
-                children: [
-                  for (var i = 0; i < _rescheduleSlots.length; i++)
-                    GestureDetector(
-                      onTap: () => setState(() => _slot = i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: Space.lg, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: _slot == i ? c.brand(50) : c.surface,
-                          borderRadius: BorderRadius.circular(Radii.md),
-                          border: Border.all(
-                              color: _slot == i ? c.brand(400) : c.border,
-                              width: _slot == i ? 2 : 1),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_rescheduleSlots[i].icon,
-                                size: 18, color: c.brand(700)),
-                            const SizedBox(width: Space.sm),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AppText(
-                                    t('p4Customer.bookingDetail.slots.${_rescheduleSlots[i].nameKey}'),
-                                    variant: TypeVariant.small,
-                                    weight: AppFontWeight.bold),
-                                AppText(
-                                    '${_rescheduleSlots[i].start}–${_rescheduleSlots[i].end}',
-                                    variant: TypeVariant.caption,
-                                    color: c.textMuted),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: Space.xl),
-              AppButton(
-                label: t('p4Customer.bookingDetail.confirmNewTime'),
-                icon: LucideIcons.calendarCheck,
-                block: true,
-                loading: _saving,
-                onPressed: _saving ? null : _submit,
-              ),
             ],
+            onChanged: (v) => setState(() => _visitId = v),
           ),
+          const SizedBox(height: Space.md),
+        ],
+        AppDateField(
+          label: t('p4Customer.bookingDetail.newDate'),
+          value: _date,
+          firstDate: DateTime(today.year, today.month, today.day),
+          lastDate: DateTime(today.year + 1, today.month, today.day),
+          errorText: _submitted ? _dateError : null,
+          onChanged: (d) => setState(() => _date = d),
         ),
-      ),
+        const SizedBox(height: Space.md),
+        AppText(t('p4Customer.bookingDetail.timeWindow'),
+            variant: TypeVariant.small,
+            weight: AppFontWeight.semibold,
+            color: c.textMuted),
+        const SizedBox(height: Space.sm),
+        Wrap(
+          spacing: Space.sm,
+          runSpacing: Space.sm,
+          children: [
+            for (var i = 0; i < _rescheduleSlots.length; i++)
+              GestureDetector(
+                onTap: () => setState(() => _slot = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Space.md, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _slot == i ? c.brand(50) : c.surface,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    border: Border.all(
+                        color: _slot == i ? c.brand(400) : c.border,
+                        width: _slot == i ? 2 : 1),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_rescheduleSlots[i].icon,
+                          size: 18, color: c.brand(700)),
+                      const SizedBox(width: Space.sm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppText(
+                              t('p4Customer.bookingDetail.slots.${_rescheduleSlots[i].nameKey}'),
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.bold),
+                          AppText(
+                              '${_rescheduleSlots[i].start}–${_rescheduleSlots[i].end}',
+                              variant: TypeVariant.caption,
+                              color: c.textMuted),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        AppButton(
+          label: t('p4Customer.bookingDetail.confirmNewTime'),
+          icon: LucideIcons.calendarCheck,
+          block: true,
+          loading: _saving,
+          onPressed: _saving ? null : _submit,
+        ),
+      ],
     );
   }
 }

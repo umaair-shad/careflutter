@@ -9,7 +9,9 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
@@ -73,11 +75,15 @@ class AddressesScreen extends ConsumerWidget {
             child: ListView.separated(
               itemCount: addresses.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => _AddressCard(
-                address: addresses[i],
-                t: t,
-                onTap: () => onOpenAddress?.call(addresses[i]),
-                onDelete: () => _confirmDeleteAddress(context, ref, t, addresses[i]),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
+                child: _AddressCard(
+                  address: addresses[i],
+                  t: t,
+                  onTap: () => onOpenAddress?.call(addresses[i]),
+                  onDelete: () =>
+                      _confirmDeleteAddress(context, ref, t, addresses[i]),
+                ),
               ),
             ),
           );
@@ -94,31 +100,33 @@ Future<void> _confirmDeleteAddress(
   Translate t,
   Address address,
 ) async {
-  final c = context.care;
   final name = (address.label?.trim().isNotEmpty ?? false)
       ? address.label!.trim()
       : (address.addressLine.trim().isEmpty
           ? t('p4CustomerB.addresses.addressFallback')
           : address.addressLine.trim());
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showAppSheet<bool>(
     context: context,
-    builder: (dialogCtx) => AlertDialog(
-      backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4Contacts.deleteAddressTitle'),
-          variant: TypeVariant.title, weight: AppFontWeight.bold),
-      content: AppText(t('p4Contacts.deleteAddressMessage', {'name': name}),
-          color: c.textMuted),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogCtx).pop(false),
-          child: AppText(t('p4Contacts.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
+    title: t('p4Contacts.deleteAddressTitle'),
+    subtitle: t('p4Contacts.deleteAddressMessage', {'name': name}),
+    body: (_) => const SizedBox.shrink(),
+    actions: (sheetCtx) => Row(
+      children: [
+        Expanded(
+          child: AppButton(
+            label: t('p4Contacts.cancel'),
+            variant: ButtonVariant.secondary,
+            onPressed: () => Navigator.of(sheetCtx).pop(false),
+          ),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogCtx).pop(true),
-          child: AppText(t('p4Contacts.remove'),
-              weight: AppFontWeight.bold, color: c.feedback('danger700')),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: AppButton(
+            label: t('p4Contacts.remove'),
+            variant: ButtonVariant.danger,
+            icon: LucideIcons.trash2,
+            onPressed: () => Navigator.of(sheetCtx).pop(true),
+          ),
         ),
       ],
     ),
@@ -170,22 +178,22 @@ class _AddressCard extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
           border: Border.all(color: c.border),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Mint icon chip (40px) — the app's standard list leading.
             Container(
-              width: 42,
-              height: 42,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: c.brand(50),
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              child: Icon(LucideIcons.mapPin,
-                  color: c.brand(700), size: 22),
+              child: Icon(LucideIcons.mapPin, color: c.brand(700), size: 20),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -193,7 +201,10 @@ class _AddressCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(label, weight: AppFontWeight.bold, maxLines: 1),
+                  AppText(label,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(address.addressLine,
                       variant: TypeVariant.small,

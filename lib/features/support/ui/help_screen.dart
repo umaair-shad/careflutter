@@ -4,8 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/toast.dart';
@@ -50,107 +52,116 @@ class HelpScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(Space.lg),
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.lg),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(LucideIcons.lifeBuoy, color: c.brand(600), size: 22),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(t('p4Misc.help.bannerTitle'),
-                          weight: AppFontWeight.bold, color: c.brand(800)),
-                      const SizedBox(height: 2),
-                      AppText(
-                        t('p4Misc.help.bannerBody'),
-                        variant: TypeVariant.small,
-                        color: c.brand(800),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Space.xl),
-          AppText(t('p4Misc.help.contactHeading'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted),
-          const SizedBox(height: Space.sm),
-          _ContactRow(
-            icon: LucideIcons.phone,
-            label: t('p4Misc.help.callUs'),
-            value: _supportPhone,
-            onTap: () =>
-                _launch(context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
-          ),
-          const SizedBox(height: Space.sm),
-          _ContactRow(
-            icon: LucideIcons.messageCircle,
-            label: t('p4Misc.help.whatsapp'),
-            value: _supportPhone,
-            onTap: () => _launch(
-                context,
-                Uri.parse(
-                    'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
-                cantOpen),
-          ),
-          const SizedBox(height: Space.sm),
-          _ContactRow(
-            icon: LucideIcons.mail,
-            label: t('p4Misc.help.email'),
-            value: _supportEmail,
-            onTap: () =>
-                _launch(context, Uri.parse('mailto:$_supportEmail'), cantOpen),
-          ),
-          const SizedBox(height: Space.xl),
-          AppText(t('p4Misc.help.faqHeading'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted),
-          const SizedBox(height: Space.sm),
-          Container(
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: BorderRadius.circular(Radii.lg),
-              border: Border.all(color: c.border),
-            ),
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                dividerColor: Colors.transparent,
-                splashColor: Colors.transparent,
+          // The page's single filled element: a solid teal support banner.
+          Entrance(
+            child: Container(
+              padding: const EdgeInsets.all(Space.lg),
+              decoration: BoxDecoration(
+                color: CareColors.brandFixed(700),
+                borderRadius: BorderRadius.circular(Radii.lg + 2),
               ),
-              child: Column(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var i = 0; i < _faqKeys.length; i++) ...[
-                    if (i > 0) Divider(height: 1, color: c.border),
-                    _FaqTile(
-                      question: t('p4Misc.help.faq.${_faqKeys[i]}.q'),
-                      answer: t('p4Misc.help.faq.${_faqKeys[i]}.a'),
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(Radii.md),
                     ),
-                  ],
+                    child: const Icon(LucideIcons.lifeBuoy,
+                        color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppText(t('p4Misc.help.bannerTitle'),
+                            variant: TypeVariant.lead,
+                            weight: AppFontWeight.extrabold,
+                            color: Colors.white),
+                        const SizedBox(height: 2),
+                        AppText(t('p4Misc.help.bannerBody'),
+                            variant: TypeVariant.small,
+                            color: CareColors.brandFixed(100)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: Space.xl),
+          const SizedBox(height: Space.xxl),
+
+          // ---- Contact ---------------------------------------------------
+          AppText(t('p4Misc.help.contactHeading'),
+              variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+          const SizedBox(height: Space.md),
+          Entrance(
+            delay: const Duration(milliseconds: 60),
+            child: _RowGroup(
+              children: [
+                _ContactRow(
+                  icon: LucideIcons.phone,
+                  label: t('p4Misc.help.callUs'),
+                  value: _supportPhone,
+                  onTap: () => _launch(
+                      context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
+                ),
+                _ContactRow(
+                  icon: LucideIcons.messageCircle,
+                  label: t('p4Misc.help.whatsapp'),
+                  value: _supportPhone,
+                  onTap: () => _launch(
+                      context,
+                      Uri.parse(
+                          'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
+                      cantOpen),
+                ),
+                _ContactRow(
+                  icon: LucideIcons.mail,
+                  label: t('p4Misc.help.email'),
+                  value: _supportEmail,
+                  onTap: () => _launch(
+                      context, Uri.parse('mailto:$_supportEmail'), cantOpen),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.xxl),
+
+          // ---- FAQ -------------------------------------------------------
+          AppText(t('p4Misc.help.faqHeading'),
+              variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+          const SizedBox(height: Space.md),
+          Entrance(
+            delay: const Duration(milliseconds: 120),
+            child: _RowGroup(
+              children: [
+                for (final key in _faqKeys)
+                  _FaqTile(
+                    question: t('p4Misc.help.faq.$key.q'),
+                    answer: t('p4Misc.help.faq.$key.a'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.xxl),
           Center(
             child: Column(
               children: [
                 AppText('CareSaath',
-                    weight: AppFontWeight.bold, color: c.textMuted),
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.bold,
+                    color: c.textMuted),
                 const SizedBox(height: 2),
                 AppText(t('p4Misc.help.version', {'v': _appVersion}),
                     variant: TypeVariant.caption,
-                    color: c.textMuted,
+                    color: c.textSubtle,
                     numeric: true),
               ],
             ),
@@ -162,6 +173,46 @@ class HelpScreen extends ConsumerWidget {
   }
 }
 
+/// A bordered surface holding settings-style rows split by hairlines.
+class _RowGroup extends StatelessWidget {
+  const _RowGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
+      // Clip so a row's ink/expansion never paints over the rounded corners.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md,
+                ),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A support channel row: mint icon chip, label, the number/address beneath it,
+/// and a chevron.
 class _ContactRow extends StatelessWidget {
   const _ContactRow({
     required this.icon,
@@ -179,14 +230,9 @@ class _ContactRow extends StatelessWidget {
     final c = context.care;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.lg),
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: Space.md, vertical: Space.md),
         child: Row(
           children: [
             Container(
@@ -204,8 +250,13 @@ class _ContactRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(label, weight: AppFontWeight.bold, maxLines: 1),
-                  const SizedBox(height: 2),
+                  AppText(label,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
+                  const SizedBox(height: 1),
+                  // AppText keeps digit-only strings LTR, so the number never
+                  // reorders in Urdu.
                   AppText(value,
                       variant: TypeVariant.small,
                       color: c.textMuted,
@@ -213,7 +264,8 @@ class _ContactRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
+            const SizedBox(width: Space.sm),
+            Icon(LucideIcons.chevronRight, color: c.textSubtle, size: 18),
           ],
         ),
       ),
@@ -229,22 +281,29 @@ class _FaqTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return ExpansionTile(
-      shape: const Border(),
-      collapsedShape: const Border(),
-      tilePadding:
-          const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 2),
-      childrenPadding:
-          const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
-      iconColor: c.brand(700),
-      collapsedIconColor: c.textMuted,
-      title: AppText(question, weight: AppFontWeight.semibold),
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppText(answer, variant: TypeVariant.small, color: c.textMuted),
-        ),
-      ],
+    return Theme(
+      data: Theme.of(context).copyWith(
+        dividerColor: Colors.transparent,
+        splashColor: Colors.transparent,
+      ),
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding:
+            const EdgeInsets.symmetric(horizontal: Space.md, vertical: 2),
+        childrenPadding:
+            const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.lg),
+        iconColor: c.primaryText,
+        collapsedIconColor: c.textSubtle,
+        title: AppText(question,
+            variant: TypeVariant.body, weight: AppFontWeight.bold),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppText(answer, color: c.textMuted),
+          ),
+        ],
+      ),
     );
   }
 }
