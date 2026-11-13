@@ -157,6 +157,8 @@ class _TopArea extends StatelessWidget {
                       _BellButton(count: unread),
                       const SizedBox(width: Space.lg),
                       const ThemeToggle(),
+                      const SizedBox(width: Space.md),
+                      const LangToggle(),
                     ],
                   ),
                   const SizedBox(height: Space.xl),
