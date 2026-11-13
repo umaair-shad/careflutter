@@ -10,7 +10,6 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -78,18 +77,6 @@ int _rank(VisitStatus s) => switch (s) {
       VisitStatus.checkedOut => 5,
       VisitStatus.completed => 6,
       VisitStatus.declined || VisitStatus.cancelled => -1,
-    };
-
-/// A glyph that reads the lifecycle moment at a glance (hero + tracker).
-IconData _statusIcon(VisitStatus s) => switch (s) {
-      VisitStatus.requested => LucideIcons.hourglass,
-      VisitStatus.confirmed => LucideIcons.calendarCheck,
-      VisitStatus.enRoute => LucideIcons.navigation,
-      VisitStatus.checkedIn => LucideIcons.logIn,
-      VisitStatus.inProgress => LucideIcons.activity,
-      VisitStatus.checkedOut => LucideIcons.logOut,
-      VisitStatus.completed => LucideIcons.circleCheck,
-      VisitStatus.cancelled || VisitStatus.declined => LucideIcons.circleX,
     };
 
 String _specialtyLabel(Translate t, Specialty s) => switch (s) {
@@ -811,52 +798,38 @@ class _HeroHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    final label = _chip(context, t, status).label;
+    final st = _chip(context, t, status);
 
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.brand(700), c.brand(900)],
-        ),
-        borderRadius: BorderRadius.circular(Radii.xl),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.brand(900).withValues(alpha: c.isDark ? 0.5 : 0.28),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Stack(
         children: [
-          // Warm marigold glow for depth, clipped to the rounded hero.
-          Positioned(
-            right: -34,
-            top: -34,
-            child: Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    CareColors.accentFixed(400).withValues(alpha: 0.22),
-                    CareColors.accentFixed(400).withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Avatar(name: patientName, onDark: true, size: 46),
+                  Container(
+                    width: 54,
+                    height: 54,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: c.brand(50), shape: BoxShape.circle),
+                    child: Avatar(name: patientName, size: 54),
+                  ),
                   const SizedBox(width: Space.md),
                   Expanded(
                     child: Column(
@@ -866,133 +839,66 @@ class _HeroHeader extends ConsumerWidget {
                         AppText(patientName,
                             variant: TypeVariant.title,
                             weight: AppFontWeight.extrabold,
-                            color: Colors.white,
+                            color: c.text,
                             maxLines: 1),
                         const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Icon(LucideIcons.stethoscope,
-                                size: 13, color: CareColors.brandFixed(100)),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: AppText(
-                                  meta.isEmpty ? service : '$service · $meta',
-                                  variant: TypeVariant.small,
-                                  color: CareColors.brandFixed(100),
-                                  maxLines: 1),
-                            ),
-                          ],
-                        ),
+                        AppText(meta.isEmpty ? service : '$service · $meta',
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                            maxLines: 1),
                       ],
                     ),
                   ),
                   const SizedBox(width: Space.sm),
-                  _HeroStatusPill(label: label),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: st.bg,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                              color: st.fg, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 5),
+                        AppText(st.label,
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color: st.fg),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: Space.lg),
-              // The focal, big "current status" block.
-              Container(
-                padding: const EdgeInsets.all(Space.md),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(Radii.lg),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.16)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(Radii.md),
-                      ),
-                      child: Icon(_statusIcon(status),
-                          size: 22, color: Colors.white),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppText(t('p4Caregiver.detail.status'),
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.bold,
-                              color: CareColors.brandFixed(100)),
-                          const SizedBox(height: 1),
-                          AppText(label,
-                              variant: TypeVariant.lead,
-                              weight: AppFontWeight.extrabold,
-                              color: Colors.white,
-                              maxLines: 1),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              const SizedBox(height: Space.md),
+              Divider(height: 1, thickness: 1, color: c.border),
               const SizedBox(height: Space.md),
               Row(
                 children: [
-                  Icon(LucideIcons.calendar,
-                      size: 14, color: CareColors.brandFixed(100)),
+                  Icon(LucideIcons.calendarDays, size: 14, color: c.textMuted),
                   const SizedBox(width: 6),
                   AppText(date,
-                      variant: TypeVariant.small,
-                      color: CareColors.brandFixed(100)),
+                      variant: TypeVariant.small, color: c.textMuted),
                   const SizedBox(width: Space.lg),
-                  Icon(LucideIcons.clock,
-                      size: 14, color: CareColors.brandFixed(100)),
+                  Icon(LucideIcons.clock, size: 14, color: c.textMuted),
                   const SizedBox(width: 6),
                   Flexible(
                     child: AppText(time,
                         variant: TypeVariant.small,
-                        color: CareColors.brandFixed(100),
+                        color: c.textMuted,
+                        numeric: true,
                         maxLines: 1),
                   ),
                 ],
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Glanceable translucent status tag for the hero, with a warm status dot.
-class _HeroStatusPill extends StatelessWidget {
-  const _HeroStatusPill({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: CareColors.accentFixed(400),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          AppText(label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.bold,
-              color: Colors.white),
         ],
       ),
     );
@@ -1401,15 +1307,37 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return PremiumCard(
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppText(summary, color: c.text),
+          // The note itself sits in a soft mint panel at comfortable reading size.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child:
+                AppText(summary, variant: TypeVariant.body, color: c.text),
+          ),
           if (submittedAt.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            AppText(_fmtDateTime(submittedAt),
-                variant: TypeVariant.caption, color: c.textMuted),
+            Row(
+              children: [
+                Icon(LucideIcons.clock, size: 13, color: c.textMuted),
+                const SizedBox(width: 5),
+                AppText(_fmtDateTime(submittedAt),
+                    variant: TypeVariant.caption, color: c.textMuted),
+              ],
+            ),
           ],
         ],
       ),
