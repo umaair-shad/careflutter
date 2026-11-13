@@ -16,10 +16,12 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../calling/call_controller.dart';
+import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
 import '../data/customer_providers.dart';
 import '../domain/customer_enums.dart';
 import '../domain/medical_order.dart';
@@ -205,6 +207,8 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     final lat = double.tryParse(addr.latitude);
     final lng = double.tryParse(addr.longitude);
     final onTheWay = v.status == 'EN_ROUTE' || v.status == 'CHECKED_IN';
+    // Name/rating for the header card come from the public caregiver profile.
+    final cg = ref.watch(caregiverProfileProvider(b.caregiverId)).value?.caregiver;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -215,6 +219,13 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           date: _fmtDate(v.scheduledDate),
           time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
           status: v.status,
+          // The visit endpoint carries no caregiver, so the public profile
+          // supplies the name and rating; the card degrades to the service
+          // label until it loads.
+          caregiverName: cg?.user.fullName,
+          ratingAverage: cg == null ? null : double.tryParse(cg.ratingAverage),
+          ratingCount: cg?.ratingCount,
+          onCall: _call,
         ),
         const SizedBox(height: Space.xl),
         if (onTheWay && lat != null && lng != null && lat != 0 && lng != 0) ...[
@@ -1135,12 +1146,20 @@ class _HeaderCard extends StatelessWidget {
     required this.date,
     required this.time,
     required this.status,
+    this.caregiverName,
+    this.ratingAverage,
+    this.ratingCount,
+    this.onCall,
   });
   final Translate t;
   final String service;
   final String date;
   final String time;
   final String status;
+  final String? caregiverName;
+  final double? ratingAverage;
+  final int? ratingCount;
+  final VoidCallback? onCall;
 
   ({Color bg, Color fg, String label}) _chip(BuildContext ctx) {
     final c = ctx.care;
@@ -1166,47 +1185,134 @@ class _HeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final st = _chip(context);
+    final name = (caregiverName ?? '').trim();
+    final rating = ratingAverage;
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Status on its own row so a long name keeps the full width.
           Row(
             children: [
-              Expanded(
-                child: AppText(service,
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.bold,
-                    maxLines: 2),
-              ),
+              const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(999)),
-                child: AppText(st.label,
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: st.fg),
+                    color: st.bg,
+                    borderRadius: BorderRadius.circular(Radii.pill)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration:
+                          BoxDecoration(color: st.fg, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 5),
+                    AppText(st.label,
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: st.fg),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.sm),
+          // Who is coming — the thing a family actually looks for first.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration:
+                    BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+                child: Avatar(name: name.isEmpty ? service : name, size: 56),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText(name.isEmpty ? service : name,
+                        variant: TypeVariant.title,
+                        weight: AppFontWeight.extrabold,
+                        maxLines: 2),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: AppText(service,
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.semibold,
+                              color: c.primaryText,
+                              maxLines: 1),
+                        ),
+                        if (rating != null && rating > 0) ...[
+                          const SizedBox(width: Space.sm),
+                          Icon(LucideIcons.star,
+                              size: 14, color: c.accent(500)),
+                          const SizedBox(width: 3),
+                          AppText(rating.toStringAsFixed(1),
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.bold,
+                              numeric: true),
+                          if (ratingCount != null && ratingCount! > 0) ...[
+                            const SizedBox(width: 3),
+                            AppText('($ratingCount)',
+                                variant: TypeVariant.caption,
+                                color: c.textMuted,
+                                numeric: true),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: Space.md),
+          Divider(height: 1, thickness: 1, color: c.border),
+          const SizedBox(height: Space.md),
           Row(
             children: [
-              Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
+              Icon(LucideIcons.calendarDays, size: 15, color: c.textMuted),
               const SizedBox(width: 6),
               AppText(date, variant: TypeVariant.small, color: c.textMuted),
-              const SizedBox(width: Space.md),
-              Icon(LucideIcons.clock, size: 16, color: c.textMuted),
+              const SizedBox(width: Space.lg),
+              Icon(LucideIcons.clock, size: 15, color: c.textMuted),
               const SizedBox(width: 6),
-              AppText(time, variant: TypeVariant.small, color: c.textMuted),
+              Flexible(
+                child: AppText(time,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    numeric: true,
+                    maxLines: 1),
+              ),
             ],
           ),
+          if (onCall != null) ...[
+            const SizedBox(height: Space.md),
+            AppButton(
+              label: t('p4Customer.visitDetail.callCaregiver'),
+              icon: LucideIcons.phone,
+              variant: ButtonVariant.secondary,
+              block: true,
+              onPressed: onCall,
+            ),
+          ],
         ],
       ),
     );

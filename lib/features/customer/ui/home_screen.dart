@@ -12,8 +12,8 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/logo.dart';
-import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/theme_toggle.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
@@ -155,8 +155,8 @@ class _TopArea extends StatelessWidget {
                       const Wordmark(size: 21),
                       const Spacer(),
                       _BellButton(count: unread),
-                      const SizedBox(width: Space.md),
-                      Avatar(name: name, size: 40),
+                      const SizedBox(width: Space.lg),
+                      const ThemeToggle(),
                     ],
                   ),
                   const SizedBox(height: Space.xl),
@@ -419,7 +419,9 @@ class _ActiveVisitBanner extends ConsumerWidget {
                               : t('p4Lists.home.activeInProgress'),
                           weight: AppFontWeight.bold,
                           color: Colors.white,
-                          maxLines: 1),
+                          // Two lines: "Your caregiver is on the way" does not
+                          // fit on one beside the track pill.
+                          maxLines: 2),
                     ],
                   ),
                 ),

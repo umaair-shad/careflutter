@@ -185,6 +185,7 @@ class _WorkStatusGroup extends ConsumerStatefulWidget {
 
 class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
   bool? _override;
+  bool _sharing = false;
   bool _busy = false;
   bool _togglingNow = false;
 
@@ -208,29 +209,36 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
     }
   }
 
+  /// Location sharing is purely about the device position: ask for the
+  /// permission and push a fix. It deliberately does NOT touch
+  /// `acceptingImmediate` — that flag belongs to the emergency toggle above,
+  /// so the two switches can no longer contradict each other.
   Future<void> _toggleShareLocation(bool v) async {
     final t = ref.read(translateProvider);
     setState(() {
-      _override = v;
+      _sharing = v;
       _busy = true;
     });
     try {
-      final api = ref.read(caregiverApiProvider);
       if (v) {
-        // Share a fresh fix first so the server can match nearby families.
         final loc = await ref.read(locationServiceProvider).current();
-        if (loc != null) await api.updateLocation(loc.lat, loc.lng);
+        if (loc == null) {
+          // Permission denied or no fix available — fall back to off.
+          if (!mounted) return;
+          setState(() => _sharing = false);
+          AppToast.show(context, t('p4CgVisit.prefs.shareLocationError'),
+              error: true);
+          return;
+        }
+        await ref.read(caregiverApiProvider).updateLocation(loc.lat, loc.lng);
       }
-      final res = await api.setAvailableNow(v);
-      if (!mounted) return;
-      setState(() => _override = res.acceptingImmediate);
     } on ApiError catch (e) {
       if (!mounted) return;
-      setState(() => _override = !v);
+      setState(() => _sharing = !v);
       AppToast.show(context, e.message, error: true);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _override = !v);
+      setState(() => _sharing = !v);
       AppToast.show(context, t('p4CgVisit.prefs.shareLocationError'),
           error: true);
     } finally {
@@ -257,11 +265,11 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
         label: t('p4CgVisit.prefs.shareLocationTitle'),
         subtitle: _busy
             ? t('p4CgVisit.prefs.locating')
-            : on
+            : _sharing
                 ? t('p4CgVisit.prefs.shareLocationOn')
                 : t('p4CgVisit.prefs.shareLocationSubtitle'),
-        value: on,
-        onChanged: working ? null : _toggleShareLocation,
+        value: _sharing,
+        onChanged: _busy ? null : _toggleShareLocation,
       ),
     ]);
   }

@@ -84,6 +84,12 @@ final _reCuPayment = RegExp(r'^/customer/payments/([^/]+)$');
 final _reCuPatient = RegExp(r'^/customer/patients/([^/]+)$');
 final _reCuAddress = RegExp(r'^/customer/addresses/([^/]+)$');
 final _reCaregiver = RegExp(r'^/caregivers/([^/]+)$');
+final _reChatMessages = RegExp(r'^/chat/conversations/([^/]+)/messages$');
+final _reChatRead = RegExp(r'^/chat/conversations/([^/]+)/read$');
+final _reBookingMessages = RegExp(r'^/bookings/([^/]+)/messages$');
+final _reBookingRead = RegExp(r'^/bookings/([^/]+)/messages/read$');
+final _reBookingMessage = RegExp(r'^/bookings/([^/]+)/messages/([^/]+)$');
+final _reReaction = RegExp(r'^/bookings/([^/]+)/messages/([^/]+)/reactions$');
 
 /// Returns the fixture body for [method] + [path], or null to pass through.
 Object? _fixture(
@@ -153,6 +159,8 @@ Object? _fixture(
         return _notificationPrefs;
       case '/disputes':
         return _disputes;
+      case '/chat/conversations':
+        return _conversationsJson();
     }
 
     final cgVisit = _reCgVisit.firstMatch(path)?.group(1);
@@ -184,6 +192,12 @@ Object? _fixture(
     final caregiver = _reCaregiver.firstMatch(path)?.group(1);
     if (caregiver != null) return _publicCaregiver(caregiver);
 
+    final thread = _reChatMessages.firstMatch(path)?.group(1);
+    if (thread != null) return _page(_chatThread(thread), q);
+
+    final bookingThread = _reBookingMessages.firstMatch(path)?.group(1);
+    if (bookingThread != null) return _page(_bookingMessages(bookingThread), q);
+
     return null;
   }
 
@@ -204,6 +218,24 @@ Object? _fixture(
   if (method == 'POST' && path == '/notifications/read') {
     final ids = map['ids'];
     return {'updated': ids is List ? ids.length : _notifications.length};
+  }
+  if (method == 'PATCH') {
+    final read = _reChatRead.firstMatch(path)?.group(1);
+    if (read != null) return _markConversationRead(read);
+    final bookingRead = _reBookingRead.firstMatch(path)?.group(1);
+    if (bookingRead != null) {
+      return {'updated': _bookingMessages(bookingRead).length};
+    }
+  }
+  if (method == 'POST') {
+    final reaction = _reReaction.firstMatch(path);
+    if (reaction != null) return _toggleReaction(reaction.group(2)!, map);
+    final send = _reBookingMessages.firstMatch(path)?.group(1);
+    if (send != null) return _sendChatMessage(send, map);
+  }
+  if (method == 'DELETE') {
+    final del = _reBookingMessage.firstMatch(path);
+    if (del != null) return _deleteChatMessage(del.group(1)!, del.group(2)!);
   }
   if (method == 'PATCH' && path == '/notifications/preferences') {
     final channel = map['channel'];
@@ -3031,6 +3063,685 @@ final List<Map<String, dynamic>> _disputes = [
     'updatedAt': _minutesAgo(90),
   },
 ];
+
+// ===========================================================================
+// CHAT FIXTURES (role-shared `/chat/*` and `/bookings/:id/messages*`)
+//
+// The threads are a small mutable store: sending a message appends to it,
+// marking a conversation read zeroes its unread count, and reactions/deletes
+// edit the stored message — so the screens behave like a real inbox during a
+// review. Media *uploads* still pass through to the real API.
+// ===========================================================================
+
+DateTime _tAgo(int minutes) => _now.subtract(Duration(minutes: minutes));
+
+DateTime _tOn(int daysAgo, int hour, int minute) =>
+    DateTime(_now.year, _now.month, _now.day - daysAgo, hour, minute);
+
+String _stamp(DateTime at) => at.toUtc().toIso8601String();
+
+/// Counter for the ids of anything created during the session.
+int _chatSeq = 1;
+
+Map<String, dynamic> _reaction(String userId, String emoji, DateTime at) => {
+      'id': 'mr_${_chatSeq++}',
+      'userId': userId,
+      'emoji': emoji,
+      'createdAt': _stamp(at),
+    };
+
+/// A stored chat message (the contract's `present()` shape).
+Map<String, dynamic> _cm(
+  String id,
+  String bookingId,
+  String senderId,
+  DateTime at,
+  String? body, {
+  String type = 'TEXT',
+  String? url,
+  String? mimeType,
+  int? sizeBytes,
+  DateTime? readAt,
+  DateTime? editedAt,
+  DateTime? deletedAt,
+  String? replyToId,
+  Map<String, dynamic>? replyTo,
+  List<Map<String, dynamic>> reactions = const [],
+}) =>
+    {
+      'id': id,
+      'bookingId': bookingId,
+      'senderId': senderId,
+      'type': type,
+      'body': body,
+      'mimeType': mimeType,
+      'sizeBytes': sizeBytes,
+      'replyToId': replyToId,
+      'editedAt': editedAt == null ? null : _stamp(editedAt),
+      'deletedAt': deletedAt == null ? null : _stamp(deletedAt),
+      'readAt': readAt == null ? null : _stamp(readAt),
+      'createdAt': _stamp(at),
+      'url': url,
+      'reactions': [...reactions],
+      'replyTo': replyTo,
+    };
+
+/// The `replyTo` preview the API embeds for a quoted message.
+Map<String, dynamic> _replyPreview(Map<String, dynamic> m) => {
+      'id': m['id'],
+      'senderId': m['senderId'],
+      'type': m['type'],
+      'body': m['body'],
+      'deletedAt': m['deletedAt'],
+    };
+
+/// Images point at a public placeholder so the bubble shows a real photo when
+/// the machine is online; offline the UI's own `errorBuilder` fallback renders.
+String _photo(String seed) => 'https://picsum.photos/seed/$seed/720/540';
+
+const _fileUrl = 'https://files.caresaath.example/mock/attachment';
+
+// ---- thread: Imran Qureshi (caregiver side, booking bk_501) ---------------
+
+List<Map<String, dynamic>> _threadImran() {
+  const me = _selfUserId;
+  const them = 'usr_cu_201';
+  const bk = 'bk_501';
+
+  final rx = _cm('cm_a05', bk, them, _tOn(3, 9, 41),
+      'Took it again after she rested — 138/88.',
+      reactions: [_reaction(me, '\u{1F44D}', _tOn(3, 9, 42))]);
+  final script = _cm('cm_a11', bk, them, _tOn(1, 17, 55),
+      'This is the new prescription the neurologist wrote.',
+      type: 'IMAGE',
+      url: _photo('caresaath-rx-1'),
+      mimeType: 'image/jpeg',
+      sizeBytes: 842311);
+
+  return [
+    _cm('cm_a01', bk, them, _tOn(3, 9, 12),
+        'Sister Sana, Ammi\'s BP machine is showing 150/95 this morning. Should we be worried?'),
+    _cm('cm_a02', bk, me, _tOn(3, 9, 20),
+        'Walaikum salam. One reading of 150/95 is not an emergency, but let\'s watch it properly.',
+        readAt: _tOn(3, 9, 25)),
+    _cm('cm_a03', bk, me, _tOn(3, 9, 21),
+        'Please take it again after she has rested ten minutes — sitting, arm resting on the table.',
+        readAt: _tOn(3, 9, 25)),
+    _cm('cm_a04', bk, me, _tOn(3, 9, 22),
+        'Write the reading in the diary and I\'ll check the trend on Friday.',
+        readAt: _tOn(3, 9, 25)),
+    rx,
+    _cm('cm_a06', bk, me, _tOn(3, 9, 43),
+        'That\'s much better. Keep the evening amlodipine at the same time every day.',
+        readAt: _tOn(3, 9, 50)),
+    _cm('cm_a07', bk, them, _tOn(1, 8, 5),
+        'Can you come a little earlier tomorrow? Her physiotherapist arrives at 10.'),
+    _cm('cm_a08', bk, me, _tOn(1, 8, 31),
+        'I can start at 08:30 instead of 09:00 — that still gives us the full hour.',
+        readAt: _tOn(1, 8, 38)),
+    _cm('cm_a09', bk, me, _tOn(1, 8, 32), 'Does that work for you?',
+        readAt: _tOn(1, 8, 38)),
+    _cm('cm_a10', bk, them, _tOn(1, 8, 40), 'Perfect, JazzakAllah khair.'),
+    script,
+    _cm('cm_a12', bk, me, _tOn(1, 18, 2),
+        'Received. Clopidogrel 75 mg at night — I\'ll add it to her chart and watch for bruising.',
+        readAt: _tOn(1, 18, 20),
+        replyToId: script['id'] as String,
+        replyTo: _replyPreview(script)),
+    _cm('cm_a13', bk, them, _tAgo(300), 'Good morning, she slept well last night.'),
+    _cm('cm_a14', bk, me, _tAgo(295),
+        'Good morning! That\'s a good sign. I\'m leaving for your place now.',
+        readAt: _tAgo(290)),
+    _cm('cm_a15', bk, me, _tAgo(240),
+        'This week\'s BP and sugar log, in case your brother wants to see it.',
+        type: 'FILE',
+        url: _fileUrl,
+        mimeType: 'application/pdf',
+        sizeBytes: 214537,
+        readAt: _tAgo(235)),
+    _cm('cm_a16', bk, them, _tAgo(238),
+        'Got it, thank you. He is a doctor in Dubai, he will look at it tonight.'),
+    _cm('cm_a17', bk, me, _tAgo(120),
+        'Visit done. BP 138/86, pulse 78, no swelling in the hands. Full notes are in the app.',
+        readAt: _tAgo(115),
+        editedAt: _tAgo(118)),
+    _cm('cm_a18', bk, me, _tAgo(115), null, deletedAt: _tAgo(110)),
+    _cm('cm_a19', bk, them, _tAgo(100), null,
+        type: 'VOICE',
+        url: _fileUrl,
+        mimeType: 'audio/m4a',
+        sizeBytes: 96430),
+    _cm('cm_a20', bk, me, _tAgo(95),
+        'Listened to it. A little ankle swelling by evening is expected — keep her legs raised on a pillow.'),
+    _cm('cm_a21', bk, them, _tAgo(12),
+        'Sister, she is refusing the evening dose again. Any suggestion?'),
+    _cm('cm_a22', bk, them, _tAgo(8),
+        'Also, should the inhaler be given before or after dinner?'),
+  ];
+}
+
+// ---- thread: Ayesha Siddiqui (customer side, booking cb_701) -------------
+
+List<Map<String, dynamic>> _threadAyesha() {
+  const me = _selfUserId;
+  const them = 'usr_cg_1001_u';
+  const bk = 'cb_701';
+
+  final plan = _cm('cm_b05', bk, them, _tOn(5, 10, 40),
+      'Let\'s shift dinner to 8pm for a week and check the fasting sugar again. I\'ve noted it in the plan.',
+      reactions: [_reaction(me, '\u{1F44D}', _tOn(5, 10, 44))]);
+  final wound = _cm('cm_b09', bk, them, _tOn(1, 16, 20),
+      'His wound site today — healing well, no redness.',
+      type: 'IMAGE',
+      url: _photo('caresaath-wound-1'),
+      mimeType: 'image/jpeg',
+      sizeBytes: 764102);
+
+  return [
+    _cm('cm_b01', bk, me, _tOn(5, 10, 2),
+        'Assalam o alaikum Ayesha. Abu\'s fasting sugar was 178 this morning.',
+        readAt: _tOn(5, 10, 15)),
+    _cm('cm_b02', bk, them, _tOn(5, 10, 21),
+        'Walaikum salam. Did he eat dinner late last night?'),
+    _cm('cm_b03', bk, them, _tOn(5, 10, 22),
+        'A late, heavy dinner often pushes the fasting reading up.'),
+    _cm('cm_b04', bk, me, _tOn(5, 10, 35), 'Yes, around 11pm after guests left.',
+        readAt: _tOn(5, 10, 37)),
+    plan,
+    _cm('cm_b06', bk, me, _tOn(1, 9, 15),
+        'Can we move Friday\'s visit to Saturday? We have a family event.',
+        readAt: _tOn(1, 9, 40)),
+    _cm('cm_b07', bk, them, _tOn(1, 9, 48),
+        'Saturday 5pm works for me. Please reschedule in the app so the slot is held.'),
+    _cm('cm_b08', bk, me, _tOn(1, 9, 50), 'Done, thank you.',
+        readAt: _tOn(1, 9, 55)),
+    wound,
+    _cm('cm_b10', bk, me, _tOn(1, 16, 31),
+        'Alhamdulillah. Should we still change the dressing daily?',
+        readAt: _tOn(1, 16, 32),
+        replyToId: wound['id'] as String,
+        replyTo: _replyPreview(wound)),
+    _cm('cm_b11', bk, them, _tOn(1, 16, 33),
+        'Every other day is enough now. I\'ll bring the dressing packs.'),
+    _cm('cm_b12', bk, them, _tAgo(260),
+        'Good morning, I\'m on my way for today\'s visit.'),
+    _cm('cm_b13', bk, me, _tAgo(255), 'Great — the gate code is 1180#.',
+        readAt: _tAgo(252)),
+    _cm('cm_b14', bk, me, _tAgo(250),
+        'Call me if the guard gives you any trouble.',
+        readAt: _tAgo(252)),
+    _cm('cm_b15', bk, them, _tAgo(180),
+        'Updated care plan from the physiotherapist.',
+        type: 'FILE',
+        url: _fileUrl,
+        mimeType: 'application/pdf',
+        sizeBytes: 331204),
+    _cm('cm_b16', bk, me, _tAgo(90),
+        'Received, I\'ll print it and put a copy by his bed.'),
+    _cm('cm_b17', bk, them, _tAgo(45), null,
+        type: 'VOICE',
+        url: _fileUrl,
+        mimeType: 'audio/m4a',
+        sizeBytes: 72118),
+    _cm('cm_b18', bk, them, _tAgo(40),
+        'Also he has finished the metformin strip — please arrange a refill before Friday.'),
+  ];
+}
+
+// ---- thread: Hira Baig (caregiver side, bookings bk_502 + bk_508) --------
+
+List<Map<String, dynamic>> _threadHira() {
+  const me = _selfUserId;
+  const them = 'usr_cu_202';
+  const bk = 'bk_502';
+  const old = 'bk_508';
+
+  final thanks = _cm('cm_c09', bk, them, _tOn(2, 11, 2),
+      'Thank you so much, you are very gentle with the dressing.',
+      reactions: [_reaction(me, '\u{2764}\u{FE0F}', _tOn(2, 11, 4))]);
+  final check = _cm('cm_c13', bk, them, _tOn(1, 17, 45),
+      'Does this look normal to you?',
+      type: 'IMAGE',
+      url: _photo('caresaath-dressing-1'),
+      mimeType: 'image/jpeg',
+      sizeBytes: 612440);
+
+  return [
+    _cm('cm_c01', old, them, _tOn(9, 11, 5),
+        'Sister, the dressing got wet during wudhu. Is that a problem?'),
+    _cm('cm_c02', old, me, _tOn(9, 11, 18),
+        'Keep it dry where you can. I\'ll change it when I come at 10.',
+        readAt: _tOn(9, 11, 30)),
+    _cm('cm_c03', old, me, _tOn(9, 11, 19),
+        'If it feels damp, pat it with clean gauze — please don\'t rub it.',
+        readAt: _tOn(9, 11, 30)),
+    _cm('cm_c04', old, them, _tOn(9, 11, 40), 'Okay, done.'),
+    _cm('cm_c05', bk, me, _tOn(2, 9, 30), 'I\'m outside — which flat number again?',
+        readAt: _tOn(2, 9, 32)),
+    _cm('cm_c06', bk, them, _tOn(2, 9, 33), '4-B, first floor. The lift is on the right.'),
+    _cm('cm_c07', bk, me, _tOn(2, 10, 40),
+        'Dressing changed. Wound is clean and dry, temperature 98.4 F.',
+        readAt: _tOn(2, 10, 55)),
+    _cm('cm_c08', bk, me, _tOn(2, 10, 41),
+        'Discharge instructions with the next dressing dates.',
+        type: 'FILE',
+        url: _fileUrl,
+        mimeType: 'application/pdf',
+        sizeBytes: 158220,
+        readAt: _tOn(2, 10, 55)),
+    thanks,
+    _cm('cm_c10', bk, them, _tOn(1, 14, 12),
+        'Can I take a shower now, or still a sponge bath?'),
+    _cm('cm_c11', bk, me, _tOn(1, 14, 30),
+        'Sponge bath until day twelve, then a short shower with the wound covered.',
+        readAt: _tOn(1, 14, 40)),
+    _cm('cm_c12', bk, me, _tOn(1, 14, 31), 'No soaking in a tub for now.',
+        readAt: _tOn(1, 14, 40)),
+    check,
+    _cm('cm_c14', bk, me, _tOn(1, 18, 2),
+        'Yes — that is healthy granulation tissue. Nothing to worry about.',
+        replyToId: check['id'] as String,
+        replyTo: _replyPreview(check)),
+    _cm('cm_c15', bk, them, _tOn(1, 18, 10), 'Shukriya, Allah aap ko khush rakhe.'),
+  ];
+}
+
+// ---- thread: Dr. Hassan Raza (customer side, cb_702 + cb_706) ------------
+
+List<Map<String, dynamic>> _threadHassan() {
+  const me = _selfUserId;
+  const them = 'usr_cg_1002_u';
+  const bk = 'cb_702';
+  const old = 'cb_706';
+
+  final booked = _cm('cm_d09', old, me, _tOn(4, 10, 52),
+      'I\'ve booked you for the home visit on Tuesday at 11.',
+      readAt: _tOn(4, 10, 55),
+      reactions: [_reaction(them, '\u{1F44D}', _tOn(4, 10, 58))]);
+  final hba1c = _cm('cm_d13', old, me, _tOn(3, 12, 26),
+      'Should the HbA1c be done fasting?',
+      readAt: _tOn(3, 12, 30), editedAt: _tOn(3, 12, 27));
+
+  return [
+    _cm('cm_d01', old, me, _tOn(12, 19, 40),
+        'Doctor sahib, Abu\'s BP has been around 140/90 for three days.',
+        readAt: _tOn(12, 20, 10)),
+    _cm('cm_d02', old, them, _tOn(12, 20, 15),
+        'Is he taking the amlodipine in the morning or at night?'),
+    _cm('cm_d03', old, me, _tOn(12, 20, 20), 'Morning, with breakfast.',
+        readAt: _tOn(12, 20, 22)),
+    _cm('cm_d04', old, them, _tOn(12, 20, 24),
+        'Shift it to bedtime and send me a week of readings.'),
+    _cm('cm_d05', old, them, _tOn(12, 20, 25),
+        'Also keep salt under half a teaspoon a day — no pickles or papad.'),
+    _cm('cm_d06', old, me, _tOn(4, 10, 5), 'A week of BP readings, as you asked.',
+        type: 'FILE',
+        url: _fileUrl,
+        mimeType: 'application/pdf',
+        sizeBytes: 96418,
+        readAt: _tOn(4, 10, 30)),
+    _cm('cm_d07', old, them, _tOn(4, 10, 40),
+        'Good — the night dose is working. Average is 132/84.'),
+    _cm('cm_d08', old, them, _tOn(4, 10, 41),
+        'Let\'s keep this regimen and review it at the visit.'),
+    booked,
+    _cm('cm_d10', old, them, _tOn(3, 9, 30),
+        'I\'ll reach by 11 — slight traffic on Jail Road.'),
+    _cm('cm_d11', old, them, _tOn(3, 12, 20),
+        'Prescription and lab orders are uploaded in the app.'),
+    _cm('cm_d12', old, me, _tOn(3, 12, 25), 'Received, JazzakAllah khair.',
+        readAt: _tOn(3, 12, 30)),
+    hba1c,
+    _cm('cm_d14', old, them, _tOn(3, 12, 40),
+        'No fasting for HbA1c. Only the lipid profile needs twelve hours.',
+        replyToId: hba1c['id'] as String, replyTo: _replyPreview(hba1c)),
+    _cm('cm_d15', bk, me, _tOn(3, 12, 42),
+        'Understood. I\'ve also requested a follow-up for tomorrow evening.'),
+    _cm('cm_d16', old, them, _tOn(3, 18, 5),
+        'Here is the diet chart page I mentioned.',
+        type: 'IMAGE',
+        url: _photo('caresaath-diet-1'),
+        mimeType: 'image/jpeg',
+        sizeBytes: 489221),
+  ];
+}
+
+// ---- thread: Tariq Mehmood (caregiver side, bk_503 + bk_507) -------------
+
+List<Map<String, dynamic>> _threadTariq() {
+  const me = _selfUserId;
+  const them = 'usr_cu_203';
+  const bk = 'bk_503';
+  const cancelled = 'bk_507';
+
+  final heel = _cm('cm_e04', bk, them, _tOn(20, 9, 20), 'Photo attached.',
+      type: 'IMAGE',
+      url: _photo('caresaath-heel-1'),
+      mimeType: 'image/jpeg',
+      sizeBytes: 701552);
+  final thanks = _cm('cm_e10', cancelled, them, _tOn(7, 16, 40),
+      'JazzakAllah khair, you have been very understanding.',
+      reactions: [_reaction(me, '\u{1F64F}', _tOn(7, 16, 45))]);
+
+  return [
+    _cm('cm_e01', bk, them, _tOn(20, 8, 50),
+        'Sister, Abba\'s heel dressing has a yellow stain today.'),
+    _cm('cm_e02', bk, me, _tOn(20, 9, 5),
+        'Some yellow slough is normal. A bad smell or increasing pain is not.',
+        readAt: _tOn(20, 9, 12)),
+    _cm('cm_e03', bk, me, _tOn(20, 9, 6), 'Can you send me a photo in daylight?',
+        readAt: _tOn(20, 9, 12)),
+    heel,
+    _cm('cm_e05', bk, me, _tOn(20, 9, 35),
+        'That is slough, not infection. I\'ll debride it gently at the next visit.',
+        readAt: _tOn(20, 9, 40),
+        replyToId: heel['id'] as String,
+        replyTo: _replyPreview(heel)),
+    _cm('cm_e06', bk, me, _tOn(20, 9, 36),
+        'Please keep the heel off the mattress — use the pillow I showed you.',
+        readAt: _tOn(20, 9, 40)),
+    _cm('cm_e07', cancelled, them, _tOn(7, 16, 10),
+        'We have to cancel Monday — he is being admitted for an angiography.'),
+    _cm('cm_e08', cancelled, me, _tOn(7, 16, 22),
+        'No problem at all. Please share the discharge summary when you are back.',
+        readAt: _tOn(7, 16, 30)),
+    _cm('cm_e09', cancelled, me, _tOn(7, 16, 23),
+        'I\'ll keep the Wednesday slot open for him.',
+        readAt: _tOn(7, 16, 30)),
+    thanks,
+    _cm('cm_e11', bk, them, _tOn(6, 11, 2), 'Discharge summary from the hospital.',
+        type: 'FILE',
+        url: _fileUrl,
+        mimeType: 'application/pdf',
+        sizeBytes: 1248903),
+    _cm('cm_e12', bk, me, _tOn(6, 11, 30),
+        'Read it — two stents and he is on clopidogrel now. I\'ll be extra careful with bleeding at dressing changes.',
+        readAt: _tOn(6, 11, 45)),
+    _cm('cm_e13', bk, me, _tOn(6, 11, 31),
+        'No aspirin-based painkillers without the doctor\'s approval.',
+        readAt: _tOn(6, 11, 45)),
+    _cm('cm_e14', bk, them, _tOn(6, 14, 5), null,
+        type: 'VOICE',
+        url: _fileUrl,
+        mimeType: 'audio/m4a',
+        sizeBytes: 118770),
+    _cm('cm_e15', bk, me, _tOn(6, 14, 20),
+        'Yes — Wednesday 12:30 as usual. See you then, InshaAllah.'),
+  ];
+}
+
+// ---- thread: Shahzad Alam (caregiver side, finished → read-only) ---------
+
+List<Map<String, dynamic>> _threadShahzad() {
+  const me = _selfUserId;
+  const them = 'usr_cu_206';
+  const bk = 'bk_506';
+
+  final surgeonNote = _cm('cm_f03', bk, them, _tOn(14, 10, 48),
+      'This is the surgeon\'s note.',
+      type: 'IMAGE',
+      url: _photo('caresaath-note-1'),
+      mimeType: 'image/jpeg',
+      sizeBytes: 553009);
+  final ok = _cm('cm_f11', bk, them, _tOn(10, 10, 2), 'Okay sister, understood.',
+      reactions: [_reaction(me, '\u{1F44D}', _tOn(10, 10, 5))]);
+
+  return [
+    _cm('cm_f01', bk, them, _tOn(14, 10, 15),
+        'Assalam o alaikum. My brother\'s leg surgery was five weeks ago and the sutures are still in.'),
+    _cm('cm_f02', bk, me, _tOn(14, 10, 30),
+        'Walaikum salam. Sutures that old should come out. Has the surgeon cleared it?',
+        readAt: _tOn(14, 10, 45)),
+    surgeonNote,
+    _cm('cm_f04', bk, me, _tOn(14, 11, 0),
+        'Clear — removal after six weeks. I can do it on the 18th.',
+        readAt: _tOn(14, 11, 10),
+        replyToId: surgeonNote['id'] as String,
+        replyTo: _replyPreview(surgeonNote)),
+    _cm('cm_f05', bk, me, _tOn(14, 11, 1),
+        'Please keep the area dry until then — no soaking.',
+        readAt: _tOn(14, 11, 10)),
+    _cm('cm_f06', bk, them, _tOn(14, 11, 20), 'Booked it. JazzakAllah khair.'),
+    _cm('cm_f07', bk, them, _tOn(10, 9, 5),
+        'He says there is itching around the stitches.'),
+    _cm('cm_f08', bk, me, _tOn(10, 9, 30),
+        'Itching is usually a sign of healing, not infection.',
+        readAt: _tOn(10, 9, 40)),
+    _cm('cm_f09', bk, me, _tOn(10, 9, 31),
+        'Tell him not to scratch — a cold compress for five minutes helps.',
+        readAt: _tOn(10, 9, 40)),
+    _cm('cm_f10', bk, me, _tOn(10, 9, 33),
+        'Call me straight away if you see pus or red streaks on the skin.',
+        readAt: _tOn(10, 9, 40)),
+    ok,
+    _cm('cm_f12', bk, me, _tOn(9, 16, 40),
+        'Sutures removed. Wound edges are well apposed with no discharge.',
+        readAt: _tOn(9, 16, 55)),
+    _cm('cm_f13', bk, me, _tOn(9, 16, 41),
+        'Home exercise sheet for the next three weeks.',
+        type: 'FILE',
+        url: _fileUrl,
+        mimeType: 'application/pdf',
+        sizeBytes: 274880),
+    _cm('cm_f14', bk, them, _tOn(9, 17, 10),
+        'Thank you so much — you were very gentle with him.'),
+    _cm('cm_f15', bk, them, _tOn(9, 17, 12),
+        'I have left you a five-star review on the app.'),
+  ];
+}
+
+List<Map<String, dynamic>> _sorted(List<Map<String, dynamic>> msgs) {
+  msgs.sort((a, b) =>
+      (a['createdAt'] as String).compareTo(b['createdAt'] as String));
+  return msgs;
+}
+
+/// Thread store, keyed by counterpart user id and held oldest-first.
+final Map<String, List<Map<String, dynamic>>> _chatThreads = {
+  'usr_cu_201': _sorted(_threadImran()),
+  'usr_cg_1001_u': _sorted(_threadAyesha()),
+  'usr_cu_202': _sorted(_threadHira()),
+  'usr_cg_1002_u': _sorted(_threadHassan()),
+  'usr_cu_203': _sorted(_threadTariq()),
+  'usr_cu_206': _sorted(_threadShahzad()),
+};
+
+/// Inbox row metadata; `lastMessage` / `lastActivityAt` are derived from the
+/// store so the inbox stays truthful after sending or reading.
+class _Convo {
+  _Convo({
+    required this.counterpartUserId,
+    required this.name,
+    required this.caregiverId,
+    required this.bookingIds,
+    this.activeBookingId,
+    this.unreadCount = 0,
+  });
+
+  final String counterpartUserId;
+  final String name;
+  final String caregiverId;
+  final List<String> bookingIds;
+
+  /// Null = the relationship ended, so the thread is read-only.
+  final String? activeBookingId;
+  int unreadCount;
+
+  Map<String, dynamic> toJson() {
+    final thread = _chatThreads[counterpartUserId] ?? const [];
+    final last = thread.isEmpty ? null : thread.last;
+    return {
+      'counterpartUserId': counterpartUserId,
+      'counterpartName': name,
+      'caregiverId': caregiverId,
+      'bookingIds': bookingIds,
+      'activeBookingId': activeBookingId,
+      'lastMessage': last,
+      'unreadCount': unreadCount,
+      'lastActivityAt': last?['createdAt'],
+    };
+  }
+}
+
+final List<_Convo> _convos = [
+  _Convo(
+    counterpartUserId: 'usr_cu_201',
+    name: 'Imran Qureshi',
+    caregiverId: _selfCaregiverId,
+    bookingIds: ['bk_501'],
+    activeBookingId: 'bk_501',
+    unreadCount: 2,
+  ),
+  _Convo(
+    counterpartUserId: 'usr_cg_1001_u',
+    name: 'Ayesha Siddiqui',
+    caregiverId: 'cg_1001',
+    bookingIds: ['cb_701'],
+    activeBookingId: 'cb_701',
+    unreadCount: 1,
+  ),
+  _Convo(
+    counterpartUserId: 'usr_cu_202',
+    name: 'Hira Baig',
+    caregiverId: _selfCaregiverId,
+    bookingIds: ['bk_502', 'bk_508'],
+    activeBookingId: 'bk_502',
+  ),
+  _Convo(
+    counterpartUserId: 'usr_cg_1002_u',
+    name: 'Dr. Hassan Raza',
+    caregiverId: 'cg_1002',
+    bookingIds: ['cb_702', 'cb_706'],
+    activeBookingId: 'cb_702',
+  ),
+  _Convo(
+    counterpartUserId: 'usr_cu_203',
+    name: 'Tariq Mehmood',
+    caregiverId: _selfCaregiverId,
+    bookingIds: ['bk_503', 'bk_507'],
+    activeBookingId: 'bk_503',
+  ),
+  _Convo(
+    counterpartUserId: 'usr_cu_206',
+    name: 'Shahzad Alam',
+    caregiverId: _selfCaregiverId,
+    bookingIds: ['bk_506', 'bk_510'],
+  ),
+];
+
+/// `GET /chat/conversations` — a bare array, most recent first.
+List<Map<String, dynamic>> _conversationsJson() {
+  final rows = [for (final c in _convos) c.toJson()];
+  rows.sort((a, b) => ((b['lastActivityAt'] as String?) ?? '')
+      .compareTo((a['lastActivityAt'] as String?) ?? ''));
+  return rows;
+}
+
+/// `GET /chat/conversations/:counterpartUserId/messages` — newest-first.
+List<Map<String, dynamic>> _chatThread(String counterpartUserId) {
+  final thread = _chatThreads[counterpartUserId];
+  if (thread == null) return const [];
+  return thread.reversed.toList();
+}
+
+/// `GET /bookings/:bookingId/messages` — newest-first, that booking only.
+List<Map<String, dynamic>> _bookingMessages(String bookingId) {
+  final rows = <Map<String, dynamic>>[
+    for (final thread in _chatThreads.values)
+      for (final m in thread)
+        if (m['bookingId'] == bookingId) m,
+  ];
+  rows.sort((a, b) =>
+      (b['createdAt'] as String).compareTo(a['createdAt'] as String));
+  return rows;
+}
+
+/// `PATCH /chat/conversations/:counterpartUserId/read` — `{ updated }`.
+Map<String, dynamic> _markConversationRead(String counterpartUserId) {
+  for (final c in _convos) {
+    if (c.counterpartUserId == counterpartUserId) c.unreadCount = 0;
+  }
+  final stamp = _stamp(DateTime.now());
+  var updated = 0;
+  for (final m in _chatThreads[counterpartUserId] ?? const []) {
+    if (m['senderId'] != _selfUserId && m['readAt'] == null) {
+      m['readAt'] = stamp;
+      updated++;
+    }
+  }
+  return {'updated': updated};
+}
+
+/// `POST /bookings/:bookingId/messages` — echoes the posted body back as a
+/// freshly created message and keeps it in the thread.
+Map<String, dynamic> _sendChatMessage(String bookingId, Map<dynamic, dynamic> body) {
+  final key = _convos
+      .firstWhere((c) => c.bookingIds.contains(bookingId),
+          orElse: () => _convos.first)
+      .counterpartUserId;
+  final thread = _chatThreads[key]!;
+  final replyToId = body['replyToId'] as String?;
+  Map<String, dynamic>? replyTo;
+  if (replyToId != null) {
+    for (final m in thread) {
+      if (m['id'] == replyToId) replyTo = _replyPreview(m);
+    }
+  }
+  final message = _cm(
+    'cm_sent_${_chatSeq++}',
+    bookingId,
+    _selfUserId,
+    DateTime.now(),
+    (body['body'] as String?) ?? '',
+    replyToId: replyToId,
+    replyTo: replyTo,
+  );
+  thread.add(message);
+  return message;
+}
+
+/// `POST /bookings/:bookingId/messages/:messageId/reactions` — toggle.
+Map<String, dynamic> _toggleReaction(String messageId, Map<dynamic, dynamic> body) {
+  final emoji = (body['emoji'] as String?) ?? '\u{1F44D}';
+  for (final thread in _chatThreads.values) {
+    for (final m in thread) {
+      if (m['id'] != messageId) continue;
+      final list = <Map<String, dynamic>>[
+        for (final r in (m['reactions'] as List))
+          (r as Map).cast<String, dynamic>(),
+      ];
+      final mine = list.indexWhere(
+          (r) => r['userId'] == _selfUserId && r['emoji'] == emoji);
+      if (mine >= 0) {
+        list.removeAt(mine);
+        m['reactions'] = list;
+        return {'ok': true, 'action': 'removed'};
+      }
+      list.add(_reaction(_selfUserId, emoji, DateTime.now()));
+      m['reactions'] = list;
+      return {'ok': true, 'action': 'added'};
+    }
+  }
+  return {'ok': true, 'action': 'added'};
+}
+
+/// `DELETE /bookings/:bookingId/messages/:messageId` — the tombstone.
+Map<String, dynamic> _deleteChatMessage(String bookingId, String messageId) {
+  final stamp = _stamp(DateTime.now());
+  for (final thread in _chatThreads.values) {
+    for (final m in thread) {
+      if (m['id'] != messageId) continue;
+      m['deletedAt'] = stamp;
+      m['body'] = null;
+      m['url'] = null;
+      m['mimeType'] = null;
+      m['sizeBytes'] = null;
+      return m;
+    }
+  }
+  return _cm(messageId, bookingId, _selfUserId, DateTime.now(), null,
+      deletedAt: DateTime.now());
+}
 
 final List<Map<String, dynamic>> _safetyReports = [
   {

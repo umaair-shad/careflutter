@@ -237,7 +237,8 @@
       "diagnosis": "Diagnosis",
       "medicines": "Medicines",
       "labTests": "Lab tests"
-    }
+    },
+    "messageCaregiver": "Message"
   },
   "emergency": {
     "title": "Need care now",

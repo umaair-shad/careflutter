@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/theme_toggle.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
@@ -164,8 +165,8 @@ class _TopArea extends StatelessWidget {
                         onTap: () => context.push('/caregiver/notifications'),
                         child: Icon(LucideIcons.bell, size: 23, color: c.text),
                       ),
-                      const SizedBox(width: Space.md),
-                      Avatar(name: name, size: 40),
+                      const SizedBox(width: Space.lg),
+                      const ThemeToggle(),
                     ],
                   ),
                   const SizedBox(height: Space.xl),

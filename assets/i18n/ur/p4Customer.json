@@ -237,7 +237,8 @@
       "diagnosis": "تشخیص",
       "medicines": "ادویات",
       "labTests": "لیب ٹیسٹ"
-    }
+    },
+    "messageCaregiver": "پیغام"
   },
   "emergency": {
     "title": "ابھی دیکھ بھال چاہیے",
