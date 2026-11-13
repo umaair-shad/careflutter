@@ -7,7 +7,10 @@
     "noMatch": "کوئی نگہداشت کنندہ نہیں ملا",
     "noMatchText": "کوئی اور شہر آزمائیں یا تلاش صاف کریں۔",
     "perVisit": "/ وزٹ",
-    "viewProfile": "دیکھیں"
+    "viewProfile": "دیکھیں",
+    "sortRating": "بہترین ریٹنگ",
+    "sortPrice": "کم قیمت",
+    "sortExperience": "زیادہ تجربہ"
   },
   "bookings": {
     "searchHint": "سروس کے ذریعے تلاش کریں",

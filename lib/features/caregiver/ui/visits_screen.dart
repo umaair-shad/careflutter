@@ -166,17 +166,24 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
             ],
           ),
           const SizedBox(height: Space.md),
-          AppTextField(
-            hint: t('p4CgReq.searchHint'),
-            controller: _search,
-            prefix: Icon(LucideIcons.search,
-                size: 18, color: context.care.textMuted),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          const SizedBox(height: Space.sm),
+          // Search and the date filter share one row: two stacked full-width
+          // fields ate the top of the list on a phone.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
+                flex: 3,
+                child: AppTextField(
+                  hint: t('p4CgReq.searchHint'),
+                  controller: _search,
+                  prefix: Icon(LucideIcons.search,
+                      size: 18, color: context.care.textMuted),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                flex: 2,
                 child: AppDateField(
                   value: _date,
                   placeholder: t('p4CgReq.filterDate'),

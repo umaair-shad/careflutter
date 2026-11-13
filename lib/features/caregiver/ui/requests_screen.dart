@@ -431,87 +431,69 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               if (deadline != null) _CountdownChip(deadline: deadline),
             ],
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.sm),
           Row(
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 44,
+                height: 44,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                     color: c.brand(50), shape: BoxShape.circle),
-                child: Avatar(name: patient.name, size: 54),
+                child: Avatar(name: patient.name, size: 44),
               ),
-              const SizedBox(width: Space.md),
+              const SizedBox(width: Space.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppText(patient.name,
-                        variant: TypeVariant.lead,
+                        variant: TypeVariant.body,
                         weight: AppFontWeight.extrabold,
                         maxLines: 1),
-                    const SizedBox(height: 1),
                     AppText(_service(t, b.serviceType),
-                        variant: TypeVariant.small,
+                        variant: TypeVariant.caption,
                         color: c.textMuted,
                         maxLines: 1),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          // Where and when, inline like the brand sheet.
-          Row(
-            children: [
-              Icon(LucideIcons.mapPin, size: 14, color: c.textMuted),
-              const SizedBox(width: 4),
-              Flexible(
-                child: AppText(widget.item.address.city,
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 1),
-              ),
-              const SizedBox(width: Space.md),
-              Icon(LucideIcons.clock, size: 14, color: c.textMuted),
-              const SizedBox(width: 4),
-              Flexible(
-                child: AppText('${b.timeWindowStart} – ${b.timeWindowEnd}',
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    numeric: true,
-                    maxLines: 1),
-              ),
+              const SizedBox(width: Space.sm),
+              // The fee reads better as a figure than as another badge.
+              AppText(_rupees(b.rateSnapshot),
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  color: c.primaryText,
+                  numeric: true),
             ],
           ),
           const SizedBox(height: Space.sm),
-          Row(
+          // Where and when on one wrapping line, instead of three rows.
+          Wrap(
+            spacing: Space.md,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(LucideIcons.calendarDays, size: 14, color: c.textMuted),
-              const SizedBox(width: 4),
-              Flexible(
-                child: AppText(
-                    '${_date(b.startDate)}${b.startDate == b.endDate ? '' : ' – ${_date(b.endDate)}'}',
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 1),
-              ),
+              _Meta(
+                  icon: LucideIcons.mapPin, label: widget.item.address.city),
+              _Meta(
+                  icon: LucideIcons.clock,
+                  label: '${b.timeWindowStart} – ${b.timeWindowEnd}'),
+              _Meta(
+                  icon: LucideIcons.calendarDays,
+                  label:
+                      '${_date(b.startDate)}${b.startDate == b.endDate ? '' : ' – ${_date(b.endDate)}'}'),
             ],
           ),
-          const SizedBox(height: Space.md),
+          if (isRecurring || hasPromo) ...[
+            const SizedBox(height: Space.sm),
+          ],
           Wrap(
             spacing: Space.sm,
             runSpacing: Space.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _Badge(
-                icon: LucideIcons.wallet,
-                label: '${t('p4CgReq.earn')} ${_rupees(b.rateSnapshot)}',
-                fg: c.isDark ? c.accent(400) : c.accent(700),
-                bg: c.accent(500).withValues(alpha: c.isDark ? 0.22 : 0.14),
-              ),
               if (isRecurring)
                 _Badge(
                   icon: LucideIcons.repeat,
@@ -825,3 +807,23 @@ class _ReasonChip extends StatelessWidget {
   }
 }
 
+/// A compact icon + label pair for the request card's meta line.
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: c.textMuted),
+        const SizedBox(width: 4),
+        AppText(label,
+            variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
+      ],
+    );
+  }
+}

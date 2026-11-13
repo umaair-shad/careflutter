@@ -42,7 +42,7 @@ class FindCareScreen extends ConsumerStatefulWidget {
 class _FindCareScreenState extends ConsumerState<FindCareScreen> {
   Specialty? _specialty;
   String _query = '';
-  String? _city;
+  _Sort _sort = _Sort.rating;
 
   @override
   Widget build(BuildContext context) {
@@ -115,32 +115,36 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                       ),
                     );
                   }
-                  // Cities present across the loaded results, for the city chips.
-                  final cities = <String>{
-                    for (final it in all) ...it.serviceArea.cities
-                  }.toList()
-                    ..sort();
-                  final activeCity =
-                      (_city != null && cities.contains(_city)) ? _city : null;
+                  // The search field already matches city names, so a long
+                  // "All cities" chip row earned no space on a phone; sorting
+                  // is the control that actually helps here.
                   final q = _query.trim().toLowerCase();
                   final list = all.where((it) {
-                    final cityOk = activeCity == null ||
-                        it.serviceArea.cities.contains(activeCity);
-                    final qOk = q.isEmpty ||
+                    return q.isEmpty ||
                         it.user.fullName.toLowerCase().contains(q) ||
                         it.serviceArea.cities
                             .any((cc) => cc.toLowerCase().contains(q));
-                    return cityOk && qOk;
                   }).toList();
+                  switch (_sort) {
+                    case _Sort.rating:
+                      list.sort((a, b) =>
+                          (double.tryParse(b.ratingAverage) ?? 0)
+                              .compareTo(double.tryParse(a.ratingAverage) ?? 0));
+                    case _Sort.price:
+                      list.sort(
+                          (a, b) => a.ratePerVisit.compareTo(b.ratePerVisit));
+                    case _Sort.experience:
+                      list.sort((a, b) =>
+                          (b.experienceYears ?? 0)
+                              .compareTo(a.experienceYears ?? 0));
+                  }
                   return Column(
                     children: [
-                      if (cities.length > 1)
-                        _CityFilter(
-                          t: t,
-                          cities: cities,
-                          selected: activeCity,
-                          onSelect: (ct) => setState(() => _city = ct),
-                        ),
+                      _SortFilter(
+                        t: t,
+                        selected: _sort,
+                        onSelect: (s) => setState(() => _sort = s),
+                      ),
                       Expanded(
                         child: list.isEmpty
                             ? Center(
@@ -216,92 +220,39 @@ class _SearchField extends StatelessWidget {
 
 /// A horizontally scrolling city filter built from the cities present in the
 /// current results. A leading "All cities" chip clears the filter.
-class _CityFilter extends StatelessWidget {
-  const _CityFilter({
-    required this.t,
-    required this.cities,
-    required this.selected,
-    required this.onSelect,
-  });
+enum _Sort { rating, price, experience }
+
+/// Compact sort row — three chips that fit a phone, replacing the old
+/// variable-length city list.
+class _SortFilter extends StatelessWidget {
+  const _SortFilter(
+      {required this.t, required this.selected, required this.onSelect});
   final Translate t;
-  final List<String> cities;
-  final String? selected;
-  final ValueChanged<String?> onSelect;
+  final _Sort selected;
+  final ValueChanged<_Sort> onSelect;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 40,
+      height: 38,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, 0),
         children: [
-          Padding(
-            padding: const EdgeInsets.only(right: Space.sm),
-            child: _CityChip(
-              icon: LucideIcons.mapPin,
-              label: t('p4Lists.findCare.cityAll'),
-              selected: selected == null,
-              onTap: () => onSelect(null),
-            ),
-          ),
-          for (final city in cities)
+          for (final e in const [
+            (_Sort.rating, 'p4Lists.findCare.sortRating'),
+            (_Sort.price, 'p4Lists.findCare.sortPrice'),
+            (_Sort.experience, 'p4Lists.findCare.sortExperience'),
+          ])
             Padding(
               padding: const EdgeInsets.only(right: Space.sm),
-              child: _CityChip(
-                label: city,
-                selected: selected == city,
-                onTap: () => onSelect(city),
+              child: _Chip(
+                label: t(e.$2),
+                selected: selected == e.$1,
+                onTap: () => onSelect(e.$1),
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _CityChip extends StatelessWidget {
-  const _CityChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.icon,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: Space.md),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? c.accent(500) : c.surfaceMuted,
-          borderRadius: BorderRadius.circular(999),
-          border:
-              Border.all(color: selected ? c.accent(500) : c.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon,
-                  size: 13, color: selected ? Colors.white : c.textMuted),
-              const SizedBox(width: 5),
-            ],
-            AppText(label,
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.semibold,
-                color: selected ? Colors.white : c.text),
-          ],
-        ),
       ),
     );
   }

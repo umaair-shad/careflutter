@@ -7,7 +7,10 @@
     "noMatch": "No caregivers match",
     "noMatchText": "Try another city or clear your search.",
     "perVisit": "/ visit",
-    "viewProfile": "View"
+    "viewProfile": "View",
+    "sortRating": "Top rated",
+    "sortPrice": "Lowest price",
+    "sortExperience": "Most experienced"
   },
   "bookings": {
     "searchHint": "Search by service",
