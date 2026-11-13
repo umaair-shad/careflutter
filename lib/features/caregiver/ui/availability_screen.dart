@@ -501,7 +501,7 @@ class _SectionHead extends StatelessWidget {
               weight: AppFontWeight.extrabold,
               maxLines: 1),
         ),
-        if (trailing != null) trailing!,
+        ?trailing,
       ],
     );
   }
@@ -708,7 +708,9 @@ class _DayRow extends StatelessWidget {
             const SizedBox(height: Space.xs),
             Align(
               alignment: Alignment.centerLeft,
-              child: InkWell(
+              child: _TextLink(
+                icon: LucideIcons.plus,
+                label: t('p4CgAvail.addWindow'),
                 onTap: () {
                   final last = state.windows.isNotEmpty
                       ? state.windows.last
@@ -717,22 +719,6 @@ class _DayRow extends StatelessWidget {
                       .add(_Window(start: last.start, end: last.end));
                   onChanged();
                 },
-                borderRadius: BorderRadius.circular(Radii.sm),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.plus, size: 16, color: c.brand(700)),
-                      const SizedBox(width: 4),
-                      AppText(t('p4CgAvail.addWindow'),
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: c.brand(700)),
-                    ],
-                  ),
-                ),
               ),
             ),
             const SizedBox(height: Space.xs),
@@ -743,8 +729,8 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-class _TimeOffCard extends StatelessWidget {
-  const _TimeOffCard(
+class _TimeOffRow extends StatelessWidget {
+  const _TimeOffRow(
       {required this.t, required this.block, required this.onRemove});
   final Translate t;
   final AvailabilityBlock block;
@@ -760,7 +746,8 @@ class _TimeOffCard extends StatelessWidget {
             'start': _fmtBlockDate(block.startDate),
             'end': _fmtBlockDate(block.endDate),
           });
-    return PremiumCard(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.sm, Space.sm),
       child: Row(
         children: [
           Container(
@@ -768,9 +755,9 @@ class _TimeOffCard extends StatelessWidget {
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: c.accent(50),
+                color: c.brand(50),
                 borderRadius: BorderRadius.circular(Radii.md)),
-            child: Icon(LucideIcons.calendarOff, color: c.accent(600), size: 22),
+            child: Icon(LucideIcons.calendarOff, color: c.brand(700), size: 21),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -795,69 +782,6 @@ class _TimeOffCard extends StatelessWidget {
             icon: Icon(LucideIcons.trash2,
                 size: 19, color: c.feedback('danger600')),
             onPressed: onRemove,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TextAction extends StatelessWidget {
-  const _TextAction(
-      {required this.label, required this.icon, required this.onTap});
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: c.brand(700)),
-            const SizedBox(width: 4),
-            AppText(label,
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.brand(700)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PremiumCard(
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.feedback('info600')
-                  .withValues(alpha: c.isDark ? 0.24 : 0.12),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(icon, size: 19, color: c.feedback('info600')),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
           ),
         ],
       ),

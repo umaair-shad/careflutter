@@ -94,6 +94,40 @@ class CaregiverProfileScreen extends ConsumerWidget {
                         AppText(cg.bio!, color: c.textMuted),
                         const SizedBox(height: Space.xl),
                       ],
+                      if (cg.serviceArea.cities.isNotEmpty) ...[
+                        SectionHeader(
+                            title: t(
+                                'p4Lists.caregiverProfile.serviceAreasTitle')),
+                        Wrap(
+                          spacing: Space.sm,
+                          runSpacing: Space.sm,
+                          children: [
+                            for (final city in cg.serviceArea.cities)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: Space.md, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: c.brand(50),
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.md),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(LucideIcons.mapPin,
+                                        size: 13, color: c.brand(700)),
+                                    const SizedBox(width: 5),
+                                    AppText(city,
+                                        variant: TypeVariant.small,
+                                        weight: AppFontWeight.semibold,
+                                        color: c.brand(700)),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.xl),
+                      ],
                       _LicenseCard(
                           t: t,
                           licenseBody: profile.licenseBody,

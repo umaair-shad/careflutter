@@ -242,14 +242,13 @@ class _GroupChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Space.lg),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? c.brand(700) : c.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: selected ? c.brand(700) : c.border),
+          color: selected ? c.brand(700) : c.brand(50),
+          borderRadius: BorderRadius.circular(Radii.md),
         ),
         child: AppText(label,
             variant: TypeVariant.small,
-            weight: AppFontWeight.semibold,
-            color: selected ? Colors.white : c.text),
+            weight: AppFontWeight.bold,
+            color: selected ? Colors.white : c.brand(700)),
       ),
     );
   }
@@ -270,11 +269,18 @@ class _BookingCard extends StatelessWidget {
       onTap: () => context.push('/customer/booking/${b.id}'),
       scale: 0.99,
       child: Container(
-        padding: const EdgeInsets.all(Space.lg),
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
           border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

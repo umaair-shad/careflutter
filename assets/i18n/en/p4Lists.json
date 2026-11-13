@@ -43,7 +43,8 @@
       "active": "Active",
       "upcoming": "Upcoming",
       "cancelled": "Cancelled"
-    }
+    },
+    "serviceAreasTitle": "Service areas"
   },
   "home": {
     "serviceDoctor": "Doctor",

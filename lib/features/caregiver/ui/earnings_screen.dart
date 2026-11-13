@@ -790,6 +790,7 @@ class _PayoutRow extends ConsumerWidget {
                           variant: TypeVariant.caption,
                           weight: AppFontWeight.bold,
                           color: c.textMuted),
+                      const SizedBox(width: 2),
                       Icon(LucideIcons.chevronRight,
                           size: 14, color: c.textSubtle),
                     ],
