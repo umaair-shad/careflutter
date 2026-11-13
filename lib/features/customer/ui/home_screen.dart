@@ -261,7 +261,7 @@ class _SearchCard extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                  color: c.brand(700), borderRadius: BorderRadius.circular(Radii.md)),
+                  color: CareColors.brandFixed(700), borderRadius: BorderRadius.circular(Radii.md)),
               child: const Icon(LucideIcons.search, color: Colors.white, size: 24),
             ),
             const SizedBox(width: Space.md),
@@ -374,7 +374,7 @@ class _ActiveVisitBanner extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.all(Space.md),
             decoration: BoxDecoration(
-              color: c.brand(700),
+              color: CareColors.brandFixed(700),
               boxShadow: [
                 BoxShadow(
                     color: c.brand(900).withValues(alpha: 0.22),

@@ -56,7 +56,14 @@ class AppText extends ConsumerWidget {
 
     final features = tabular ? const [FontFeature.tabularFigures()] : null;
 
-    if (numeric || !s.isRTL) {
+    // Digit-only strings (phone numbers, times, money, codes) must stay LTR:
+    // inside an RTL paragraph their runs get reordered, so "+92 300 1234567"
+    // renders back-to-front. Treat any string with digits and no Arabic-script
+    // letters as numeric, even when the caller forgot the flag.
+    final isNumericLike = numeric ||
+        (_digit.hasMatch(data) && !_rtlLetter.hasMatch(data));
+
+    if (isNumericLike || !s.isRTL) {
       // Latin (Plus Jakarta) metrics regardless of language.
       final size = (spec.size * scale);
       final style = TextStyle(
@@ -70,10 +77,10 @@ class AppText extends ConsumerWidget {
       return Text(
         data,
         style: style,
-        textAlign: align ?? (numeric ? TextAlign.start : null),
+        textAlign: align ?? (isNumericLike ? TextAlign.start : null),
         maxLines: maxLines,
         overflow: maxLines != null ? TextOverflow.ellipsis : null,
-        textDirection: numeric ? TextDirection.ltr : null,
+        textDirection: isNumericLike ? TextDirection.ltr : null,
       );
     }
 
@@ -95,3 +102,7 @@ class AppText extends ConsumerWidget {
     );
   }
 }
+
+/// Any decimal digit, and any Arabic-script letter (Urdu included).
+final _digit = RegExp(r'[0-9]');
+final _rtlLetter = RegExp(r'[؀-ۿݐ-ݿ]');

@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
@@ -311,7 +312,7 @@ class _AvailableTodayCard extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
-          color: c.brand(700),
+          color: CareColors.brandFixed(700),
           borderRadius: BorderRadius.circular(Radii.xl),
           boxShadow: [
             BoxShadow(
@@ -784,7 +785,7 @@ class _NoVisits extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                   horizontal: Space.lg, vertical: Space.sm + 2),
               decoration: BoxDecoration(
-                color: c.brand(700),
+                color: CareColors.brandFixed(700),
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
               child: AppText(t('p4Caregiver.today.setAvailability'),
