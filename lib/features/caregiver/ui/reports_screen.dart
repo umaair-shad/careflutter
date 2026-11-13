@@ -47,6 +47,7 @@ String _fmtDate(String iso) {
   return '${local.day} ${_months[local.month - 1]} ${local.year}';
 }
 
+/// Status chip pairs: soft semantic background, strong semantic foreground.
 ({Color bg, Color fg, String label}) _statusStyle(
     BuildContext ctx, Translate t, IncidentStatus s) {
   final c = ctx.care;
@@ -54,13 +55,13 @@ String _fmtDate(String iso) {
     case IncidentStatus.resolved:
       return (
         bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        fg: c.feedback('success600'),
         label: t('p4CaregiverB.reports.status.resolved')
       );
     case IncidentStatus.inReview:
       return (
-        bg: c.feedback('info50'),
-        fg: c.feedback('info700'),
+        bg: c.brand(50),
+        fg: c.brand(700),
         label: t('p4CaregiverB.reports.status.inReview')
       );
     case IncidentStatus.open:
@@ -72,13 +73,16 @@ String _fmtDate(String iso) {
   }
 }
 
-Color _priorityColor(BuildContext ctx, IncidentPriority p) {
+/// Severity tone — the one place per card where colour carries meaning.
+({Color bg, Color fg}) _priorityTone(BuildContext ctx, IncidentPriority p) {
   final c = ctx.care;
   return switch (p) {
-    IncidentPriority.low => c.feedback('info600'),
-    IncidentPriority.medium => c.accent(600),
-    IncidentPriority.high => c.accent(700),
-    IncidentPriority.critical => c.feedback('danger600'),
+    IncidentPriority.low => (bg: c.brand(50), fg: c.brand(700)),
+    IncidentPriority.medium => (bg: c.accent(50), fg: c.accent(700)),
+    IncidentPriority.high =>
+      (bg: c.feedback('warning50'), fg: c.feedback('warning700')),
+    IncidentPriority.critical =>
+      (bg: c.dangerSoft, fg: c.feedback('danger600')),
   };
 }
 
@@ -103,6 +107,9 @@ List<({IncidentPriority value, String label})> _priorityOptions(Translate t) => 
     ];
 
 /// Safety reports: a list of reported incidents and a "Report an issue" form.
+///
+/// No teal hero here — the screen is a log, so the single filled teal element
+/// is the primary action button itself.
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
 
@@ -135,7 +142,7 @@ class ReportsScreen extends ConsumerWidget {
             block: true,
             onPressed: () => _report(context, ref),
           ),
-          const SizedBox(height: Space.lg),
+          const SizedBox(height: Space.xl),
           Expanded(
             child: async.when(
               loading: () => ListView(
@@ -143,7 +150,7 @@ class ReportsScreen extends ConsumerWidget {
                   4,
                   (_) => const Padding(
                     padding: EdgeInsets.only(bottom: Space.md),
-                    child: Skeleton(height: 96, radius: 20),
+                    child: Skeleton(height: 104, radius: Radii.lg + 2),
                   ),
                 ),
               ),
@@ -152,15 +159,7 @@ class ReportsScreen extends ConsumerWidget {
                 onRetry: () => ref.invalidate(caregiverSafetyReportsProvider),
               ),
               data: (items) {
-                if (items.isEmpty) {
-                  return Center(
-                    child: EmptyView(
-                      icon: LucideIcons.shieldCheck,
-                      title: t('p4CaregiverB.reports.empty.title'),
-                      text: t('p4CaregiverB.reports.empty.text'),
-                    ),
-                  );
-                }
+                if (items.isEmpty) return _EmptyReports(t: t);
                 return RefreshIndicator(
                   color: context.care.brand(700),
                   onRefresh: () async =>
@@ -169,7 +168,7 @@ class ReportsScreen extends ConsumerWidget {
                     itemCount: items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: Space.md),
                     itemBuilder: (_, i) => Entrance(
-                      delay: Duration(milliseconds: 60 * i),
+                      delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
                       child: _ReportCard(t: t, report: items[i]),
                     ),
                   ),
@@ -183,6 +182,7 @@ class ReportsScreen extends ConsumerWidget {
   }
 }
 
+/// A reported incident: severity chip, what happened, state, and when.
 class _ReportCard extends StatelessWidget {
   const _ReportCard({required this.t, required this.report});
   final Translate t;
@@ -192,8 +192,21 @@ class _ReportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final st = _statusStyle(context, t, report.status);
-    final pColor = _priorityColor(context, report.priority);
-    return PremiumCard(
+    final pt = _priorityTone(context, report.priority);
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -201,26 +214,27 @@ class _ReportCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: pColor.withValues(alpha: c.isDark ? 0.24 : 0.12),
+                  color: pt.bg,
                   borderRadius: BorderRadius.circular(Radii.md),
                 ),
-                child: Icon(LucideIcons.flag, size: 19, color: pColor),
+                child: Icon(LucideIcons.flag, size: 19, color: pt.fg),
               ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: AppText(report.description,
-                    weight: AppFontWeight.semibold, maxLines: 2),
+                    weight: AppFontWeight.bold, maxLines: 2),
               ),
               const SizedBox(width: Space.sm),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(Radii.pill)),
+                    color: st.bg,
+                    borderRadius: BorderRadius.circular(Radii.pill)),
                 child: AppText(st.label,
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
@@ -231,22 +245,69 @@ class _ReportCard extends StatelessWidget {
           const SizedBox(height: Space.md),
           Row(
             children: [
-              Icon(LucideIcons.triangleAlert, size: 15, color: pColor),
+              Icon(LucideIcons.triangleAlert, size: 14, color: pt.fg),
               const SizedBox(width: 5),
-              AppText(
-                  t('p4CaregiverB.reports.priorityWithLabel',
-                      {'priority': _priorityLabel(t, report.priority)}),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: pColor),
-              const Spacer(),
-              Icon(LucideIcons.calendar, size: 15, color: c.textMuted),
+              Flexible(
+                child: AppText(
+                    t('p4CaregiverB.reports.priorityWithLabel',
+                        {'priority': _priorityLabel(t, report.priority)}),
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: pt.fg,
+                    maxLines: 1),
+              ),
+              const SizedBox(width: Space.md),
+              Icon(LucideIcons.calendar, size: 14, color: c.textMuted),
               const SizedBox(width: 5),
-              AppText(_fmtDate(report.createdAt),
-                  variant: TypeVariant.small, color: c.textMuted),
+              Flexible(
+                child: AppText(_fmtDate(report.createdAt),
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                    maxLines: 1),
+              ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Nothing reported — the good outcome, so it reads reassuring, not empty.
+class _EmptyReports extends StatelessWidget {
+  const _EmptyReports({required this.t});
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+              child:
+                  Icon(LucideIcons.shieldCheck, size: 30, color: c.brand(700)),
+            ),
+            const SizedBox(height: Space.md),
+            AppText(t('p4CaregiverB.reports.empty.title'),
+                variant: TypeVariant.lead,
+                weight: AppFontWeight.extrabold,
+                align: TextAlign.center),
+            const SizedBox(height: 4),
+            AppText(t('p4CaregiverB.reports.empty.text'),
+                variant: TypeVariant.small,
+                color: c.textMuted,
+                align: TextAlign.center),
+          ],
+        ),
       ),
     );
   }
@@ -321,19 +382,19 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
       title: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: c.accent(600).withValues(alpha: c.isDark ? 0.24 : 0.12),
-              borderRadius: BorderRadius.circular(Radii.sm + 2),
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child: Icon(LucideIcons.flag, size: 18, color: c.accent(600)),
+            child: Icon(LucideIcons.flag, size: 19, color: c.brand(700)),
           ),
-          const SizedBox(width: Space.sm),
+          const SizedBox(width: Space.md),
           Expanded(
             child: AppText(t('p4CaregiverB.reports.dialog.title'),
-                variant: TypeVariant.lead, weight: AppFontWeight.bold),
+                variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
           ),
         ],
       ),
@@ -343,7 +404,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             visitsAsync.when(
-              loading: () => const Skeleton(height: 52, radius: 14),
+              loading: () => const Skeleton(height: 52, radius: Radii.md),
               error: (e, _) => ErrorView(
                 error: e,
                 onRetry: () =>
@@ -354,12 +415,22 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
                   return Container(
                     padding: const EdgeInsets.all(Space.md),
                     decoration: BoxDecoration(
-                      color: c.surfaceMuted,
-                      borderRadius: BorderRadius.circular(Radii.md),
-                      border: Border.all(color: c.border),
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.lg),
                     ),
-                    child: AppText(t('p4CaregiverB.reports.dialog.noVisits'),
-                        variant: TypeVariant.small, color: c.textMuted),
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.calendarDays,
+                            size: 18, color: c.brand(700)),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: AppText(
+                              t('p4CaregiverB.reports.dialog.noVisits'),
+                              variant: TypeVariant.small,
+                              color: c.textMuted),
+                        ),
+                      ],
+                    ),
                   );
                 }
                 return AppSelectField<String>(
@@ -379,7 +450,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
                 );
               },
             ),
-            const SizedBox(height: Space.md),
+            const SizedBox(height: Space.lg),
             AppSelectField<IncidentPriority>(
               label: t('p4CaregiverB.reports.dialog.priority'),
               value: _priority,
@@ -388,7 +459,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
               options: _priorityOptions(t),
               onChanged: (v) => setState(() => _priority = v),
             ),
-            const SizedBox(height: Space.md),
+            const SizedBox(height: Space.lg),
             AppTextField(
               label: t('p4CaregiverB.reports.dialog.whatHappened'),
               hint: t('p4CaregiverB.reports.dialog.whatHappenedHint'),
@@ -400,18 +471,26 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: AppText(t('p4CaregiverB.reports.dialog.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
-        ),
-        TextButton(
-          onPressed: _busy ? null : _submit,
-          child: AppText(
-              _busy
-                  ? t('p4CaregiverB.reports.dialog.submitting')
-                  : t('p4CaregiverB.reports.dialog.submit'),
-              weight: AppFontWeight.bold, color: c.brand(700)),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4CaregiverB.reports.dialog.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: _busy
+                    ? t('p4CaregiverB.reports.dialog.submitting')
+                    : t('p4CaregiverB.reports.dialog.submit'),
+                variant: ButtonVariant.primary,
+                onPressed: _busy ? null : _submit,
+              ),
+            ),
+          ],
         ),
       ],
     );

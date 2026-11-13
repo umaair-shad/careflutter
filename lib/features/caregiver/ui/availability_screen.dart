@@ -7,6 +7,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
@@ -73,7 +74,7 @@ String _ymd(DateTime d) =>
 
 /// Weekly availability editor: day rows with one or more time windows, a
 /// "copy Monday to all" shortcut, an "available now" switch, and a time-off
-/// (blocked dates) section. Premium, bold, dark-mode aware.
+/// (blocked dates) section. Mint surfaces, bordered lists, dark-mode aware.
 class AvailabilityScreen extends ConsumerWidget {
   const AvailabilityScreen({super.key});
 
@@ -88,11 +89,15 @@ class AvailabilityScreen extends ConsumerWidget {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 76),
-            SizedBox(height: Space.lg),
-            Skeleton(height: 320),
-            SizedBox(height: Space.lg),
-            Skeleton(height: 120),
+            Skeleton(height: 80, radius: Radii.lg + 2),
+            SizedBox(height: Space.xl),
+            Skeleton(height: 18, width: 140),
+            SizedBox(height: Space.md),
+            Skeleton(height: 320, radius: Radii.lg + 2),
+            SizedBox(height: Space.xl),
+            Skeleton(height: 18, width: 110),
+            SizedBox(height: Space.md),
+            Skeleton(height: 96, radius: Radii.lg + 2),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -284,18 +289,15 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Available now — a vibrant gradient card when live.
+        // Available now — a mint panel with a teal tile; the chip carries the
+        // live state so the switch stays the only control.
         Entrance(
-          child: PremiumCard(
-            padding: const EdgeInsets.symmetric(
-                horizontal: Space.lg, vertical: Space.md),
-            gradient: on
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [c.accent(500), c.accent(700)],
-                  )
-                : null,
+          child: Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.lg + 2),
+            ),
             child: Row(
               children: [
                 Container(
@@ -303,12 +305,9 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                      color: on
-                          ? Colors.white.withValues(alpha: 0.22)
-                          : c.liveSoft,
+                      color: c.surface,
                       borderRadius: BorderRadius.circular(Radii.md)),
-                  child: Icon(LucideIcons.zap,
-                      color: on ? Colors.white : c.accent(600), size: 22),
+                  child: Icon(LucideIcons.zap, color: c.brand(700), size: 22),
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
@@ -316,23 +315,37 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppText(t('p4CaregiverB.availability.availableNow'),
-                          weight: AppFontWeight.bold,
-                          color: on ? Colors.white : c.text),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: AppText(
+                                t('p4CaregiverB.availability.availableNow'),
+                                weight: AppFontWeight.bold,
+                                color: c.text,
+                                maxLines: 1),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          _StateChip(
+                            label: on
+                                ? t('p4CaregiverB.availability.available')
+                                : t('p4CaregiverB.availability.off'),
+                            on: on,
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 2),
                       AppText(
                           t('p4CaregiverB.availability.availableNowSubtitle'),
                           variant: TypeVariant.small,
-                          color: on
-                              ? Colors.white.withValues(alpha: 0.85)
-                              : c.textMuted),
+                          color: c.textMuted,
+                          maxLines: 2),
                     ],
                   ),
                 ),
                 Switch(
                   value: _availableNow,
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: Colors.white.withValues(alpha: 0.4),
+                  activeThumbColor: c.brand(700),
+                  activeTrackColor: c.brand(200),
                   onChanged: _togglingNow ? null : _toggleNow,
                 ),
               ],
@@ -340,32 +353,15 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
           ),
         ),
         const SizedBox(height: Space.xl),
-        SectionHeader(
+        _SectionHead(
           title: t('p4CaregiverB.availability.weeklyHours'),
-          action: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.pill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(LucideIcons.calendarCheck, size: 13, color: c.brand(700)),
-                const SizedBox(width: 5),
-                AppText('$activeDays / 7',
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    numeric: true,
-                    color: c.brand(700)),
-              ],
-            ),
-          ),
+          trailing: _CountPill(label: '$activeDays / 7'),
         ),
+        const SizedBox(height: Space.sm),
         // Copy Monday to all days.
         Align(
           alignment: Alignment.centerLeft,
-          child: _TextAction(
+          child: _TextLink(
             icon: LucideIcons.copy,
             label: t('p4CgAvail.copyMonday'),
             onTap: _copyMondayToAll,
@@ -374,26 +370,16 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
         const SizedBox(height: Space.sm),
         Entrance(
           delay: const Duration(milliseconds: 90),
-          child: PremiumCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < _days.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                        height: 1,
-                        color: c.border,
-                        indent: Space.lg,
-                        endIndent: Space.lg),
-                  _DayRow(
-                    t: t,
-                    label: t('p4CaregiverB.availability.days.${_days[i].key}'),
-                    state: _state[_days[i].dow]!,
-                    onChanged: () => setState(() {}),
-                  ),
-                ],
-              ],
-            ),
+          child: _ListCard(
+            children: [
+              for (var i = 0; i < _days.length; i++)
+                _DayRow(
+                  t: t,
+                  label: t('p4CaregiverB.availability.days.${_days[i].key}'),
+                  state: _state[_days[i].dow]!,
+                  onChanged: () => setState(() {}),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: Space.xl),
@@ -407,36 +393,222 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
         const SizedBox(height: Space.xxl),
 
         // ---- Time off (blocked dates) --------------------------------------
-        SectionHeader(
+        _SectionHead(
           title: t('p4CgAvail.timeOffTitle'),
-          action: _TextAction(
+          trailing: _TextLink(
             icon: LucideIcons.plus,
             label: t('p4CgAvail.addTimeOff'),
             onTap: _addTimeOff,
           ),
         ),
+        const SizedBox(height: Space.md),
         if (_blocks.isEmpty)
-          _InfoCard(
+          _InfoPanel(
             icon: LucideIcons.calendarOff,
             text: t('p4CgAvail.noTimeOff'),
           )
         else
-          Column(
+          _ListCard(
             children: [
-              for (var i = 0; i < _blocks.length; i++) ...[
-                if (i > 0) const SizedBox(height: Space.md),
+              for (var i = 0; i < _blocks.length; i++)
                 Entrance(
                   delay: Duration(milliseconds: 60 * i),
-                  child: _TimeOffCard(
+                  child: _TimeOffRow(
                     t: t,
                     block: _blocks[i],
                     onRemove: () => _removeTimeOff(_blocks[i]),
                   ),
                 ),
-              ],
             ],
           ),
       ],
+    );
+  }
+}
+
+/// A plain surface card: the base for every block on this screen.
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.md),
+  });
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A bordered container whose rows are hairline-separated.
+class _ListCard extends StatelessWidget {
+  const _ListCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return _Card(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Bold section title with optional content on the right.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({required this.title, this.trailing});
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: AppText(title,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              maxLines: 1),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    );
+  }
+}
+
+/// A plain text link: label plus a small leading-intent icon.
+class _TextLink extends StatelessWidget {
+  const _TextLink(
+      {required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppText(label,
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: c.primaryText),
+            const SizedBox(width: 3),
+            Icon(icon, size: 16, color: c.primaryText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How many days of the week are switched on.
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: AppText(label,
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.bold,
+          numeric: true,
+          color: c.brand(700)),
+    );
+  }
+}
+
+/// On / off state pill — green while available, quiet when not.
+class _StateChip extends StatelessWidget {
+  const _StateChip({required this.label, required this.on});
+  final String label;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: on ? c.feedback('success50') : c.surfaceMuted,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: AppText(label,
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.bold,
+          color: on ? c.feedback('success600') : c.textMuted),
+    );
+  }
+}
+
+/// A soft mint panel — where this screen says something rather than shows it.
+class _InfoPanel extends StatelessWidget {
+  const _InfoPanel({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: c.brand(700)),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppText(text,
+                variant: TypeVariant.small, color: c.textMuted),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -456,8 +628,7 @@ class _DayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg, vertical: Space.sm),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -465,20 +636,21 @@ class _DayRow extends StatelessWidget {
             children: [
               Expanded(
                 child: AppText(label,
-                    weight: AppFontWeight.semibold,
-                    color: state.on ? c.text : c.textMuted),
+                    weight: AppFontWeight.bold,
+                    color: state.on ? c.text : c.textMuted,
+                    maxLines: 1),
               ),
-              AppText(
-                  state.on
-                      ? t('p4CaregiverB.availability.available')
-                      : t('p4CaregiverB.availability.off'),
-                  variant: TypeVariant.caption,
-                  weight: AppFontWeight.bold,
-                  color: state.on ? c.brand(700) : c.textMuted),
+              _StateChip(
+                label: state.on
+                    ? t('p4CaregiverB.availability.available')
+                    : t('p4CaregiverB.availability.off'),
+                on: state.on,
+              ),
               const SizedBox(width: Space.sm),
               Switch(
                 value: state.on,
                 activeThumbColor: c.brand(700),
+                activeTrackColor: c.brand(200),
                 onChanged: (v) {
                   state.on = v;
                   onChanged();

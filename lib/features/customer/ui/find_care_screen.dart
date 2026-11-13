@@ -324,14 +324,13 @@ class _Chip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Space.md),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? c.brand(700) : c.surface,
+          color: selected ? c.brand(700) : c.brand(50),
           borderRadius: BorderRadius.circular(Radii.md),
-          border: Border.all(color: selected ? c.brand(700) : c.border),
         ),
         child: AppText(label,
             variant: TypeVariant.small,
-            weight: AppFontWeight.semibold,
-            color: selected ? Colors.white : c.text),
+            weight: AppFontWeight.bold,
+            color: selected ? Colors.white : c.brand(700)),
       ),
     );
   }

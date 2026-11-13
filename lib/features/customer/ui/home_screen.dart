@@ -11,7 +11,8 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/hero_band.dart';
+import '../../../shared/widgets/logo.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
@@ -19,14 +20,13 @@ import '../domain/booking.dart';
 import '../domain/visit.dart';
 
 const _services = [
-  (specialty: 'NURSING', labelKey: 'p4Customer.home.services.nursing', icon: LucideIcons.stethoscope, tone: _Tone.teal),
-  (specialty: 'PHYSIOTHERAPY', labelKey: 'p4Customer.home.services.physiotherapy', icon: LucideIcons.activity, tone: _Tone.mint),
-  (specialty: 'POST_SURGERY_CARE', labelKey: 'p4Customer.home.services.postSurgery', icon: LucideIcons.heartHandshake, tone: _Tone.marigold),
-  (specialty: 'ELDERLY_CARE', labelKey: 'p4Customer.home.services.elderly', icon: LucideIcons.accessibility, tone: _Tone.sand),
-  (specialty: 'DOCTOR', labelKey: 'p4Lists.home.serviceDoctor', icon: LucideIcons.heartPulse, tone: _Tone.coral),
+  (specialty: 'NURSING', labelKey: 'p4Customer.home.services.nursing', icon: LucideIcons.stethoscope),
+  (specialty: 'PHYSIOTHERAPY', labelKey: 'p4Customer.home.services.physiotherapy', icon: LucideIcons.activity),
+  (specialty: 'POST_SURGERY_CARE', labelKey: 'p4Customer.home.services.postSurgery', icon: LucideIcons.heartHandshake),
+  (specialty: 'ELDERLY_CARE', labelKey: 'p4Customer.home.services.elderly', icon: LucideIcons.accessibility),
+  (specialty: 'DOCTOR', labelKey: 'p4Lists.home.serviceDoctor', icon: LucideIcons.heartPulse),
 ];
 
-enum _Tone { teal, mint, marigold, sand, coral }
 
 String _period() {
   final h = DateTime.now().hour;
@@ -43,7 +43,6 @@ class HomeScreen extends ConsumerWidget {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
-    final first = me?.fullName.split(' ').first;
     final unread = ref.watch(customerUnreadCountProvider).value ?? 0;
 
     return RefreshIndicator(
@@ -56,40 +55,16 @@ class HomeScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          HeroBand(
-            overlap: 30,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        first != null
-                            ? t('customerA.home.greetingNamed',
-                                {'period': _period(), 'name': first})
-                            : t('customerA.home.greeting', {'period': _period()}),
-                        variant: TypeVariant.h2,
-                        weight: AppFontWeight.extrabold,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(height: 2),
-                      AppText(t('customerA.home.subtitle'),
-                          variant: TypeVariant.small,
-                          color: CareColors.brandFixed(100),
-                          maxLines: 1),
-                    ],
-                  ),
-                ),
-                _BellButton(count: unread),
-              ],
-            ),
+          _TopArea(
+            name: me?.fullName.trim() ?? '',
+            greeting: t('customerA.home.greeting', {'period': _period()}),
+            subtitle: t('customerA.home.subtitle'),
+            unread: unread,
+            topPad: MediaQuery.of(context).padding.top,
           ),
-          Transform.translate(
-            offset: const Offset(0, -30),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xxl),
+          Padding(
+              padding:
+                  const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -128,12 +103,95 @@ class HomeScreen extends ConsumerWidget {
                   _UpcomingVisits(t: t),
                 ],
               ),
-            ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Branded mint header: logo row, greeting and name — mirrors the caregiver
+/// Today screen so both roles share one visual language.
+class _TopArea extends StatelessWidget {
+  const _TopArea({
+    required this.name,
+    required this.greeting,
+    required this.subtitle,
+    required this.unread,
+    required this.topPad,
+  });
+  final String name;
+  final String greeting;
+  final String subtitle;
+  final int unread;
+  final double topPad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        width: double.infinity,
+        color: c.brand(50),
+        child: Stack(
+          children: [
+            Positioned(right: -40, top: -50, child: _blob(c.brand(100), 170)),
+            Positioned(
+              right: 40,
+              bottom: -70,
+              child: _blob(c.brand(100).withValues(alpha: 0.7), 140),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  Space.lg, topPad + Space.md, Space.lg, Space.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const LogoMark(size: 34, variant: LogoVariant.onLight),
+                      const SizedBox(width: Space.sm),
+                      const Wordmark(size: 21),
+                      const Spacer(),
+                      _BellButton(count: unread),
+                      const SizedBox(width: Space.md),
+                      Avatar(name: name, size: 40),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xl),
+                  AppText('$greeting,',
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.regular,
+                      color: c.text,
+                      maxLines: 1),
+                  if (name.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    AppText(name,
+                        variant: TypeVariant.h1,
+                        weight: AppFontWeight.extrabold,
+                        color: c.text,
+                        maxLines: 1),
+                  ],
+                  const SizedBox(height: Space.sm),
+                  AppText(subtitle,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _blob(Color color, double size) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
 }
 
 class _BellButton extends StatelessWidget {
@@ -147,25 +205,17 @@ class _BellButton extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
-                shape: BoxShape.circle),
-            child: const Icon(LucideIcons.bell,
-                color: Colors.white, size: 22),
-          ),
+          Icon(LucideIcons.bell, color: context.care.text, size: 23),
           if (count > 0)
             Positioned(
-              right: -2,
-              top: -2,
+              right: -5,
+              top: -5,
               child: Container(
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                     color: CareColors.accentFixed(400),
                     shape: BoxShape.circle,
-                    border: Border.all(color: CareColors.brandFixed(800), width: 2)),
+                    border: Border.all(color: context.care.brand(50), width: 2)),
                 constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
                 child: Center(
                   child: Text(count > 9 ? '9+' : '$count',
@@ -322,14 +372,10 @@ class _ActiveVisitBanner extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.all(Space.md),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [c.brand(700), c.brand(900)],
-              ),
+              color: c.brand(700),
               boxShadow: [
                 BoxShadow(
-                    color: c.brand(900).withValues(alpha: 0.3),
+                    color: c.brand(900).withValues(alpha: 0.22),
                     blurRadius: 16,
                     offset: const Offset(0, 7)),
               ],
@@ -426,11 +472,7 @@ class _OnboardPatientCard extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.all(Space.lg),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c.brand(50), c.accent(50)],
-            ),
+            color: c.brand(50),
             borderRadius: BorderRadius.circular(Radii.lg),
             border: Border.all(color: c.brand(100)),
           ),
@@ -514,7 +556,7 @@ class _ServiceGrid extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _ServiceTile(icon: s.icon, tone: s.tone),
+                  _ServiceTile(icon: s.icon),
                   AppText(t(s.labelKey),
                       weight: AppFontWeight.bold, maxLines: 1),
                 ],
@@ -527,20 +569,14 @@ class _ServiceGrid extends StatelessWidget {
 }
 
 class _ServiceTile extends StatelessWidget {
-  const _ServiceTile({required this.icon, required this.tone});
+  const _ServiceTile({required this.icon});
   final IconData icon;
-  final _Tone tone;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final (bg, fg) = switch (tone) {
-      _Tone.teal => (c.brand(50), c.brand(700)),
-      _Tone.mint => (c.brand(100), c.brand(800)),
-      _Tone.marigold => (c.accent(50), c.accent(600)),
-      _Tone.sand => (c.accent(100), c.accent(700)),
-      _Tone.coral => (c.feedback('info50'), c.feedback('info600')),
-    };
+    final bg = c.brand(50);
+    final fg = c.brand(700);
     return Container(
       width: 44,
       height: 44,

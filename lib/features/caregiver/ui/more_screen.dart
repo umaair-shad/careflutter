@@ -6,10 +6,9 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
@@ -24,6 +23,9 @@ final cgShareStatusProvider = FutureProvider.autoDispose<bool>((ref) async {
 });
 
 /// Caregiver menu: profile summary, navigation rows, and sign out.
+///
+/// A menu has no single dominant element, so it carries no teal hero: the
+/// warmth comes from mint avatar/icon chips on calm bordered groups.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
@@ -41,61 +43,26 @@ class MoreScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Entrance(
-            child: PremiumCard(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [c.brand(700), c.brand(900)],
-              ),
-              child: Row(
-                children: [
-                  Avatar(name: name, onDark: true, size: 58),
-                  const SizedBox(width: Space.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppText(name,
-                            variant: TypeVariant.lead,
-                            weight: AppFontWeight.extrabold,
-                            color: Colors.white,
-                            maxLines: 1),
-                        if (me?.phone.isNotEmpty == true)
-                          AppText(me!.phone,
-                              color: CareColors.brandFixed(100),
-                              maxLines: 1,
-                              numeric: true),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          Entrance(child: _IdentityCard(name: name, phone: me?.phone)),
           const SizedBox(height: Space.lg),
           const Entrance(
             delay: Duration(milliseconds: 50),
             child: _ShareLocationCard(),
           ),
-          const SizedBox(height: Space.lg),
+          const SizedBox(height: Space.xl),
           Entrance(
             delay: const Duration(milliseconds: 70),
             child: _MenuGroup(children: [
               _MenuRow(
                   icon: LucideIcons.wallet,
-                  tint: c.brand(600),
                   label: t('p4CaregiverB.more.earnings'),
                   onTap: () => context.push('/caregiver/earnings')),
               _MenuRow(
                   icon: LucideIcons.calendarClock,
-                  tint: c.feedback('info600'),
                   label: t('p4CaregiverB.more.availability'),
                   onTap: () => context.push('/caregiver/availability')),
               _MenuRow(
                   icon: LucideIcons.userRound,
-                  tint: c.accent(500),
                   label: t('p4CaregiverB.more.myProfile'),
                   onTap: () => context.push('/caregiver/profile')),
             ]),
@@ -106,38 +73,99 @@ class MoreScreen extends ConsumerWidget {
             child: _MenuGroup(children: [
               _MenuRow(
                   icon: LucideIcons.fileText,
-                  tint: c.feedback('success600'),
                   label: t('p4CaregiverB.more.reports'),
                   onTap: () => context.push('/caregiver/reports')),
               _MenuRow(
                   icon: LucideIcons.bell,
-                  tint: c.accent(500),
                   label: t('p4CaregiverB.more.notifications'),
                   onTap: () => context.push('/caregiver/notifications')),
               _MenuRow(
                   icon: LucideIcons.bellRing,
-                  tint: c.feedback('info600'),
                   label: t('p4CgVisit.prefs.notifTitle'),
                   onTap: () => context.push('/settings/notifications')),
               _MenuRow(
                   icon: LucideIcons.settings,
-                  tint: c.brand(600),
                   label: t('p4CaregiverB.more.settings'),
                   onTap: () => context.push('/settings')),
               _MenuRow(
                   icon: LucideIcons.circleHelp,
-                  tint: c.feedback('info600'),
                   label: t('p4CaregiverB.more.helpSupport'),
                   onTap: () => context.push('/help')),
             ]),
           ),
           const SizedBox(height: Space.xl),
-          AppButton(
-            label: t('p4CaregiverB.more.signOut'),
-            variant: ButtonVariant.dangerOutline,
-            icon: LucideIcons.logOut,
-            onPressed: () =>
-                ref.read(authControllerProvider.notifier).signOut(),
+          Entrance(
+            delay: const Duration(milliseconds: 180),
+            child: _MenuGroup(children: [
+              _MenuRow(
+                icon: LucideIcons.logOut,
+                label: t('p4CaregiverB.more.signOut'),
+                tone: c.feedback('danger600'),
+                chevron: false,
+                onTap: () =>
+                    ref.read(authControllerProvider.notifier).signOut(),
+              ),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who is signed in — a calm surface card with a mint avatar well.
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({required this.name, required this.phone});
+  final String name;
+  final String? phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration:
+                BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+            child: Avatar(name: name, size: 56),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(name,
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.extrabold,
+                    maxLines: 1),
+                if (phone?.isNotEmpty == true) ...[
+                  const SizedBox(height: 2),
+                  AppText(phone!,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1,
+                      numeric: true),
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -194,14 +222,24 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
     final t = ref.watch(translateProvider);
     final async = ref.watch(cgShareStatusProvider);
     final on = _override ?? async.value ?? false;
-    return PremiumCard(
-      gradient: on
-          ? LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c.accent(500), c.accent(700)],
-            )
-          : null,
+    // On: the panel becomes a soft mint surface — the warm "you're visible now"
+    // state, with no gradient and no second accent colour.
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: on ? c.brand(50) : c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: on ? c.brand(100) : c.border),
+        boxShadow: on
+            ? null
+            : [
+                BoxShadow(
+                  color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+      ),
       child: Row(
         children: [
           Container(
@@ -209,13 +247,10 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: on
-                  ? Colors.white.withValues(alpha: 0.22)
-                  : c.accent(600).withValues(alpha: c.isDark ? 0.24 : 0.12),
+              color: on ? c.brand(100) : c.brand(50),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child: Icon(LucideIcons.locateFixed,
-                color: on ? Colors.white : c.accent(600), size: 22),
+            child: Icon(LucideIcons.locateFixed, color: c.brand(700), size: 22),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -224,8 +259,7 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AppText(t('p4CgVisit.prefs.shareLocationTitle'),
-                    weight: AppFontWeight.bold,
-                    color: on ? Colors.white : c.text),
+                    weight: AppFontWeight.bold, maxLines: 1),
                 const SizedBox(height: 2),
                 AppText(
                     _busy
@@ -234,7 +268,7 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
                             ? t('p4CgVisit.prefs.shareLocationOn')
                             : t('p4CgVisit.prefs.shareLocationSubtitle'),
                     variant: TypeVariant.small,
-                    color: on ? Colors.white.withValues(alpha: 0.85) : c.textMuted),
+                    color: c.textMuted),
               ],
             ),
           ),
@@ -242,7 +276,7 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
           Switch(
             value: on,
             activeThumbColor: Colors.white,
-            activeTrackColor: Colors.white.withValues(alpha: 0.4),
+            activeTrackColor: c.brand(600),
             onChanged: _busy ? null : _toggle,
           ),
         ],
@@ -251,6 +285,7 @@ class _ShareLocationCardState extends ConsumerState<_ShareLocationCard> {
   }
 }
 
+/// A bordered group of settings rows, hairline-divided.
 class _MenuGroup extends StatelessWidget {
   const _MenuGroup({required this.children});
   final List<Widget> children;
@@ -258,17 +293,22 @@ class _MenuGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return PremiumCard(
-      padding: EdgeInsets.zero,
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0)
               Divider(
                   height: 1,
+                  thickness: 1,
                   color: c.border,
-                  indent: 60,
-                  endIndent: Space.lg),
+                  indent: Space.md,
+                  endIndent: Space.md),
             children[i],
           ],
         ],
@@ -277,41 +317,53 @@ class _MenuGroup extends StatelessWidget {
   }
 }
 
+/// One settings row: mint icon chip, bold label, chevron. [tone] turns the
+/// row destructive (icon + label in danger) — used for sign out.
 class _MenuRow extends StatelessWidget {
-  const _MenuRow(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.tint});
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.tone,
+    this.chevron = true,
+  });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final Color? tint;
+  final Color? tone;
+  final bool chevron;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final base = tint ?? c.brand(600);
-    return InkWell(
+    final destructive = tone != null;
+    final fg = tone ?? c.brand(700);
+    return PressScale(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.lg),
+      scale: 0.995,
       child: Padding(
-        padding:
-            const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 14),
+        padding: const EdgeInsets.all(Space.md),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: base.withValues(alpha: c.isDark ? 0.24 : 0.12),
-                  borderRadius: BorderRadius.circular(Radii.sm + 2)),
-              child: Icon(icon, size: 18, color: base),
+                color: destructive ? c.dangerSoft : c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(icon, size: 19, color: fg),
             ),
             const SizedBox(width: Space.md),
-            Expanded(child: AppText(label, weight: AppFontWeight.semibold)),
-            Icon(LucideIcons.chevronRight, color: c.textMuted, size: 20),
+            Expanded(
+              child: AppText(label,
+                  weight: AppFontWeight.bold,
+                  color: destructive ? fg : c.text,
+                  maxLines: 1),
+            ),
+            if (chevron)
+              Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
           ],
         ),
       ),

@@ -152,11 +152,11 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 120),
-            SizedBox(height: Space.md),
-            Skeleton(height: 96),
-            SizedBox(height: Space.md),
-            Skeleton(height: 140),
+            Skeleton(height: 120, radius: Radii.xl),
+            SizedBox(height: Space.lg),
+            Skeleton(height: 96, radius: Radii.lg + 2),
+            SizedBox(height: Space.lg),
+            Skeleton(height: 140, radius: Radii.lg + 2),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -173,13 +173,6 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
     );
   }
 }
-
-/// A deep teal hero gradient, contrast-safe for white text in both themes.
-LinearGradient _heroGradient(CareColors c) => LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [c.brand(700), c.brand(900)],
-    );
 
 // ---------------------------------------------------------------------------
 // View
@@ -399,10 +392,21 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Hero: photo, name, specialty + rating.
+        // The single deep-teal hero: who this caregiver is.
         Entrance(
-          child: PremiumCard(
-            gradient: _heroGradient(c),
+          child: Container(
+            padding: const EdgeInsets.all(Space.lg),
+            decoration: BoxDecoration(
+              color: c.brand(700),
+              borderRadius: BorderRadius.circular(Radii.xl),
+              boxShadow: [
+                BoxShadow(
+                  color: c.brand(900).withValues(alpha: 0.25),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
             child: Row(
               children: [
                 _PhotoAvatar(
@@ -423,7 +427,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                             weight: AppFontWeight.extrabold,
                             color: Colors.white,
                             maxLines: 1),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1),
                       ],
                       AppText(_specialtyLabel(t, p.specialty),
                           variant: widget.name.trim().isEmpty
@@ -434,16 +438,17 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                               : AppFontWeight.semibold,
                           color: widget.name.trim().isEmpty
                               ? Colors.white
-                              : CareColors.brandFixed(100),
+                              : Colors.white.withValues(alpha: 0.82),
                           maxLines: 1),
                       const SizedBox(height: Space.sm),
                       Row(
                         children: [
                           Icon(LucideIcons.star,
-                              size: 16, color: CareColors.accentFixed(400)),
+                              size: 15, color: CareColors.accentFixed(400)),
                           const SizedBox(width: 4),
                           AppText(p.ratingAverage,
-                              weight: AppFontWeight.bold,
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.extrabold,
                               color: Colors.white,
                               numeric: true),
                           const SizedBox(width: 6),
@@ -451,8 +456,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                             child: AppText(
                                 t('p4CaregiverB.profile.reviews',
                                     {'count': p.ratingCount}),
-                                variant: TypeVariant.small,
-                                color: CareColors.brandFixed(100),
+                                variant: TypeVariant.caption,
+                                color: Colors.white.withValues(alpha: 0.82),
                                 maxLines: 1),
                           ),
                         ],
@@ -473,13 +478,13 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
           ),
           const SizedBox(height: Space.lg),
         ],
-        // Rate + experience as vibrant stat tiles.
+        // Rate + experience: two calm cards with mint chips.
         Row(
           children: [
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 70),
-                child: StatTile(
+                child: _StatCard(
                   icon: LucideIcons.wallet,
                   label: t('p4CaregiverB.profile.ratePerVisit'),
                   value: _rupees(p.ratePerVisit),
@@ -490,9 +495,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 140),
-                child: StatTile(
+                child: _StatCard(
                   icon: LucideIcons.award,
-                  tint: c.feedback('info600'),
                   label: t('p4CaregiverB.profile.experience'),
                   value: p.experienceYears == null
                       ? t('p4CaregiverB.profile.none')
@@ -503,7 +507,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
             ),
           ],
         ),
-        const SizedBox(height: Space.lg),
+        const SizedBox(height: Space.xl),
         // Verification + pricing + credentials.
         Entrance(
           delay: const Duration(milliseconds: 180),
@@ -544,9 +548,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
             ],
           ),
         ),
-        const SizedBox(height: Space.lg),
+        const SizedBox(height: Space.xl),
         // Contact & account.
-        SectionHeader(title: t('p4CgProfile.contact.title')),
+        _SectionHead(title: t('p4CgProfile.contact.title')),
+        const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 220),
           child: _InfoCard(
@@ -574,9 +579,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
             ],
           ),
         ),
-        const SizedBox(height: Space.lg),
+        const SizedBox(height: Space.xl),
         // About.
-        SectionHeader(title: t('p4CaregiverB.profile.about')),
+        _SectionHead(title: t('p4CaregiverB.profile.about')),
+        const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 240),
           child: _BlockCard(
@@ -590,9 +596,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
             ),
           ),
         ),
-        const SizedBox(height: Space.lg),
+        const SizedBox(height: Space.xl),
         // Service areas.
-        SectionHeader(title: t('p4CaregiverB.profile.serviceAreas')),
+        _SectionHead(title: t('p4CaregiverB.profile.serviceAreas')),
+        const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 260),
           child: _BlockCard(
@@ -608,21 +615,23 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   ),
           ),
         ),
-        const SizedBox(height: Space.lg),
+        const SizedBox(height: Space.xl),
         // Documents.
-        SectionHeader(
+        _SectionHead(
           title: t('p4CgProfile.documents.title'),
           action: _docBusy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.2, color: c.primaryText),
                 )
               : _UploadAction(
                   t: t,
                   onTap: _docBusy ? null : _uploadDoc,
                 ),
         ),
+        const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 280),
           child: _DocumentsCard(
@@ -1148,21 +1157,21 @@ class _Banner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
         border: Border.all(color: border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: fg.withValues(alpha: c.isDark ? 0.22 : 0.14),
-              borderRadius: BorderRadius.circular(Radii.sm + 2),
+              borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child: Icon(icon, size: 18, color: fg),
+            child: Icon(icon, size: 19, color: fg),
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -1176,6 +1185,85 @@ class _Banner extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bold section title, with an optional right-aligned action link.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({required this.title, this.action});
+  final String title;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: AppText(title,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              maxLines: 1),
+        ),
+        ?action,
+      ],
+    );
+  }
+}
+
+/// One headline number — mint chip, value, label — on a calm surface card.
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(icon, size: 19, color: c.brand(700)),
+          ),
+          const SizedBox(height: Space.md),
+          AppText(value,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              numeric: true,
+              maxLines: 1),
+          const SizedBox(height: 1),
+          AppText(label,
+              variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
         ],
       ),
     );
@@ -1201,25 +1289,45 @@ class _DocumentsCard extends StatelessWidget {
     final c = context.care;
     if (documents.isEmpty) {
       return _BlockCard(
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.fileText, size: 20, color: c.textMuted),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: AppText(t('p4CgProfile.documents.empty'),
-                  color: c.textMuted),
+            const SizedBox(height: Space.sm),
+            Container(
+              width: 72,
+              height: 72,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+              child:
+                  Icon(LucideIcons.fileText, size: 30, color: c.brand(700)),
             ),
+            const SizedBox(height: Space.md),
+            AppText(t('p4CgProfile.documents.empty'),
+                variant: TypeVariant.small,
+                color: c.textMuted,
+                align: TextAlign.center),
+            const SizedBox(height: Space.sm),
           ],
         ),
       );
     }
-    return PremiumCard(
-      padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg, vertical: Space.xs),
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+      ),
       child: Column(
         children: [
           for (var i = 0; i < documents.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: c.border),
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
             _DocRow(
               t: t,
               doc: documents[i],
@@ -1254,19 +1362,19 @@ class _DocRow extends StatelessWidget {
     return InkWell(
       onTap: onOpen,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.all(Space.md),
         child: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: c.brand(600).withValues(alpha: c.isDark ? 0.24 : 0.12),
-                borderRadius: BorderRadius.circular(Radii.sm + 2),
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
               ),
               child: Icon(isPdf ? LucideIcons.fileText : LucideIcons.image,
-                  size: 18, color: c.brand(600)),
+                  size: 19, color: c.brand(700)),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -1293,12 +1401,12 @@ class _DocRow extends StatelessWidget {
             if (onDelete != null)
               IconButton(
                 icon: Icon(LucideIcons.trash2,
-                    size: 18, color: c.feedback('danger700')),
+                    size: 18, color: c.feedback('danger600')),
                 onPressed: onDelete,
                 tooltip: t('p4CgProfile.documents.delete'),
               )
             else
-              Icon(LucideIcons.externalLink, size: 17, color: c.textMuted),
+              Icon(LucideIcons.externalLink, size: 18, color: c.textSubtle),
           ],
         ),
       ),
@@ -1324,27 +1432,23 @@ class _SelectableChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         padding:
-            const EdgeInsets.symmetric(horizontal: Space.md, vertical: 10),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: selected
-              ? c.brand(600).withValues(alpha: c.isDark ? 0.28 : 0.14)
-              : c.surfaceMuted,
+          color: selected ? c.brand(600) : c.surfaceMuted,
           borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(
-              color: selected ? c.brand(600) : c.border,
-              width: selected ? 1.5 : 1),
+          border: Border.all(color: selected ? c.brand(600) : c.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              Icon(LucideIcons.check, size: 15, color: c.brand(700)),
+              const Icon(LucideIcons.check, size: 15, color: Colors.white),
               const SizedBox(width: 5),
             ],
             AppText(label,
                 variant: TypeVariant.small,
                 weight: AppFontWeight.semibold,
-                color: selected ? c.brand(700) : c.text),
+                color: selected ? Colors.white : c.text),
           ],
         ),
       ),
@@ -1361,13 +1465,13 @@ class _CityPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 7),
       decoration: BoxDecoration(
-        color: c.accent(500).withValues(alpha: c.isDark ? 0.22 : 0.12),
+        color: c.brand(50),
         borderRadius: BorderRadius.circular(Radii.pill),
       ),
       child: AppText(label,
           variant: TypeVariant.small,
-          weight: AppFontWeight.semibold,
-          color: c.isDark ? c.accent(400) : c.accent(700)),
+          weight: AppFontWeight.bold,
+          color: c.brand(700)),
     );
   }
 }
@@ -1380,9 +1484,7 @@ class _EditorSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.md),
       child: AppText(title,
-          variant: TypeVariant.small,
-          weight: AppFontWeight.extrabold,
-          color: context.care.brand(700)),
+          variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
     );
   }
 }
@@ -1394,38 +1496,58 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return PremiumCard(
-      padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg, vertical: Space.xs),
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: c.border),
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.all(Space.md),
               child: Row(
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: 40,
+                    height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: c.brand(600)
-                          .withValues(alpha: c.isDark ? 0.24 : 0.12),
-                      borderRadius: BorderRadius.circular(Radii.sm + 2),
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.md),
                     ),
-                    child: Icon(rows[i].icon, size: 17, color: c.brand(600)),
+                    child: Icon(rows[i].icon, size: 19, color: c.brand(700)),
                   ),
                   const SizedBox(width: Space.md),
                   Expanded(
-                    child: AppText(rows[i].label, color: c.textMuted),
-                  ),
-                  const SizedBox(width: Space.md),
-                  Flexible(
-                    child: AppText(rows[i].value,
-                        weight: AppFontWeight.bold,
-                        maxLines: 1,
-                        align: TextAlign.right),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppText(rows[i].label,
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                            maxLines: 1),
+                        const SizedBox(height: 1),
+                        AppText(rows[i].value,
+                            weight: AppFontWeight.bold, maxLines: 1),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1437,14 +1559,30 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
+/// A single bordered surface panel for free-form content (bio, city pills).
 class _BlockCard extends StatelessWidget {
   const _BlockCard({required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return PremiumCard(
-      child: SizedBox(width: double.infinity, child: child),
+    final c = context.care;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }
@@ -1466,12 +1604,12 @@ class _UploadAction extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.upload, size: 16, color: c.brand(700)),
+            Icon(LucideIcons.upload, size: 16, color: c.primaryText),
             const SizedBox(width: 4),
             AppText(t('p4CgProfile.documents.upload'),
                 variant: TypeVariant.small,
                 weight: AppFontWeight.bold,
-                color: c.brand(700)),
+                color: c.primaryText),
           ],
         ),
       ),
@@ -1496,12 +1634,12 @@ class _EditAction extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.pencil, size: 18, color: c.brand(700)),
+            Icon(LucideIcons.pencil, size: 18, color: c.primaryText),
             const SizedBox(width: 4),
             AppText(t('p4CaregiverB.profile.edit'),
                 variant: TypeVariant.small,
                 weight: AppFontWeight.bold,
-                color: c.brand(700)),
+                color: c.primaryText),
           ],
         ),
       ),

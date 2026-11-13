@@ -9,9 +9,9 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
@@ -112,13 +112,13 @@ String _payoutTypeLabel(Translate t, PayoutAccountType type) =>
     case PayoutStatus.paid:
       return (
         bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        fg: c.feedback('success600'),
         label: t('p4CaregiverB.earnings.status.paid')
       );
     case PayoutStatus.transferred:
       return (
         bg: c.feedback('info50'),
-        fg: c.feedback('info700'),
+        fg: c.feedback('info600'),
         label: t('p4CaregiverB.earnings.status.transferred')
       );
     case PayoutStatus.processing:
@@ -130,7 +130,7 @@ String _payoutTypeLabel(Translate t, PayoutAccountType type) =>
     case PayoutStatus.rejected:
       return (
         bg: c.dangerSoft,
-        fg: c.feedback('danger700'),
+        fg: c.feedback('danger600'),
         label: t('p4CaregiverB.earnings.status.rejected')
       );
     case PayoutStatus.requested:
@@ -142,15 +142,9 @@ String _payoutTypeLabel(Translate t, PayoutAccountType type) =>
   }
 }
 
-/// A deep teal hero gradient, contrast-safe for white text in both themes.
-LinearGradient _heroGradient(CareColors c) => LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [c.brand(700), c.brand(900)],
-    );
-
-/// Earnings & payouts. Hero withdraw card, four summary stats, payout accounts
-/// (add/edit/delete) and recent payouts with per-row receipt / confirm actions.
+/// Earnings & payouts. A single deep-teal balance hero, four mint summary
+/// stats, payout accounts (add/edit/delete) and recent payouts with per-row
+/// receipt / confirm actions.
 class EarningsScreen extends ConsumerWidget {
   const EarningsScreen({super.key});
 
@@ -165,15 +159,23 @@ class EarningsScreen extends ConsumerWidget {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 164),
+            Skeleton(height: 180, radius: Radii.xl),
+            SizedBox(height: Space.lg),
+            Row(children: [
+              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
+              SizedBox(width: Space.md),
+              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
+            ]),
             SizedBox(height: Space.md),
             Row(children: [
-              Expanded(child: Skeleton(height: 92)),
+              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
               SizedBox(width: Space.md),
-              Expanded(child: Skeleton(height: 92)),
+              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
             ]),
-            SizedBox(height: Space.lg),
-            Skeleton(height: 120),
+            SizedBox(height: Space.xl),
+            Skeleton(height: 18, width: 150),
+            SizedBox(height: Space.md),
+            Skeleton(height: 148, radius: Radii.lg + 2),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -272,7 +274,6 @@ class _EarningsBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
     final accountsAsync = ref.watch(caregiverPayoutAccountsProvider);
     final accounts = accountsAsync.asData?.value ?? const <PayoutAccount>[];
@@ -280,71 +281,24 @@ class _EarningsBody extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Available-to-withdraw hero.
+        // The screen's single hero: the one figure that matters — what can be
+        // withdrawn right now — with a white pill CTA.
         Entrance(
-          child: PremiumCard(
-            gradient: _heroGradient(c),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(Radii.md),
-                      ),
-                      child: const Icon(LucideIcons.wallet,
-                          color: Colors.white, size: 20),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: AppText(
-                          t('p4CaregiverB.earnings.availableToWithdraw'),
-                          variant: TypeVariant.small,
-                          weight: AppFontWeight.semibold,
-                          color: CareColors.brandFixed(100),
-                          maxLines: 1),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: Space.lg),
-                AppText(_rupees(earnings.availableAmount),
-                    variant: TypeVariant.h1,
-                    weight: AppFontWeight.extrabold,
-                    color: Colors.white,
-                    numeric: true,
-                    maxLines: 1),
-                const SizedBox(height: 2),
-                AppText(
-                    t('p4CaregiverB.earnings.paymentsReady',
-                        {'count': earnings.availableCount}),
-                    variant: TypeVariant.caption,
-                    color: CareColors.brandFixed(100)),
-                const SizedBox(height: Space.lg),
-                AppButton(
-                  label: t('p4CaregiverB.earnings.requestPayout'),
-                  variant: ButtonVariant.secondary,
-                  icon: LucideIcons.wallet,
-                  block: true,
-                  onPressed: () => _requestPayout(context, ref, accounts),
-                ),
-              ],
-            ),
+          child: _BalanceHero(
+            earnings: earnings,
+            onRequest: () => _requestPayout(context, ref, accounts),
           ),
         ),
-        const SizedBox(height: Space.md),
-        // Four summary stats (web parity): Available, Pending, Paid out, Commission.
+        const SizedBox(height: Space.lg),
+        // Four plain facts in one mint language (web parity):
+        // Available, Pending, Paid out, Commission.
         Row(
           children: [
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 60),
-                child: StatTile(
+                child: _StatCard(
                   icon: LucideIcons.wallet,
-                  tint: c.brand(600),
                   label: t('p4CgEarn.stat.available'),
                   value: _rupees(earnings.availableAmount),
                 ),
@@ -354,9 +308,8 @@ class _EarningsBody extends ConsumerWidget {
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 110),
-                child: StatTile(
+                child: _StatCard(
                   icon: LucideIcons.clock,
-                  tint: c.accent(500),
                   label: t('p4CgEarn.stat.pending'),
                   value: _rupees(earnings.pendingAmount),
                 ),
@@ -370,9 +323,8 @@ class _EarningsBody extends ConsumerWidget {
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 160),
-                child: StatTile(
+                child: _StatCard(
                   icon: LucideIcons.trendingUp,
-                  tint: c.feedback('success600'),
                   label: t('p4CgEarn.stat.paidOut'),
                   value: _rupees(earnings.lifetimeEarnings),
                 ),
@@ -382,9 +334,8 @@ class _EarningsBody extends ConsumerWidget {
             Expanded(
               child: Entrance(
                 delay: const Duration(milliseconds: 210),
-                child: StatTile(
+                child: _StatCard(
                   icon: LucideIcons.percent,
-                  tint: c.feedback('info600'),
                   label: t('p4CgEarn.stat.commission'),
                   value: _rupees(earnings.lifetimeCommission),
                 ),
@@ -395,40 +346,37 @@ class _EarningsBody extends ConsumerWidget {
         const SizedBox(height: Space.xl),
 
         // Payout accounts.
-        SectionHeader(
+        _SectionHead(
           title: t('p4CaregiverB.earnings.payoutAccounts'),
-          action: _TextAction(
-            label: t('p4CaregiverB.earnings.addAccount'),
-            icon: LucideIcons.plus,
-            onTap: () => _addAccount(context, ref),
-          ),
+          action: t('p4CaregiverB.earnings.addAccount'),
+          actionIcon: LucideIcons.plus,
+          onAction: () => _addAccount(context, ref),
         ),
+        const SizedBox(height: Space.md),
         accountsAsync.when(
-          loading: () => const Skeleton(height: 72),
+          loading: () => const Skeleton(height: 76, radius: Radii.lg + 2),
           error: (e, _) => ErrorView(
             error: e,
             onRetry: () => ref.invalidate(caregiverPayoutAccountsProvider),
           ),
           data: (items) {
             if (items.isEmpty) {
-              return _InfoCard(
+              return _InfoPanel(
                 icon: LucideIcons.landmark,
                 text: t('p4CaregiverB.earnings.noAccounts'),
               );
             }
-            return Column(
+            return _ListCard(
               children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) const SizedBox(height: Space.md),
+                for (var i = 0; i < items.length; i++)
                   Entrance(
                     delay: Duration(milliseconds: 70 * i),
-                    child: _AccountCard(
+                    child: _AccountRow(
                       t: t,
                       account: items[i],
                       onTap: () => _manageAccount(context, ref, items[i]),
                     ),
                   ),
-                ],
               ],
             );
           },
@@ -436,29 +384,28 @@ class _EarningsBody extends ConsumerWidget {
         const SizedBox(height: Space.xl),
 
         // Recent payouts.
-        SectionHeader(title: t('p4CaregiverB.earnings.recentPayouts')),
+        _SectionHead(title: t('p4CaregiverB.earnings.recentPayouts')),
+        const SizedBox(height: Space.md),
         ref.watch(caregiverPayoutsProvider).when(
-              loading: () => const Skeleton(height: 92),
+              loading: () => const Skeleton(height: 96, radius: Radii.lg + 2),
               error: (e, _) => ErrorView(
                 error: e,
                 onRetry: () => ref.invalidate(caregiverPayoutsProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return _InfoCard(
+                  return _InfoPanel(
                     icon: LucideIcons.receipt,
                     text: t('p4CaregiverB.earnings.noPayouts'),
                   );
                 }
-                return Column(
+                return _ListCard(
                   children: [
-                    for (var i = 0; i < items.length; i++) ...[
-                      if (i > 0) const SizedBox(height: Space.md),
+                    for (var i = 0; i < items.length; i++)
                       Entrance(
                         delay: Duration(milliseconds: 70 * i),
-                        child: _PayoutCard(t: t, entry: items[i]),
+                        child: _PayoutRow(t: t, entry: items[i]),
                       ),
-                    ],
                   ],
                 );
               },
@@ -468,8 +415,237 @@ class _EarningsBody extends ConsumerWidget {
   }
 }
 
-class _AccountCard extends StatelessWidget {
-  const _AccountCard(
+/// The one deep-teal hero: the available balance and its white pill CTA.
+class _BalanceHero extends ConsumerWidget {
+  const _BalanceHero({required this.earnings, required this.onRequest});
+  final Earnings earnings;
+  final VoidCallback onRequest;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.brand(700),
+        borderRadius: BorderRadius.circular(Radii.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(Radii.md + 2),
+                ),
+                child: const Icon(LucideIcons.wallet,
+                    color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: AppText(
+                    t('p4CaregiverB.earnings.availableToWithdraw'),
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.semibold,
+                    color: Colors.white.withValues(alpha: 0.82),
+                    maxLines: 1),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          AppText(_rupees(earnings.availableAmount),
+              variant: TypeVariant.h1,
+              weight: AppFontWeight.extrabold,
+              color: Colors.white,
+              numeric: true,
+              maxLines: 1),
+          const SizedBox(height: 2),
+          AppText(
+              t('p4CaregiverB.earnings.paymentsReady',
+                  {'count': earnings.availableCount}),
+              variant: TypeVariant.caption,
+              color: Colors.white.withValues(alpha: 0.78)),
+          const SizedBox(height: Space.lg),
+          PressScale(
+            onTap: onRequest,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Space.lg, vertical: Space.sm + 2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(Radii.pill),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.wallet, size: 15, color: c.brand(800)),
+                  const SizedBox(width: 6),
+                  AppText(t('p4CaregiverB.earnings.requestPayout'),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.bold,
+                      color: c.brand(800)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A plain surface card: the base for every block on this screen.
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.md),
+  });
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.4 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A bordered container whose rows are hairline-separated.
+class _ListCard extends StatelessWidget {
+  const _ListCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return _Card(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: c.border,
+                  indent: Space.md,
+                  endIndent: Space.md),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Bold section title with an optional text link on the right.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead(
+      {required this.title, this.action, this.actionIcon, this.onAction});
+  final String title;
+  final String? action;
+  final IconData? actionIcon;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Row(
+      children: [
+        Expanded(
+          child: AppText(title,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              maxLines: 1),
+        ),
+        if (action != null && onAction != null)
+          PressScale(
+            onTap: onAction!,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(action!,
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.bold,
+                    color: c.primaryText),
+                const SizedBox(width: 3),
+                Icon(actionIcon ?? LucideIcons.arrowRight,
+                    size: 16, color: c.primaryText),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One money fact: a mint icon chip, the figure, and its label.
+class _StatCard extends StatelessWidget {
+  const _StatCard(
+      {required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(icon, size: 18, color: c.brand(700)),
+          ),
+          const SizedBox(height: Space.sm + 2),
+          AppText(value,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              numeric: true,
+              maxLines: 1),
+          const SizedBox(height: 1),
+          AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.semibold,
+              color: c.textMuted,
+              maxLines: 1),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow(
       {required this.t, required this.account, required this.onTap});
   final Translate t;
   final PayoutAccount account;
@@ -479,52 +655,56 @@ class _AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final isBank = account.type == PayoutAccountType.bank;
-    return PremiumCard(
+    return PressScale(
       onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md)),
-            child: Icon(
-                isBank ? LucideIcons.landmark : LucideIcons.smartphone,
-                color: c.brand(700),
-                size: 22),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(account.accountTitle,
-                    weight: AppFontWeight.bold, maxLines: 1),
-                const SizedBox(height: 2),
-                AppText('${account.provider} · ${account.accountNumber}',
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    numeric: true,
-                    maxLines: 1),
-              ],
+      scale: 0.995,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md)),
+              child: Icon(
+                  isBank ? LucideIcons.landmark : LucideIcons.smartphone,
+                  color: c.brand(700),
+                  size: 21),
             ),
-          ),
-          const SizedBox(width: Space.sm),
-          AppText(_payoutTypeLabel(t, account.type),
-              variant: TypeVariant.caption, color: c.textMuted),
-          const SizedBox(width: Space.xs),
-          Icon(LucideIcons.ellipsisVertical, size: 18, color: c.textMuted),
-        ],
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(account.accountTitle,
+                      weight: AppFontWeight.bold, maxLines: 1),
+                  const SizedBox(height: 2),
+                  AppText('${account.provider} · ${account.accountNumber}',
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      numeric: true,
+                      maxLines: 1),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            AppText(_payoutTypeLabel(t, account.type),
+                variant: TypeVariant.caption, color: c.textMuted),
+            const SizedBox(width: 6),
+            Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _PayoutCard extends ConsumerWidget {
-  const _PayoutCard({required this.t, required this.entry});
+class _PayoutRow extends ConsumerWidget {
+  const _PayoutRow({required this.t, required this.entry});
   final Translate t;
   final CaregiverPayoutRequest entry;
 
@@ -554,139 +734,124 @@ class _PayoutCard extends ConsumerWidget {
     final c = context.care;
     final r = entry.request;
     final st = _payoutStatus(context, t, r.status);
-    return PremiumCard(
+    return PressScale(
       onTap: _hasActions ? () => _openActions(context, ref) : null,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      scale: 0.995,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(entry.payoutAccount.accountTitle,
+                      weight: AppFontWeight.bold, maxLines: 1),
+                  const SizedBox(height: 2),
+                  AppText(_fmtDate(r.requestedAt),
+                      variant: TypeVariant.small, color: c.textMuted),
+                  if (r.issueReportedAt != null) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.triangleAlert,
+                            size: 14, color: c.feedback('danger600')),
+                        const SizedBox(width: 5),
+                        AppText(t('p4CgEarn.issueReported'),
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color: c.feedback('danger600')),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText(entry.payoutAccount.accountTitle,
-                    weight: AppFontWeight.bold, maxLines: 1),
-                const SizedBox(height: 2),
-                AppText(_fmtDate(r.requestedAt),
-                    variant: TypeVariant.small, color: c.textMuted),
-                if (r.issueReportedAt != null) ...[
-                  const SizedBox(height: 4),
+                AppText(_rupees(r.amount),
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.extrabold,
+                    numeric: true),
+                const SizedBox(height: 5),
+                _StatusChip(label: st.label, bg: st.bg, fg: st.fg),
+                if (_hasActions) ...[
+                  const SizedBox(height: 5),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.triangleAlert,
-                          size: 13, color: c.feedback('danger600')),
-                      const SizedBox(width: 4),
-                      AppText(t('p4CgEarn.issueReported'),
+                      AppText(t('p4CgEarn.manage'),
                           variant: TypeVariant.caption,
                           weight: AppFontWeight.bold,
-                          color: c.feedback('danger700')),
+                          color: c.textMuted),
+                      Icon(LucideIcons.chevronRight,
+                          size: 14, color: c.textSubtle),
                     ],
                   ),
                 ],
               ],
             ),
-          ),
-          const SizedBox(width: Space.sm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              AppText(_rupees(r.amount),
-                  variant: TypeVariant.lead,
-                  weight: AppFontWeight.extrabold,
-                  color: c.brand(700),
-                  numeric: true),
-              const SizedBox(height: 4),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                    color: st.bg, borderRadius: BorderRadius.circular(999)),
-                child: AppText(st.label,
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: st.fg),
-              ),
-              if (_hasActions) ...[
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppText(t('p4CgEarn.manage'),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: c.textMuted),
-                    const SizedBox(width: 2),
-                    Icon(LucideIcons.chevronRight,
-                        size: 13, color: c.textMuted),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.icon, required this.text});
+/// A pill with a soft semantic background and a strong semantic label.
+class _StatusChip extends StatelessWidget {
+  const _StatusChip(
+      {required this.label, required this.bg, required this.fg});
+  final String label;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: AppText(label,
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.bold,
+          color: fg),
+    );
+  }
+}
+
+/// A soft mint panel — where this screen says something rather than shows it.
+class _InfoPanel extends StatelessWidget {
+  const _InfoPanel({required this.icon, required this.text});
   final IconData icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return PremiumCard(
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.brand(50),
+        borderRadius: BorderRadius.circular(Radii.lg),
+      ),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.feedback('info600').withValues(alpha: c.isDark ? 0.24 : 0.12),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(icon, size: 19, color: c.feedback('info600')),
-          ),
+          Icon(icon, size: 24, color: c.brand(700)),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
+            child: AppText(text,
+                variant: TypeVariant.small, color: c.textMuted),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _TextAction extends StatelessWidget {
-  const _TextAction(
-      {required this.label, required this.icon, required this.onTap});
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: c.brand(700)),
-            const SizedBox(width: 4),
-            AppText(label,
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.brand(700)),
-          ],
-        ),
       ),
     );
   }
@@ -1028,16 +1193,7 @@ class _PayoutActionsSheetState extends ConsumerState<_PayoutActionsSheet> {
                   child: AppText(t('p4CgEarn.payoutDetails'),
                       variant: TypeVariant.title, weight: AppFontWeight.bold),
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: st.bg, borderRadius: BorderRadius.circular(999)),
-                  child: AppText(st.label,
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: st.fg),
-                ),
+                _StatusChip(label: st.label, bg: st.bg, fg: st.fg),
               ],
             ),
             const SizedBox(height: Space.lg),
