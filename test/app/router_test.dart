@@ -15,6 +15,28 @@ void main() {
     expect(r(const AuthState(booting: false)), '/welcome');
   });
 
+  test('signed out + not seen onboarding -> /onboarding', () {
+    expect(
+      authRedirect(
+        state: const AuthState(booting: false),
+        location: '/',
+        seenOnboarding: false,
+      ),
+      '/onboarding',
+    );
+  });
+
+  test('no redirect when on /onboarding', () {
+    expect(
+      authRedirect(
+        state: const AuthState(booting: false),
+        location: '/onboarding',
+        seenOnboarding: false,
+      ),
+      isNull,
+    );
+  });
+
   test('customer -> /customer', () {
     expect(r(const AuthState(booting: false, role: AppRole.customer)), '/customer');
   });

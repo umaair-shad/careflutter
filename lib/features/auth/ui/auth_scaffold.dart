@@ -29,7 +29,11 @@ class AuthScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final screenH = MediaQuery.sizeOf(context).height;
-    final bannerH = (screenH * heroFraction).clamp(190.0, 320.0);
+    final keyboardH = MediaQuery.viewInsetsOf(context).bottom;
+    final hasKeyboard = keyboardH > 0;
+    final bannerH = hasKeyboard
+        ? 120.0
+        : (screenH * heroFraction).clamp(180.0, 320.0);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -49,6 +53,8 @@ class AuthScaffold extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, cons) => SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: cons.maxHeight),
                   // The auth screens have no ambient Material; a transparent

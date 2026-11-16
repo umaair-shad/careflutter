@@ -82,6 +82,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       ),
                       const SizedBox(width: Space.sm),
                       _LangToggle(
+                        locale: locale,
                         onTap: () => ref
                             .read(settingsProvider.notifier)
                             .setLocale(locale == AppLocale.en
@@ -93,7 +94,42 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   const SizedBox(height: Space.xl),
                   _Headline(t('mobile.welcome.tagline')),
                   const SizedBox(height: Space.lg),
-                  _TrustPill(text: t('customerA.login.features.verified.text')),
+                  Wrap(
+                    spacing: Space.sm,
+                    runSpacing: Space.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      PressScale(
+                        onTap: () => context.push('/onboarding'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: Space.md, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.22)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(LucideIcons.sparkles,
+                                  size: 14, color: CareColors.accentFixed(400)),
+                              const SizedBox(width: 5),
+                              AppText(
+                                locale == AppLocale.ur
+                                    ? 'تعارف دیکھیں'
+                                    : 'How it works',
+                                variant: TypeVariant.small,
+                                weight: AppFontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -122,7 +158,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 tone: FeatureTone.teal,
                                 title: t('mobile.welcome.customerTitle'),
                                 text: t('mobile.welcome.customerText'),
-                                selectedLabel: t('p4Auth.welcome.selected'),
                                 selected: _selected == AppRole.customer,
                                 onTap: () => setState(
                                     () => _selected = AppRole.customer),
@@ -133,7 +168,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 tone: FeatureTone.teal,
                                 title: t('mobile.welcome.caregiverTitle'),
                                 text: t('mobile.welcome.caregiverText'),
-                                selectedLabel: t('p4Auth.welcome.selected'),
                                 selected: _selected == AppRole.caregiver,
                                 onTap: () => setState(
                                     () => _selected = AppRole.caregiver),
@@ -217,51 +251,14 @@ class _Headline extends StatelessWidget {
   }
 }
 
-class _TrustPill extends StatelessWidget {
-  const _TrustPill({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 18,
-            height: 18,
-            margin: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(
-                color: CareColors.accentFixed(400), shape: BoxShape.circle),
-            child: const Icon(LucideIcons.check, size: 12, color: Colors.white),
-          ),
-          const SizedBox(width: Space.sm),
-          Flexible(
-            child: AppText(text,
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-                color: CareColors.brandFixed(100),
-                maxLines: 3),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _LangToggle extends StatelessWidget {
-  const _LangToggle({required this.onTap});
+  const _LangToggle({required this.locale, required this.onTap});
+  final AppLocale locale;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final label = locale == AppLocale.en ? 'اردو' : 'EN';
     return PressScale(
       onTap: onTap,
       child: Container(
@@ -276,8 +273,8 @@ class _LangToggle extends StatelessWidget {
             Icon(LucideIcons.globe,
                 size: 15, color: CareColors.accentFixed(400)),
             const SizedBox(width: 5),
-            const Text('اردو',
-                style: TextStyle(
+            Text(label,
+                style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
                     fontWeight: FontWeight.w600)),
@@ -352,7 +349,6 @@ class _RoleRow extends StatelessWidget {
     required this.tone,
     required this.title,
     required this.text,
-    required this.selectedLabel,
     required this.selected,
     required this.onTap,
   });
@@ -361,7 +357,6 @@ class _RoleRow extends StatelessWidget {
   final FeatureTone tone;
   final String title;
   final String text;
-  final String selectedLabel;
   final bool selected;
   final VoidCallback onTap;
 
@@ -392,31 +387,10 @@ class _RoleRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: AppText(title,
-                            variant: TypeVariant.body,
-                            weight: AppFontWeight.bold,
-                            maxLines: 1),
-                      ),
-                      if (selected) ...[
-                        const SizedBox(width: Space.sm),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: c.brand(700),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: AppText(selectedLabel,
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.bold,
-                              color: Colors.white),
-                        ),
-                      ],
-                    ],
-                  ),
+                  AppText(title,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(text,
                       variant: TypeVariant.small, color: c.textMuted, maxLines: 2),
@@ -433,7 +407,10 @@ class _RoleRow extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(LucideIcons.arrowRight,
-                  size: 16, color: selected ? Colors.white : c.textMuted),
+                  size: 16,
+                  color: selected
+                      ? (c.isDark ? c.brand(950) : Colors.white)
+                      : c.textMuted),
             ),
           ],
         ),

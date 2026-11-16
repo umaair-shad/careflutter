@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/i18n/settings_controller.dart' show sharedPreferencesProvider;
 import '../features/auth/domain/app_role.dart';
 import '../features/auth/state/auth_controller.dart';
 import '../features/auth/ui/login_screen.dart';
+import '../features/auth/ui/onboarding_screen.dart';
 import '../features/auth/ui/signup_screen.dart';
 import '../features/auth/ui/splash_screen.dart';
 import '../features/auth/ui/welcome_screen.dart';
@@ -40,7 +42,7 @@ import '../features/settings/ui/notification_prefs_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/support/ui/help_screen.dart';
 
-const _authRoutes = {'/welcome', '/login', '/signup'};
+const _authRoutes = {'/onboarding', '/welcome', '/login', '/signup'};
 
 /// Pure redirect policy (unit-tested). Returns the location to redirect to, or
 /// null to stay. Signed out → the role-choice (Welcome) page; signed in → that
@@ -48,6 +50,7 @@ const _authRoutes = {'/welcome', '/login', '/signup'};
 String? authRedirect({
   required AuthState state,
   required String location,
+  bool seenOnboarding = true,
 }) {
   if (state.booting || state.bootError != null) {
     return location == '/splash' ? null : '/splash';
@@ -56,7 +59,7 @@ String? authRedirect({
     if (_authRoutes.contains(location) || location.startsWith('/legal')) {
       return null;
     }
-    return '/welcome';
+    return seenOnboarding ? '/welcome' : '/onboarding';
   }
   // Shared signed-in routes (either role).
   if (location.startsWith('/settings') ||
@@ -80,12 +83,20 @@ GoRouter buildRouter(Ref ref) {
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: refresh,
-    redirect: (context, goState) => authRedirect(
-      state: ref.read(authControllerProvider),
-      location: goState.uri.path,
-    ),
+    redirect: (context, goState) {
+      final seenOnboard = ref
+              .read(sharedPreferencesProvider)
+              .getBool('caresaath.app.seenOnboard') ??
+          false;
+      return authRedirect(
+        state: ref.read(authControllerProvider),
+        location: goState.uri.path,
+        seenOnboarding: seenOnboard,
+      );
+    },
     routes: [
       GoRoute(path: '/splash', builder: (c, s) => const SplashScreen()),
+      GoRoute(path: '/onboarding', builder: (c, s) => const OnboardingScreen()),
       GoRoute(path: '/welcome', builder: (c, s) => const WelcomeScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/signup', builder: (c, s) => const SignupScreen()),
@@ -161,6 +172,7 @@ GoRouter buildRouter(Ref ref) {
         ),
       ),
       GoRoute(path: '/caregiver', builder: (c, s) => const CaregiverRoot()),
+      GoRoute(path: '/caregiver/visits', redirect: (c, s) => '/caregiver'),
       GoRoute(
         path: '/caregiver/visit/:id',
         builder: (c, s) => CgVisitDetailScreen(visitId: s.pathParameters['id']!),

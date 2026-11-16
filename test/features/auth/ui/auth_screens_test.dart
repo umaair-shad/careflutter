@@ -82,7 +82,25 @@ void main() {
     expect(find.text('I need care'), findsOneWidget);
     expect(find.text('I give care'), findsOneWidget);
 
-    // Customer is selected by default; Continue navigates to signup.
+    // Verify R1: license council badge text and Selected badge pills are absent
+    expect(
+        find.text(
+            "Every nurse and physio's license is checked with the council"),
+        findsNothing);
+    expect(find.text('Selected'), findsNothing);
+
+    // Tapping caregiver role updates selection without rendering a Selected pill
+    await tester.tap(find.text('I give care'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selected'), findsNothing);
+    expect(find.text('Continue as Care Provider'), findsOneWidget);
+
+    // Switch back to customer role
+    await tester.tap(find.text('I need care'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selected'), findsNothing);
+
+    // Customer is selected; Continue navigates to signup.
     final cta = find.text('Continue as Care Seeker');
     await tester.ensureVisible(cta);
     await tester.pumpAndSettle();

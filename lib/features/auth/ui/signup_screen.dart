@@ -437,7 +437,8 @@ class _TermsCheckState extends State<_TermsCheck> {
                   width: 1.5),
             ),
             child: widget.value
-                ? const Icon(LucideIcons.check, size: 15, color: Colors.white)
+                ? Icon(LucideIcons.check,
+                    size: 15, color: c.isDark ? c.brand(950) : Colors.white)
                 : null,
           ),
           const SizedBox(width: Space.sm),

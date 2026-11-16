@@ -120,10 +120,10 @@ class _CircleIconButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
-        child: const SizedBox(
+        child: SizedBox(
           width: 44,
           height: 44,
-          child: Icon(LucideIcons.arrowLeft, color: Colors.white, size: 22),
+          child: Icon(icon, color: Colors.white, size: 22),
         ),
       ),
     );
