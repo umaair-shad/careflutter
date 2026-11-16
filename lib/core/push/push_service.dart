@@ -25,6 +25,7 @@ class PushService {
 
   Future<String?> _token() async {
     try {
+      // ignore: deprecated_member_use
       return await FirebaseMessaging.instance.getToken();
     } catch (e) {
       debugPrint('[push] getToken error: $e');
