@@ -25,5 +25,5 @@ class Radii {
 /// Minimum touch target (Android 48dp; also clears iOS 44pt).
 const double kTouch = 48;
 
-/// One height for every button in the app.
-const double kButtonHeight = 46;
+/// One height for every button in the app (meets 48dp minimum touch target).
+const double kButtonHeight = 48;

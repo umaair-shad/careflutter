@@ -49,7 +49,7 @@ class AppButton extends ConsumerWidget {
     switch (variant) {
       case ButtonVariant.primary:
         return _VariantStyle(c.primary, c.onPrimary,
-            gradientTop: c.brand(600), glow: c.primary);
+            gradientTop: c.isDark ? const Color(0xFF229587) : c.brand(600), glow: c.primary);
       case ButtonVariant.secondary:
         return _VariantStyle(c.surface, c.text, border: c.borderStrong);
       case ButtonVariant.ghost:

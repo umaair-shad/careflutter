@@ -21,8 +21,13 @@ class ThemeToggle extends ConsumerWidget {
       onTap: () => ref
           .read(settingsProvider.notifier)
           .setThemePref(dark ? ThemePref.light : ThemePref.dark),
-      child: Icon(dark ? LucideIcons.sun : LucideIcons.moon,
-          size: size, color: c.text),
+      child: Container(
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        child: Icon(dark ? LucideIcons.sun : LucideIcons.moon,
+            size: size, color: c.text),
+      ),
     );
   }
 }
@@ -42,19 +47,23 @@ class LangToggle extends ConsumerWidget {
           .read(settingsProvider.notifier)
           .setLocale(toUrdu ? AppLocale.ur : AppLocale.en),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: c.brand(50),
-          borderRadius: BorderRadius.circular(Radii.pill),
-        ),
-        child: Text(
-          toUrdu ? 'اردو' : 'EN',
-          textDirection: toUrdu ? TextDirection.rtl : TextDirection.ltr,
-          style: TextStyle(
-            fontFamily: kFontFamily,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            color: c.brand(700),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        alignment: Alignment.center,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.brand(50),
+            borderRadius: BorderRadius.circular(Radii.pill),
+          ),
+          child: Text(
+            toUrdu ? 'اردو' : 'EN',
+            textDirection: toUrdu ? TextDirection.rtl : TextDirection.ltr,
+            style: TextStyle(
+              fontFamily: kFontFamily,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: c.brand(700),
+            ),
           ),
         ),
       ),

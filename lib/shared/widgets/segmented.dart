@@ -42,7 +42,7 @@ class Segmented<T> extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 curve: Curves.easeOut,
-                height: 42,
+                height: 44,
                 alignment: Alignment.center,
                 decoration: on
                     ? BoxDecoration(
@@ -54,7 +54,9 @@ class Segmented<T> extends StatelessWidget {
                   o.label,
                   variant: TypeVariant.small,
                   weight: AppFontWeight.bold,
-                  color: on ? Colors.white : c.textMuted,
+                  color: on
+                      ? (c.isDark ? c.brand(950) : c.onPrimary)
+                      : c.textMuted,
                   align: TextAlign.center,
                   maxLines: 1,
                 ),

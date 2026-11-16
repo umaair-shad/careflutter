@@ -21,9 +21,11 @@ void main() {
     expect(Radii.pill, 999);
   });
 
-  test('touch and button heights match RN', () {
+  test('touch and button heights meet the 48dp minimum', () {
+    // Deliberate divergence from the RN theme: buttons moved from 46 to 48 so
+    // every tappable control clears the Android 48dp / iOS 44pt minimum.
     expect(kTouch, 48);
-    expect(kButtonHeight, 46);
+    expect(kButtonHeight, 48);
   });
 
   test('type scale (size/line) matches RN theme/index.ts', () {

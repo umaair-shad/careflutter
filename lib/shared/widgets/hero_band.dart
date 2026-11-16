@@ -41,7 +41,10 @@ class HeroBand extends StatelessWidget {
       // with nav at top and title at bottom); null sizes to content.
       child: minHeight == null
           ? painted
-          : SizedBox(height: minHeight, child: painted),
+          : ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minHeight!),
+              child: painted,
+            ),
     );
     // Light status-bar icons over the teal band.
     return AnnotatedRegion<SystemUiOverlayStyle>(

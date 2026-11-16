@@ -16,7 +16,11 @@ void main() {
     final c = CareColors.dark();
     expect(c.surface, const Color(0xFF161E1C)); // dark ink0
     expect(c.text, const Color(0xFFEEF2F1)); // dark ink900
-    expect(c.primary, const Color(0xFF25897D)); // dark brand700
+    // Deliberate divergence from the RN palette: the dark brand ramp was
+    // rebrightened for contrast, so brand700 is now a light teal and `primary`
+    // pins to the deep fill rather than reusing the ramp value.
+    expect(c.primary, const Color(0xFF1B8074));
+    expect(c.brand(700), const Color(0xFF73C6B9));
   });
 
   test('raw scale accessors resolve per scheme', () {
