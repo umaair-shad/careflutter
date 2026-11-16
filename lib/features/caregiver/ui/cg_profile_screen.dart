@@ -17,6 +17,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -346,28 +347,38 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   Future<void> _deleteDoc(CaregiverDocument doc) async {
     final t = _t;
-    final confirm = await showDialog<bool>(
+    final c = context.care;
+    final confirm = await showAppSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: context.care.surface,
-        title: AppText(t('p4CgProfile.documents.deleteTitle'),
-            weight: AppFontWeight.bold),
-        content: AppText(t('p4CgProfile.documents.deleteMessage')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: AppText(t('p4CgProfile.documents.deleteCancel')),
+      title: t('p4CgProfile.documents.deleteTitle'),
+      subtitle: t('p4CgProfile.documents.deleteMessage'),
+      body: (_) => const SizedBox(height: Space.sm),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+              child: AppText(t('p4CgProfile.documents.deleteCancel')),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: AppText(t('p4CgProfile.documents.deleteConfirm'),
-                color: context.care.feedback('danger700'),
-                weight: AppFontWeight.bold),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: FilledButton(
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: c.feedback('danger600'),
+              ),
+              child: AppText(
+                t('p4CgProfile.documents.deleteConfirm'),
+                color: Colors.white,
+                weight: AppFontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
     );
-    if (confirm != true) return;
+    if (!mounted || confirm != true) return;
     try {
       await ref.read(caregiverApiProvider).deleteDocument(doc.id);
       ref.invalidate(caregiverProfileProvider);
@@ -392,75 +403,153 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The single deep-teal hero: who this caregiver is.
+        // The single deep-teal hero: who this caregiver is with layered gradient & watermark.
         Entrance(
           child: Container(
-            padding: const EdgeInsets.all(Space.lg),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: c.brand(700),
+              gradient: LinearGradient(
+                colors: [
+                  c.isDark ? const Color(0xFF134E48) : c.brand(800),
+                  c.isDark ? const Color(0xFF0F3D38) : c.brand(600),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               borderRadius: BorderRadius.circular(Radii.xl),
               boxShadow: [
                 BoxShadow(
-                  color: c.brand(900).withValues(alpha: 0.25),
-                  blurRadius: 18,
+                  color: c.brand(900).withValues(alpha: 0.28),
+                  blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
               ],
             ),
-            child: Row(
+            child: Stack(
               children: [
-                _PhotoAvatar(
-                  name: widget.name,
-                  photoUrl: p.photoUrl,
-                  busy: _photoBusy,
-                  onEdit: _photoBusy ? null : _changePhoto,
+                // Soft background radial watermarks matching brand theme
+                Positioned(
+                  top: -40,
+                  right: -40,
+                  child: Container(
+                    width: 150,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.06),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: Space.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                Positioned(
+                  bottom: -30,
+                  right: 40,
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.04),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(Space.lg),
+                  child: Row(
                     children: [
-                      if (widget.name.trim().isNotEmpty) ...[
-                        AppText(widget.name,
-                            variant: TypeVariant.title,
-                            weight: AppFontWeight.extrabold,
-                            color: Colors.white,
-                            maxLines: 1),
-                        const SizedBox(height: 1),
-                      ],
-                      AppText(_specialtyLabel(t, p.specialty),
-                          variant: widget.name.trim().isEmpty
-                              ? TypeVariant.title
-                              : TypeVariant.small,
-                          weight: widget.name.trim().isEmpty
-                              ? AppFontWeight.extrabold
-                              : AppFontWeight.semibold,
-                          color: widget.name.trim().isEmpty
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.82),
-                          maxLines: 1),
-                      const SizedBox(height: Space.sm),
-                      Row(
-                        children: [
-                          Icon(LucideIcons.star,
-                              size: 15, color: CareColors.accentFixed(400)),
-                          const SizedBox(width: 4),
-                          AppText(p.ratingAverage,
-                              variant: TypeVariant.small,
-                              weight: AppFontWeight.extrabold,
-                              color: Colors.white,
-                              numeric: true),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: AppText(
-                                t('p4CaregiverB.profile.reviews',
-                                    {'count': p.ratingCount}),
+                      _PhotoAvatar(
+                        name: widget.name,
+                        photoUrl: p.photoUrl,
+                        busy: _photoBusy,
+                        onEdit: _photoBusy ? null : _changePhoto,
+                      ),
+                      const SizedBox(width: Space.lg),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.name.trim().isNotEmpty) ...[
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: AppText(
+                                      widget.name,
+                                      variant: TypeVariant.title,
+                                      weight: AppFontWeight.extrabold,
+                                      color: Colors.white,
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    LucideIcons.badgeCheck,
+                                    size: 19,
+                                    color: CareColors.accentFixed(400),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                            ],
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(Radii.pill),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                ),
+                              ),
+                              child: AppText(
+                                _specialtyLabel(t, p.specialty),
                                 variant: TypeVariant.caption,
-                                color: Colors.white.withValues(alpha: 0.82),
-                                maxLines: 1),
-                          ),
-                        ],
+                                weight: AppFontWeight.bold,
+                                color: Colors.white,
+                                maxLines: 1,
+                              ),
+                            ),
+                            const SizedBox(height: Space.sm),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.18),
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.sm),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(LucideIcons.star,
+                                          size: 14,
+                                          color: CareColors.accentFixed(400)),
+                                      const SizedBox(width: 4),
+                                      AppText(
+                                        p.ratingAverage,
+                                        variant: TypeVariant.caption,
+                                        weight: AppFontWeight.extrabold,
+                                        color: Colors.white,
+                                        numeric: true,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: AppText(
+                                    t('p4CaregiverB.profile.reviews',
+                                        {'count': p.ratingCount}),
+                                    variant: TypeVariant.caption,
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1084,20 +1173,33 @@ class _PhotoAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 64,
-      height: 64,
+      width: 74,
+      height: 74,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Avatar(name: name, photoUrl: photoUrl, onDark: true, size: 60),
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Avatar(name: name, photoUrl: photoUrl, onDark: true, size: 68),
+          ),
           if (busy)
             const Positioned.fill(
               child: Center(
                 child: SizedBox(
-                  width: 22,
-                  height: 22,
+                  width: 24,
+                  height: 24,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2.4, color: Colors.white),
+                      strokeWidth: 2.6, color: Colors.white),
                 ),
               ),
             ),
@@ -1107,16 +1209,23 @@ class _PhotoAvatar extends StatelessWidget {
             child: GestureDetector(
               onTap: onEdit,
               child: Container(
-                width: 26,
-                height: 26,
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
                   border: Border.all(
                       color: CareColors.brandFixed(700), width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
                 child: Icon(LucideIcons.camera,
-                    size: 13, color: CareColors.brandFixed(800)),
+                    size: 14, color: CareColors.brandFixed(800)),
               ),
             ),
           ),
@@ -1435,13 +1544,16 @@ class _SelectableChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              const Icon(LucideIcons.check, size: 15, color: Colors.white),
+              Icon(LucideIcons.check,
+                  size: 15, color: c.isDark ? c.brand(950) : Colors.white),
               const SizedBox(width: 5),
             ],
             AppText(label,
                 variant: TypeVariant.small,
                 weight: AppFontWeight.semibold,
-                color: selected ? Colors.white : c.text),
+                color: selected
+                    ? (c.isDark ? c.brand(950) : Colors.white)
+                    : c.text),
           ],
         ),
       ),

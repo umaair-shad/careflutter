@@ -9,12 +9,14 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -203,9 +205,10 @@ class _EarningsBody extends ConsumerWidget {
       AppToast.show(context, t('p4CaregiverB.earnings.addAccountFirst'));
       return;
     }
-    final ok = await showDialog<bool>(
+    final ok = await showAppSheet<bool>(
       context: context,
-      builder: (_) => _RequestPayoutDialog(
+      title: t('p4CaregiverB.earnings.dialog.requestTitle'),
+      body: (_) => _RequestPayoutDialog(
         accounts: accounts,
         available: earnings.availableAmount,
       ),
@@ -219,9 +222,10 @@ class _EarningsBody extends ConsumerWidget {
 
   Future<void> _addAccount(BuildContext context, WidgetRef ref) async {
     final t = ref.read(translateProvider);
-    final ok = await showDialog<bool>(
+    final ok = await showAppSheet<bool>(
       context: context,
-      builder: (_) => const _AccountDialog(),
+      title: t('p4CaregiverB.earnings.addDialog.title'),
+      body: (_) => const _AccountDialog(),
     );
     if (ok == true && context.mounted) {
       ref.invalidate(caregiverPayoutAccountsProvider);
@@ -242,23 +246,22 @@ class _EarningsBody extends ConsumerWidget {
     );
     if (action == null || !context.mounted) return;
     if (action == 'edit') {
-      final ok = await showDialog<bool>(
+      final ok = await showAppSheet<bool>(
         context: context,
-        builder: (_) => _AccountDialog(account: account),
+        title: t('p4CgEarn.editTitle'),
+        body: (_) => _AccountDialog(account: account),
       );
       if (ok == true && context.mounted) {
         ref.invalidate(caregiverPayoutAccountsProvider);
         AppToast.show(context, t('p4CgEarn.accountUpdated'));
       }
     } else if (action == 'delete') {
-      final confirm = await showDialog<bool>(
+      final confirm = await _ConfirmDialog.show(
         context: context,
-        builder: (_) => _ConfirmDialog(
-          title: t('p4CgEarn.deleteAccount'),
-          body: t('p4CgEarn.deleteAccountConfirm'),
-          confirmLabel: t('p4CgEarn.delete'),
-          danger: true,
-        ),
+        title: t('p4CgEarn.deleteAccount'),
+        body: t('p4CgEarn.deleteAccountConfirm'),
+        confirmLabel: t('p4CgEarn.delete'),
+        danger: true,
       );
       if (confirm != true || !context.mounted) return;
       try {
@@ -484,12 +487,13 @@ class _BalanceHero extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(LucideIcons.wallet, size: 15, color: c.brand(800)),
+                  Icon(LucideIcons.wallet,
+                      size: 15, color: CareColors.brandFixed(800)),
                   const SizedBox(width: 6),
                   AppText(t('p4CaregiverB.earnings.requestPayout'),
                       variant: TypeVariant.small,
                       weight: AppFontWeight.bold,
-                      color: c.brand(800)),
+                      color: CareColors.brandFixed(800)),
                 ],
               ),
             ),
@@ -923,14 +927,7 @@ class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    return AlertDialog(
-      backgroundColor: c.surface,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4CaregiverB.earnings.dialog.requestTitle'),
-          variant: TypeVariant.lead, weight: AppFontWeight.bold),
-      content: SingleChildScrollView(
-        child: Column(
+    return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -993,22 +990,28 @@ class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
               ],
               onChanged: (v) => setState(() => _accountId = v),
             ),
+            const SizedBox(height: Space.xl),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4CaregiverB.earnings.dialog.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: _busy
+                    ? t('p4CaregiverB.earnings.dialog.requesting')
+                    : t('p4CaregiverB.earnings.dialog.confirm'),
+                variant: ButtonVariant.primary,
+                loading: _busy,
+                onPressed: _busy ? null : _submit,
+              ),
+            ),
           ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: AppText(t('p4CaregiverB.earnings.dialog.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
-        ),
-        TextButton(
-          onPressed: _busy ? null : _submit,
-          child: AppText(
-              _busy
-                  ? t('p4CaregiverB.earnings.dialog.requesting')
-                  : t('p4CaregiverB.earnings.dialog.confirm'),
-              weight: AppFontWeight.bold, color: c.brand(700)),
         ),
       ],
     );
@@ -1089,13 +1092,11 @@ class _PayoutActionsSheetState extends ConsumerState<_PayoutActionsSheet> {
 
   Future<void> _confirm() async {
     final t = ref.read(translateProvider);
-    final ok = await showDialog<bool>(
+    final ok = await _ConfirmDialog.show(
       context: context,
-      builder: (_) => _ConfirmDialog(
-        title: t('p4CgEarn.confirmReceived'),
-        body: t('p4CgEarn.confirmReceivedBody'),
-        confirmLabel: t('p4CgEarn.confirmReceived'),
-      ),
+      title: t('p4CgEarn.confirmReceived'),
+      body: t('p4CgEarn.confirmReceivedBody'),
+      confirmLabel: t('p4CgEarn.confirmReceived'),
     );
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
@@ -1113,9 +1114,10 @@ class _PayoutActionsSheetState extends ConsumerState<_PayoutActionsSheet> {
 
   Future<void> _report() async {
     final t = ref.read(translateProvider);
-    final note = await showDialog<String>(
+    final note = await showAppSheet<String>(
       context: context,
-      builder: (_) => const _ReportIssueDialog(),
+      title: t('p4CgEarn.reportTitle'),
+      body: (_) => const _ReportIssueDialog(),
     );
     if (note == null || !mounted) return;
     setState(() => _busy = true);
@@ -1278,7 +1280,7 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-/// A generic confirm/cancel dialog.
+/// A generic confirm/cancel bottom sheet.
 class _ConfirmDialog extends ConsumerWidget {
   const _ConfirmDialog({
     required this.title,
@@ -1291,35 +1293,60 @@ class _ConfirmDialog extends ConsumerWidget {
   final String confirmLabel;
   final bool danger;
 
+  static Future<bool?> show({
+    required BuildContext context,
+    required String title,
+    required String body,
+    required String confirmLabel,
+    bool danger = false,
+  }) {
+    return showAppSheet<bool>(
+      context: context,
+      title: title,
+      body: (_) => _ConfirmDialog(
+        title: title,
+        body: body,
+        confirmLabel: confirmLabel,
+        danger: danger,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    return AlertDialog(
-      backgroundColor: c.surface,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(title,
-          variant: TypeVariant.lead, weight: AppFontWeight.bold),
-      content: AppText(body, color: c.textMuted),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: AppText(t('p4CaregiverB.earnings.dialog.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: AppText(confirmLabel,
-              weight: AppFontWeight.bold,
-              color: danger ? c.feedback('danger600') : c.brand(700)),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppText(body, color: c.textMuted),
+        const SizedBox(height: Space.xl),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4CaregiverB.earnings.dialog.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).pop(false),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: confirmLabel,
+                variant: danger ? ButtonVariant.danger : ButtonVariant.primary,
+                onPressed: () => Navigator.of(context).pop(true),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-/// Collects a note for the "payout not received" report.
+/// Collects a note for the "payout not received" report as a bottom sheet.
 class _ReportIssueDialog extends ConsumerStatefulWidget {
   const _ReportIssueDialog();
 
@@ -1351,36 +1378,37 @@ class _ReportIssueDialogState extends ConsumerState<_ReportIssueDialog> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    return AlertDialog(
-      backgroundColor: c.surface,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4CgEarn.reportTitle'),
-          variant: TypeVariant.lead, weight: AppFontWeight.bold),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppText(t('p4CgEarn.reportBody'), color: c.textMuted),
-          const SizedBox(height: Space.md),
-          AppTextField(
-            hint: t('p4CgEarn.reportHint'),
-            controller: _note,
-            keyboardType: TextInputType.multiline,
-            errorText: _error,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: AppText(t('p4CaregiverB.earnings.dialog.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppText(t('p4CgEarn.reportBody'), color: c.textMuted),
+        const SizedBox(height: Space.md),
+        AppTextField(
+          hint: t('p4CgEarn.reportHint'),
+          controller: _note,
+          keyboardType: TextInputType.multiline,
+          errorText: _error,
         ),
-        TextButton(
-          onPressed: _submit,
-          child: AppText(t('p4CgEarn.send'),
-              weight: AppFontWeight.bold, color: c.feedback('danger600')),
+        const SizedBox(height: Space.xl),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4CaregiverB.earnings.dialog.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: t('p4CgEarn.send'),
+                variant: ButtonVariant.danger,
+                onPressed: _submit,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1541,25 +1569,13 @@ class _AccountDialogState extends ConsumerState<_AccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
     final isBank = _type == PayoutAccountType.bank;
     final isOther = _provider == _kOtherBank;
-    return AlertDialog(
-      backgroundColor: c.surface,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(
-          _isEdit
-              ? t('p4CgEarn.editTitle')
-              : t('p4CaregiverB.earnings.addDialog.title'),
-          variant: TypeVariant.lead,
-          weight: AppFontWeight.bold),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
             Segmented<PayoutAccountType>(
               value: _type,
               onChanged: _onTypeChanged,
@@ -1628,24 +1644,30 @@ class _AccountDialogState extends ConsumerState<_AccountDialog> {
                 }
               },
             ),
+            const SizedBox(height: Space.xl),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4CaregiverB.earnings.addDialog.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: _busy
+                    ? t('p4CaregiverB.earnings.addDialog.saving')
+                    : (_isEdit
+                        ? t('p4CgEarn.save')
+                        : t('p4CaregiverB.earnings.addDialog.add')),
+                variant: ButtonVariant.primary,
+                loading: _busy,
+                onPressed: _busy ? null : _submit,
+              ),
+            ),
           ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: AppText(t('p4CaregiverB.earnings.addDialog.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
-        ),
-        TextButton(
-          onPressed: _busy ? null : _submit,
-          child: AppText(
-              _busy
-                  ? t('p4CaregiverB.earnings.addDialog.saving')
-                  : (_isEdit
-                      ? t('p4CgEarn.save')
-                      : t('p4CaregiverB.earnings.addDialog.add')),
-              weight: AppFontWeight.bold, color: c.brand(700)),
         ),
       ],
     );

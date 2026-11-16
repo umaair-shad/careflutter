@@ -10,6 +10,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -114,14 +115,16 @@ class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
 
   Future<void> _report(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
+    final t = ref.read(translateProvider);
+    final ok = await showAppSheet<bool>(
       context: context,
-      builder: (_) => const _ReportDialog(),
+      title: t('p4CaregiverB.reports.dialog.title'),
+      body: (_) => const _ReportDialog(),
     );
     if (ok == true && context.mounted) {
       ref.invalidate(caregiverSafetyReportsProvider);
       AppToast.show(
-          context, ref.read(translateProvider)('p4CaregiverB.reports.reportSubmitted'));
+          context, t('p4CaregiverB.reports.reportSubmitted'));
     }
   }
 
@@ -368,31 +371,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final visitsAsync = ref.watch(caregiverReportableVisitsProvider);
-    return AlertDialog(
-      backgroundColor: c.surface,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.xl)),
-      title: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(LucideIcons.flag, size: 19, color: c.brand(700)),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: AppText(t('p4CaregiverB.reports.dialog.title'),
-                variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
+    return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -460,32 +439,30 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
               keyboardType: TextInputType.multiline,
               errorText: _error,
             ),
-          ],
-        ),
-      ),
-      actions: [
-        Row(
-          children: [
-            Expanded(
-              child: AppButton(
-                label: t('p4CaregiverB.reports.dialog.cancel'),
-                variant: ButtonVariant.secondary,
-                onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-              ),
+            const SizedBox(height: Space.xl),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: t('p4CaregiverB.reports.dialog.cancel'),
+                    variant: ButtonVariant.secondary,
+                    onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+                  ),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: AppButton(
+                    label: _busy
+                        ? t('p4CaregiverB.reports.dialog.submitting')
+                        : t('p4CaregiverB.reports.dialog.submit'),
+                    variant: ButtonVariant.primary,
+                    loading: _busy,
+                    onPressed: _busy ? null : _submit,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: AppButton(
-                label: _busy
-                    ? t('p4CaregiverB.reports.dialog.submitting')
-                    : t('p4CaregiverB.reports.dialog.submit'),
-                variant: ButtonVariant.primary,
-                onPressed: _busy ? null : _submit,
-              ),
-            ),
           ],
-        ),
-      ],
-    );
+        );
   }
 }

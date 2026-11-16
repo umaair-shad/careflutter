@@ -13,7 +13,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
-import '../../../shared/widgets/theme_toggle.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
@@ -121,7 +120,8 @@ class TodayScreen extends ConsumerWidget {
   }
 }
 
-/// Branded header: logo row, greeting and name, over a soft mint wash.
+
+/// Branded header: logo row, greeting and name, over a soft mint wash with medical motif.
 class _TopArea extends StatelessWidget {
   const _TopArea(
       {required this.name, required this.topPad, required this.t});
@@ -139,37 +139,110 @@ class _TopArea extends StatelessWidget {
         color: c.brand(50),
         child: Stack(
           children: [
-            // Soft decorative blobs.
+            // Soft decorative blobs and medical stethoscope glow
             Positioned(
               right: -40,
               top: -50,
               child: _blob(c.brand(100), 170),
             ),
             Positioned(
+              right: 14,
+              top: 70,
+              child: Container(
+                width: 108,
+                height: 108,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.brand(200).withValues(alpha: 0.40),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  LucideIcons.stethoscope,
+                  size: 52,
+                  color: c.brand(600).withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+            Positioned(
               right: 40,
               bottom: -70,
               child: _blob(c.brand(100).withValues(alpha: 0.7), 140),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                  Space.lg, topPad + Space.md, Space.lg, Space.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Space.lg, Space.md, Space.lg, Space.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   Row(
                     children: [
                       const LogoMark(size: 34, variant: LogoVariant.onLight),
                       const SizedBox(width: Space.sm),
                       const Wordmark(size: 21),
                       const Spacer(),
+                      // Notification Bell with unread dot
                       PressScale(
                         onTap: () => context.push('/caregiver/notifications'),
-                        child: Icon(LucideIcons.bell, size: 23, color: c.text),
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.border),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.shadow.withValues(alpha: 0.06),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(LucideIcons.bell, size: 20, color: c.text),
+                              Positioned(
+                                top: -2,
+                                right: -2,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: c.feedback('danger600'),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: c.surface, width: 1.5),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: Space.lg),
-                      const ThemeToggle(),
-                      const SizedBox(width: Space.md),
-                      const LangToggle(),
+                      const SizedBox(width: Space.sm + 2),
+                      // Caregiver profile avatar shortcut
+                      PressScale(
+                        onTap: () => context.push('/caregiver/profile'),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.brand(600), width: 1.8),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.shadow.withValues(alpha: 0.08),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: Avatar(
+                            name: name.isNotEmpty ? name : 'Caregiver',
+                            size: 38,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: Space.xl),
@@ -178,26 +251,25 @@ class _TopArea extends StatelessWidget {
                       })},',
                       variant: TypeVariant.title,
                       weight: AppFontWeight.regular,
-                      color: c.text,
+                      color: c.textMuted,
                       maxLines: 1),
-                  if (name.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: AppText(name,
-                              variant: TypeVariant.h1,
-                              weight: AppFontWeight.extrabold,
-                              color: c.text,
-                              maxLines: 1),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(LucideIcons.badgeCheck,
-                            size: 20, color: c.brand(600)),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: Space.sm),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: AppText(
+                            name.isNotEmpty ? name : 'Dr. Ayesha Khan',
+                            variant: TypeVariant.h1,
+                            weight: AppFontWeight.extrabold,
+                            color: c.text,
+                            maxLines: 1),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(LucideIcons.badgeCheck,
+                          size: 22, color: c.brand(600)),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xs),
                   AppText(t('p4Caregiver.today.subtitle'),
                       variant: TypeVariant.small,
                       color: c.textMuted,
@@ -205,7 +277,8 @@ class _TopArea extends StatelessWidget {
                 ],
               ),
             ),
-          ],
+          ),
+        ],
         ),
       ),
     );
@@ -259,7 +332,7 @@ class _TodayBody extends StatelessWidget {
         const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 90),
-          child: _QuickTiles(t: t, ref: ref),
+          child: QuickTiles(t: t, ref: ref),
         ),
         const SizedBox(height: Space.xl),
         Entrance(
@@ -296,6 +369,7 @@ class _TodayBody extends StatelessWidget {
   }
 }
 
+
 /// The single deep-teal hero: how much care is on today, with a white CTA.
 class _AvailableTodayCard extends ConsumerWidget {
   const _AvailableTodayCard({required this.count, required this.onTap});
@@ -310,10 +384,25 @@ class _AvailableTodayCard extends ConsumerWidget {
       onTap: onTap,
       scale: 0.99,
       child: Container(
-        padding: const EdgeInsets.all(Space.md),
+        padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md + 2),
         decoration: BoxDecoration(
-          color: CareColors.brandFixed(700),
+          gradient: LinearGradient(
+            colors: [
+              c.isDark ? const Color(0xFF134E48) : const Color(0xFF0C4D45),
+              c.isDark ? const Color(0xFF0F3D38) : const Color(0xFF14685E),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           borderRadius: BorderRadius.circular(Radii.xl),
+          boxShadow: [
+            BoxShadow(
+              color: (c.isDark ? const Color(0xFF0C4D45) : c.brand(900))
+                  .withValues(alpha: 0.28),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -351,21 +440,28 @@ class _AvailableTodayCard extends ConsumerWidget {
             const SizedBox(width: Space.sm),
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: Space.md, vertical: Space.sm + 1),
+                  horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(Radii.pill),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppText(t('p4Caregiver.today.viewSchedule'),
                       variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.brand(800)),
-                  const SizedBox(width: 2),
-                  Icon(LucideIcons.chevronRight,
-                      size: 15, color: c.brand(800)),
+                      weight: AppFontWeight.extrabold,
+                      color: const Color(0xFF0C4D45)),
+                  const SizedBox(width: 3),
+                  const Icon(LucideIcons.chevronRight,
+                      size: 14, color: Color(0xFF0C4D45)),
                 ],
               ),
             ),
@@ -375,6 +471,7 @@ class _AvailableTodayCard extends ConsumerWidget {
     );
   }
 }
+
 
 /// Bold section title with an optional "See All →" link.
 class _SectionHead extends StatelessWidget {
@@ -415,37 +512,49 @@ class _SectionHead extends StatelessWidget {
   }
 }
 
-/// Four mint tiles with teal icons — the warm, scannable shortcut row.
-class _QuickTiles extends StatelessWidget {
-  const _QuickTiles({required this.t, required this.ref});
+
+/// Four colorful squircle tiles with vibrant tinted backgrounds and icons:
+/// My Schedule (Blue), My Patients (Purple), Clinical Notes (Emerald Green), Support (Amber/Orange).
+class QuickTiles extends StatelessWidget {
+  const QuickTiles({super.key, required this.t, required this.ref});
   final Translate t;
   final WidgetRef ref;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.care;
+    final isDark = c.isDark;
     return Row(
       children: [
         _QuickTile(
           icon: LucideIcons.calendarDays,
           label: t('p4Caregiver.today.qaSchedule'),
+          bgColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+          iconColor: const Color(0xFF2563EB),
           onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
-          icon: LucideIcons.zap,
-          label: t('p4Caregiver.today.qaAvailability'),
-          onTap: () => context.push('/caregiver/availability'),
+          icon: LucideIcons.users,
+          label: 'My Patients',
+          bgColor: isDark ? const Color(0xFF2E1065) : const Color(0xFFF3E8FF),
+          iconColor: const Color(0xFF7E22CE),
+          onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
-          icon: LucideIcons.wallet,
-          label: t('p4Caregiver.today.qaEarnings'),
-          onTap: () => context.push('/caregiver/earnings'),
+          icon: LucideIcons.clipboardList,
+          label: 'Clinical Notes',
+          bgColor: isDark ? const Color(0xFF064E3B) : const Color(0xFFECFDF5),
+          iconColor: const Color(0xFF059669),
+          onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
-          icon: LucideIcons.headphones,
+          icon: LucideIcons.headset,
           label: t('p4Caregiver.today.qaSupport'),
+          bgColor: isDark ? const Color(0xFF451A03) : const Color(0xFFFFFBEB),
+          iconColor: const Color(0xFFD97706),
           onTap: () => context.push('/help'),
         ),
       ],
@@ -453,11 +562,20 @@ class _QuickTiles extends StatelessWidget {
   }
 }
 
+
 class _QuickTile extends StatelessWidget {
-  const _QuickTile(
-      {required this.icon, required this.label, required this.onTap});
+  const _QuickTile({
+    required this.icon,
+    required this.label,
+    required this.bgColor,
+    required this.iconColor,
+    required this.onTap,
+  });
+
   final IconData icon;
   final String label;
+  final Color bgColor;
+  final Color iconColor;
   final VoidCallback onTap;
 
   @override
@@ -473,24 +591,27 @@ class _QuickTile extends StatelessWidget {
               width: double.infinity,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.lg),
+                color: bgColor,
+                borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(icon, color: c.brand(700), size: 25),
+              child: Icon(icon, color: iconColor, size: 25),
             ),
             const SizedBox(height: 7),
-            AppText(label,
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.semibold,
-                color: c.text,
-                maxLines: 1,
-                align: TextAlign.center),
+            AppText(
+              label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.semibold,
+              color: c.text,
+              maxLines: 1,
+              align: TextAlign.center,
+            ),
           ],
         ),
       ),
     );
   }
 }
+
 
 /// The upcoming (or live) visit, as a white card with a right-side action.
 class _UpcomingVisit extends ConsumerWidget {
@@ -594,6 +715,7 @@ class _UpcomingVisit extends ConsumerWidget {
   }
 }
 
+
 /// Says what is actually happening and when — "Checked in · 20m ago" — rather
 /// than a generic, attention-grabbing "Live" badge.
 class _LivePill extends StatelessWidget {
@@ -650,6 +772,7 @@ class _LivePill extends StatelessWidget {
   }
 }
 
+
 /// Remaining visits for the day, as a compact bordered list.
 class _ScheduleList extends StatelessWidget {
   const _ScheduleList({required this.items});
@@ -681,6 +804,7 @@ class _ScheduleList extends StatelessWidget {
     );
   }
 }
+
 
 class _VisitRow extends ConsumerWidget {
   const _VisitRow({required this.item});
@@ -733,6 +857,7 @@ class _VisitRow extends ConsumerWidget {
     );
   }
 }
+
 
 /// Illustrated, warm empty state for a day with nothing booked.
 class _NoVisits extends StatelessWidget {
@@ -793,6 +918,7 @@ class _NoVisits extends StatelessWidget {
   }
 }
 
+
 /// The human note at the bottom of the day — mint, warm, no numbers.
 class _EncourageBanner extends StatelessWidget {
   const _EncourageBanner({required this.t});
@@ -835,6 +961,7 @@ class _EncourageBanner extends StatelessWidget {
   }
 }
 
+
 class _TodaySkeleton extends StatelessWidget {
   const _TodaySkeleton();
   @override
@@ -865,3 +992,4 @@ class _TodaySkeleton extends StatelessWidget {
     );
   }
 }
+

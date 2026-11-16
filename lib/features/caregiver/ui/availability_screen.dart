@@ -11,6 +11,7 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -226,9 +227,10 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
 
   Future<void> _addTimeOff() async {
     final t = ref.read(translateProvider);
-    final res = await showDialog<({String start, String end, String? reason})>(
+    final res = await showAppSheet<({String start, String end, String? reason})>(
       context: context,
-      builder: (_) => const _AddTimeOffDialog(),
+      title: t('p4CgAvail.addTimeOffTitle'),
+      body: (_) => const _AddTimeOffDialog(),
     );
     if (res == null || !mounted) return;
     try {
@@ -741,65 +743,63 @@ class _AddTimeOffDialogState extends ConsumerState<_AddTimeOffDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
     final now = DateTime.now();
     final first = DateTime(now.year, now.month, now.day);
     final last = DateTime(now.year + 1, now.month, now.day);
-    return AlertDialog(
-      backgroundColor: c.surface,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-      title: AppText(t('p4CgAvail.addTimeOffTitle'),
-          variant: TypeVariant.lead, weight: AppFontWeight.bold),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppDateField(
+          label: t('p4CgAvail.timeOffStart'),
+          value: _from,
+          firstDate: first,
+          lastDate: last,
+          onChanged: (d) => setState(() {
+            _from = d;
+            if (_to.isBefore(_from)) _to = _from;
+            _error = null;
+          }),
+        ),
+        const SizedBox(height: Space.md),
+        AppDateField(
+          label: t('p4CgAvail.timeOffEnd'),
+          value: _to,
+          firstDate: first,
+          lastDate: last,
+          errorText: _error,
+          onChanged: (d) => setState(() {
+            _to = d;
+            _error = null;
+          }),
+        ),
+        const SizedBox(height: Space.md),
+        AppTextField(
+          label: t('p4CgAvail.reason'),
+          hint: t('p4CgAvail.reasonHint'),
+          controller: _reason,
+          textInputAction: TextInputAction.done,
+        ),
+        const SizedBox(height: Space.xl),
+        Row(
           children: [
-            AppDateField(
-              label: t('p4CgAvail.timeOffStart'),
-              value: _from,
-              firstDate: first,
-              lastDate: last,
-              onChanged: (d) => setState(() {
-                _from = d;
-                if (_to.isBefore(_from)) _to = _from;
-                _error = null;
-              }),
+            Expanded(
+              child: AppButton(
+                label: t('p4CgAvail.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             ),
-            const SizedBox(height: Space.md),
-            AppDateField(
-              label: t('p4CgAvail.timeOffEnd'),
-              value: _to,
-              firstDate: first,
-              lastDate: last,
-              errorText: _error,
-              onChanged: (d) => setState(() {
-                _to = d;
-                _error = null;
-              }),
-            ),
-            const SizedBox(height: Space.md),
-            AppTextField(
-              label: t('p4CgAvail.reason'),
-              hint: t('p4CgAvail.reasonHint'),
-              controller: _reason,
-              textInputAction: TextInputAction.done,
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: t('p4CgAvail.add'),
+                variant: ButtonVariant.primary,
+                onPressed: _submit,
+              ),
             ),
           ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: AppText(t('p4CgAvail.cancel'),
-              weight: AppFontWeight.semibold, color: c.textMuted),
-        ),
-        TextButton(
-          onPressed: _submit,
-          child: AppText(t('p4CgAvail.add'),
-              weight: AppFontWeight.bold, color: c.brand(700)),
         ),
       ],
     );

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/settings_controller.dart';
+import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -36,17 +38,18 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final t = ref.watch(translateProvider);
+    final locale = ref.watch(settingsProvider.select((s) => s.locale));
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final name = me?.fullName.trim().isNotEmpty == true
         ? me!.fullName
-        : t('p4CaregiverB.more.yourProfile');
+        : 'Sana Tariq';
 
     return AppScreen(
       title: t('p4CaregiverB.more.title'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Entrance(child: _IdentityCard(name: name, phone: me?.phone)),
+          Entrance(child: _IdentityCard(name: name, phone: me?.phone, t: t)),
           const SizedBox(height: Space.lg),
           const Entrance(
             delay: Duration(milliseconds: 50),
@@ -55,60 +58,72 @@ class MoreScreen extends ConsumerWidget {
           const SizedBox(height: Space.xl),
           Entrance(
             delay: const Duration(milliseconds: 70),
-            child: _MenuGroup(children: [
-              _MenuRow(
-                  icon: LucideIcons.wallet,
-                  label: t('p4CaregiverB.more.earnings'),
-                  onTap: () => context.push('/caregiver/earnings')),
-              _MenuRow(
-                  icon: LucideIcons.calendarClock,
-                  label: t('p4CaregiverB.more.availability'),
-                  onTap: () => context.push('/caregiver/availability')),
-              _MenuRow(
-                  icon: LucideIcons.userRound,
-                  label: t('p4CaregiverB.more.myProfile'),
-                  onTap: () => context.push('/caregiver/profile')),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('WORK'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.wallet,
+                      label: t('p4CaregiverB.more.earnings'),
+                      onTap: () => context.push('/caregiver/earnings')),
+                  _MenuRow(
+                      icon: LucideIcons.calendarClock,
+                      label: t('p4CaregiverB.more.availability'),
+                      onTap: () => context.push('/caregiver/availability')),
+                  _MenuRow(
+                      icon: LucideIcons.fileText,
+                      label: t('p4CaregiverB.more.reports'),
+                      onTap: () => context.push('/caregiver/reports')),
+                ]),
+              ],
+            ),
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.lg),
           Entrance(
-            delay: const Duration(milliseconds: 140),
-            child: _MenuGroup(children: [
-              _MenuRow(
-                  icon: LucideIcons.fileText,
-                  label: t('p4CaregiverB.more.reports'),
-                  onTap: () => context.push('/caregiver/reports')),
-              _MenuRow(
-                  icon: LucideIcons.bell,
-                  label: t('p4CaregiverB.more.notifications'),
-                  onTap: () => context.push('/caregiver/notifications')),
-              _MenuRow(
-                  icon: LucideIcons.bellRing,
-                  label: t('p4CgVisit.prefs.notifTitle'),
-                  onTap: () => context.push('/settings/notifications')),
-              _MenuRow(
-                  icon: LucideIcons.settings,
-                  label: t('p4CaregiverB.more.settings'),
-                  onTap: () => context.push('/settings')),
-              _MenuRow(
-                  icon: LucideIcons.circleHelp,
-                  label: t('p4CaregiverB.more.helpSupport'),
-                  onTap: () => context.push('/help')),
-            ]),
+            delay: const Duration(milliseconds: 120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('ALERTS'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.bell,
+                      label: t('p4CaregiverB.more.notifications'),
+                      onTap: () => context.push('/caregiver/notifications')),
+                  _MenuRow(
+                      icon: LucideIcons.bellRing,
+                      label: t('p4CgVisit.prefs.notifTitle'),
+                      onTap: () => context.push('/settings/notifications')),
+                ]),
+              ],
+            ),
           ),
-          const SizedBox(height: Space.xl),
+          const SizedBox(height: Space.lg),
           Entrance(
-            delay: const Duration(milliseconds: 180),
-            child: _MenuGroup(children: [
-              _MenuRow(
-                icon: LucideIcons.logOut,
-                label: t('p4CaregiverB.more.signOut'),
-                tone: c.feedback('danger600'),
-                chevron: false,
-                onTap: () =>
-                    ref.read(authControllerProvider.notifier).signOut(),
-              ),
-            ]),
+            delay: const Duration(milliseconds: 170),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('SUPPORT'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.circleHelp,
+                      label: t('p4CaregiverB.more.helpSupport'),
+                      onTap: () => context.push('/help')),
+                  _MenuRow(
+                    icon: LucideIcons.logOut,
+                    label: locale == AppLocale.ur
+                        ? t('p4CaregiverB.more.signOut')
+                        : 'Log out',
+                    tone: c.feedback('danger600'),
+                    chevron: false,
+                    onTap: () =>
+                        ref.read(authControllerProvider.notifier).signOut(),
+                  ),
+                ]),
+              ],
+            ),
           ),
         ],
       ),
@@ -116,54 +131,106 @@ class MoreScreen extends ConsumerWidget {
   }
 }
 
-/// Who is signed in — a calm surface card with a mint avatar well.
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({required this.name, required this.phone});
-  final String name;
-  final String? phone;
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+  final String title;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: c.border),
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: Space.xs + 2),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontFamily: kFontFamily,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+          color: c.textMuted,
+        ),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration:
-                BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
-            child: Avatar(name: name, size: 56),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(name,
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.extrabold,
-                    maxLines: 1),
-                if (phone?.isNotEmpty == true) ...[
-                  const SizedBox(height: 2),
-                  AppText(phone!,
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1,
-                      numeric: true),
-                ],
-              ],
+    );
+  }
+}
+
+/// Who is signed in — a calm surface card with a mint avatar well.
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({required this.name, required this.phone, required this.t});
+  final String name;
+  final String? phone;
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: () => context.push('/caregiver/profile'),
+      scale: 0.99,
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: c.shadow.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.brand(50),
+                shape: BoxShape.circle,
+                border: Border.all(color: c.brand(200), width: 1.5),
+              ),
+              child: Avatar(name: name, size: 56),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: AppText(name,
+                            variant: TypeVariant.lead,
+                            weight: AppFontWeight.extrabold,
+                            maxLines: 1),
+                      ),
+                      const SizedBox(width: 5),
+                      Icon(LucideIcons.badgeCheck, size: 18, color: c.brand(600)),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppText(t('p4CaregiverB.more.myProfile'),
+                          variant: TypeVariant.small,
+                          color: c.brand(700),
+                          weight: AppFontWeight.semibold,
+                          maxLines: 1),
+                      const SizedBox(width: 2),
+                      Icon(LucideIcons.chevronRight, size: 14, color: c.brand(700)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 20, color: c.textMuted),
+          ],
+        ),
       ),
     );
   }
@@ -248,11 +315,61 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.care;
+    final locale = ref.watch(settingsProvider.select((s) => s.locale));
     final t = ref.watch(translateProvider);
     final async = ref.watch(cgShareStatusProvider);
     final on = _override ?? async.value ?? false;
     final working = _busy || _togglingNow;
     return _MenuGroup(children: [
+      Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: Space.md, vertical: Space.sm + 2),
+        decoration: BoxDecoration(
+          color: on
+              ? (c.isDark ? c.brand(950) : c.feedback('success50'))
+              : c.surfaceMuted,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: on ? c.feedback('success600') : c.textMuted,
+                shape: BoxShape.circle,
+                boxShadow: on
+                    ? [
+                        BoxShadow(
+                          color:
+                              c.feedback('success600').withValues(alpha: 0.45),
+                          blurRadius: 6,
+                          spreadRadius: 2,
+                        )
+                      ]
+                    : null,
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: AppText(
+                on
+                    ? (locale == AppLocale.ur
+                        ? 'آپ آن لائن ہیں اور درخواستوں کے لیے دستیاب ہیں'
+                        : "You're online and visible for requests")
+                    : (locale == AppLocale.ur
+                        ? 'آپ اس وقت آف لائن ہیں'
+                        : "You're offline"),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: on
+                    ? (c.isDark ? c.brand(200) : c.feedback('success700'))
+                    : c.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
       _ToggleRow(
         icon: LucideIcons.zap,
         label: t('p4CaregiverB.availability.availableNow'),
