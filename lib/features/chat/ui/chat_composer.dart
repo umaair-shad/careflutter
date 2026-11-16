@@ -734,7 +734,10 @@ class _SendButton extends StatelessWidget {
                       strokeWidth: 2.2, color: Colors.white),
                 )
               : Icon(LucideIcons.arrowUp,
-                  size: 20, color: on ? Colors.white : c.textMuted),
+                  size: 20,
+                  color: on
+                      ? (c.isDark ? c.brand(950) : Colors.white)
+                      : c.textMuted),
         ),
       ),
     );
@@ -772,7 +775,10 @@ class _RoundAction extends StatelessWidget {
             border: filled ? null : Border.all(color: c.border),
           ),
           child: Icon(icon,
-              size: 20, color: filled ? Colors.white : c.primaryText),
+              size: 20,
+              color: filled
+                  ? (c.isDark ? c.brand(950) : Colors.white)
+                  : c.primaryText),
         ),
       ),
     );

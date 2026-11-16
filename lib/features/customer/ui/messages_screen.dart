@@ -17,9 +17,9 @@ import '../../chat/data/chat_providers.dart';
 import '../../chat/domain/chat_models.dart';
 import '../../chat/ui/chat_format.dart';
 
-/// Conversations inbox for the customer: one bordered card of divider-separated
-/// rows, each with the counterpart's avatar, a one-line preview, the last
-/// activity time and an unread badge.
+/// Conversations inbox for the customer: distinct individual conversation cards,
+/// each with the counterpart's avatar, a one-line preview, the timestamp
+/// and an unread badge.
 class MessagesScreen extends ConsumerWidget {
   const MessagesScreen({super.key});
 
@@ -38,7 +38,8 @@ class MessagesScreen extends ConsumerWidget {
         onRefresh: () => ref.refresh(conversationsProvider.future),
         child: async.when(
           loading: () => ListView(
-            padding: const EdgeInsets.only(top: Space.md),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(top: Space.md, bottom: Space.xxl),
             children: const [_InboxSkeleton()],
           ),
           error: (e, _) => ListView(
@@ -60,12 +61,15 @@ class MessagesScreen extends ConsumerWidget {
                 ],
               );
             }
-            return ListView(
+            return ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(top: Space.md, bottom: Space.xxl),
-              children: [
-                Entrance(child: _InboxCard(convos: convos, t: t)),
-              ],
+              itemCount: convos.length,
+              separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
+              itemBuilder: (context, i) => Entrance(
+                delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                child: _ConversationCard(convo: convos[i], t: t),
+              ),
             );
           },
         ),
@@ -74,41 +78,31 @@ class MessagesScreen extends ConsumerWidget {
   }
 }
 
-/// The conversations, as one bordered surface with hairline dividers.
-class _InboxCard extends StatelessWidget {
-  const _InboxCard({required this.convos, required this.t});
-  final List<Conversation> convos;
-  final Translate t;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < convos.length; i++) ...[
-            if (i > 0)
-              Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: c.border,
-                  indent: Space.md,
-                  endIndent: Space.md),
-            _ConversationRow(convo: convos[i], t: t),
-          ],
-        ],
-      ),
-    );
+/// Formats the conversation timestamp:
+/// - Today: "10:30 AM"
+/// - Yesterday: "Yesterday" (localized)
+/// - Older: Relative time ("2d", "Jan 4")
+String _formatTimestamp(DateTime at, Translate t) {
+  final local = at.toLocal();
+  final now = DateTime.now();
+  final day = DateTime(local.year, local.month, local.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = today.difference(day).inDays;
+  if (diff <= 0) {
+    final hour = local.hour == 0 ? 12 : (local.hour > 12 ? local.hour - 12 : local.hour);
+    final minute = local.minute.toString().padLeft(2, '0');
+    final ampm = local.hour >= 12 ? 'PM' : 'AM';
+    return '$hour:$minute $ampm';
   }
+  if (diff == 1) {
+    return t('labels.time.yesterday');
+  }
+  return relativeTime(local, t);
 }
 
-class _ConversationRow extends StatelessWidget {
-  const _ConversationRow({required this.convo, required this.t});
+/// Distinct, individual conversation card with clean elevated surface styling.
+class _ConversationCard extends StatelessWidget {
+  const _ConversationCard({required this.convo, required this.t});
   final Conversation convo;
   final Translate t;
 
@@ -125,17 +119,34 @@ class _ConversationRow extends StatelessWidget {
         '/chat/thread/${convo.counterpartUserId}',
         extra: convo.counterpartName,
       ),
-      scale: 0.995,
-      child: Padding(
+      scale: 0.992,
+      child: Container(
         padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          border: Border.all(
+            color: unread ? c.brand(300) : c.border,
+            width: unread ? 1.5 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: c.shadow.withValues(alpha: c.isDark ? 0.25 : 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         child: Row(
           children: [
             Container(
               width: 48,
               height: 48,
               alignment: Alignment.center,
-              decoration:
-                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: unread ? c.brand(100) : c.brand(50),
+                shape: BoxShape.circle,
+              ),
               child: Avatar(name: name, size: 48),
             ),
             const SizedBox(width: Space.md),
@@ -144,19 +155,21 @@ class _ConversationRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(name,
-                      variant: TypeVariant.body,
-                      weight: unread
-                          ? AppFontWeight.extrabold
-                          : AppFontWeight.bold,
-                      maxLines: 1),
+                  AppText(
+                    name,
+                    variant: TypeVariant.body,
+                    weight: unread
+                        ? AppFontWeight.extrabold
+                        : AppFontWeight.bold,
+                    maxLines: 1,
+                  ),
                   const SizedBox(height: 2),
                   AppText(
                     conversationPreview(convo.lastMessage, t),
                     variant: TypeVariant.small,
                     color: unread ? c.text : c.textMuted,
                     weight: unread
-                        ? AppFontWeight.semibold
+                        ? AppFontWeight.bold
                         : AppFontWeight.regular,
                     maxLines: 1,
                   ),
@@ -170,7 +183,7 @@ class _ConversationRow extends StatelessWidget {
               children: [
                 if (convo.lastActivityAt != null)
                   AppText(
-                    relativeTime(convo.lastActivityAt!, t),
+                    _formatTimestamp(convo.lastActivityAt!, t),
                     variant: TypeVariant.caption,
                     weight: unread
                         ? AppFontWeight.bold
@@ -256,48 +269,60 @@ class _InboxEmpty extends StatelessWidget {
   }
 }
 
+/// Skeletons representing distinct conversation cards rather than a single lumped box.
 class _InboxSkeleton extends StatelessWidget {
   const _InboxSkeleton();
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: List.generate(
+        5,
+        (i) => const Padding(
+          padding: EdgeInsets.only(bottom: Space.sm),
+          child: _ConversationCardSkeleton(),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationCardSkeleton extends StatelessWidget {
+  const _ConversationCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.care;
     return Container(
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.25 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Column(
+      child: const Row(
         children: [
-          for (var i = 0; i < 4; i++) ...[
-            if (i > 0)
-              Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: c.border,
-                  indent: Space.md,
-                  endIndent: Space.md),
-            const Padding(
-              padding: EdgeInsets.all(Space.md),
-              child: Row(
-                children: [
-                  Skeleton(height: 48, width: 48, radius: 24),
-                  SizedBox(width: Space.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Skeleton(height: 14, width: 130),
-                        SizedBox(height: Space.sm),
-                        Skeleton(height: 12, width: 200),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          Skeleton(height: 48, width: 48, radius: 24),
+          SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Skeleton(height: 14, width: 130),
+                SizedBox(height: Space.sm),
+                Skeleton(height: 12, width: 200),
+              ],
             ),
-          ],
+          ),
+          SizedBox(width: Space.sm),
+          Skeleton(height: 12, width: 40),
         ],
       ),
     );
