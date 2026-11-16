@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
@@ -20,11 +19,16 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/prescription_pdf_builder.dart';
+import '../../../shared/widgets/prescription_viewer_sheet.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/document_viewer_sheet.dart';
 import '../../calling/call_controller.dart';
 import '../data/caregiver_providers.dart';
+import 'add_prescription_sheet.dart';
+import 'cg_profile_screen.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
 import '../domain/medical_order.dart';
@@ -447,23 +451,13 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           .read(caregiverApiProvider)
           .prescriptionUrl(doc.bookingId, doc.id);
       if (!mounted) return;
-      if (doc.mimeType.startsWith('image/')) {
-        await showDialog<void>(
-          context: context,
-          barrierColor: Colors.black.withValues(alpha: 0.92),
-          builder: (_) => _PrescriptionViewer(url: link.url, t: _t),
-        );
-        return;
-      }
-      final uri = Uri.tryParse(link.url);
-      final opened = uri != null &&
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!mounted) return;
-      if (!opened) {
-        await Clipboard.setData(ClipboardData(text: link.url));
-        if (!mounted) return;
-        AppToast.show(context, _t('p4Caregiver.detail.prescriptionCopied'));
-      }
+      await DocumentViewerSheet.show(
+        context: context,
+        title: _t('p4Caregiver.detail.prescription'),
+        subtitle: 'Booking ID: ${doc.bookingId}',
+        fileUrl: link.url,
+        isPdf: doc.mimeType.contains('pdf') || link.url.endsWith('.pdf'),
+      );
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
     }
@@ -512,6 +506,9 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     final b = detail.booking;
     final terminal =
         v.status == VisitStatus.cancelled || v.status == VisitStatus.declined;
+    final profile = ref.watch(caregiverProfileProvider).asData?.value;
+    final isDoctor = b.serviceType == Specialty.doctor ||
+        profile?.profile.specialty == Specialty.doctor;
 
     // Context line for the hero: relationship, plus city when present.
     final heroMeta = <String>[
@@ -642,7 +639,13 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           ),
         ],
         const SizedBox(height: Space.lg),
-        _MedicalOrders(visitId: _id),
+        _MedicalOrders(
+          visitId: _id,
+          canAdd: isDoctor,
+          patientName: detail.patient.name,
+          doctorName: 'Dr. Consultant Physician',
+          doctorLicense: profile?.profile.licenseNumber ?? 'PMDC-61204-P',
+        ),
         SizedBox(height: MediaQuery.of(context).padding.bottom),
       ],
     );
@@ -887,8 +890,12 @@ class _HeroHeader extends ConsumerWidget {
                 children: [
                   Icon(LucideIcons.calendarDays, size: 14, color: c.textMuted),
                   const SizedBox(width: 6),
-                  AppText(date,
-                      variant: TypeVariant.small, color: c.textMuted),
+                  Flexible(
+                    child: AppText(date,
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 1),
+                  ),
                   const SizedBox(width: Space.lg),
                   Icon(LucideIcons.clock, size: 14, color: c.textMuted),
                   const SizedBox(width: 6),
@@ -1201,7 +1208,8 @@ class _Dot extends StatelessWidget {
         width: 22,
         height: 22,
         decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
-        child: const Icon(LucideIcons.check, size: 13, color: Colors.white),
+        child: Icon(LucideIcons.check,
+            size: 13, color: c.isDark ? c.brand(950) : c.onPrimary),
       );
     }
     if (active) {
@@ -1223,8 +1231,9 @@ class _Dot extends StatelessWidget {
         child: Container(
           width: 8,
           height: 8,
-          decoration:
-              const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+              color: c.isDark ? c.brand(950) : c.onPrimary,
+              shape: BoxShape.circle),
         ),
       );
     }
@@ -1247,11 +1256,13 @@ class _Section extends StatelessWidget {
     required this.child,
     this.icon,
     this.tint,
+    this.trailing,
   });
   final String title;
   final Widget child;
   final IconData? icon;
   final Color? tint;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1267,10 +1278,13 @@ class _Section extends StatelessWidget {
                 _IconChip(icon: icon!, tint: tint ?? c.brand(600), size: 26),
                 const SizedBox(width: Space.sm),
               ],
-              AppText(title,
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.bold,
-                  color: c.textMuted),
+              Expanded(
+                child: AppText(title,
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.bold,
+                    color: c.textMuted),
+              ),
+              ?trailing,
             ],
           ),
         ),
@@ -1443,49 +1457,118 @@ class _MutedCard extends StatelessWidget {
 }
 
 class _MedicalOrders extends ConsumerWidget {
-  const _MedicalOrders({required this.visitId});
+  const _MedicalOrders({
+    required this.visitId,
+    this.canAdd = true,
+    this.patientName = 'Patient',
+    this.doctorName = 'Dr. Consultant Physician',
+    this.doctorLicense = 'PMDC-61204-P',
+  });
   final String visitId;
+  final bool canAdd;
+  final String patientName;
+  final String doctorName;
+  final String doctorLicense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
     final async = ref.watch(cgVisitMedicalOrdersProvider(visitId));
-    return async.when(
-      loading: () => _Section(
-        icon: LucideIcons.clipboardList,
-        tint: c.feedback('info600'),
-        title: t('p4Caregiver.detail.medicalOrders'),
-        child: const Skeleton(height: 72),
-      ),
-      // No orders (or an absent endpoint) simply shows nothing.
-      error: (_, _) => const SizedBox.shrink(),
-      data: (orders) {
-        if (orders.isEmpty) return const SizedBox.shrink();
-        return Entrance(
-          child: _Section(
-            icon: LucideIcons.clipboardList,
-            tint: c.feedback('info600'),
-            title: t('p4Caregiver.detail.medicalOrdersCount',
-                {'count': orders.length}),
-            child: Column(
-              children: [
-                for (var i = 0; i < orders.length; i++) ...[
-                  if (i > 0) const SizedBox(height: Space.sm),
-                  _OrderCard(order: orders[i]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(
+          icon: LucideIcons.clipboardList,
+          tint: c.feedback('info600'),
+          title: t('p4Caregiver.detail.medicalOrders'),
+          trailing: canAdd
+              ? TextButton.icon(
+                  onPressed: () {
+                    AddPrescriptionSheet.show(
+                      context: context,
+                      visitId: visitId,
+                      onCreated: () =>
+                          ref.invalidate(cgVisitMedicalOrdersProvider(visitId)),
+                    );
+                  },
+                  icon: const Icon(LucideIcons.plusCircle, size: 16),
+                  label: const AppText(
+                    'Add Prescription',
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.bold,
+                    color: Color(0xFF2563EB),
+                  ),
+                )
+              : null,
+          child: async.when(
+            loading: () => const Skeleton(height: 72),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (orders) {
+              if (orders.isEmpty) {
+                return PremiumCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.stethoscope,
+                          size: 20, color: c.textMuted),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: AppText(
+                          'No prescriptions or lab tests issued yet for this visit.',
+                          variant: TypeVariant.small,
+                          color: c.textMuted,
+                        ),
+                      ),
+                      if (canAdd)
+                        TextButton(
+                          onPressed: () {
+                            AddPrescriptionSheet.show(
+                              context: context,
+                              visitId: visitId,
+                              onCreated: () => ref.invalidate(
+                                  cgVisitMedicalOrdersProvider(visitId)),
+                            );
+                          },
+                          child: const AppText('Issue Now',
+                              weight: AppFontWeight.bold),
+                        ),
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (var i = 0; i < orders.length; i++) ...[
+                    if (i > 0) const SizedBox(height: Space.sm),
+                    _OrderCard(
+                      order: orders[i],
+                      patientName: patientName,
+                      doctorName: doctorName,
+                      doctorLicense: doctorLicense,
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              );
+            },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
 
 class _OrderCard extends ConsumerWidget {
-  const _OrderCard({required this.order});
+  const _OrderCard({
+    required this.order,
+    this.patientName = 'Patient',
+    this.doctorName = 'Dr. Consultant Physician',
+    this.doctorLicense = 'PMDC-61204-P',
+  });
   final MedicalOrder order;
+  final String patientName;
+  final String doctorName;
+  final String doctorLicense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1574,6 +1657,93 @@ class _OrderCard extends ConsumerWidget {
                 ),
               ),
           ],
+          const SizedBox(height: Space.md),
+          const Divider(height: 1),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    PrescriptionViewerSheet.show(
+                      context: context,
+                      orderId: order.id,
+                      doctorName: doctorName,
+                      doctorLicense: doctorLicense,
+                      patientName: patientName,
+                      visitDate: _fmtDate(order.createdAt),
+                      diagnosis: order.diagnosis,
+                      medicines: [
+                        for (final m in order.medicines)
+                          PrescriptionMedicineItem(
+                            name: m.name,
+                            dosage: m.dosage,
+                            frequency: m.frequency,
+                            duration: m.duration,
+                            instructions: m.instructions,
+                          ),
+                      ],
+                      labTests: [
+                        for (final t in order.labTests)
+                          PrescriptionLabItem(
+                            name: t.name,
+                            instructions: t.instructions,
+                          ),
+                      ],
+                    );
+                  },
+                  icon: const Icon(LucideIcons.fileText, size: 15),
+                  label: const Text('View Prescription'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    side: BorderSide(color: c.border),
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    PrescriptionPdfBuilder.saveAndOpenPdf(
+                      context: context,
+                      orderId: order.id,
+                      doctorName: doctorName,
+                      doctorLicense: doctorLicense,
+                      patientName: patientName,
+                      visitDate: _fmtDate(order.createdAt),
+                      diagnosis: order.diagnosis,
+                      medicines: [
+                        for (final m in order.medicines)
+                          PrescriptionMedicineItem(
+                            name: m.name,
+                            dosage: m.dosage,
+                            frequency: m.frequency,
+                            duration: m.duration,
+                            instructions: m.instructions,
+                          ),
+                      ],
+                      labTests: [
+                        for (final t in order.labTests)
+                          PrescriptionLabItem(
+                            name: t.name,
+                            instructions: t.instructions,
+                          ),
+                      ],
+                    );
+                  },
+                  icon: const Icon(LucideIcons.download, size: 15),
+                  label: const Text('Download PDF'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.brand(700),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1839,27 +2009,28 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
   }
 
   Future<void> _send() async {
-    final c = context.care;
     final t = ref.read(translateProvider);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppSheet<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(t('p4CgVisit.sos.confirmTitle'),
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: AppText(t('p4CgVisit.sos.confirmBody'), color: c.textMuted),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText(t('p4CgVisit.sos.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
+      title: t('p4CgVisit.sos.confirmTitle'),
+      subtitle: t('p4CgVisit.sos.confirmBody'),
+      body: (_) => const SizedBox.shrink(),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4CgVisit.sos.cancel'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText(t('p4CgVisit.sos.send'),
-                weight: AppFontWeight.bold, color: c.feedback('danger700')),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4CgVisit.sos.send'),
+              variant: ButtonVariant.danger,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
           ),
         ],
       ),
@@ -2213,78 +2384,6 @@ String _money(int paisa) {
   return 'Rs ${r < 0 ? '-' : ''}$b';
 }
 
-/// Full-screen zoomable prescription image, with a hand-off to the browser.
-class _PrescriptionViewer extends StatelessWidget {
-  const _PrescriptionViewer({required this.url, required this.t});
-  final String url;
-  final Translate t;
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog.fullscreen(
-      backgroundColor: Colors.transparent,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              minScale: 1,
-              maxScale: 5,
-              child: Center(
-                child: Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  loadingBuilder: (_, child, progress) => progress == null
-                      ? child
-                      : const Center(
-                          child: SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2.4, color: Colors.white),
-                          ),
-                        ),
-                  errorBuilder: (_, _, _) => Center(
-                    child: AppText(t('p4CgVisit.viewer.cantOpen'),
-                        color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: MediaQuery.paddingOf(context).top + Space.sm,
-            left: Space.md,
-            right: Space.md,
-            child: Row(
-              children: [
-                Expanded(
-                  child: AppText(t('p4CgVisit.viewer.title'),
-                      variant: TypeVariant.lead,
-                      weight: AppFontWeight.extrabold,
-                      color: Colors.white),
-                ),
-                IconButton(
-                  onPressed: () {
-                    final uri = Uri.tryParse(url);
-                    if (uri != null) {
-                      launchUrl(uri, mode: LaunchMode.externalApplication);
-                    }
-                  },
-                  icon: const Icon(LucideIcons.externalLink,
-                      color: Colors.white, size: 22),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(LucideIcons.x, color: Colors.white, size: 24),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// The visit-note composer, matching the web flow: key-point chips that seed
 /// the text, a roomy text area with a 4000-character budget, the

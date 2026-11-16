@@ -13,6 +13,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
@@ -20,6 +21,8 @@ import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/prescription_viewer_sheet.dart';
+import '../../../shared/widgets/prescription_pdf_builder.dart';
 import '../../calling/call_controller.dart';
 import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
 import '../data/customer_providers.dart';
@@ -491,75 +494,71 @@ Future<({int rating, String comment})?> _showStarPicker(
     BuildContext context, Translate t) async {
   final c = context.care;
   final controller = TextEditingController();
-  final rating = await showDialog<int>(
+  var selectedRating = 5;
+
+  final confirmed = await showAppSheet<bool>(
     context: context,
-    builder: (dialogCtx) {
-      var rating = 0;
-      return StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          backgroundColor: c.surface,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-          title: AppText(t('p4Customer.visitDetail.ratePicker.title'),
-              variant: TypeVariant.lead, weight: AppFontWeight.bold),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    title: t('p4Customer.visitDetail.ratePicker.title'),
+    subtitle: t('p4Customer.visitDetail.ratePicker.hint'),
+    body: (sheetCtx) => StatefulBuilder(
+      builder: (ctx, setLocal) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AppText(t('p4Customer.visitDetail.ratePicker.hint'),
-                  variant: TypeVariant.small, color: c.textMuted),
-              const SizedBox(height: Space.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 1; i <= 5; i++)
-                    GestureDetector(
-                      onTap: () => setLocal(() => rating = i),
-                      behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Icon(
-                          i <= rating
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          color: i <= rating ? c.accent(500) : c.borderStrong,
-                          size: 38,
-                        ),
-                      ),
+              for (var i = 1; i <= 5; i++)
+                GestureDetector(
+                  onTap: () => setLocal(() => selectedRating = i),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      i <= selectedRating
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: i <= selectedRating ? c.accent(500) : c.borderStrong,
+                      size: 42,
                     ),
-                ],
-              ),
-              const SizedBox(height: Space.lg),
-              AppTextField(
-                hint: t('p4Pay.review.commentHint'),
-                controller: controller,
-                keyboardType: TextInputType.multiline,
-              ),
+                  ),
+                ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: AppText(t('p4Customer.visitDetail.ratePicker.cancel'),
-                  weight: AppFontWeight.semibold, color: c.textMuted),
-            ),
-            TextButton(
-              onPressed: rating == 0
-                  ? null
-                  : () => Navigator.of(dialogCtx).pop(rating),
-              child: AppText(t('p4Customer.visitDetail.ratePicker.submit'),
-                  weight: AppFontWeight.bold,
-                  color: rating == 0 ? c.textMuted : c.brand(700)),
-            ),
-          ],
+          const SizedBox(height: Space.lg),
+          AppTextField(
+            hint: t('p4Pay.review.commentHint'),
+            controller: controller,
+            keyboardType: TextInputType.multiline,
+          ),
+        ],
+      ),
+    ),
+    actions: (sheetCtx) => Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () => Navigator.of(sheetCtx).pop(false),
+            child: AppText(t('p4Customer.visitDetail.ratePicker.cancel'),
+                weight: AppFontWeight.semibold, color: c.textMuted),
+          ),
         ),
-      );
-    },
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: FilledButton(
+            onPressed: () => Navigator.of(sheetCtx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: c.brand(700)),
+            child: AppText(t('p4Customer.visitDetail.ratePicker.submit'),
+                weight: AppFontWeight.bold, color: Colors.white),
+          ),
+        ),
+      ],
+    ),
   );
+
   final comment = controller.text.trim();
   controller.dispose();
-  if (rating == null) return null;
-  return (rating: rating, comment: comment);
+  if (confirmed != true) return null;
+  return (rating: selectedRating, comment: comment);
 }
 
 /// The payment panel: shows a settled payment, lets the customer confirm a
@@ -948,28 +947,29 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
   Future<void> _send() async {
     final c = context.care;
     final t = ref.read(translateProvider);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppSheet<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
-        title: AppText(t('p4Customer.visitDetail.sos.confirmTitle'),
-            variant: TypeVariant.lead, weight: AppFontWeight.bold),
-        content: AppText(
-          t('p4Customer.visitDetail.sos.confirmBody'),
-          color: c.textMuted,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: AppText(t('p4Customer.visitDetail.sos.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
+      title: t('p4Customer.visitDetail.sos.confirmTitle'),
+      subtitle: t('p4Customer.visitDetail.sos.confirmBody'),
+      body: (_) => const SizedBox(height: Space.sm),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+              child: AppText(t('p4Customer.visitDetail.sos.cancel'),
+                  weight: AppFontWeight.semibold, color: c.textMuted),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: AppText(t('p4Customer.visitDetail.sos.send'),
-                weight: AppFontWeight.bold, color: c.feedback('danger700')),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: FilledButton(
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+              style: FilledButton.styleFrom(
+                  backgroundColor: c.feedback('danger600')),
+              child: AppText(t('p4Customer.visitDetail.sos.send'),
+                  weight: AppFontWeight.bold, color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -1290,7 +1290,12 @@ class _HeaderCard extends StatelessWidget {
             children: [
               Icon(LucideIcons.calendarDays, size: 15, color: c.textMuted),
               const SizedBox(width: 6),
-              AppText(date, variant: TypeVariant.small, color: c.textMuted),
+              Flexible(
+                child: AppText(date,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 1),
+              ),
               const SizedBox(width: Space.lg),
               Icon(LucideIcons.clock, size: 15, color: c.textMuted),
               const SizedBox(width: 6),
@@ -1414,8 +1419,9 @@ class _StepRow extends StatelessWidget {
                     border: Border.all(color: ringColor, width: 2),
                   ),
                   child: done
-                      ? const Icon(LucideIcons.check,
-                          size: 11, color: Colors.white)
+                      ? Icon(LucideIcons.check,
+                          size: 11,
+                          color: c.isDark ? c.brand(950) : Colors.white)
                       : null,
                 ),
                 Expanded(
@@ -1633,13 +1639,13 @@ class _MedicalOrders extends ConsumerWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends ConsumerWidget {
   const _OrderCard({required this.t, required this.order});
   final Translate t;
   final MedicalOrder order;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     return Container(
       padding: const EdgeInsets.all(Space.lg),
@@ -1726,6 +1732,111 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
           ],
+          if (order.labTests.isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            OutlinedButton.icon(
+              onPressed: () {
+                AppToast.show(
+                  context,
+                  'Home sample collection request received for ${order.labTests.length} tests. Partner lab will contact you.',
+                );
+              },
+              icon: Icon(LucideIcons.truck, size: 14, color: c.brand(700)),
+              label: Text('Book Home Sample Collection (${order.labTests.length} tests)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.brand(700),
+                side: BorderSide(color: c.brand(200)),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.md),
+          const Divider(height: 1),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    PrescriptionViewerSheet.show(
+                      context: context,
+                      orderId: order.id,
+                      doctorName: 'Dr. Haris Ali, Consultant Physician',
+                      doctorLicense: 'PMDC-61204-P',
+                      patientName: 'Patient',
+                      visitDate: _fmtDate(order.createdAt),
+                      diagnosis: order.diagnosis,
+                      medicines: [
+                        for (final m in order.medicines)
+                          PrescriptionMedicineItem(
+                            name: m.name,
+                            dosage: m.dosage,
+                            frequency: m.frequency,
+                            duration: m.duration,
+                            instructions: m.instructions,
+                          ),
+                      ],
+                      labTests: [
+                        for (final t in order.labTests)
+                          PrescriptionLabItem(
+                            name: t.name,
+                            instructions: t.instructions,
+                          ),
+                      ],
+                    );
+                  },
+                  icon: const Icon(LucideIcons.fileText, size: 15),
+                  label: const Text('View Prescription'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    side: BorderSide(color: c.border),
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    PrescriptionPdfBuilder.saveAndOpenPdf(
+                      context: context,
+                      orderId: order.id,
+                      doctorName: 'Dr. Haris Ali, Consultant Physician',
+                      doctorLicense: 'PMDC-61204-P',
+                      patientName: 'Patient',
+                      visitDate: _fmtDate(order.createdAt),
+                      diagnosis: order.diagnosis,
+                      medicines: [
+                        for (final m in order.medicines)
+                          PrescriptionMedicineItem(
+                            name: m.name,
+                            dosage: m.dosage,
+                            frequency: m.frequency,
+                            duration: m.duration,
+                            instructions: m.instructions,
+                          ),
+                      ],
+                      labTests: [
+                        for (final t in order.labTests)
+                          PrescriptionLabItem(
+                            name: t.name,
+                            instructions: t.instructions,
+                          ),
+                      ],
+                    );
+                  },
+                  icon: const Icon(LucideIcons.download, size: 15),
+                  label: const Text('Download PDF'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.brand(700),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -20,6 +20,7 @@ import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/document_viewer_sheet.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 import '../domain/payment.dart';
@@ -379,7 +380,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
               children: [
                 for (var i = 0; i < detail.prescriptions.length; i++) ...[
                   if (i > 0) const SizedBox(height: Space.sm),
-                  _PrescriptionTile(t: t, doc: detail.prescriptions[i]),
+                  _PrescriptionTile(
+                    t: t,
+                    doc: detail.prescriptions[i],
+                    bookingId: detail.booking.id,
+                  ),
                 ],
               ],
             ),
@@ -961,50 +966,79 @@ class _VisitTile extends StatelessWidget {
   }
 }
 
-class _PrescriptionTile extends StatelessWidget {
-  const _PrescriptionTile({required this.t, required this.doc});
+class _PrescriptionTile extends ConsumerWidget {
+  const _PrescriptionTile({
+    required this.t,
+    required this.doc,
+    required this.bookingId,
+  });
   final Translate t;
   final PrescriptionSummary doc;
+  final String bookingId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final kb = (doc.sizeBytes / 1024).round();
-    return Container(
-      padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md)),
-            child: Icon(LucideIcons.fileText, color: c.brand(700), size: 20),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(t('p4Customer.bookingDetail.prescription'),
-                    variant: TypeVariant.body,
-                    weight: AppFontWeight.bold,
-                    maxLines: 1),
-                const SizedBox(height: 2),
-                AppText('${_fmtDate(doc.createdAt)} · $kb KB',
-                    variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
-              ],
+    return PressScale(
+      onTap: () async {
+        try {
+          final urlObj = await ref
+              .read(customerApiProvider)
+              .prescriptionUrl(bookingId, doc.id);
+          if (context.mounted) {
+            await DocumentViewerSheet.show(
+              context: context,
+              title: t('p4Customer.bookingDetail.prescription'),
+              subtitle: 'Booking ID: $bookingId',
+              fileUrl: urlObj.url,
+              isPdf: urlObj.mimeType.contains('pdf') ||
+                  urlObj.url.endsWith('.pdf'),
+            );
+          }
+        } catch (_) {
+          if (context.mounted) {
+            AppToast.show(context, 'Unable to load prescription');
+          }
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md)),
+              child: Icon(LucideIcons.fileText, color: c.brand(700), size: 20),
             ),
-          ),
-        ],
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(t('p4Customer.bookingDetail.prescription'),
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
+                  const SizedBox(height: 2),
+                  AppText('${_fmtDate(doc.createdAt)} · $kb KB',
+                      variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.arrowUpRight, size: 18, color: c.brand(600)),
+          ],
+        ),
       ),
     );
   }

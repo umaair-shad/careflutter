@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+
+import '../../shared/widgets/prescription_pdf_builder.dart';
 
 /// Build-flag-gated fixture layer for the UI redesign.
 ///
@@ -39,6 +42,20 @@ class MockInterceptor extends Interceptor {
     }
 
     if (latency > Duration.zero) await Future<void>.delayed(latency);
+    if (data is Uint8List) {
+      handler.resolve(
+        Response<dynamic>(
+          requestOptions: options,
+          statusCode: 200,
+          statusMessage: 'OK (MOCK_DATA)',
+          headers: Headers.fromMap({
+            Headers.contentTypeHeader: ['application/pdf'],
+          }),
+          data: data,
+        ),
+      );
+      return;
+    }
     handler.resolve(
       Response<dynamic>(
         requestOptions: options,
@@ -89,6 +106,9 @@ final _reChatRead = RegExp(r'^/chat/conversations/([^/]+)/read$');
 final _reBookingMessages = RegExp(r'^/bookings/([^/]+)/messages$');
 final _reBookingRead = RegExp(r'^/bookings/([^/]+)/messages/read$');
 final _reBookingMessage = RegExp(r'^/bookings/([^/]+)/messages/([^/]+)$');
+final _reMedicalOrderPdf = RegExp(r'^/(?:caregiver|customer)/visits/([^/]+)/medical-orders/([^/]+)/pdf$');
+final _rePrescriptionUrl = RegExp(r'^/(?:caregiver|customer)/bookings/([^/]+)/prescriptions/([^/]+)$');
+final _reCgDocUrl = RegExp(r'^/caregiver/documents/([^/]+)/url$');
 final _reReaction = RegExp(r'^/bookings/([^/]+)/messages/([^/]+)/reactions$');
 
 /// Returns the fixture body for [method] + [path], or null to pass through.
@@ -166,7 +186,8 @@ Object? _fixture(
     final cgVisit = _reCgVisit.firstMatch(path)?.group(1);
     if (cgVisit != null) return _detailFor(_cgAppointments, cgVisit);
 
-    if (_reCgVisitOrders.hasMatch(path)) return const <Object>[];
+    final cgOrders = _reCgVisitOrders.firstMatch(path)?.group(1);
+    if (cgOrders != null) return _medicalOrdersFor(cgOrders);
 
     final cuVisit = _reCuVisit.firstMatch(path)?.group(1);
     if (cuVisit != null) return _detailFor(_cuAppointments, cuVisit);
@@ -176,6 +197,27 @@ Object? _fixture(
 
     final cuOrders = _reCuVisitOrders.firstMatch(path)?.group(1);
     if (cuOrders != null) return _medicalOrdersFor(cuOrders);
+
+    final pdfMatch = _reMedicalOrderPdf.firstMatch(path);
+    if (pdfMatch != null) {
+      return _generateMedicalOrderPdf(pdfMatch.group(1)!, pdfMatch.group(2)!);
+    }
+
+    final prescUrlMatch = _rePrescriptionUrl.firstMatch(path);
+    if (prescUrlMatch != null) {
+      return {
+        'url': 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=800&q=80',
+        'mimeType': 'application/pdf',
+      };
+    }
+
+    final cgDocUrlMatch = _reCgDocUrl.firstMatch(path);
+    if (cgDocUrlMatch != null) {
+      return {
+        'url': 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=800&q=80',
+        'mimeType': 'application/pdf',
+      };
+    }
 
     final cuBooking = _reCuBooking.firstMatch(path)?.group(1);
     if (cuBooking != null) return _cuBookingDetail(cuBooking);
@@ -226,16 +268,228 @@ Object? _fixture(
     if (bookingRead != null) {
       return {'updated': _bookingMessages(bookingRead).length};
     }
+    if (path == '/customer/me') {
+      return {
+        'id': 'mock-user-cu',
+        'role': 'CUSTOMER',
+        'fullName': map['fullName'] ?? 'Sara Khan',
+        'preferredLanguage': map['preferredLanguage'] ?? 'EN',
+        'phone': '+923001234567',
+      };
+    }
+    if (path.startsWith('/customer/patients/')) {
+      final pid = path.split('/').last;
+      return {
+        'id': pid,
+        'name': map['name'] ?? 'Demo Patient',
+        'relationship': map['relationship'] ?? 'Self',
+        'gender': map['gender'] ?? 'OTHER',
+        'dateOfBirth': map['dateOfBirth'] ?? '1990-01-01',
+        'medicalContext': map['medicalContext'],
+      };
+    }
+    if (path.startsWith('/customer/addresses/')) {
+      final aid = path.split('/').last;
+      return {
+        'id': aid,
+        'label': map['label'] ?? 'Home',
+        'addressLine': map['addressLine'] ?? '123 Main St',
+        'city': map['city'] ?? 'Lahore',
+        'latitude': map['latitude'] ?? '31.5204',
+        'longitude': map['longitude'] ?? '74.3587',
+      };
+    }
+    if (path.contains('/customer/bookings/') && path.endsWith('/cancel')) {
+      final parts = path.split('/');
+      final bid = parts.length > 3 ? parts[3] : 'booking-1';
+      return {'id': bid, 'status': 'CANCELLED'};
+    }
+    if (path.contains('/customer/bookings/') && path.endsWith('/reschedule')) {
+      final parts = path.split('/');
+      final bid = parts.length > 3 ? parts[3] : 'booking-1';
+      return {'id': bid, 'status': 'CONFIRMED'};
+    }
+    if (path == '/caregiver/profile') {
+      return _cgProfile;
+    }
   }
   if (method == 'POST') {
     final reaction = _reReaction.firstMatch(path);
     if (reaction != null) return _toggleReaction(reaction.group(2)!, map);
     final send = _reBookingMessages.firstMatch(path)?.group(1);
     if (send != null) return _sendChatMessage(send, map);
+    if (path == '/notifications/devices' ||
+        path == '/notifications/devices/remove') {
+      return <String, dynamic>{'success': true};
+    }
+
+    // Caregiver visit lifecycle
+    if (path.contains('/caregiver/visits/') && path.endsWith('/en-route')) {
+      return {'status': 'EN_ROUTE', 'enRouteAt': DateTime.now().toIso8601String()};
+    }
+    if (path.contains('/caregiver/visits/') && path.endsWith('/check-in')) {
+      return {'status': 'IN_PROGRESS', 'checkInAt': DateTime.now().toIso8601String(), 'checkInMethod': 'GPS'};
+    }
+    if (path.contains('/caregiver/visits/') && path.endsWith('/check-out')) {
+      return {'status': 'COMPLETED', 'checkOutAt': DateTime.now().toIso8601String(), 'checkOutMethod': 'GPS'};
+    }
+    if (path.contains('/caregiver/visits/') && path.endsWith('/note')) {
+      final parts = path.split('/');
+      final vid = parts.length > 3 ? parts[3] : 'cg-visit-1';
+      return {
+        'id': 'mock-note-new',
+        'visitId': vid,
+        'caregiverId': 'cg-1',
+        'summary': map['summary'] ?? 'Patient is resting comfortably.',
+        'submittedAt': DateTime.now().toIso8601String(),
+      };
+    }
+    if (path.contains('/caregiver/visits/') && path.endsWith('/location')) {
+      return <String, dynamic>{'success': true};
+    }
+    if (path == '/customer/patients') {
+      return {
+        'id': 'patient-new-${DateTime.now().millisecondsSinceEpoch}',
+        'name': map['name'] ?? 'Demo Patient',
+        'relationship': map['relationship'] ?? 'Self',
+        'gender': map['gender'] ?? 'OTHER',
+        'dateOfBirth': map['dateOfBirth'] ?? '1990-01-01',
+        'medicalContext': map['medicalContext'],
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+    }
+    if (path == '/customer/addresses') {
+      return {
+        'id': 'addr-new-${DateTime.now().millisecondsSinceEpoch}',
+        'label': map['label'] ?? 'Home',
+        'addressLine': map['addressLine'] ?? '123 Main St',
+        'city': map['city'] ?? 'Lahore',
+        'latitude': map['latitude'] ?? '31.5204',
+        'longitude': map['longitude'] ?? '74.3587',
+      };
+    }
+    if (path == '/customer/emergency-contacts') {
+      return {
+        'id': 'contact-new-${DateTime.now().millisecondsSinceEpoch}',
+        'name': map['name'] ?? 'Contact',
+        'phone': map['phone'] ?? '+923001234567',
+        'relationship': map['relationship'] ?? 'Family',
+      };
+    }
+    if (path == '/customer/bookings') {
+      final first = _cuAppointments.isNotEmpty
+          ? Map<String, dynamic>.from(_cuAppointments.first as Map)
+          : <String, dynamic>{};
+      return Map<String, dynamic>.from(first)
+        ..['id'] = 'booking-new-${DateTime.now().millisecondsSinceEpoch}';
+    }
+    if (path.contains('/customer/visits/') && path.endsWith('/review')) {
+      return {
+        'id': 'mock-review-new',
+        'rating': map['rating'] ?? 5,
+        'comment': map['comment'] ?? '',
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+    }
+    if (path == '/disputes') {
+      return {
+        'id': 'dispute-new-${DateTime.now().millisecondsSinceEpoch}',
+        'status': 'OPEN',
+        'reason': map['reason'] ?? 'OTHER',
+        'description': map['description'] ?? '',
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+    }
+    final createOrderMatch = _reCgVisitOrders.firstMatch(path);
+    if (createOrderMatch != null) {
+      final visitId = createOrderMatch.group(1)!;
+      final newId = 'mo_${DateTime.now().millisecondsSinceEpoch}';
+      final newOrder = <String, dynamic>{
+        'id': newId,
+        'visitId': visitId,
+        'doctorId': 'cg_1002',
+        'patientId': 'pt_c2',
+        'diagnosis': map['diagnosis'] ?? 'Clinical Diagnosis',
+        'medicines': [
+          if (map['medicines'] is List)
+            for (final m in map['medicines'] as List)
+              if (m is Map)
+                {
+                  'name': m['name'] ?? '',
+                  'dosage': m['dosage'],
+                  'frequency': m['frequency'],
+                  'duration': m['duration'],
+                  'instructions': m['instructions'],
+                }
+        ],
+        'labTests': [
+          if (map['labTests'] is List)
+            for (final t in map['labTests'] as List)
+              if (t is Map)
+                {
+                  'name': t['name'] ?? '',
+                  'instructions': t['instructions'],
+                }
+        ],
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+      _saveMedicalOrder(visitId, newOrder);
+      return newOrder;
+    }
+    if (path == '/caregiver/documents') {
+      return {
+        'id': 'doc-new-${DateTime.now().millisecondsSinceEpoch}',
+        'type': map['type'] ?? 'CNIC',
+        'status': 'PENDING',
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+    }
+    if (path == '/caregiver/photo') {
+      return {
+        'photoUrl':
+            'https://images.unsplash.com/photo-1594824813583-b7787f7b243b?w=400',
+      };
+    }
+    if (path == '/caregiver/availability/blocks') {
+      return {
+        'id': 'block-new-${DateTime.now().millisecondsSinceEpoch}',
+        'startDate': map['startDate'] ?? '',
+        'endDate': map['endDate'] ?? '',
+        'reason': map['reason'] ?? '',
+      };
+    }
+    if (path == '/caregiver/payout-accounts') {
+      return {
+        'id': 'payout-acct-new',
+        'bankName': map['bankName'] ?? 'HBL',
+        'accountNumber': map['accountNumber'] ?? '1234567890',
+        'accountTitle': map['accountTitle'] ?? 'Caregiver',
+        'isDefault': true,
+      };
+    }
+    if (path == '/caregiver/payouts/request') {
+      return {
+        'id': 'payout-req-new',
+        'amount': map['amount'] ?? 500000,
+        'status': 'PENDING',
+        'requestedAt': DateTime.now().toIso8601String(),
+      };
+    }
+    if (path == '/sos') {
+      return <String, dynamic>{'status': 'DISPATCHED'};
+    }
   }
   if (method == 'DELETE') {
     final del = _reBookingMessage.firstMatch(path);
     if (del != null) return _deleteChatMessage(del.group(1)!, del.group(2)!);
+    if (path.startsWith('/customer/emergency-contacts/') ||
+        path.startsWith('/customer/patients/') ||
+        path.startsWith('/customer/addresses/') ||
+        path.startsWith('/caregiver/documents/') ||
+        path.startsWith('/caregiver/availability/blocks/') ||
+        path.startsWith('/caregiver/payout-accounts/')) {
+      return <String, dynamic>{'success': true};
+    }
   }
   if (method == 'PATCH' && path == '/notifications/preferences') {
     final channel = map['channel'];
@@ -2779,50 +3033,146 @@ Map<String, dynamic> _visitLocation(String visitId) => {
       'estimate': false,
     };
 
-/// Medical orders exist for the doctor's visit only; other visits get none, so
-/// the empty state is visible too.
-List<Map<String, dynamic>> _medicalOrdersFor(String visitId) {
-  if (visitId != 'vs_c09') return const [];
+final Map<String, List<Map<String, dynamic>>> _dynamicMedicalOrders = {};
+
+void _saveMedicalOrder(String visitId, Map<String, dynamic> order) {
+  final list = _dynamicMedicalOrders.putIfAbsent(
+      visitId, () => List<Map<String, dynamic>>.from(_defaultMedicalOrders(visitId)));
+  list.insert(0, order);
+}
+
+List<Map<String, dynamic>> _defaultMedicalOrders(String visitId) {
+  if (visitId == 'vs_c09') {
+    return [
+      {
+        'id': 'mo_01',
+        'visitId': 'vs_c09',
+        'doctorId': 'cg_1002',
+        'patientId': 'pt_c2',
+        'diagnosis':
+            'Type 2 diabetes mellitus with suboptimal control; essential '
+            'hypertension, controlled.',
+        'medicines': [
+          {
+            'name': 'Metformin 1000 mg',
+            'dosage': '1 tablet',
+            'frequency': 'Twice daily after meals',
+            'duration': '90 days',
+            'instructions': 'Stop and call if vomiting or loose stools persist.',
+          },
+          {
+            'name': 'Amlodipine 5 mg',
+            'dosage': '1 tablet',
+            'frequency': 'Once daily at night',
+            'duration': '90 days',
+            'instructions': null,
+          },
+          {
+            'name': 'Atorvastatin 10 mg',
+            'dosage': '1 tablet',
+            'frequency': 'Once daily at night',
+            'duration': '90 days',
+            'instructions': 'Report any muscle aches.',
+          },
+        ],
+        'labTests': [
+          {'name': 'HbA1c', 'instructions': 'No fasting needed.'},
+          {'name': 'Lipid profile', 'instructions': '12 hours fasting.'},
+          {'name': 'Serum creatinine with eGFR', 'instructions': null},
+        ],
+        'createdAt': _daysAgo(3),
+      },
+    ];
+  }
   return [
     {
-      'id': 'mo_01',
-      'visitId': 'vs_c09',
+      'id': 'mo_${visitId}_01',
+      'visitId': visitId,
       'doctorId': 'cg_1002',
       'patientId': 'pt_c2',
-      'diagnosis':
-          'Type 2 diabetes mellitus with suboptimal control; essential '
-          'hypertension, controlled.',
+      'diagnosis': 'Clinical Consultation & Comprehensive Assessment',
       'medicines': [
         {
-          'name': 'Metformin 1000 mg',
+          'name': 'Augmentin 625mg',
           'dosage': '1 tablet',
-          'frequency': 'Twice daily after meals',
-          'duration': '90 days',
-          'instructions': 'Stop and call if vomiting or loose stools persist.',
+          'frequency': 'Twice daily (12-hourly)',
+          'duration': '5 days',
+          'instructions': 'Take with or after food',
         },
         {
-          'name': 'Amlodipine 5 mg',
-          'dosage': '1 tablet',
-          'frequency': 'Once daily at night',
-          'duration': '90 days',
-          'instructions': null,
-        },
-        {
-          'name': 'Atorvastatin 10 mg',
-          'dosage': '1 tablet',
-          'frequency': 'Once daily at night',
-          'duration': '90 days',
-          'instructions': 'Report any muscle aches.',
+          'name': 'Panadol (Paracetamol 500mg)',
+          'dosage': '1-2 tablets',
+          'frequency': 'Every 6-8 hours as needed',
+          'duration': '3 days',
+          'instructions': 'Maximum 8 tablets per day',
         },
       ],
       'labTests': [
-        {'name': 'HbA1c', 'instructions': 'No fasting needed.'},
-        {'name': 'Lipid profile', 'instructions': '12 hours fasting.'},
-        {'name': 'Serum creatinine with eGFR', 'instructions': null},
+        {'name': 'Complete Blood Count (CBC)', 'instructions': 'Standard venous sample'},
+        {'name': 'Fasting Blood Sugar (FBS)', 'instructions': 'Fast 8-10 hours overnight'},
       ],
-      'createdAt': _daysAgo(3),
+      'createdAt': _daysAgo(1),
     },
   ];
+}
+
+List<Map<String, dynamic>> _medicalOrdersFor(String visitId) {
+  return _dynamicMedicalOrders.putIfAbsent(
+      visitId, () => List<Map<String, dynamic>>.from(_defaultMedicalOrders(visitId)));
+}
+
+Uint8List _generateMedicalOrderPdf(String visitId, String orderId) {
+  final orders = _medicalOrdersFor(visitId);
+  final match = orders.firstWhere(
+    (o) => o['id'] == orderId,
+    orElse: () => orders.isNotEmpty
+        ? orders.first
+        : {
+            'id': orderId,
+            'visitId': visitId,
+            'doctorId': 'cg_1002',
+            'patientId': 'pt_c2',
+            'diagnosis': 'Clinical Consultation & Comprehensive Review',
+            'medicines': const [],
+            'labTests': const [],
+            'createdAt': DateTime.now().toIso8601String(),
+          },
+  );
+
+  final rawMeds = match['medicines'] as List? ?? const [];
+  final meds = rawMeds.map((m) {
+    final map = m is Map ? m : const {};
+    return PrescriptionMedicineItem(
+      name: map['name'] as String? ?? 'Prescribed Medicine',
+      dosage: map['dosage'] as String?,
+      frequency: map['frequency'] as String?,
+      duration: map['duration'] as String?,
+      instructions: map['instructions'] as String?,
+    );
+  }).toList();
+
+  final rawLabs = match['labTests'] as List? ?? const [];
+  final labs = rawLabs.map((l) {
+    final map = l is Map ? l : const {};
+    return PrescriptionLabItem(
+      name: map['name'] as String? ?? 'Lab Investigation',
+      instructions: map['instructions'] as String?,
+    );
+  }).toList();
+
+  return PrescriptionPdfBuilder.buildPdf(
+    orderId: match['id'] as String? ?? orderId,
+    doctorName: 'Dr. Haris Ali, Consultant Physician',
+    doctorLicense: 'PMDC-61204-P',
+    doctorQualifications:
+        'MBBS, FCPS (Internal Medicine), Consultant Physician',
+    patientName: 'Sikandar Hayat',
+    patientAgeGender: '68 Yrs / Male',
+    visitDate: '16 Nov 2026',
+    diagnosis: match['diagnosis'] as String?,
+    medicines: meds,
+    labTests: labs,
+  );
 }
 
 // ---- customer payments ----------------------------------------------------
