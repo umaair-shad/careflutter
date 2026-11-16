@@ -372,7 +372,9 @@ class _PickChip extends StatelessWidget {
         child: AppText(label,
             variant: TypeVariant.small,
             weight: AppFontWeight.semibold,
-            color: selected ? Colors.white : c.text),
+            color: selected
+                ? (c.isDark ? c.brand(950) : Colors.white)
+                : c.text),
       ),
     );
   }
