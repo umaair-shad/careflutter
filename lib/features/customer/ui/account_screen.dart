@@ -9,6 +9,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../auth/state/auth_controller.dart';
@@ -20,6 +21,38 @@ import '../../auth/state/auth_controller.dart';
 /// warmth comes from the mint avatar well and the uniform mint icon chips.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
+
+  void _confirmSignOut(BuildContext context, WidgetRef ref) {
+    showAppSheet(
+      context: context,
+      title: 'Sign Out',
+      subtitle: 'Are you sure you want to sign out of CareSaath?',
+      body: (ctx) => const SizedBox(height: Space.sm),
+      actions: (ctx) => Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: FilledButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                ref.read(authControllerProvider.notifier).signOut();
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: context.care.feedback('danger600'),
+              ),
+              child: const Text('Sign Out'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,68 +81,97 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: Space.xl),
           Entrance(
             delay: const Duration(milliseconds: 60),
-            child: _MenuGroup(children: [
-              _MenuRow(
-                  icon: LucideIcons.users,
-                  label: t('p4CustomerB.account.patients'),
-                  onTap: () => context.push('/customer/patients')),
-              _MenuRow(
-                  icon: LucideIcons.mapPin,
-                  label: t('p4CustomerB.account.addresses'),
-                  onTap: () => context.push('/customer/addresses')),
-              _MenuRow(
-                  icon: LucideIcons.shieldAlert,
-                  label: t('p4Contacts.title'),
-                  onTap: () => context.push('/customer/contacts')),
-              _MenuRow(
-                  icon: LucideIcons.wallet,
-                  label: t('p4CustomerB.account.payments'),
-                  onTap: () => context.push('/customer/payments')),
-              _MenuRow(
-                  icon: LucideIcons.gavel,
-                  label: t('p4CustomerB.account.disputes'),
-                  onTap: () => context.push('/customer/disputes')),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('CARE & SERVICES'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.users,
+                      label: t('p4CustomerB.account.patients'),
+                      onTap: () => context.push('/customer/patients')),
+                  _MenuRow(
+                      icon: LucideIcons.mapPin,
+                      label: t('p4CustomerB.account.addresses'),
+                      onTap: () => context.push('/customer/addresses')),
+                  _MenuRow(
+                      icon: LucideIcons.shieldAlert,
+                      label: t('p4Contacts.title'),
+                      onTap: () => context.push('/customer/contacts')),
+                  _MenuRow(
+                      icon: LucideIcons.wallet,
+                      label: t('p4CustomerB.account.payments'),
+                      onTap: () => context.push('/customer/payments')),
+                  _MenuRow(
+                      icon: LucideIcons.gavel,
+                      label: t('p4CustomerB.account.disputes'),
+                      onTap: () => context.push('/customer/disputes')),
+                ]),
+              ],
+            ),
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.lg),
           Entrance(
             delay: const Duration(milliseconds: 110),
-            child: _MenuGroup(children: [
-              _MenuRow(
-                  icon: LucideIcons.user,
-                  label: t('p4CustomerB.account.editProfile'),
-                  onTap: () => context.push('/customer/edit-profile')),
-              _MenuRow(
-                icon: LucideIcons.globe,
-                label: t('p4CustomerB.account.language'),
-                trailing: AppText(locale == AppLocale.en ? 'English' : 'اردو',
-                    variant: TypeVariant.small, color: c.textMuted),
-                onTap: () => ref.read(settingsProvider.notifier).setLocale(
-                    locale == AppLocale.en ? AppLocale.ur : AppLocale.en),
-              ),
-              _MenuRow(
-                  icon: LucideIcons.settings,
-                  label: t('p4CustomerB.account.settings'),
-                  onTap: () => context.push('/settings')),
-              _MenuRow(
-                  icon: LucideIcons.circleHelp,
-                  label: t('p4CustomerB.account.help'),
-                  onTap: () => context.push('/help')),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('PREFERENCES'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.user,
+                      label: t('p4CustomerB.account.editProfile'),
+                      onTap: () => context.push('/customer/edit-profile')),
+                  _MenuRow(
+                    icon: LucideIcons.globe,
+                    label: t('p4CustomerB.account.language'),
+                    trailing: AppText(locale == AppLocale.en ? 'English' : 'اردو',
+                        variant: TypeVariant.small, color: c.textMuted),
+                    onTap: () => ref.read(settingsProvider.notifier).setLocale(
+                        locale == AppLocale.en ? AppLocale.ur : AppLocale.en),
+                  ),
+                  _MenuRow(
+                      icon: LucideIcons.bellRing,
+                      label: t('p4CgVisit.prefs.notifTitle'),
+                      onTap: () => context.push('/settings/notifications')),
+                  _MenuRow(
+                      icon: LucideIcons.settings,
+                      label: t('p4CustomerB.account.settings'),
+                      onTap: () => context.push('/settings')),
+                ]),
+              ],
+            ),
           ),
-          const SizedBox(height: Space.xl),
+          const SizedBox(height: Space.lg),
           Entrance(
             delay: const Duration(milliseconds: 160),
-            child: _MenuGroup(children: [
-              _MenuRow(
-                icon: LucideIcons.logOut,
-                label: t('p4CustomerB.account.signOut'),
-                tone: c.feedback('danger600'),
-                chevron: false,
-                onTap: () =>
-                    ref.read(authControllerProvider.notifier).signOut(),
-              ),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('SUPPORT'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.circleHelp,
+                      label: t('p4CustomerB.account.help'),
+                      onTap: () => context.push('/help')),
+                  _MenuRow(
+                      icon: LucideIcons.fileText,
+                      label: 'Terms of Service',
+                      onTap: () => context.push('/legal/terms')),
+                  _MenuRow(
+                      icon: LucideIcons.shield,
+                      label: 'Privacy Policy',
+                      onTap: () => context.push('/legal/privacy')),
+                  _MenuRow(
+                    icon: LucideIcons.logOut,
+                    label: t('p4CustomerB.account.signOut'),
+                    tone: c.feedback('danger600'),
+                    chevron: false,
+                    onTap: () => _confirmSignOut(context, ref),
+                  ),
+                ]),
+              ],
+            ),
           ),
         ],
       ),
@@ -291,6 +353,24 @@ class _MenuRow extends StatelessWidget {
               Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.xs, 0, Space.xs, Space.sm),
+      child: AppText(
+        text,
+        variant: TypeVariant.caption,
+        weight: AppFontWeight.extrabold,
+        color: context.care.textMuted,
       ),
     );
   }

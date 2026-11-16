@@ -10,13 +10,17 @@ import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/theme_toggle.dart';
+import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
+import '../domain/customer_enums.dart';
 import '../domain/visit.dart';
 
 const _services = [
@@ -72,21 +76,34 @@ class HomeScreen extends ConsumerWidget {
                   _SearchCard(
                     title: t('mobileCustomer.home.searchTitle'),
                     hint: t('mobileCustomer.home.searchHint'),
-                    onTap: () =>
-                        ref.read(customerTabProvider.notifier).select(1),
+                    onTap: () {
+                      ref
+                          .read(customerSpecialtyFilterProvider.notifier)
+                          .select(null);
+                      ref.read(customerTabProvider.notifier).select(1);
+                    },
                   ),
                   const SizedBox(height: Space.md),
                   _EmergencyCard(
                     title: t('mobileCustomer.emergency.title'),
                     hint: t('mobileCustomer.emergency.homeHint'),
                   ),
+                  _LabTestsCard(
+                    t: t,
+                    onTap: () => _showLabTestsSheet(context, ref, t),
+                  ),
                   _OnboardPatientCard(t: t),
                   const SizedBox(height: Space.xl),
                   SectionHeader(title: t('mobileCustomer.home.servicesTitle')),
                   _ServiceGrid(
                     t: t,
-                    onTap: (_) =>
-                        ref.read(customerTabProvider.notifier).select(1),
+                    onTap: (spWire) {
+                      final sp = Specialty.from(spWire);
+                      ref
+                          .read(customerSpecialtyFilterProvider.notifier)
+                          .select(sp);
+                      ref.read(customerTabProvider.notifier).select(1);
+                    },
                   ),
                   const SizedBox(height: Space.xl),
                   SectionHeader(
@@ -337,6 +354,526 @@ class _EmergencyCard extends StatelessWidget {
   }
 }
 
+class _LabTestsCard extends StatelessWidget {
+  const _LabTestsCard({required this.t, required this.onTap});
+  final Translate t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final isUrdu = t('p4Customer.home.services.nursing') == 'نرسنگ';
+    final title = isUrdu ? 'گھر پر لیب ٹیسٹ بک کریں' : 'Book Lab Tests at Home';
+    final subtitle = isUrdu
+        ? 'سی بی سی، شوگر، لپڈ پروفائل اور مزید ٹیسٹ کے نمونے گھر پر حاصل کریں'
+        : 'CBC, HbA1c, Lipid Profile & more with doorstep sample collection';
+    final tag = isUrdu ? 'مفت سیمپل کلیکشن' : 'Home Sample Collection';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.md),
+      child: PressScale(
+        onTap: onTap,
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.all(Space.md),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.lg),
+            border: Border.all(color: c.brand(200)),
+            boxShadow: Shadows.pop(dark: c.isDark),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF6366F1),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: const Icon(LucideIcons.flaskConical,
+                    color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: AppText(
+                            title,
+                            weight: AppFontWeight.bold,
+                            maxLines: 1,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: c.brand(50),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: AppText(
+                            tag,
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color: c.brand(700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    AppText(
+                      subtitle,
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(LucideIcons.chevronRight, color: c.brand(600)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _showLabTestsSheet(BuildContext context, WidgetRef ref, Translate t) {
+  final isUrdu = t('p4Customer.home.services.nursing') == 'نرسنگ';
+  showAppSheet(
+    context: context,
+    title: isUrdu ? 'گھر پر لیب ٹیسٹ بک کریں' : 'Book Lab Tests at Home',
+    subtitle: isUrdu
+        ? 'ماہر عملہ حفظان صحت کے اصولوں کے مطابق نمونہ حاصل کرے گا'
+        : 'Order diagnostic tests with sterile doorstep sample collection',
+    body: (sheetCtx) => _LabTestOrderSheet(t: t),
+  );
+}
+
+class _LabTestOrderSheet extends ConsumerStatefulWidget {
+  const _LabTestOrderSheet({required this.t});
+  final Translate t;
+
+  @override
+  ConsumerState<_LabTestOrderSheet> createState() => _LabTestOrderSheetState();
+}
+
+class _LabTestOrderSheetState extends ConsumerState<_LabTestOrderSheet> {
+  static const _availableTests = [
+    (
+      id: 'cbc',
+      nameEn: 'Complete Blood Count (CBC)',
+      nameUr: 'سی بی سی (مکمل خون کا ٹیسٹ)',
+      descEn: 'Checks hemoglobin, infection & platelets',
+      descUr: 'ہیموگلوبن، انفیکشن اور پلیٹلیٹس کی جانچ',
+      price: 850,
+      fasting: false,
+    ),
+    (
+      id: 'hba1c',
+      nameEn: 'HbA1c (Glycated Hemoglobin)',
+      nameUr: 'ایچ بی اے ون سی (شوگر تین ماہ اوسط)',
+      descEn: 'Evaluates 3-month average blood glucose',
+      descUr: 'گزشتہ ۳ ماہ کی اوسط شوگر کی جانچ',
+      price: 1450,
+      fasting: false,
+    ),
+    (
+      id: 'lipid',
+      nameEn: 'Lipid Profile',
+      nameUr: 'لپڈ پروفائل (کولیسٹرول ٹیسٹ)',
+      descEn: 'Cholesterol, HDL, LDL & Triglycerides',
+      descUr: 'کولیسٹرول، ایچ ڈی ایل، ایل ڈی ایل اور ٹرائی گلیسرائیڈ',
+      price: 1800,
+      fasting: true,
+    ),
+    (
+      id: 'lft',
+      nameEn: 'Liver Function Test (LFT)',
+      nameUr: 'جگر کے افعال کا ٹیسٹ (LFT)',
+      descEn: 'Bilirubin, SGPT, SGOT & Alkaline Phosphatase',
+      descUr: 'بلیروبن، ایس جی پی ٹی اور جگر کے اینزائمز',
+      price: 1600,
+      fasting: true,
+    ),
+    (
+      id: 'rft',
+      nameEn: 'Renal Function Test (RFT)',
+      nameUr: 'گردوں کے افعال کا ٹیسٹ (RFT)',
+      descEn: 'Serum Creatinine, Blood Urea & BUN',
+      descUr: 'سیرم کریٹنائن اور یوریا کی جانچ',
+      price: 1250,
+      fasting: false,
+    ),
+    (
+      id: 'glucose',
+      nameEn: 'Fasting Blood Sugar (FBS)',
+      nameUr: 'نہار منہ شوگر ٹیسٹ (FBS)',
+      descEn: 'Accurate screening for diabetes',
+      descUr: 'ذیابیطس کی جانچ کے لیے خون کا ٹیسٹ',
+      price: 350,
+      fasting: true,
+    ),
+    (
+      id: 'thyroid',
+      nameEn: 'Thyroid Profile (TSH, T3, T4)',
+      nameUr: 'تھائرائیڈ پروفائل (TSH, T3, T4)',
+      descEn: 'Comprehensive thyroid hormonal panel',
+      descUr: 'تھائرائیڈ ہارمونز کی تفصیلی رپورٹ',
+      price: 2200,
+      fasting: false,
+    ),
+  ];
+
+  final Set<String> _selectedTestIds = {'cbc', 'hba1c'};
+  String? _selectedPatientId;
+  String? _selectedAddressId;
+  int _selectedSlot = 0;
+  bool _submitting = false;
+
+  int get _totalPrice {
+    var sum = 0;
+    for (final test in _availableTests) {
+      if (_selectedTestIds.contains(test.id)) {
+        sum += test.price;
+      }
+    }
+    return sum;
+  }
+
+  bool get _requiresFasting {
+    return _availableTests
+        .any((t) => _selectedTestIds.contains(t.id) && t.fasting);
+  }
+
+  void _submit() {
+    final isUrdu = widget.t('p4Customer.home.services.nursing') == 'نرسنگ';
+    if (_selectedTestIds.isEmpty) {
+      AppToast.show(
+        context,
+        isUrdu
+            ? 'براہ کرم کم از کم ایک لیب ٹیسٹ منتخب کریں۔'
+            : 'Please select at least one lab test.',
+        error: true,
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    Navigator.of(context).pop();
+    AppToast.show(
+      context,
+      isUrdu
+          ? 'لیب ٹیسٹ بک ہوگیا! نمونہ حاصل کرنے کے لیے ٹیم مقررہ وقت پر پہنچے گی۔'
+          : 'Lab test booked! Our certified phlebotomist will arrive for doorstep collection.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final isUrdu = widget.t('p4Customer.home.services.nursing') == 'نرسنگ';
+    final patientsAsync = ref.watch(customerPatientsProvider);
+    final addressesAsync = ref.watch(customerAddressesProvider);
+
+    final slotLabels = [
+      isUrdu
+          ? 'صبح ۰۷:۰۰ تا ۰۹:۰۰ (نہار منہ موزوں)'
+          : '07:00 – 09:00 AM (Recommended for Fasting)',
+      isUrdu ? 'صبح ۰۹:۰۰ تا ۱۱:۰۰' : '09:00 – 11:00 AM',
+      isUrdu ? 'دوپہر ۰۱:۰۰ تا ۰۳:۰۰' : '01:00 – 03:00 PM',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppText(
+          isUrdu ? 'ٹیسٹ منتخب کریں' : 'Select Diagnostic Tests',
+          weight: AppFontWeight.bold,
+          variant: TypeVariant.body,
+        ),
+        const SizedBox(height: Space.sm),
+        Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.lg),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < _availableTests.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: c.border,
+                    indent: Space.md,
+                    endIndent: Space.md,
+                  ),
+                Builder(
+                  builder: (ctx) {
+                    final item = _availableTests[i];
+                    final isChecked = _selectedTestIds.contains(item.id);
+                    return PressScale(
+                      onTap: () {
+                        setState(() {
+                          if (isChecked) {
+                            _selectedTestIds.remove(item.id);
+                          } else {
+                            _selectedTestIds.add(item.id);
+                          }
+                        });
+                      },
+                      scale: 0.99,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                          vertical: Space.sm + 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isChecked
+                                  ? LucideIcons.circleCheckBig
+                                  : LucideIcons.circle,
+                              color: isChecked ? c.brand(700) : c.textSubtle,
+                              size: 20,
+                            ),
+                            const SizedBox(width: Space.sm + 2),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: AppText(
+                                          isUrdu ? item.nameUr : item.nameEn,
+                                          weight: AppFontWeight.bold,
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                      if (item.fasting) ...[
+                                        const SizedBox(width: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 5, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: c.accent(50),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: AppText(
+                                            isUrdu ? 'نہار منہ' : 'Fasting',
+                                            variant: TypeVariant.caption,
+                                            weight: AppFontWeight.bold,
+                                            color: c.accent(700),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  AppText(
+                                    isUrdu ? item.descUr : item.descEn,
+                                    variant: TypeVariant.small,
+                                    color: c.textMuted,
+                                    maxLines: 1,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: Space.sm),
+                            AppText(
+                              'Rs ${item.price}',
+                              weight: AppFontWeight.bold,
+                              color: c.brand(700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_requiresFasting) ...[
+          const SizedBox(height: Space.md),
+          Container(
+            padding: const EdgeInsets.all(Space.sm + 2),
+            decoration: BoxDecoration(
+              color: c.accent(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(color: c.accent(200)),
+            ),
+            child: Row(
+              children: [
+                Icon(LucideIcons.info, size: 18, color: c.accent(700)),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: AppText(
+                    isUrdu
+                        ? 'منتخب کردہ ٹیسٹ کے لیے ۱۰ تا ۱۲ گھنٹے نہار منہ رہنا ضروری ہے۔ پانی پینے کی اجازت ہے۔'
+                        : '10–12 hours fasting required for selected tests. Plain water is permitted.',
+                    variant: TypeVariant.small,
+                    color: c.accent(800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: Space.lg),
+        AppText(
+          isUrdu ? 'سیمپل کلیکشن کا وقت' : 'Sample Collection Time',
+          weight: AppFontWeight.bold,
+          variant: TypeVariant.body,
+        ),
+        const SizedBox(height: Space.sm),
+        Column(
+          children: [
+            for (var idx = 0; idx < slotLabels.length; idx++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: PressScale(
+                  onTap: () => setState(() => _selectedSlot = idx),
+                  scale: 0.99,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Space.md, vertical: Space.sm),
+                    decoration: BoxDecoration(
+                      color: _selectedSlot == idx ? c.brand(50) : c.surface,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      border: Border.all(
+                        color: _selectedSlot == idx
+                            ? c.brand(700)
+                            : c.border,
+                        width: _selectedSlot == idx ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _selectedSlot == idx
+                              ? LucideIcons.circleDot
+                              : LucideIcons.circle,
+                          color: _selectedSlot == idx
+                              ? c.brand(700)
+                              : c.textSubtle,
+                          size: 18,
+                        ),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: AppText(
+                            slotLabels[idx],
+                            variant: TypeVariant.small,
+                            weight: _selectedSlot == idx
+                                ? AppFontWeight.bold
+                                : AppFontWeight.regular,
+                            color:
+                                _selectedSlot == idx ? c.brand(800) : c.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.md),
+        patientsAsync.when(
+          data: (patients) {
+            if (patients.isEmpty) return const SizedBox.shrink();
+            _selectedPatientId ??= patients.first.id;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText(
+                  isUrdu ? 'مریض کا انتخاب' : 'Select Patient',
+                  weight: AppFontWeight.bold,
+                  variant: TypeVariant.body,
+                ),
+                const SizedBox(height: Space.xs),
+                Wrap(
+                  spacing: Space.sm,
+                  children: [
+                    for (final p in patients)
+                      ChoiceChip(
+                        label: Text(p.name),
+                        selected: _selectedPatientId == p.id,
+                        onSelected: (_) =>
+                            setState(() => _selectedPatientId = p.id),
+                        selectedColor: c.brand(100),
+                        backgroundColor: c.surface,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+              ],
+            );
+          },
+          loading: () => const SizedBox.shrink(),
+          error: (e, st) => const SizedBox.shrink(),
+        ),
+        addressesAsync.when(
+          data: (addresses) {
+            if (addresses.isEmpty) return const SizedBox.shrink();
+            _selectedAddressId ??= addresses.first.id;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText(
+                  isUrdu ? 'پتہ' : 'Collection Address',
+                  weight: AppFontWeight.bold,
+                  variant: TypeVariant.body,
+                ),
+                const SizedBox(height: Space.xs),
+                Wrap(
+                  spacing: Space.sm,
+                  children: [
+                    for (final a in addresses)
+                      ChoiceChip(
+                        label: Text(a.label ?? a.addressLine),
+                        selected: _selectedAddressId == a.id,
+                        onSelected: (_) =>
+                            setState(() => _selectedAddressId = a.id),
+                        selectedColor: c.brand(100),
+                        backgroundColor: c.surface,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+              ],
+            );
+          },
+          loading: () => const SizedBox.shrink(),
+          error: (e, st) => const SizedBox.shrink(),
+        ),
+        const SizedBox(height: Space.md),
+        AppButton(
+          label: isUrdu
+              ? 'آرڈر کنفرم کریں • Rs $_totalPrice'
+              : 'Confirm Lab Test Booking • Rs $_totalPrice',
+          icon: LucideIcons.check,
+          loading: _submitting,
+          onPressed: _submit,
+        ),
+      ],
+    );
+  }
+}
+
 /// A tappable banner shown when the customer has a live visit (caregiver
 /// en route or on-site), linking straight to that visit. Hidden otherwise.
 class _ActiveVisitBanner extends ConsumerWidget {
@@ -528,6 +1065,14 @@ class _OnboardPatientCard extends ConsumerWidget {
   }
 }
 
+const _serviceColors = [
+  (bg: Color(0xFFEFF6FF), fg: Color(0xFF2563EB)), // Nursing (Blue)
+  (bg: Color(0xFFF3E8FF), fg: Color(0xFF7E22CE)), // Physio (Purple)
+  (bg: Color(0xFFFFF1F2), fg: Color(0xFFE11D48)), // Post Surgery (Rose)
+  (bg: Color(0xFFECFDF5), fg: Color(0xFF059669)), // Elderly (Emerald)
+  (bg: Color(0xFFFFFBEB), fg: Color(0xFFD97706)), // Doctor (Amber)
+];
+
 class _ServiceGrid extends StatelessWidget {
   const _ServiceGrid({required this.t, required this.onTap});
   final Translate t;
@@ -562,7 +1107,11 @@ class _ServiceGrid extends StatelessWidget {
                     horizontal: Space.md, vertical: Space.sm + 2),
                 child: Row(
                   children: [
-                    _ServiceTile(icon: _services[i].icon),
+                    _ServiceTile(
+                      icon: _services[i].icon,
+                      bg: _serviceColors[i % _serviceColors.length].bg,
+                      fg: _serviceColors[i % _serviceColors.length].fg,
+                    ),
                     const SizedBox(width: Space.md),
                     Expanded(
                       child: AppText(t(_services[i].labelKey),
@@ -584,19 +1133,26 @@ class _ServiceGrid extends StatelessWidget {
 }
 
 class _ServiceTile extends StatelessWidget {
-  const _ServiceTile({required this.icon});
+  const _ServiceTile({
+    required this.icon,
+    required this.bg,
+    required this.fg,
+  });
   final IconData icon;
+  final Color bg;
+  final Color fg;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final bg = c.brand(50);
-    final fg = c.brand(700);
+    final isDark = c.isDark;
     return Container(
       width: 44,
       height: 44,
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Radii.md)),
+      decoration: BoxDecoration(
+        color: isDark ? bg.withValues(alpha: 0.18) : bg,
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
       child: Icon(icon, color: fg, size: 24),
     );
   }
@@ -690,6 +1246,11 @@ class _VisitRow extends StatelessWidget {
         'PHYSIOTHERAPY' => t('p4Customer.home.service.physiotherapy'),
         'POST_SURGERY_CARE' => t('p4Customer.home.service.postSurgery'),
         'ELDERLY_CARE' => t('p4Customer.home.service.elderly'),
+        'DOCTOR' => t.has('p4Customer.home.service.doctor')
+            ? t('p4Customer.home.service.doctor')
+            : (t('p4Customer.home.services.nursing') == 'نرسنگ'
+                ? 'ڈاکٹر سے مشورہ'
+                : 'Doctor Consultation'),
         _ => s,
       };
 

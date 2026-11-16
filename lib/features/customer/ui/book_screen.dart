@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -251,9 +252,15 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           }
         }
       }
+      ref.invalidate(customerBookingsProvider);
+      ref.read(customerTabProvider.notifier).select(2);
       if (mounted) {
         AppToast.show(context, t('p4Customer.book.requested'));
-        widget.onBooked?.call();
+        if (widget.onBooked != null) {
+          widget.onBooked!.call();
+        } else {
+          context.go('/customer/booking/${booking.booking.id}');
+        }
       }
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
@@ -627,7 +634,9 @@ class _WeekdayPicker extends StatelessWidget {
                   t('p4Pay.book.weekday.${keys[i]}'),
                   variant: TypeVariant.caption,
                   weight: AppFontWeight.bold,
-                  color: selected.contains(i + 1) ? Colors.white : c.textMuted,
+                  color: selected.contains(i + 1)
+                      ? (c.isDark ? c.brand(950) : Colors.white)
+                      : c.textMuted,
                 ),
               ),
             ),
@@ -821,7 +830,9 @@ class _ChoiceWrap extends StatelessWidget {
               child: AppText(o.label,
                   variant: TypeVariant.small,
                   weight: AppFontWeight.semibold,
-                  color: selected == o.id ? Colors.white : c.text),
+                  color: selected == o.id
+                      ? (c.isDark ? c.brand(950) : Colors.white)
+                      : c.text),
             ),
           ),
       ],
@@ -939,12 +950,16 @@ class _DatePicker extends StatelessWidget {
                   AppText(_wd[d.weekday - 1],
                       variant: TypeVariant.caption,
                       weight: AppFontWeight.semibold,
-                      color: on ? Colors.white : c.textMuted),
+                      color: on
+                          ? (c.isDark ? c.brand(950) : Colors.white)
+                          : c.textMuted),
                   const SizedBox(height: 4),
                   AppText('${d.day}',
                       variant: TypeVariant.title,
                       weight: AppFontWeight.extrabold,
-                      color: on ? Colors.white : c.text),
+                      color: on
+                          ? (c.isDark ? c.brand(950) : Colors.white)
+                          : c.text),
                 ],
               ),
             ),

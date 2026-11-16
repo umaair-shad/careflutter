@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
@@ -199,23 +200,62 @@ class _Header extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 96,
-          height: 112,
-          decoration: BoxDecoration(
-            color: c.brand(100),
-            borderRadius: BorderRadius.circular(Radii.lg),
-            image: cg.photoUrl != null
-                ? DecorationImage(image: NetworkImage(cg.photoUrl!), fit: BoxFit.cover)
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: cg.photoUrl == null
-              ? AppText(initials,
-                  variant: TypeVariant.h1,
-                  weight: AppFontWeight.extrabold,
-                  color: c.brand(800))
-              : null,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 96,
+              height: 112,
+              decoration: BoxDecoration(
+                color: c.brand(100),
+                borderRadius: BorderRadius.circular(Radii.xl),
+                border: Border.all(color: c.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: c.shadow.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+                image: cg.photoUrl != null
+                    ? DecorationImage(
+                        image: NetworkImage(cg.photoUrl!),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+              ),
+              alignment: Alignment.center,
+              child: cg.photoUrl == null
+                  ? AppText(initials,
+                      variant: TypeVariant.h1,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(800))
+                  : null,
+            ),
+            if (verified)
+              Positioned(
+                bottom: -6,
+                right: -6,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 6,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    LucideIcons.badgeCheck,
+                    size: 20,
+                    color: c.brand(600),
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(width: Space.lg),
         Expanded(
@@ -223,7 +263,7 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                     color: c.brand(50), borderRadius: BorderRadius.circular(999)),
                 child: AppText(specialtyLabel(t, cg.specialty),
@@ -244,8 +284,13 @@ class _Header extends StatelessWidget {
                       variant: TypeVariant.title,
                       weight: AppFontWeight.extrabold,
                       color: c.brand(700)),
-                  AppText(t('p4Customer.caregiverProfile.perVisit'),
-                      variant: TypeVariant.small, color: c.textMuted),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: AppText(t('p4Customer.caregiverProfile.perVisit'),
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 1),
+                  ),
                 ],
               ),
               if (verified || cg.badge != null) ...[
@@ -256,7 +301,7 @@ class _Header extends StatelessWidget {
                   children: [
                     if (verified)
                       _ProfileBadge(
-                        icon: LucideIcons.badgeCheck,
+                        icon: LucideIcons.shieldCheck,
                         label: t('p4Lists.caregiverProfile.verified'),
                         bg: c.feedback('success50'),
                         fg: c.feedback('success700'),
@@ -334,32 +379,64 @@ class _StatRow extends StatelessWidget {
     final c = context.care;
     final stats = [
       (
+        icon: LucideIcons.award,
         value: t('p4Customer.caregiverProfile.experienceValue',
             {'n': cg.experienceYears ?? 0}),
-        label: t('p4Customer.caregiverProfile.experience')
+        label: t('p4Customer.caregiverProfile.experience'),
+        iconColor: c.brand(700),
       ),
-      (value: '${cg.ratingCount}', label: t('p4Customer.caregiverProfile.reviews')),
-      (value: cg.ratingAverage, label: t('p4Customer.caregiverProfile.rating')),
+      (
+        icon: LucideIcons.messageSquare,
+        value: '${cg.ratingCount}',
+        label: t('p4Customer.caregiverProfile.reviews'),
+        iconColor: c.brand(700),
+      ),
+      (
+        icon: LucideIcons.star,
+        value: cg.ratingAverage,
+        label: t('p4Customer.caregiverProfile.rating'),
+        iconColor: CareColors.accentFixed(500),
+      ),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: Space.lg),
+      padding: const EdgeInsets.symmetric(vertical: Space.md + 2, horizontal: Space.sm),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
           for (var i = 0; i < stats.length; i++) ...[
-            if (i > 0) Container(width: 1, height: 32, color: c.border),
+            if (i > 0) Container(width: 1, height: 40, color: c.border),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
+                    child: Icon(stats[i].icon,
+                        size: 17, color: stats[i].iconColor),
+                  ),
+                  const SizedBox(height: Space.xs),
                   AppText(stats[i].value,
-                      variant: TypeVariant.title,
+                      variant: TypeVariant.body,
                       weight: AppFontWeight.extrabold,
-                      color: c.brand(700)),
-                  const SizedBox(height: 2),
+                      color: c.text),
+                  const SizedBox(height: 1),
                   AppText(stats[i].label,
                       variant: TypeVariant.caption, color: c.textMuted),
                 ],
