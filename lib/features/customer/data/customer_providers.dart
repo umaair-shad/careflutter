@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
+import '../domain/customer_enums.dart';
 import '../domain/dispute.dart';
 import '../domain/emergency_contact.dart';
 import '../domain/patient.dart';
@@ -16,6 +17,16 @@ class CustomerTab extends Notifier<int> {
 }
 
 final customerTabProvider = NotifierProvider<CustomerTab, int>(CustomerTab.new);
+
+/// Selected specialty filter for Find Care screen (e.g. when navigated from Home service grid).
+class CustomerSpecialtyFilter extends Notifier<Specialty?> {
+  @override
+  Specialty? build() => null;
+  void select(Specialty? specialty) => state = specialty;
+}
+
+final customerSpecialtyFilterProvider =
+    NotifierProvider<CustomerSpecialtyFilter, Specialty?>(CustomerSpecialtyFilter.new);
 
 /// The customer-bound token-refreshing Dio (overridden in `main`).
 final customerDioProvider = Provider<Dio>(

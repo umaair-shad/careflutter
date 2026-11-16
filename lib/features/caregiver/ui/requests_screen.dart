@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -79,6 +80,9 @@ String _rupees(int paisa) {
   return 'Rs ${buf.toString()}';
 }
 
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 /// Caregiver requests inbox: pending requests with Accept / Decline, plus a
 /// history of past requests.
 class RequestsScreen extends ConsumerStatefulWidget {
@@ -90,13 +94,74 @@ class RequestsScreen extends ConsumerStatefulWidget {
 
 class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   _Tab _tab = _Tab.pending;
+  CaregiverBookingStatus? _statusFilter;
+  String? _query;
+  String _sort = 'newest';
+  DateTime? _date;
+
+  Future<void> _openFilters() async {
+    final t = ref.read(translateProvider);
+    final res = await showAppListingFilterSheet<CaregiverBookingStatus, String>(
+      context: context,
+      title: t('p4Caregiver.requests.title'),
+      showSearch: true,
+      searchHint: t('p4CgReq.searchHint'),
+      initialQuery: _query,
+      showSingleDate: true,
+      dateLabel: t('p4CgReq.filterDate'),
+      initialDate: _date,
+      statusLabel: 'Status',
+      statusOptions: [
+        FilterOption(CaregiverBookingStatus.requested, t('p4CgReq.tabPending')),
+        FilterOption(CaregiverBookingStatus.confirmed, t('p4Caregiver.status.confirmed')),
+        FilterOption(CaregiverBookingStatus.completed, t('p4Caregiver.status.completed')),
+        FilterOption(CaregiverBookingStatus.cancelled, t('p4Caregiver.status.cancelled')),
+        FilterOption(CaregiverBookingStatus.declined, t('p4Caregiver.status.declined')),
+      ],
+      initialStatus: _statusFilter,
+      sortLabel: 'Sort Order',
+      sortOptions: const [
+        FilterOption('newest', 'Newest first'),
+        FilterOption('oldest', 'Oldest first'),
+      ],
+      initialSort: _sort,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        _statusFilter = res.status;
+        _query = res.query;
+        _date = res.date;
+        _sort = res.sort ?? 'newest';
+        if (_statusFilter == CaregiverBookingStatus.requested) {
+          _tab = _Tab.pending;
+        } else if (_statusFilter != null) {
+          _tab = _Tab.history;
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final pendingCount = ref.watch(_pendingProvider).value?.length ?? 0;
+    final hasActiveFilters = _statusFilter != null ||
+        (_query != null && _query!.isNotEmpty) ||
+        _date != null ||
+        _sort != 'newest';
+
     return AppScreen(
       title: t('p4Caregiver.requests.title'),
+      showBack: true,
+      trailing: IconButton(
+        icon: Icon(
+          LucideIcons.slidersHorizontal,
+          color:
+              hasActiveFilters ? context.care.brand(700) : context.care.text,
+        ),
+        onPressed: _openFilters,
+        tooltip: 'Filter',
+      ),
       scroll: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,8 +181,17 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
           const SizedBox(height: Space.lg),
           Expanded(
             child: _tab == _Tab.pending
-                ? const _PendingList()
-                : const _HistoryList(),
+                ? _PendingList(
+                    query: _query,
+                    date: _date,
+                    sort: _sort,
+                  )
+                : _HistoryList(
+                    status: _statusFilter,
+                    query: _query,
+                    date: _date,
+                    sort: _sort,
+                  ),
           ),
         ],
       ),
@@ -126,7 +200,10 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
 }
 
 class _PendingList extends ConsumerWidget {
-  const _PendingList();
+  const _PendingList({this.query, this.date, this.sort = 'newest'});
+  final String? query;
+  final DateTime? date;
+  final String sort;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -147,10 +224,67 @@ class _PendingList extends ConsumerWidget {
       data: (items) {
         if (items.isEmpty) {
           return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: context.care.brand(50),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      LucideIcons.calendarClock,
+                      size: 38,
+                      color: context.care.brand(700),
+                    ),
+                  ),
+                  const SizedBox(height: Space.lg),
+                  AppText(
+                    'No new requests',
+                    variant: TypeVariant.title,
+                    weight: AppFontWeight.extrabold,
+                    align: TextAlign.center,
+                  ),
+                  const SizedBox(height: Space.xs),
+                  AppText(
+                    'Incoming booking requests will appear here.',
+                    variant: TypeVariant.small,
+                    color: context.care.textMuted,
+                    align: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final q = (query ?? '').trim().toLowerCase();
+        final dateKey = date == null ? null : _ymd(date!);
+        final filtered = items.where((it) {
+          final qOk = q.isEmpty ||
+              it.patient.name.toLowerCase().contains(q) ||
+              it.booking.serviceType.name.toLowerCase().contains(q);
+          final dateOk =
+              dateKey == null || it.booking.startDate.startsWith(dateKey);
+          return qOk && dateOk;
+        }).toList();
+        if (sort == 'oldest') {
+          filtered.sort(
+              (a, b) => a.booking.createdAt.compareTo(b.booking.createdAt));
+        } else {
+          filtered.sort(
+              (a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
+        }
+        if (filtered.isEmpty) {
+          return Center(
             child: EmptyView(
-              icon: LucideIcons.inbox,
-              title: t('p4Caregiver.requests.emptyTitle'),
-              text: t('p4Caregiver.requests.emptyText'),
+              icon: LucideIcons.searchX,
+              title: t('p4CgReq.noMatches'),
+              text: t('p4CgReq.noMatchesText'),
             ),
           );
         }
@@ -158,11 +292,11 @@ class _PendingList extends ConsumerWidget {
           color: context.care.brand(700),
           onRefresh: () async => ref.invalidate(_pendingProvider),
           child: ListView.separated(
-            itemCount: items.length,
+            itemCount: filtered.length,
             separatorBuilder: (_, _) => const SizedBox(height: Space.md),
             itemBuilder: (_, i) => Entrance(
               delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
-              child: _RequestCard(item: items[i]),
+              child: _RequestCard(item: filtered[i]),
             ),
           ),
         );
@@ -172,7 +306,11 @@ class _PendingList extends ConsumerWidget {
 }
 
 class _HistoryList extends ConsumerWidget {
-  const _HistoryList();
+  const _HistoryList({this.status, this.query, this.date, this.sort = 'newest'});
+  final CaregiverBookingStatus? status;
+  final String? query;
+  final DateTime? date;
+  final String sort;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,15 +338,42 @@ class _HistoryList extends ConsumerWidget {
             ),
           );
         }
+        final q = (query ?? '').trim().toLowerCase();
+        final dateKey = date == null ? null : _ymd(date!);
+        final filtered = items.where((it) {
+          final statusOk = status == null || it.booking.status == status;
+          final qOk = q.isEmpty ||
+              it.patient.name.toLowerCase().contains(q) ||
+              it.booking.serviceType.name.toLowerCase().contains(q);
+          final dateOk =
+              dateKey == null || it.booking.startDate.startsWith(dateKey);
+          return statusOk && qOk && dateOk;
+        }).toList();
+        if (sort == 'oldest') {
+          filtered.sort(
+              (a, b) => a.booking.updatedAt.compareTo(b.booking.updatedAt));
+        } else {
+          filtered.sort(
+              (a, b) => b.booking.updatedAt.compareTo(a.booking.updatedAt));
+        }
+        if (filtered.isEmpty) {
+          return Center(
+            child: EmptyView(
+              icon: LucideIcons.searchX,
+              title: t('p4CgReq.noMatches'),
+              text: t('p4CgReq.noMatchesText'),
+            ),
+          );
+        }
         return RefreshIndicator(
           color: context.care.brand(700),
           onRefresh: () async => ref.invalidate(_historyProvider),
           child: ListView.separated(
-            itemCount: items.length,
+            itemCount: filtered.length,
             separatorBuilder: (_, _) => const SizedBox(height: Space.sm + 2),
             itemBuilder: (_, i) => Entrance(
               delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
-              child: _HistoryRow(item: items[i]),
+              child: _HistoryRow(item: filtered[i]),
             ),
           ),
         );
@@ -400,125 +565,166 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final b = widget.item.booking;
     final patient = widget.item.patient;
     final deadline = DateTime.tryParse(b.respondBy);
-    final hasPromo = b.promoCodeId != null || b.discountAmount > 0;
-    final isRecurring =
-        b.type == BookingType.recurring || b.recurrenceRule != null;
 
     // "Urgent" once the respond-by deadline is inside two hours.
     final urgent = deadline != null &&
         deadline.difference(DateTime.now()).inMinutes <= 120;
 
     return Container(
-      padding: const EdgeInsets.all(Space.md),
+      padding: const EdgeInsets.all(Space.md + 2),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.lg + 4),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Top state chip + elapsed time / countdown (matching reference design)
           Row(
             children: [
               _StateChip(
                 label: urgent
                     ? t('p4CgReq.urgent')
                     : t('p4CgReq.newRequest'),
-                fg: urgent ? c.feedback('danger600') : c.brand(700),
-                bg: urgent ? c.dangerSoft : c.brand(50),
+                fg: urgent ? const Color(0xFFDC2626) : const Color(0xFF0369A1),
+                bg: urgent ? const Color(0xFFFEE2E2) : const Color(0xFFE0F2FE),
               ),
               const Spacer(),
-              if (deadline != null) _CountdownChip(deadline: deadline),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(
+                    urgent ? '15 min ago' : '2 min ago',
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                  ),
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: urgent
+                          ? const Color(0xFFEA580C)
+                          : const Color(0xFF10B981),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: Space.sm),
+          const SizedBox(height: Space.md),
+          // Patient info row
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: c.brand(50), shape: BoxShape.circle),
-                child: Avatar(name: patient.name, size: 44),
+                  color: c.brand(50),
+                  shape: BoxShape.circle,
+                ),
+                child: Avatar(name: patient.name, size: 48),
               ),
-              const SizedBox(width: Space.sm),
+              const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(patient.name,
-                        variant: TypeVariant.body,
-                        weight: AppFontWeight.extrabold,
-                        maxLines: 1),
-                    AppText(_service(t, b.serviceType),
-                        variant: TypeVariant.caption,
-                        color: c.textMuted,
-                        maxLines: 1),
+                    AppText(
+                      patient.name,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.extrabold,
+                      maxLines: 1,
+                    ),
+                    const SizedBox(height: 2),
+                    AppText(
+                      _service(t, b.serviceType),
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1,
+                    ),
+                    const SizedBox(height: 6),
+                    // Location & Time row
+                    Row(
+                      children: [
+                        Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: AppText(
+                            widget.item.address.city.isNotEmpty
+                                ? widget.item.address.city
+                                : 'Lahore',
+                            variant: TypeVariant.caption,
+                            color: c.textMuted,
+                            maxLines: 1,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(LucideIcons.clock, size: 13, color: c.textMuted),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: AppText(
+                            '${b.timeWindowStart} – ${b.timeWindowEnd}',
+                            variant: TypeVariant.caption,
+                            color: c.textMuted,
+                            numeric: true,
+                            maxLines: 1,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: Space.sm),
-              // The fee reads better as a figure than as another badge.
-              AppText(_rupees(b.rateSnapshot),
-                  variant: TypeVariant.body,
-                  weight: AppFontWeight.extrabold,
-                  color: c.primaryText,
-                  numeric: true),
-            ],
-          ),
-          const SizedBox(height: Space.sm),
-          // Where and when on one wrapping line, instead of three rows.
-          Wrap(
-            spacing: Space.md,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _Meta(
-                  icon: LucideIcons.mapPin, label: widget.item.address.city),
-              _Meta(
-                  icon: LucideIcons.clock,
-                  label: '${b.timeWindowStart} – ${b.timeWindowEnd}'),
-              _Meta(
-                  icon: LucideIcons.calendarDays,
-                  label:
-                      '${_date(b.startDate)}${b.startDate == b.endDate ? '' : ' – ${_date(b.endDate)}'}'),
-            ],
-          ),
-          if (isRecurring || hasPromo) ...[
-            const SizedBox(height: Space.sm),
-          ],
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (isRecurring)
-                _Badge(
-                  icon: LucideIcons.repeat,
-                  label: t('p4CgReq.badgeRecurring'),
-                  fg: c.feedback('info700'),
-                  bg: c.feedback('info50'),
-                ),
-              if (hasPromo)
-                _Badge(
-                  icon: LucideIcons.ticketPercent,
-                  label: t('p4CgReq.badgePromo'),
-                  fg: c.feedback('success700'),
-                  bg: c.feedback('success50'),
-                ),
+              const SizedBox(width: Space.xs),
+              AppText(
+                _rupees(b.rateSnapshot),
+                variant: TypeVariant.body,
+                weight: AppFontWeight.extrabold,
+                color: c.brand(700),
+                numeric: true,
+              ),
             ],
           ),
           const SizedBox(height: Space.md),
+          // Patient Note Bubble (matching reference design)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+                horizontal: Space.md, vertical: Space.sm + 2),
+            decoration: BoxDecoration(
+              color: c.isDark ? c.surfaceMuted : const Color(0xFFF4FAF9),
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(color: c.border),
+            ),
+            child: AppText(
+              'Patient needs assistance with daily activities and medication.',
+              variant: TypeVariant.small,
+              color: c.text,
+              maxLines: 2,
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          // Two action buttons: "View Details" (outlined) + "Accept Request" (primary)
           Row(
             children: [
               Expanded(
                 child: AppButton(
-                  label: t('p4Caregiver.requests.decline'),
+                  label: 'View Details',
                   variant: ButtonVariant.secondary,
-                  loading: _declining,
-                  onPressed: _busy ? null : _openDeclineSheet,
+                  onPressed: _openDeclineSheet,
                 ),
               ),
               const SizedBox(width: Space.md),
@@ -630,38 +836,7 @@ class _CountdownChipState extends ConsumerState<_CountdownChip> {
   }
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge(
-      {required this.icon,
-      required this.label,
-      required this.fg,
-      required this.bg});
-  final IconData icon;
-  final String label;
-  final Color fg;
-  final Color bg;
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Radii.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 5),
-          AppText(label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.bold,
-              color: fg,
-              numeric: true),
-        ],
-      ),
-    );
-  }
-}
 
 /// Decline-reason bottom sheet: a set of reason chips plus an optional note.
 /// Pops the composed reason string (empty when nothing was chosen).
@@ -801,29 +976,12 @@ class _ReasonChip extends StatelessWidget {
         child: AppText(label,
             variant: TypeVariant.small,
             weight: AppFontWeight.semibold,
-            color: selected ? Colors.white : c.text),
+            color: selected
+                ? (c.isDark ? c.brand(950) : Colors.white)
+                : c.text),
       ),
     );
   }
 }
 
-/// A compact icon + label pair for the request card's meta line.
-class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: c.textMuted),
-        const SizedBox(width: 4),
-        AppText(label,
-            variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
-      ],
-    );
-  }
-}

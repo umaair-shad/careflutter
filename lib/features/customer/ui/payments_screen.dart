@@ -12,10 +12,10 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -88,10 +88,63 @@ class PaymentsScreen extends ConsumerStatefulWidget {
 class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
   PaymentStatus? _filter;
   String _query = '';
+  String _sort = 'newest';
+  DateTime? _startDate;
+  DateTime? _endDate;
+
+  Future<void> _openFilters() async {
+    final t = ref.read(translateProvider);
+    final res = await showAppListingFilterSheet<PaymentStatus, String>(
+      context: context,
+      title: t('p4CustomerB.payments.title'),
+      showSearch: true,
+      searchHint: t('p4Pay.payments.searchHint'),
+      initialQuery: _query.isNotEmpty ? _query : null,
+      showDateRange: true,
+      dateRangeLabel: 'Date Range',
+      initialStartDate: _startDate,
+      initialEndDate: _endDate,
+      statusLabel: 'Payment Status',
+      statusOptions: [
+        FilterOption(PaymentStatus.pending, t('p4CustomerB.payments.status.pending')),
+        FilterOption(PaymentStatus.paid, t('p4CustomerB.payments.status.paid')),
+        FilterOption(PaymentStatus.failed, t('p4CustomerB.payments.status.failed')),
+        FilterOption(PaymentStatus.refunded, t('p4CustomerB.payments.status.refunded')),
+      ],
+      initialStatus: _filter,
+      sortLabel: 'Sort Order',
+      sortOptions: const [
+        FilterOption('newest', 'Newest first'),
+        FilterOption('oldest', 'Oldest first'),
+        FilterOption('highest', 'Highest amount'),
+        FilterOption('lowest', 'Lowest amount'),
+      ],
+      initialSort: _sort,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        _filter = res.status;
+        _query = res.query ?? '';
+        _startDate = res.startDate;
+        _endDate = res.endDate;
+        _sort = res.sort ?? 'newest';
+      });
+    }
+  }
 
   bool _matches(CustomerPaymentWithVisit e) {
     final p = e.payment;
     if (_filter != null && p.status != _filter!.wire) return false;
+    if (_startDate != null) {
+      final start = DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
+      final created = DateTime.tryParse(p.createdAt);
+      if (created != null && created.isBefore(start)) return false;
+    }
+    if (_endDate != null) {
+      final end = DateTime(_endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59);
+      final created = DateTime.tryParse(p.createdAt);
+      if (created != null && created.isAfter(end)) return false;
+    }
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return true;
     final service = e.visit.booking.booking.serviceType.toLowerCase();
@@ -107,9 +160,24 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(customerPaymentsProvider);
+    final hasActiveFilters = _filter != null ||
+        _query.isNotEmpty ||
+        _startDate != null ||
+        _endDate != null ||
+        _sort != 'newest';
+
     return AppScreen(
       title: t('p4CustomerB.payments.title'),
       showBack: true,
+      trailing: IconButton(
+        icon: Icon(
+          LucideIcons.slidersHorizontal,
+          color:
+              hasActiveFilters ? context.care.brand(700) : context.care.text,
+        ),
+        onPressed: _openFilters,
+        tooltip: 'Filter',
+      ),
       scroll: false,
       child: async.when(
         loading: () => ListView(
@@ -136,95 +204,38 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             );
           }
           final items = all.where(_matches).toList();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppTextField(
-                hint: t('p4Pay.payments.searchHint'),
-                prefix: Icon(LucideIcons.search,
-                    size: 18, color: context.care.textMuted),
-                onChanged: (v) => setState(() => _query = v),
-              ),
-              const SizedBox(height: Space.md),
-              _FilterChips(
-                t: t,
-                value: _filter,
-                onChanged: (v) => setState(() => _filter = v),
-              ),
-              const SizedBox(height: Space.md),
-              Expanded(
-                child: items.isEmpty
-                    ? Center(
-                        child: EmptyView(
-                          icon: LucideIcons.filter,
-                          title: t('p4Pay.payments.noMatch'),
-                          text: t('p4Pay.payments.noMatchText'),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        color: context.care.brand(700),
-                        onRefresh: () async =>
-                            ref.invalidate(customerPaymentsProvider),
-                        child: ListView.separated(
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: Space.md),
-                          itemBuilder: (_, i) => Entrance(
-                            delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
-                            child: _PaymentCard(entry: items[i]),
-                          ),
-                        ),
-                      ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
+          if (_sort == 'oldest') {
+            items.sort((a, b) => a.payment.createdAt.compareTo(b.payment.createdAt));
+          } else if (_sort == 'highest') {
+            items.sort((a, b) => b.payment.amount.compareTo(a.payment.amount));
+          } else if (_sort == 'lowest') {
+            items.sort((a, b) => a.payment.amount.compareTo(b.payment.amount));
+          } else {
+            items.sort((a, b) => b.payment.createdAt.compareTo(a.payment.createdAt));
+          }
 
-class _FilterChips extends StatelessWidget {
-  const _FilterChips(
-      {required this.t, required this.value, required this.onChanged});
-  final Translate t;
-  final PaymentStatus? value;
-  final ValueChanged<PaymentStatus?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final opts = <({PaymentStatus? value, String label})>[
-      (value: null, label: t('p4Pay.payments.filterAll')),
-      (value: PaymentStatus.pending, label: t('p4CustomerB.payments.status.pending')),
-      (value: PaymentStatus.paid, label: t('p4CustomerB.payments.status.paid')),
-      (value: PaymentStatus.failed, label: t('p4CustomerB.payments.status.failed')),
-      (value: PaymentStatus.refunded, label: t('p4CustomerB.payments.status.refunded')),
-    ];
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: opts.length,
-        separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
-        itemBuilder: (_, i) {
-          final o = opts[i];
-          final on = o.value == value;
-          return GestureDetector(
-            onTap: () => onChanged(o.value),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 8),
-              decoration: BoxDecoration(
-                color: on ? c.brand(700) : c.surface,
-                borderRadius: BorderRadius.circular(Radii.pill),
-                border: Border.all(color: on ? c.brand(700) : c.border),
+          if (items.isEmpty) {
+            return Center(
+              child: EmptyView(
+                icon: LucideIcons.filter,
+                title: t('p4Pay.payments.noMatch'),
+                text: t('p4Pay.payments.noMatchText'),
               ),
-              child: AppText(o.label,
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: on ? Colors.white : c.text),
+            );
+          }
+
+          return RefreshIndicator(
+            color: context.care.brand(700),
+            onRefresh: () async =>
+                ref.invalidate(customerPaymentsProvider),
+            child: ListView.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: Space.md),
+              itemBuilder: (_, i) => Entrance(
+                delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                child: _PaymentCard(entry: items[i]),
+              ),
             ),
           );
         },

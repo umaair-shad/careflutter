@@ -7,10 +7,9 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
-import '../../../shared/widgets/app_fields.dart';
+import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
@@ -118,12 +117,41 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
   _Tab _tab = _Tab.all;
   DateTime? _date;
   String _query = '';
-  final _search = TextEditingController();
+  String _sort = 'default';
 
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
+  Future<void> _openFilters() async {
+    final t = ref.read(translateProvider);
+    final res = await showAppListingFilterSheet<_Tab, String>(
+      context: context,
+      title: t('p4Caregiver.visits.title'),
+      showSearch: true,
+      searchHint: t('p4CgReq.searchHint'),
+      initialQuery: _query.isNotEmpty ? _query : null,
+      showSingleDate: true,
+      dateLabel: t('p4CgReq.filterDate'),
+      initialDate: _date,
+      statusLabel: 'Category',
+      statusOptions: [
+        FilterOption(_Tab.all, t('p4CgReq.visitsAll')),
+        FilterOption(_Tab.upcoming, t('p4CgReq.visitsUpcoming')),
+        FilterOption(_Tab.past, t('p4CgReq.visitsPast')),
+      ],
+      initialStatus: _tab,
+      sortLabel: 'Sort Order',
+      sortOptions: const [
+        FilterOption('newest', 'Newest first'),
+        FilterOption('oldest', 'Oldest first'),
+      ],
+      initialSort: _sort == 'default' ? null : _sort,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        if (res.status != null) _tab = res.status!;
+        _query = res.query ?? '';
+        _date = res.date;
+        _sort = res.sort ?? 'default';
+      });
+    }
   }
 
   List<CaregiverVisitListItem> _filter(List<CaregiverVisitListItem> items) {
@@ -139,10 +167,16 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
             (q.isEmpty || it.patient.name.toLowerCase().contains(q)))
           it,
     ];
-    // Upcoming ascending by date; everything else newest-first.
-    out.sort((a, b) => _tab == _Tab.upcoming
-        ? a.visit.scheduledDate.compareTo(b.visit.scheduledDate)
-        : b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+    if (_sort == 'newest') {
+      out.sort((a, b) => b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+    } else if (_sort == 'oldest') {
+      out.sort((a, b) => a.visit.scheduledDate.compareTo(b.visit.scheduledDate));
+    } else {
+      // Upcoming ascending by date; everything else newest-first.
+      out.sort((a, b) => _tab == _Tab.upcoming
+          ? a.visit.scheduledDate.compareTo(b.visit.scheduledDate)
+          : b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+    }
     return out;
   }
 
@@ -150,8 +184,20 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverVisitsProvider);
+    final hasActiveFilters =
+        _date != null || _query.isNotEmpty || _sort != 'default';
+
     return AppScreen(
       title: t('p4Caregiver.visits.title'),
+      trailing: IconButton(
+        icon: Icon(
+          LucideIcons.slidersHorizontal,
+          color:
+              hasActiveFilters ? context.care.brand(700) : context.care.text,
+        ),
+        onPressed: _openFilters,
+        tooltip: 'Filter',
+      ),
       scroll: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,42 +209,6 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
               SegmentOption(_Tab.all, t('p4CgReq.visitsAll')),
               SegmentOption(_Tab.upcoming, t('p4CgReq.visitsUpcoming')),
               SegmentOption(_Tab.past, t('p4CgReq.visitsPast')),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          // Search and the date filter share one row: two stacked full-width
-          // fields ate the top of the list on a phone.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                flex: 3,
-                child: AppTextField(
-                  hint: t('p4CgReq.searchHint'),
-                  controller: _search,
-                  prefix: Icon(LucideIcons.search,
-                      size: 18, color: context.care.textMuted),
-                  onChanged: (v) => setState(() => _query = v),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                flex: 2,
-                child: AppDateField(
-                  value: _date,
-                  placeholder: t('p4CgReq.filterDate'),
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime(DateTime.now().year + 2),
-                  onChanged: (d) => setState(() => _date = d),
-                ),
-              ),
-              if (_date != null) ...[
-                const SizedBox(width: Space.sm),
-                _ClearDateButton(
-                  label: t('p4CgReq.clear'),
-                  onTap: () => setState(() => _date = null),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: Space.md),
@@ -262,41 +272,6 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
   }
 }
 
-class _ClearDateButton extends StatelessWidget {
-  const _ClearDateButton({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: Space.md),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.surfaceMuted,
-          borderRadius: BorderRadius.circular(Radii.md),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.x, size: 16, color: c.textMuted),
-            const SizedBox(width: 4),
-            AppText(label,
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-                color: c.textMuted),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _VisitCard extends ConsumerWidget {
   const _VisitCard({required this.item, this.onOpenVisit});

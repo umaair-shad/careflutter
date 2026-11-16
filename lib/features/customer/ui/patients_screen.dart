@@ -8,6 +8,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
@@ -46,7 +47,7 @@ String _initials(String name) {
 }
 
 /// The customer's managed patients. Mirrors RN `PatientsScreen`.
-class PatientsScreen extends ConsumerWidget {
+class PatientsScreen extends ConsumerStatefulWidget {
   const PatientsScreen({super.key, this.onAddPatient, this.onOpenPatient});
 
   /// Opens the create-patient form.
@@ -56,18 +57,72 @@ class PatientsScreen extends ConsumerWidget {
   final ValueChanged<PatientProfile>? onOpenPatient;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PatientsScreen> createState() => _PatientsScreenState();
+}
+
+class _PatientsScreenState extends ConsumerState<PatientsScreen> {
+  String? _relationship;
+  String _query = '';
+  String _sort = 'name';
+
+  Future<void> _openFilters() async {
+    final res = await showAppListingFilterSheet<String, String>(
+      context: context,
+      title: 'Filter Patients',
+      showSearch: true,
+      searchHint: 'Search patient name...',
+      initialQuery: _query.isNotEmpty ? _query : null,
+      statusLabel: 'Relationship',
+      statusOptions: const [
+        FilterOption('SELF', 'Self'),
+        FilterOption('FAMILY_MEMBER', 'Family Member'),
+      ],
+      initialStatus: _relationship,
+      sortLabel: 'Sort by',
+      sortOptions: const [
+        FilterOption('name', 'Name (A-Z)'),
+        FilterOption('newest', 'Newest first'),
+        FilterOption('oldest', 'Oldest first'),
+      ],
+      initialSort: _sort,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        _relationship = res.status;
+        _query = res.query ?? '';
+        _sort = res.sort ?? 'name';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final async = ref.watch(customerPatientsProvider);
+    final hasActiveFilters =
+        _relationship != null || _query.isNotEmpty || _sort != 'name';
 
     return AppScreen(
       title: t('p4CustomerB.patients.title'),
       scroll: false,
-      trailing: IconButton(
-        tooltip: t('p4CustomerB.patients.addTooltip'),
-        onPressed: onAddPatient, // TODO(route)
-        icon: Icon(LucideIcons.userPlus, color: c.brand(700)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Filter',
+            onPressed: _openFilters,
+            icon: Icon(
+              LucideIcons.slidersHorizontal,
+              color: hasActiveFilters ? c.brand(700) : c.text,
+            ),
+          ),
+          IconButton(
+            tooltip: t('p4CustomerB.patients.addTooltip'),
+            onPressed: widget.onAddPatient,
+            icon: Icon(LucideIcons.userPlus, color: c.brand(700)),
+          ),
+        ],
       ),
       child: async.when(
         loading: () => ListView(
@@ -91,25 +146,51 @@ class PatientsScreen extends ConsumerWidget {
                 action: AppButton(
                   label: t('p4CustomerB.patients.add'),
                   icon: LucideIcons.plus,
-                  onPressed: onAddPatient, // TODO(route)
+                  onPressed: widget.onAddPatient,
                 ),
               ),
             );
           }
+          final q = _query.trim().toLowerCase();
+          final filtered = patients.where((p) {
+            final relOk =
+                _relationship == null || p.relationship == _relationship;
+            final qOk = q.isEmpty || p.name.toLowerCase().contains(q);
+            return relOk && qOk;
+          }).toList();
+          if (_sort == 'newest') {
+            filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          } else if (_sort == 'oldest') {
+            filtered.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+          } else {
+            filtered.sort((a, b) =>
+                a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+          }
+
+          if (filtered.isEmpty) {
+            return const Center(
+              child: EmptyView(
+                icon: LucideIcons.searchX,
+                title: 'No matching patients',
+                text: 'Try adjusting your filters.',
+              ),
+            );
+          }
+
           return RefreshIndicator(
             color: c.brand(700),
             onRefresh: () async => ref.invalidate(customerPatientsProvider),
             child: ListView.separated(
-              itemCount: patients.length,
+              itemCount: filtered.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),
               itemBuilder: (_, i) => Entrance(
                 delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
                 child: _PatientCard(
-                  patient: patients[i],
+                  patient: filtered[i],
                   t: t,
-                  onTap: () => onOpenPatient?.call(patients[i]),
+                  onTap: () => widget.onOpenPatient?.call(filtered[i]),
                   onDelete: () =>
-                      _confirmDeletePatient(context, ref, t, patients[i]),
+                      _confirmDeletePatient(context, ref, t, filtered[i]),
                 ),
               ),
             ),

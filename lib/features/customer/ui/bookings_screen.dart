@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
+import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
@@ -53,6 +54,9 @@ _Group _groupOf(String status) => switch (status) {
 /// surface a "payment due" hint on it (the list item carries no payment record).
 bool _paymentDue(String status) => status == 'COMPLETED';
 
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 class BookingsScreen extends ConsumerStatefulWidget {
   const BookingsScreen({super.key});
 
@@ -63,13 +67,65 @@ class BookingsScreen extends ConsumerStatefulWidget {
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   String _query = '';
   _Group _group = _Group.all;
+  String _sort = 'newest';
+  DateTime? _date;
+
+  Future<void> _openFilters() async {
+    final t = ref.read(translateProvider);
+    final res = await showAppListingFilterSheet<_Group, String>(
+      context: context,
+      title: t('p4Customer.bookings.title'),
+      showSearch: true,
+      searchHint: t('p4Lists.bookings.searchHint'),
+      initialQuery: _query.isNotEmpty ? _query : null,
+      showSingleDate: true,
+      dateLabel: 'Date',
+      initialDate: _date,
+      statusLabel: 'Status Group',
+      statusOptions: [
+        FilterOption(_Group.all, t('p4Lists.bookings.group.all')),
+        FilterOption(_Group.active, t('p4Lists.bookings.group.active')),
+        FilterOption(_Group.waiting, t('p4Lists.bookings.group.waiting')),
+        FilterOption(_Group.past, t('p4Lists.bookings.group.past')),
+      ],
+      initialStatus: _group,
+      sortLabel: 'Sort Order',
+      sortOptions: const [
+        FilterOption('newest', 'Newest first'),
+        FilterOption('oldest', 'Oldest first'),
+      ],
+      initialSort: _sort,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        if (res.status != null) _group = res.status!;
+        _query = res.query ?? '';
+        _date = res.date;
+        _sort = res.sort ?? 'newest';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(customerBookingsProvider);
+    final hasActiveFilters = _group != _Group.all ||
+        _query.isNotEmpty ||
+        _date != null ||
+        _sort != 'newest';
+
     return AppScreen(
       title: t('p4Customer.bookings.title'),
+      trailing: IconButton(
+        icon: Icon(
+          LucideIcons.slidersHorizontal,
+          color:
+              hasActiveFilters ? context.care.brand(700) : context.care.text,
+        ),
+        onPressed: _openFilters,
+        tooltip: 'Filter',
+      ),
       scroll: false,
       child: async.when(
         loading: () => ListView(
@@ -93,162 +149,47 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
             );
           }
           final q = _query.trim().toLowerCase();
+          final dateKey = _date == null ? null : _ymd(_date!);
           final filtered = items.where((it) {
             final b = it.booking;
             final groupOk = _group == _Group.all || _groupOf(b.status) == _group;
             final qOk = q.isEmpty ||
                 _service(t, b.serviceType).toLowerCase().contains(q) ||
                 b.serviceType.toLowerCase().contains(q);
-            return groupOk && qOk;
+            final dateOk = dateKey == null || b.startDate.startsWith(dateKey);
+            return groupOk && qOk && dateOk;
           }).toList();
+          if (_sort == 'oldest') {
+            filtered.sort(
+                (a, b) => a.booking.createdAt.compareTo(b.booking.createdAt));
+          } else {
+            filtered.sort(
+                (a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
+          }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _SearchField(
-                t: t,
-                onChanged: (v) => setState(() => _query = v),
+          if (filtered.isEmpty) {
+            return Center(
+              child: EmptyView(
+                icon: LucideIcons.searchX,
+                title: t('p4Lists.bookings.noMatch'),
+                text: t('p4Lists.bookings.noMatchText'),
               ),
-              const SizedBox(height: Space.md),
-              _GroupFilter(
-                t: t,
-                selected: _group,
-                onSelect: (g) => setState(() => _group = g),
-              ),
-              const SizedBox(height: Space.md),
-              Expanded(
-                child: filtered.isEmpty
-                    ? Center(
-                        child: EmptyView(
-                          icon: LucideIcons.searchX,
-                          title: t('p4Lists.bookings.noMatch'),
-                          text: t('p4Lists.bookings.noMatchText'),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: () async =>
-                            ref.invalidate(customerBookingsProvider),
-                        child: ListView.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: Space.md),
-                          itemBuilder: (_, i) =>
-                              _BookingCard(t: t, item: filtered[i]),
-                        ),
-                      ),
-              ),
-            ],
+            );
+          }
+
+          return RefreshIndicator(
+            color: context.care.brand(700),
+            onRefresh: () async =>
+                ref.invalidate(customerBookingsProvider),
+            child: ListView.separated(
+              itemCount: filtered.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: Space.md),
+              itemBuilder: (_, i) =>
+                  _BookingCard(t: t, item: filtered[i]),
+            ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.t, required this.onChanged});
-  final Translate t;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      height: 50,
-      padding: const EdgeInsets.symmetric(horizontal: Space.md),
-      decoration: BoxDecoration(
-        color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.search, color: c.textMuted, size: 19),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: TextField(
-              textAlignVertical: TextAlignVertical.center,
-              onChanged: onChanged,
-              textInputAction: TextInputAction.search,
-              style: TextStyle(
-                  fontFamily: kFontFamily, fontSize: 15, color: c.text),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
-                hintText: t('p4Lists.bookings.searchHint'),
-                hintStyle: TextStyle(
-                    color: c.textMuted, fontFamily: kFontFamily, fontSize: 15),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GroupFilter extends StatelessWidget {
-  const _GroupFilter({
-    required this.t,
-    required this.selected,
-    required this.onSelect,
-  });
-  final Translate t;
-  final _Group selected;
-  final ValueChanged<_Group> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    const groups = <(_Group, String)>[
-      (_Group.all, 'all'),
-      (_Group.active, 'active'),
-      (_Group.waiting, 'waiting'),
-      (_Group.past, 'past'),
-    ];
-    return SizedBox(
-      height: 36,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final g in groups)
-            Padding(
-              padding: const EdgeInsets.only(right: Space.sm),
-              child: _GroupChip(
-                label: t('p4Lists.bookings.group.${g.$2}'),
-                selected: selected == g.$1,
-                onTap: () => onSelect(g.$1),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GroupChip extends StatelessWidget {
-  const _GroupChip(
-      {required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? c.brand(700) : c.brand(50),
-          borderRadius: BorderRadius.circular(Radii.md),
-        ),
-        child: AppText(label,
-            variant: TypeVariant.small,
-            weight: AppFontWeight.bold,
-            color: selected ? Colors.white : c.brand(700)),
       ),
     );
   }

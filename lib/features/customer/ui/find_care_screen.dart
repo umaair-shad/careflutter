@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,24 +8,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
-import '../../../shared/widgets/app_sheet.dart';
+import '../../../shared/widgets/app_listing_filter_sheet.dart';
+import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/pagination.dart';
-
-/// Specialty filter chips. `labelKey` is a full translation path so the DOCTOR
-/// chip (whose label lives in p4Lists) sits alongside the p4Customer ones.
-const _specialtyChips = <({Specialty? sp, String labelKey})>[
-  (sp: null, labelKey: 'p4Customer.findCare.filters.all'),
-  (sp: Specialty.nursing, labelKey: 'p4Customer.findCare.filters.nursing'),
-  (sp: Specialty.physiotherapy, labelKey: 'p4Customer.findCare.filters.physiotherapy'),
-  (sp: Specialty.postSurgeryCare, labelKey: 'p4Customer.findCare.filters.postSurgery'),
-  (sp: Specialty.elderlyCare, labelKey: 'p4Customer.findCare.filters.elderly'),
-  (sp: Specialty.doctor, labelKey: 'p4Lists.findCare.filterDoctor'),
-];
 
 final _searchProvider = FutureProvider.autoDispose
     .family<Paginated<CaregiverSearchItem>, Specialty?>((ref, specialty) {
@@ -40,288 +29,135 @@ class FindCareScreen extends ConsumerStatefulWidget {
   ConsumerState<FindCareScreen> createState() => _FindCareScreenState();
 }
 
+enum _Sort { rating, price, experience }
+
 class _FindCareScreenState extends ConsumerState<FindCareScreen> {
   Specialty? _specialty;
   String _query = '';
   _Sort _sort = _Sort.rating;
 
+  Future<void> _openFilters() async {
+    final t = ref.read(translateProvider);
+    final res = await showAppListingFilterSheet<Specialty, _Sort>(
+      context: context,
+      title: t('p4Lists.findCare.sortTitle'),
+      showSearch: true,
+      searchHint: t('p4Customer.findCare.searchHint'),
+      initialQuery: _query.isNotEmpty ? _query : null,
+      statusLabel: 'Specialty',
+      statusOptions: [
+        FilterOption(Specialty.nursing, t('p4Customer.findCare.filters.nursing')),
+        FilterOption(Specialty.physiotherapy, t('p4Customer.findCare.filters.physiotherapy')),
+        FilterOption(Specialty.postSurgeryCare, t('p4Customer.findCare.filters.postSurgery')),
+        FilterOption(Specialty.elderlyCare, t('p4Customer.findCare.filters.elderly')),
+        FilterOption(Specialty.doctor, t('p4Lists.findCare.filterDoctor')),
+      ],
+      initialStatus: _specialty ?? ref.read(customerSpecialtyFilterProvider),
+      sortLabel: 'Sort by',
+      sortOptions: [
+        FilterOption(_Sort.rating, t('p4Lists.findCare.sortRating')),
+        FilterOption(_Sort.price, t('p4Lists.findCare.sortPrice')),
+        FilterOption(_Sort.experience, t('p4Lists.findCare.sortExperience')),
+      ],
+      initialSort: _sort,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        _specialty = res.status;
+        _query = res.query ?? '';
+        _sort = res.sort ?? _Sort.rating;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final async = ref.watch(_searchProvider(_specialty));
+    final globalSpecialty = ref.watch(customerSpecialtyFilterProvider);
+    final effectiveSpecialty = _specialty ?? globalSpecialty;
+    final async = ref.watch(_searchProvider(effectiveSpecialty));
+    final hasActiveFilters =
+        _specialty != null || _query.isNotEmpty || _sort != _Sort.rating;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: c.isDark ? kLightStatusBar : kDarkStatusBar,
-      child: Scaffold(
-      backgroundColor: c.bg,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(t('p4Customer.findCare.title'),
-                      variant: TypeVariant.h2, weight: AppFontWeight.extrabold),
+    return AppScreen(
+      title: t('p4Customer.findCare.title'),
+      trailing: IconButton(
+        icon: Icon(
+          LucideIcons.slidersHorizontal,
+          color: hasActiveFilters ? c.brand(700) : c.text,
+        ),
+        onPressed: _openFilters,
+        tooltip: 'Filter',
+      ),
+      scroll: false,
+      padding: EdgeInsets.zero,
+      child: async.when(
+        loading: () => ListView(
+          padding: const EdgeInsets.all(Space.lg),
+          children: List.generate(
+              5,
+              (_) => const Padding(
+                  padding: EdgeInsets.only(bottom: Space.md),
+                  child: Skeleton(height: 96))),
+        ),
+        error: (e, _) => ErrorView(
+            error: e,
+            onRetry: () => ref.invalidate(_searchProvider(effectiveSpecialty))),
+        data: (page) {
+          final all = page.items;
+          if (all.isEmpty) {
+            return Center(
+              child: EmptyView(
+                icon: LucideIcons.searchX,
+                title: t('p4Customer.findCare.emptyTitle'),
+                text: t('p4Customer.findCare.emptyText'),
+              ),
+            );
+          }
+          final q = _query.trim().toLowerCase();
+          final list = all.where((it) {
+            return q.isEmpty ||
+                it.user.fullName.toLowerCase().contains(q) ||
+                it.serviceArea.cities
+                    .any((cc) => cc.toLowerCase().contains(q));
+          }).toList();
+          switch (_sort) {
+            case _Sort.rating:
+              list.sort((a, b) =>
+                  (double.tryParse(b.ratingAverage) ?? 0)
+                      .compareTo(double.tryParse(a.ratingAverage) ?? 0));
+            case _Sort.price:
+              list.sort(
+                  (a, b) => a.ratePerVisit.compareTo(b.ratePerVisit));
+            case _Sort.experience:
+              list.sort((a, b) =>
+                  (b.experienceYears ?? 0)
+                      .compareTo(a.experienceYears ?? 0));
+          }
+          if (list.isEmpty) {
+            return Center(
+              child: EmptyView(
+                icon: LucideIcons.searchX,
+                title: t('p4Lists.findCare.noMatch'),
+                text: t('p4Lists.findCare.noMatchText'),
+              ),
+            );
+          }
+          return RefreshIndicator(
+            color: c.brand(700),
+            onRefresh: () async =>
+                ref.invalidate(_searchProvider(_specialty)),
+            child: ListView.separated(
+              padding: const EdgeInsets.all(Space.lg),
+              itemCount: list.length,
+              separatorBuilder: (_, _) =>
                   const SizedBox(height: Space.md),
-                  // Sort lives beside the search field, so the screen keeps a
-                  // single row of chips instead of two stacked filter rows.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SearchField(
-                          t: t,
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      const SizedBox(width: Space.sm),
-                      _SortButton(
-                        t: t,
-                        selected: _sort,
-                        onSelect: (s) => setState(() => _sort = s),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              itemBuilder: (_, i) =>
+                  _CaregiverCard(t: t, item: list[i]),
             ),
-            SizedBox(
-              height: 38,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                children: [
-                  for (final entry in _specialtyChips)
-                    Padding(
-                      padding: const EdgeInsets.only(right: Space.sm),
-                      child: _Chip(
-                        label: t(entry.labelKey),
-                        selected: _specialty == entry.sp,
-                        onTap: () => setState(() => _specialty = entry.sp),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: async.when(
-                loading: () => ListView(
-                  padding: const EdgeInsets.all(Space.lg),
-                  children: List.generate(
-                      5,
-                      (_) => const Padding(
-                          padding: EdgeInsets.only(bottom: Space.md),
-                          child: Skeleton(height: 96))),
-                ),
-                error: (e, _) => ErrorView(
-                    error: e,
-                    onRetry: () => ref.invalidate(_searchProvider(_specialty))),
-                data: (page) {
-                  final all = page.items;
-                  if (all.isEmpty) {
-                    return Center(
-                      child: EmptyView(
-                        icon: LucideIcons.searchX,
-                        title: t('p4Customer.findCare.emptyTitle'),
-                        text: t('p4Customer.findCare.emptyText'),
-                      ),
-                    );
-                  }
-                  // The search field already matches city names, so a long
-                  // "All cities" chip row earned no space on a phone; sorting
-                  // is the control that actually helps here.
-                  final q = _query.trim().toLowerCase();
-                  final list = all.where((it) {
-                    return q.isEmpty ||
-                        it.user.fullName.toLowerCase().contains(q) ||
-                        it.serviceArea.cities
-                            .any((cc) => cc.toLowerCase().contains(q));
-                  }).toList();
-                  switch (_sort) {
-                    case _Sort.rating:
-                      list.sort((a, b) =>
-                          (double.tryParse(b.ratingAverage) ?? 0)
-                              .compareTo(double.tryParse(a.ratingAverage) ?? 0));
-                    case _Sort.price:
-                      list.sort(
-                          (a, b) => a.ratePerVisit.compareTo(b.ratePerVisit));
-                    case _Sort.experience:
-                      list.sort((a, b) =>
-                          (b.experienceYears ?? 0)
-                              .compareTo(a.experienceYears ?? 0));
-                  }
-                  return Column(
-                    children: [
-                      Expanded(
-                        child: list.isEmpty
-                            ? Center(
-                                child: EmptyView(
-                                  icon: LucideIcons.searchX,
-                                  title: t('p4Lists.findCare.noMatch'),
-                                  text: t('p4Lists.findCare.noMatchText'),
-                                ),
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.all(Space.lg),
-                                itemCount: list.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: Space.md),
-                                itemBuilder: (_, i) =>
-                                    _CaregiverCard(t: t, item: list[i]),
-                              ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-    );
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.t, required this.onChanged});
-  final Translate t;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: Space.md),
-      decoration: BoxDecoration(
-        color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.search, color: c.textMuted, size: 19),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: TextField(
-              textAlignVertical: TextAlignVertical.center,
-              onChanged: onChanged,
-              textInputAction: TextInputAction.search,
-              style: TextStyle(
-                  fontFamily: kFontFamily, fontSize: 15, color: c.text),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
-                hintText: t('p4Customer.findCare.searchHint'),
-                hintStyle: TextStyle(
-                    color: c.textMuted, fontFamily: kFontFamily, fontSize: 15),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A horizontally scrolling city filter built from the cities present in the
-/// current results. A leading "All cities" chip clears the filter.
-enum _Sort { rating, price, experience }
-
-/// Compact sort control: one icon button that opens a sheet of options,
-/// so the screen keeps a single chip row.
-class _SortButton extends StatelessWidget {
-  const _SortButton(
-      {required this.t, required this.selected, required this.onSelect});
-  final Translate t;
-  final _Sort selected;
-  final ValueChanged<_Sort> onSelect;
-
-  static const _options = [
-    (_Sort.rating, 'p4Lists.findCare.sortRating'),
-    (_Sort.price, 'p4Lists.findCare.sortPrice'),
-    (_Sort.experience, 'p4Lists.findCare.sortExperience'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PressScale(
-      onTap: () => showAppSheet<void>(
-        context: context,
-        title: t('p4Lists.findCare.sortTitle'),
-        body: (sheetCtx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final o in _options)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  onSelect(o.$1);
-                  Navigator.of(sheetCtx).pop();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.md),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: AppText(t(o.$2),
-                            variant: TypeVariant.body,
-                            weight: selected == o.$1
-                                ? AppFontWeight.bold
-                                : AppFontWeight.regular),
-                      ),
-                      if (selected == o.$1)
-                        Icon(LucideIcons.check,
-                            size: 18, color: c.primaryText),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      child: Container(
-        height: 52,
-        width: 52,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.brand(50),
-          borderRadius: BorderRadius.circular(Radii.md),
-        ),
-        child: Icon(LucideIcons.arrowUpDown, size: 19, color: c.brand(700)),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: Space.md),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? c.brand(700) : c.brand(50),
-          borderRadius: BorderRadius.circular(Radii.md),
-        ),
-        child: AppText(label,
-            variant: TypeVariant.small,
-            weight: AppFontWeight.bold,
-            color: selected ? Colors.white : c.brand(700)),
+          );
+        },
       ),
     );
   }
