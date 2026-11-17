@@ -10,6 +10,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
@@ -607,7 +608,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                         const SizedBox(width: 4),
                         Flexible(
                           child: AppText(
-                            '${b.timeWindowStart} – ${b.timeWindowEnd}',
+                            formatTimeRange12(b.timeWindowStart, b.timeWindowEnd),
                             variant: TypeVariant.caption,
                             color: c.textMuted,
                             numeric: true,

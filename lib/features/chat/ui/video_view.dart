@@ -104,24 +104,29 @@ class _VideoScreenState extends ConsumerState<_VideoScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            Center(
-              child: _failed
-                  ? Icon(LucideIcons.circleAlert,
-                      size: 44, color: Colors.white.withValues(alpha: 0.7))
-                  : chewie == null
-                      ? const SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.4, color: Colors.white),
-                        )
-                      : AspectRatio(
-                          aspectRatio:
-                              _video!.value.aspectRatio <= 0
-                                  ? 16 / 9
-                                  : _video!.value.aspectRatio,
-                          child: Chewie(controller: chewie),
-                        ),
+            // Keep the video inside the display cut-out / gesture areas.
+            SafeArea(
+              top: true,
+              bottom: true,
+              child: Center(
+                child: _failed
+                    ? Icon(LucideIcons.circleAlert,
+                        size: 44, color: Colors.white.withValues(alpha: 0.7))
+                    : chewie == null
+                        ? const SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.4, color: Colors.white),
+                          )
+                        : AspectRatio(
+                            aspectRatio:
+                                _video!.value.aspectRatio <= 0
+                                    ? 16 / 9
+                                    : _video!.value.aspectRatio,
+                            child: Chewie(controller: chewie),
+                          ),
+              ),
             ),
             SafeArea(
               bottom: false,

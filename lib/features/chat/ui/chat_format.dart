@@ -1,4 +1,5 @@
 import '../../../core/i18n/translate.dart';
+import '../../../core/util/time_format.dart';
 import '../domain/chat_models.dart';
 
 const _monthKeys = [
@@ -27,12 +28,8 @@ String relativeTime(DateTime at, Translate t) {
   return t('p4Chat.time.monthDay', {'month': month, 'day': at.day});
 }
 
-/// Wall-clock HH:MM (24h) for a message bubble timestamp.
-String clockTime(DateTime at) {
-  final h = at.hour.toString().padLeft(2, '0');
-  final m = at.minute.toString().padLeft(2, '0');
-  return '$h:$m';
-}
+/// Wall-clock `h:mm AM` for a message bubble timestamp.
+String clockTime(DateTime at) => formatDateTimeTime12(at);
 
 /// One-line inbox preview for a conversation's last message.
 String conversationPreview(ChatMessage? m, Translate t) {

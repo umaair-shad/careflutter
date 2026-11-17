@@ -3,7 +3,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/i18n/messages_provider.dart';
-import '../../../core/i18n/settings_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -29,7 +28,6 @@ class AccountScreen extends ConsumerWidget {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
-    final locale = ref.watch(settingsProvider.select((s) => s.locale));
     final name = me?.fullName.trim().isNotEmpty == true
         ? me!.fullName
         : t('p4CustomerB.account.nameFallback');
@@ -95,15 +93,6 @@ class AccountScreen extends ConsumerWidget {
                       label: t('p4CustomerB.account.editProfile'),
                       onTap: () => context.push('/customer/edit-profile')),
                   _MenuRow(
-                    icon: LucideIcons.globe,
-                    iconTone: IconTone.blue,
-                    label: t('p4CustomerB.account.language'),
-                    trailing: AppText(locale == AppLocale.en ? 'English' : 'اردو',
-                        variant: TypeVariant.small, color: c.textMuted),
-                    onTap: () => ref.read(settingsProvider.notifier).setLocale(
-                        locale == AppLocale.en ? AppLocale.ur : AppLocale.en),
-                  ),
-                  _MenuRow(
                       icon: LucideIcons.bellRing,
                       iconTone: IconTone.amber,
                       label: t('p4CgVisit.prefs.notifTitle'),
@@ -133,12 +122,12 @@ class AccountScreen extends ConsumerWidget {
                   _MenuRow(
                       icon: LucideIcons.fileText,
                       iconTone: IconTone.slate,
-                      label: 'Terms of Service',
+                      label: t('p4Legal.terms.title'),
                       onTap: () => context.push('/legal/terms')),
                   _MenuRow(
                       icon: LucideIcons.shield,
                       iconTone: IconTone.slate,
-                      label: 'Privacy Policy',
+                      label: t('p4Legal.privacy.title'),
                       onTap: () => context.push('/legal/privacy')),
                   _MenuRow(
                     icon: LucideIcons.logOut,
@@ -166,6 +155,7 @@ class _MenuGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
@@ -197,7 +187,6 @@ class _MenuRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.trailing,
     this.tone,
     this.chevron = true,
     this.iconTone = IconTone.teal,
@@ -205,7 +194,6 @@ class _MenuRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final Widget? trailing;
   final Color? tone;
   final bool chevron;
   final IconTone iconTone;
@@ -233,7 +221,6 @@ class _MenuRow extends StatelessWidget {
                   color: destructive ? fg : c.text,
                   maxLines: 1),
             ),
-            if (trailing != null) ...[trailing!, const SizedBox(width: Space.sm)],
             if (chevron)
               Icon(LucideIcons.chevronRight, size: 18, color: c.textSubtle),
           ],

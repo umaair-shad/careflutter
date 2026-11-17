@@ -40,7 +40,6 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final locale = ref.watch(settingsProvider.select((s) => s.locale));
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final name = me?.fullName.trim().isNotEmpty == true
         ? me!.fullName
@@ -57,7 +56,6 @@ class MoreScreen extends ConsumerWidget {
               photoUrl: me?.photoUrl,
               phone: me?.phone,
               email: me?.email,
-              subtitle: t('p4CaregiverB.more.myProfile'),
               editLabel: t('common.actions.edit'),
               onEdit: () => context.push('/caregiver/profile'),
             ),
@@ -107,11 +105,33 @@ class MoreScreen extends ConsumerWidget {
                       iconTone: IconTone.amber,
                       label: t('p4CaregiverB.more.notifications'),
                       onTap: () => context.push('/caregiver/notifications')),
+                ]),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Entrance(
+            delay: const Duration(milliseconds: 145),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('PREFERENCES'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.user,
+                      iconTone: IconTone.violet,
+                      label: t('p4CustomerB.account.editProfile'),
+                      onTap: () => context.push('/caregiver/profile')),
                   _MenuRow(
                       icon: LucideIcons.bellRing,
-                      iconTone: IconTone.rose,
+                      iconTone: IconTone.amber,
                       label: t('p4CgVisit.prefs.notifTitle'),
                       onTap: () => context.push('/settings/notifications')),
+                  _MenuRow(
+                      icon: LucideIcons.settings,
+                      iconTone: IconTone.slate,
+                      label: t('p4CaregiverB.more.settings'),
+                      onTap: () => context.push('/settings')),
                 ]),
               ],
             ),
@@ -130,10 +150,18 @@ class MoreScreen extends ConsumerWidget {
                       label: t('p4CaregiverB.more.helpSupport'),
                       onTap: () => context.push('/help')),
                   _MenuRow(
+                      icon: LucideIcons.fileText,
+                      iconTone: IconTone.slate,
+                      label: t('p4Legal.terms.title'),
+                      onTap: () => context.push('/legal/terms')),
+                  _MenuRow(
+                      icon: LucideIcons.shield,
+                      iconTone: IconTone.slate,
+                      label: t('p4Legal.privacy.title'),
+                      onTap: () => context.push('/legal/privacy')),
+                  _MenuRow(
                     icon: LucideIcons.logOut,
-                    label: locale == AppLocale.ur
-                        ? t('p4CaregiverB.more.signOut')
-                        : 'Log out',
+                    label: t('p4CaregiverB.more.signOut'),
                     tone: c.feedback('danger600'),
                     chevron: false,
                     onTap: () => confirmSignOut(context, ref),
@@ -154,18 +182,13 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: Space.xs + 2),
-      child: Text(
+      padding: const EdgeInsets.fromLTRB(Space.xs, 0, Space.xs, Space.sm),
+      child: AppText(
         title,
-        style: TextStyle(
-          fontFamily: kFontFamily,
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: c.textMuted,
-        ),
+        variant: TypeVariant.caption,
+        weight: AppFontWeight.extrabold,
+        color: context.care.textMuted,
       ),
     );
   }
@@ -256,6 +279,7 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
     final async = ref.watch(cgShareStatusProvider);
     final on = _override ?? async.value ?? false;
     final working = _busy || _togglingNow;
+    final borderWidth = on ? 1.5 : 1.0;
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
@@ -264,7 +288,7 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
           color: on
               ? (c.isDark ? c.brand(700) : c.feedback('success200'))
               : c.border,
-          width: on ? 1.5 : 1.0,
+          width: borderWidth,
         ),
         boxShadow: [
           BoxShadow(
@@ -275,7 +299,7 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.card - borderWidth),
         child: Column(
           children: [
             Container(

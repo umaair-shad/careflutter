@@ -20,6 +20,8 @@ class AppTextField extends StatelessWidget {
     this.autofocus = false,
     this.prefix,
     this.errorText,
+    this.maxLines = 1,
+    this.minLines,
   });
 
   final String? label;
@@ -33,6 +35,8 @@ class AppTextField extends StatelessWidget {
   final bool autofocus;
   final Widget? prefix;
   final String? errorText;
+  final int maxLines;
+  final int? minLines;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +57,8 @@ class AppTextField extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           autofocus: autofocus,
+          maxLines: maxLines,
+          minLines: minLines,
           style: TextStyle(
               fontFamily: kFontFamily, fontSize: 16, color: c.text),
           decoration: InputDecoration(

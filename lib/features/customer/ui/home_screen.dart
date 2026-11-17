@@ -9,6 +9,7 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
@@ -686,7 +687,7 @@ class _VisitRow extends StatelessWidget {
                   AppText(_service(b.serviceType),
                       weight: AppFontWeight.bold, maxLines: 1),
                   const SizedBox(height: 2),
-                  AppText('${v.timeWindowStart}–${v.timeWindowEnd}',
+                  AppText(formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
                       variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
                   const SizedBox(height: 6),
                   Container(

@@ -69,11 +69,11 @@ void main() {
 
     // Verify Identity Card
     expect(find.text('Sana Tariq'), findsOneWidget);
-    expect(find.text('My profile'), findsOneWidget);
 
     // Verify Section Headers
     expect(find.text('WORK'), findsOneWidget);
     expect(find.text('ALERTS'), findsOneWidget);
+    expect(find.text('PREFERENCES'), findsOneWidget);
     expect(find.text('SUPPORT'), findsOneWidget);
 
     // Verify WORK Section items
@@ -83,11 +83,16 @@ void main() {
 
     // Verify ALERTS Section items
     expect(find.text('Notifications'), findsOneWidget);
+
+    // Verify PREFERENCES Section items
     expect(find.text('Notification preferences'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
 
     // Verify SUPPORT Section items
     expect(find.text('Help & support'), findsOneWidget);
-    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Terms of Service'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
   });
 
   testWidgets('QuickTiles renders 4 colorful squircle pills with distinct icons',

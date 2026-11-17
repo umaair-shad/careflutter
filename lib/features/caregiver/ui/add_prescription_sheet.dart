@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/widgets/app_autocomplete_field.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -15,7 +17,49 @@ import '../domain/enums.dart';
 import '../domain/medical_order.dart';
 import 'cg_profile_screen.dart';
 
+// The same clinical autocomplete hints the web form offers through <datalist>.
+// They are suggestions only — a row is never pre-filled from these lists.
+const _medNames = [
+  'Augmentin 625mg', 'Panadol 500mg', 'Brufen 400mg', 'Flagyl 400mg',
+  'Risek 20mg (Omeprazole)', 'Ciprofloxacin 500mg',
+  'Azomax 500mg (Azithromycin)', 'Paracetamol Syrup', 'Arinac Forte',
+  'Gravinate 50mg', 'Ponstan 500mg', 'Sancos Syrup',
+];
+const _medDosages = [
+  '1 tablet', '2 tablets', '500 mg', '250 mg', '100 mg', '5 ml (1 tsp)',
+  '10 ml (2 tsp)', '1 sachet', '1 puff', '2 drops', '1 capsule',
+];
+const _medFrequencies = [
+  '1-0-1 (Twice daily)', '1-1-1 (Thrice daily)', '1-0-0 (Morning only)',
+  '0-0-1 (Night / Bedtime)', 'Once daily (OD)', 'Twice daily (BD)',
+  'Three times daily (TDS)', 'Four times daily (QDS)', 'Every 8 hours',
+  'Every 12 hours', 'As needed (SOS / PRN)',
+];
+const _medDurations = [
+  '3 days', '5 days', '7 days', '10 days', '14 days', '1 month',
+  'Ongoing / As directed',
+];
+const _medInstructions = [
+  'Take after meals', 'Take before meals', 'Take with food',
+  'Take on an empty stomach', 'Take at bedtime', 'Take with plenty of water',
+  'Dissolve in water before drinking',
+];
+const _labNames = [
+  'Complete Blood Count (CBC)', 'Serum Creatinine',
+  'Blood Sugar Fasting (BSF)', 'Blood Sugar Random (BSR)', 'HbA1c',
+  'Liver Function Tests (LFT)', 'Lipid Profile',
+  'Urine Routine Examination (Urine R/E)', 'Serum Electrolytes',
+  'Thyroid Profile (TSH, Free T3, Free T4)', 'Chest X-Ray (PA View)',
+  '12-Lead ECG', 'Ultrasound Abdomen & Pelvis',
+];
+const _labInstructions = [
+  '10-12 hours fasting required', 'Morning first midstream urine sample',
+  'No special preparation required',
+  'Drink plenty of water before scan (full bladder)',
+];
+
 /// Doctor's bottom-sheet drawer to write a prescription and order lab tests.
+/// Rows start empty and use the same templates/fields as the web visit form.
 class AddPrescriptionSheet extends ConsumerStatefulWidget {
   const AddPrescriptionSheet({
     super.key,
@@ -47,17 +91,12 @@ class AddPrescriptionSheet extends ConsumerStatefulWidget {
 }
 
 class _MedItem {
-  _MedItem({
-    String name = '',
-    String dosage = '',
-    String frequency = '',
-    String duration = '',
-    String instructions = '',
-  })  : nameCtrl = TextEditingController(text: name),
-        dosageCtrl = TextEditingController(text: dosage),
-        freqCtrl = TextEditingController(text: frequency),
-        durCtrl = TextEditingController(text: duration),
-        notesCtrl = TextEditingController(text: instructions);
+  _MedItem()
+      : nameCtrl = TextEditingController(),
+        dosageCtrl = TextEditingController(),
+        freqCtrl = TextEditingController(),
+        durCtrl = TextEditingController(),
+        notesCtrl = TextEditingController();
 
   final TextEditingController nameCtrl;
   final TextEditingController dosageCtrl;
@@ -75,9 +114,9 @@ class _MedItem {
 }
 
 class _LabItem {
-  _LabItem({String name = '', String instructions = ''})
-      : nameCtrl = TextEditingController(text: name),
-        notesCtrl = TextEditingController(text: instructions);
+  _LabItem()
+      : nameCtrl = TextEditingController(),
+        notesCtrl = TextEditingController();
 
   final TextEditingController nameCtrl;
   final TextEditingController notesCtrl;
@@ -95,23 +134,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
   bool _submitting = false;
 
   @override
-  void initState() {
-    super.initState();
-    // Start with 1 medicine and 1 lab test row ready
-    _meds.add(_MedItem(
-      name: 'Panadol (Paracetamol 500mg)',
-      dosage: '1 tablet',
-      frequency: 'SOS for fever / pain',
-      duration: '3 days',
-      instructions: 'Take after meals',
-    ));
-    _labs.add(_LabItem(
-      name: 'Complete Blood Count (CBC)',
-      instructions: 'Standard venous sample',
-    ));
-  }
-
-  @override
   void dispose() {
     _diagnosisCtrl.dispose();
     for (final m in _meds) {
@@ -123,17 +145,17 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
     super.dispose();
   }
 
-  void _addMed({String name = '', String dosage = '', String freq = '', String dur = ''}) {
-    setState(() {
-      _meds.add(_MedItem(name: name, dosage: dosage, frequency: freq, duration: dur));
-    });
-  }
+  void _addMed() => setState(() => _meds.add(_MedItem()));
 
-  void _addLab({String name = '', String notes = ''}) {
-    setState(() {
-      _labs.add(_LabItem(name: name, instructions: notes));
-    });
-  }
+  void _addLab() => setState(() => _labs.add(_LabItem()));
+
+  void _removeMed(int index) => setState(() {
+        _meds.removeAt(index).dispose();
+      });
+
+  void _removeLab(int index) => setState(() {
+        _labs.removeAt(index).dispose();
+      });
 
   Future<void> _submit() async {
     final profile = ref.read(caregiverProfileProvider).asData?.value;
@@ -153,10 +175,10 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
       if (name.isNotEmpty) {
         medicines.add(Medicine(
           name: name,
-          dosage: m.dosageCtrl.text.trim().isEmpty ? null : m.dosageCtrl.text.trim(),
-          frequency: m.freqCtrl.text.trim().isEmpty ? null : m.freqCtrl.text.trim(),
-          duration: m.durCtrl.text.trim().isEmpty ? null : m.durCtrl.text.trim(),
-          instructions: m.notesCtrl.text.trim().isEmpty ? null : m.notesCtrl.text.trim(),
+          dosage: _nullable(m.dosageCtrl.text),
+          frequency: _nullable(m.freqCtrl.text),
+          duration: _nullable(m.durCtrl.text),
+          instructions: _nullable(m.notesCtrl.text),
         ));
       }
     }
@@ -167,7 +189,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
       if (name.isNotEmpty) {
         labTests.add(LabTest(
           name: name,
-          instructions: l.notesCtrl.text.trim().isEmpty ? null : l.notesCtrl.text.trim(),
+          instructions: _nullable(l.notesCtrl.text),
         ));
       }
     }
@@ -180,7 +202,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
     setState(() => _submitting = true);
     try {
       final dto = CreateMedicalOrderInput(
-        diagnosis: diagnosis.isEmpty ? 'Clinical Assessment' : diagnosis,
+        diagnosis: diagnosis.isEmpty ? null : diagnosis,
         medicines: medicines.isEmpty ? null : medicines,
         labTests: labTests.isEmpty ? null : labTests,
       );
@@ -201,6 +223,11 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
     }
   }
 
+  static String? _nullable(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -216,7 +243,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
           Padding(
             padding: const EdgeInsets.only(top: Space.sm, bottom: Space.xs),
             child: Container(
@@ -228,7 +254,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               ),
             ),
           ),
-          // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.md, Space.sm),
             child: Row(
@@ -270,7 +295,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
             ),
           ),
           const Divider(height: 1),
-          // Scrollable body
           Flexible(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
@@ -282,7 +306,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Diagnosis
                   AppText('DIAGNOSIS / CLINICAL IMPRESSION',
                       variant: TypeVariant.caption,
                       weight: AppFontWeight.extrabold,
@@ -291,12 +314,16 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                   AppTextField(
                     controller: _diagnosisCtrl,
                     hint: 'e.g. Acute bronchitis, Type 2 diabetes...',
-                    prefix: Icon(LucideIcons.clipboardSignature,
-                        size: 18, color: c.textMuted),
+                    maxLines: 4,
+                    minLines: 3,
+                    textInputAction: TextInputAction.newline,
+                    keyboardType: TextInputType.multiline,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(1000),
+                    ],
                   ),
                   const SizedBox(height: Space.xl),
 
-                  // Medicines Section
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -304,95 +331,93 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                         'PRESCRIBED MEDICINES (${_meds.length})',
                         variant: TypeVariant.caption,
                         weight: AppFontWeight.extrabold,
-                        color: const Color(0xFF2563EB),
+                        color: const Color(0xFF0D9488),
                       ),
                       TextButton.icon(
-                        onPressed: () => _addMed(),
+                        onPressed: _addMed,
                         icon: const Icon(LucideIcons.plus, size: 16),
                         label: const AppText(
                           'Add Medicine',
                           variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
-                          color: Color(0xFF2563EB),
+                          color: Color(0xFF0D9488),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: Space.xs),
-                  // Quick med presets
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _QuickChip(
-                        label: '+ Augmentin 625mg',
-                        onTap: () => _addMed(
-                            name: 'Augmentin 625mg',
-                            dosage: '1 tab',
-                            freq: 'Twice daily',
-                            dur: '5 days'),
-                      ),
-                      _QuickChip(
-                        label: '+ Panadol 500mg',
-                        onTap: () => _addMed(
-                            name: 'Panadol 500mg',
-                            dosage: '1-2 tabs',
-                            freq: 'TDS (8-hourly)',
-                            dur: '3 days'),
-                      ),
-                      _QuickChip(
-                        label: '+ Omeprazole 20mg',
-                        onTap: () => _addMed(
-                            name: 'Omeprazole 20mg',
-                            dosage: '1 cap',
-                            freq: 'Before breakfast',
-                            dur: '14 days'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.sm),
+                  if (_meds.isEmpty)
+                    AppText('No medicines added yet — tap “Add Medicine”.',
+                        variant: TypeVariant.small, color: c.textMuted),
                   for (var i = 0; i < _meds.length; i++) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: Space.md),
                       child: PremiumCard(
                         padding: const EdgeInsets.all(Space.md),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Row(
                               children: [
-                                Expanded(
-                                  child: AppTextField(
-                                    controller: _meds[i].nameCtrl,
-                                    hint: 'Medicine name & strength',
-                                    prefix: const Icon(LucideIcons.pill,
-                                        size: 16, color: Color(0xFF2563EB)),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: c.brand(50),
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.pill),
                                   ),
+                                  child: AppText('Medicine ${i + 1}',
+                                      variant: TypeVariant.caption,
+                                      weight: AppFontWeight.bold,
+                                      color: c.brand(700)),
                                 ),
-                                if (_meds.length > 1) ...[
-                                  const SizedBox(width: Space.xs),
-                                  IconButton(
-                                    icon: Icon(LucideIcons.trash2,
-                                        size: 18, color: c.dangerSoft),
-                                    onPressed: () =>
-                                        setState(() => _meds.removeAt(i)),
-                                  ),
-                                ],
+                                const Spacer(),
+                                TextButton.icon(
+                                  onPressed: () => _removeMed(i),
+                                  icon: Icon(LucideIcons.trash2,
+                                      size: 15, color: c.dangerSoft),
+                                  label: AppText('Remove',
+                                      variant: TypeVariant.caption,
+                                      color: c.dangerSoft),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: Space.sm),
+                            AppAutocompleteField(
+                              label: 'Medicine name & strength',
+                              hint: 'e.g. Panadol 500mg',
+                              controller: _meds[i].nameCtrl,
+                              suggestions: _medNames,
+                              prefix: Icon(LucideIcons.pill,
+                                  size: 16, color: c.brand(700)),
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(200),
                               ],
                             ),
                             const SizedBox(height: Space.sm),
                             Row(
                               children: [
                                 Expanded(
-                                  child: AppTextField(
+                                  child: AppAutocompleteField(
+                                    label: 'Dosage',
+                                    hint: 'e.g. 1 tablet',
                                     controller: _meds[i].dosageCtrl,
-                                    hint: 'Dosage (e.g. 1 tab)',
+                                    suggestions: _medDosages,
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(100),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: Space.sm),
                                 Expanded(
-                                  child: AppTextField(
+                                  child: AppAutocompleteField(
+                                    label: 'Frequency',
+                                    hint: 'e.g. 1-0-1',
                                     controller: _meds[i].freqCtrl,
-                                    hint: 'Freq (e.g. BD / 1-0-1)',
+                                    suggestions: _medFrequencies,
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(100),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -401,16 +426,26 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: AppTextField(
+                                  child: AppAutocompleteField(
+                                    label: 'Duration',
+                                    hint: 'e.g. 5 days',
                                     controller: _meds[i].durCtrl,
-                                    hint: 'Duration (e.g. 5 days)',
+                                    suggestions: _medDurations,
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(50),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: Space.sm),
                                 Expanded(
-                                  child: AppTextField(
+                                  child: AppAutocompleteField(
+                                    label: 'Instructions',
+                                    hint: 'e.g. Take after meals',
                                     controller: _meds[i].notesCtrl,
-                                    hint: 'Instructions (optional)',
+                                    suggestions: _medInstructions,
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(500),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -423,7 +458,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
 
                   const SizedBox(height: Space.lg),
 
-                  // Lab Tests Section
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -431,85 +465,79 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                         'LAB TESTS & INVESTIGATIONS (${_labs.length})',
                         variant: TypeVariant.caption,
                         weight: AppFontWeight.extrabold,
-                        color: const Color(0xFF059669),
+                        color: c.brand(700),
                       ),
                       TextButton.icon(
-                        onPressed: () => _addLab(),
+                        onPressed: _addLab,
                         icon: const Icon(LucideIcons.plus, size: 16),
-                        label: const AppText(
+                        label: AppText(
                           'Add Lab Test',
                           variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
-                          color: Color(0xFF059669),
+                          color: c.brand(700),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: Space.xs),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _QuickChip(
-                        label: '+ CBC (Blood CP)',
-                        onTap: () => _addLab(
-                            name: 'Complete Blood Count (CBC)',
-                            notes: 'Routine venous blood'),
-                      ),
-                      _QuickChip(
-                        label: '+ HbA1c',
-                        onTap: () => _addLab(
-                            name: 'HbA1c Glycated Hemoglobin',
-                            notes: 'No fasting required'),
-                      ),
-                      _QuickChip(
-                        label: '+ Fasting Blood Sugar',
-                        onTap: () => _addLab(
-                            name: 'Fasting Blood Sugar (FBS)',
-                            notes: '8-10 hours fasting'),
-                      ),
-                      _QuickChip(
-                        label: '+ Lipid Profile',
-                        onTap: () => _addLab(
-                            name: 'Serum Lipid Profile',
-                            notes: '12 hours fasting'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.sm),
+                  if (_labs.isEmpty)
+                    AppText('No lab tests added yet — tap “Add Lab Test”.',
+                        variant: TypeVariant.small, color: c.textMuted),
                   for (var i = 0; i < _labs.length; i++) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: Space.md),
                       child: PremiumCard(
                         padding: const EdgeInsets.all(Space.md),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  AppTextField(
-                                    controller: _labs[i].nameCtrl,
-                                    hint: 'Test name (e.g. Chest X-Ray, CBC)',
-                                    prefix: const Icon(LucideIcons.flaskConical,
-                                        size: 16, color: Color(0xFF059669)),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: c.brand(50),
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.pill),
                                   ),
-                                  const SizedBox(height: Space.sm),
-                                  AppTextField(
-                                    controller: _labs[i].notesCtrl,
-                                    hint: 'Instructions (e.g. 12h fasting)',
-                                  ),
-                                ],
-                              ),
+                                  child: AppText('Lab test ${i + 1}',
+                                      variant: TypeVariant.caption,
+                                      weight: AppFontWeight.bold,
+                                      color: c.brand(700)),
+                                ),
+                                const Spacer(),
+                                TextButton.icon(
+                                  onPressed: () => _removeLab(i),
+                                  icon: Icon(LucideIcons.trash2,
+                                      size: 15, color: c.dangerSoft),
+                                  label: AppText('Remove',
+                                      variant: TypeVariant.caption,
+                                      color: c.dangerSoft),
+                                ),
+                              ],
                             ),
-                            if (_labs.length > 1) ...[
-                              const SizedBox(width: Space.xs),
-                              IconButton(
-                                icon: Icon(LucideIcons.trash2,
-                                    size: 18, color: c.dangerSoft),
-                                onPressed: () =>
-                                    setState(() => _labs.removeAt(i)),
-                              ),
-                            ],
+                            const SizedBox(height: Space.sm),
+                            AppAutocompleteField(
+                              label: 'Test name',
+                              hint: 'e.g. Complete Blood Count (CBC)',
+                              controller: _labs[i].nameCtrl,
+                              suggestions: _labNames,
+                              prefix: Icon(LucideIcons.flaskConical,
+                                  size: 16, color: c.brand(700)),
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(200),
+                              ],
+                            ),
+                            const SizedBox(height: Space.sm),
+                            AppAutocompleteField(
+                              label: 'Instructions',
+                              hint: 'e.g. 10-12 hours fasting required',
+                              controller: _labs[i].notesCtrl,
+                              suggestions: _labInstructions,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(500),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -519,7 +547,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               ),
             ),
           ),
-          // CTA Row
           Container(
             padding: EdgeInsets.fromLTRB(
               Space.lg,
@@ -547,35 +574,6 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.pill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: c.surfaceMuted,
-          borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(color: c.border),
-        ),
-        child: AppText(
-          label,
-          variant: TypeVariant.caption,
-          weight: AppFontWeight.semibold,
-          color: c.text,
-        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
@@ -695,7 +696,7 @@ class _RecentVisitRow extends StatelessWidget {
                   AppText(_date(v.scheduledDate),
                       weight: AppFontWeight.bold, maxLines: 1),
                   const SizedBox(height: 1),
-                  AppText('${v.timeWindowStart}–${v.timeWindowEnd}',
+                  AppText(formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1),

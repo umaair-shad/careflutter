@@ -118,6 +118,24 @@ void main() {
     expect(h.customerStore.get(), isNotNull); // session preserved
   });
 
+  test('boot retries a transient /me failure without flashing an error', () async {
+    final h = Harness();
+    await h.setup(prefs: {'caresaath.app.role': 'customer'});
+    await h.customerStore
+        .set(const Session(accessToken: 'a', refreshToken: 'r', phone: '+92'));
+    var attempt = 0;
+    when(() => h.customerApi.getMe(AppRole.customer)).thenAnswer((_) async {
+      attempt++;
+      if (attempt == 1) throw networkError;
+      return meRole('CUSTOMER');
+    });
+
+    await h.ctrl.boot();
+    expect(h.state.bootError, isNull);
+    expect(h.state.role, AppRole.customer);
+    expect(h.customerStore.get(), isNotNull);
+  });
+
   test('boot with 401 clears sessions and drops to signed-out', () async {
     final h = Harness();
     await h.setup(prefs: {'caresaath.app.role': 'customer'});

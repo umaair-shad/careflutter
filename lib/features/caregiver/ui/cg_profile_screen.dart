@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
-import '../../../core/i18n/settings_controller.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -22,7 +21,6 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/document_viewer_sheet.dart';
 import '../../../shared/widgets/photo_picker_avatar.dart';
 import '../../../shared/widgets/premium.dart';
-import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
@@ -665,13 +663,6 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   label: t('p4CgProfile.contact.phone'),
                   value: me.phone,
                 ),
-              (
-                icon: LucideIcons.languages,
-                label: t('p4CgProfile.contact.language'),
-                value: (me?.preferredLanguage == 'UR')
-                    ? t('p4CgProfile.lang.ur')
-                    : t('p4CgProfile.lang.en'),
-              ),
             ],
           ),
         ),
@@ -855,9 +846,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       widget.profile.licenseBody == LicenseBody.pmdc
           ? widget.profile.pmdcExpiryDate
           : widget.profile.pncExpiryDate);
-  late String _lang;
   late final String _initialEmail;
-  late final String _initialLang;
 
   bool _saving = false;
   String? _rateError;
@@ -872,8 +861,6 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final me = ref.read(authControllerProvider).me;
     _initialEmail = me?.email ?? '';
     _email = TextEditingController(text: _initialEmail);
-    _initialLang = me?.preferredLanguage == 'UR' ? 'UR' : 'EN';
-    _lang = _initialLang;
   }
 
   @override
@@ -954,19 +941,12 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             ),
           );
 
-      // Identity (email + app language) live on the user, not the caregiver
-      // profile — persist via PATCH /customer/me when they changed.
+      // Identity (email) lives on the user, not the caregiver profile —
+      // persist via PATCH /customer/me when it changed. App language is an app
+      // setting, not a profile field, so it is not touched here.
       final emailChanged = emailRaw.isNotEmpty && emailRaw != _initialEmail;
-      final langChanged = _lang != _initialLang;
-      if (emailChanged || langChanged) {
-        await ref.read(caregiverApiProvider).updateMe(
-              email: emailChanged ? emailRaw : null,
-              preferredLanguage: langChanged ? _lang : null,
-            );
-      }
-      if (langChanged) {
-        await ref.read(settingsProvider.notifier).setLocale(
-            _lang == 'UR' ? AppLocale.ur : AppLocale.en);
+      if (emailChanged) {
+        await ref.read(caregiverApiProvider).updateMe(email: emailRaw);
       }
       // Keep the auth `Me` in sync (best-effort; the save already succeeded).
       try {
@@ -1117,20 +1097,6 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           errorText: _emailError,
-        ),
-        const SizedBox(height: Space.lg),
-        AppText(t('p4CgProfile.editor.preferredLanguage'),
-            variant: TypeVariant.small,
-            weight: AppFontWeight.semibold,
-            color: c.textMuted),
-        const SizedBox(height: Space.xs),
-        Segmented<String>(
-          value: _lang,
-          onChanged: (v) => setState(() => _lang = v),
-          options: [
-            SegmentOption('EN', t('p4CgProfile.lang.en')),
-            SegmentOption('UR', t('p4CgProfile.lang.ur')),
-          ],
         ),
         const SizedBox(height: Space.xxl),
         Row(

@@ -62,10 +62,10 @@ BoxDecoration chatBubbleDecoration(CareColors c, {required bool isMine}) =>
     BoxDecoration(
       color: isMine ? c.brand(700) : c.surface,
       borderRadius: BorderRadius.only(
-        topLeft: const Radius.circular(18),
-        topRight: const Radius.circular(18),
-        bottomLeft: Radius.circular(isMine ? 18 : 6),
-        bottomRight: Radius.circular(isMine ? 6 : 18),
+        topLeft: const Radius.circular(14),
+        topRight: const Radius.circular(14),
+        bottomLeft: Radius.circular(isMine ? 14 : 4),
+        bottomRight: Radius.circular(isMine ? 4 : 14),
       ),
       border: isMine ? null : Border.all(color: c.border),
     );

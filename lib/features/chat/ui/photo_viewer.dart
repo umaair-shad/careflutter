@@ -167,91 +167,102 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            PageView.builder(
-              controller: _pages,
-              onPageChanged: _onPageChanged,
-              physics: _zoomed
-                  ? const NeverScrollableScrollPhysics()
-                  : const PageScrollPhysics(),
-              itemCount: widget.photos.length,
-              itemBuilder: (_, i) => InteractiveViewer(
-                transformationController: _transformFor(i),
-                minScale: 1,
-                maxScale: 5,
-                onInteractionEnd: (_) {
-                  final zoomed = _scaleOf(i) > 1.01;
-                  if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
-                },
-                child: GestureDetector(
-                  onTap: () =>
-                      setState(() => _chromeVisible = !_chromeVisible),
-                  onDoubleTap: () => _toggleZoom(i),
-                  child: Center(
-                    child: Image.network(
-                      widget.photos[i].url,
-                      fit: BoxFit.contain,
-                      loadingBuilder: (_, child, progress) => progress == null
-                          ? child
-                          : const _ViewerSpinner(),
-                      errorBuilder: (_, _, _) => Icon(
-                        LucideIcons.imageOff,
-                        size: 48,
-                        color: Colors.white.withValues(alpha: 0.6),
+            // Keep the media inside the display cut-out / gesture areas.
+            SafeArea(
+              top: true,
+              bottom: true,
+              child: PageView.builder(
+                controller: _pages,
+                onPageChanged: _onPageChanged,
+                physics: _zoomed
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
+                itemCount: widget.photos.length,
+                itemBuilder: (_, i) => InteractiveViewer(
+                  transformationController: _transformFor(i),
+                  minScale: 1,
+                  maxScale: 5,
+                  onInteractionEnd: (_) {
+                    final zoomed = _scaleOf(i) > 1.01;
+                    if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+                  },
+                  child: GestureDetector(
+                    onTap: () =>
+                        setState(() => _chromeVisible = !_chromeVisible),
+                    onDoubleTap: () => _toggleZoom(i),
+                    child: Center(
+                      child: Image.network(
+                        widget.photos[i].url,
+                        fit: BoxFit.contain,
+                        loadingBuilder: (_, child, progress) => progress == null
+                            ? child
+                            : const _ViewerSpinner(),
+                        errorBuilder: (_, _, _) => Icon(
+                          LucideIcons.imageOff,
+                          size: 48,
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            // Top chrome: close, counter, save.
-            AnimatedOpacity(
-              opacity: _chromeVisible ? 1 : 0,
-              duration: const Duration(milliseconds: 160),
-              child: IgnorePointer(
-                ignoring: !_chromeVisible,
-                child: Container(
-                  height: 120,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.55),
-                        Colors.black.withValues(alpha: 0),
-                      ],
+            // Top chrome: close at the leading edge, save at the trailing edge,
+            // with the counter centred between them.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AnimatedOpacity(
+                opacity: _chromeVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 160),
+                child: IgnorePointer(
+                  ignoring: !_chromeVisible,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.55),
+                          Colors.black.withValues(alpha: 0),
+                        ],
+                      ),
                     ),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Row(
-                      children: [
-                        _ViewerAction(
-                          icon: LucideIcons.x,
-                          tooltip: t('common.actions.close'),
-                          onTap: () => Navigator.of(context).maybePop(),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _ViewerAction(
+                              icon: LucideIcons.x,
+                              tooltip: t('common.actions.close'),
+                              onTap: () => Navigator.of(context).maybePop(),
+                            ),
+                            if (widget.photos.length > 1)
+                              AppText(
+                                t('mobile.chat.ofCount', {
+                                  'n': _index + 1,
+                                  'total': widget.photos.length,
+                                }),
+                                variant: TypeVariant.small,
+                                weight: AppFontWeight.semibold,
+                                color: Colors.white,
+                                align: TextAlign.center,
+                                numeric: true,
+                              ),
+                            _ViewerAction(
+                              icon: LucideIcons.download,
+                              tooltip: t('mobile.chat.save'),
+                              busy: _saving,
+                              onTap: _save,
+                            ),
+                          ],
                         ),
-                        Expanded(
-                          child: widget.photos.length < 2
-                              ? const SizedBox.shrink()
-                              : AppText(
-                                  t('mobile.chat.ofCount', {
-                                    'n': _index + 1,
-                                    'total': widget.photos.length,
-                                  }),
-                                  variant: TypeVariant.small,
-                                  weight: AppFontWeight.semibold,
-                                  color: Colors.white,
-                                  align: TextAlign.center,
-                                  numeric: true,
-                                ),
-                        ),
-                        _ViewerAction(
-                          icon: LucideIcons.download,
-                          tooltip: t('mobile.chat.save'),
-                          busy: _saving,
-                          onTap: _save,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

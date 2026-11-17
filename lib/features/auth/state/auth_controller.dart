@@ -79,30 +79,59 @@ class AuthController extends Notifier<AuthState> {
     _prefs.remove(_roleKey);
   }
 
-  /// Restore the last session on launch. Only a 401/403 ends the session;
-  /// offline / timeout / 5xx keep it and surface a boot error for retry.
+  /// Restore the last session on launch. A cold-start /me can fail once while
+  /// the API wakes up, so retry transparently while the branded loader is still
+  /// up — the splash must never flash an offline card for a valid session.
+  /// Only a 401/403 ends the session; a repeated offline/5xx keeps it and shows
+  /// a retry card.
   Future<void> boot() async {
     state = state.copyWith(booting: true, clearError: true);
     final saved = _prefs.getString(_roleKey);
     try {
-      if (saved == 'customer' && _repo.customerStore.get() != null) {
-        final me = await _repo.customerApi.getMe(AppRole.customer);
-        state = AuthState(booting: false, role: AppRole.customer, me: me);
-      } else if (saved == 'caregiver' && _repo.caregiverStore.get() != null) {
-        final me = await _repo.caregiverApi.getMe(AppRole.caregiver);
-        state = AuthState(booting: false, role: AppRole.caregiver, me: me);
-      } else {
-        state = const AuthState(booting: false);
-      }
+      await _restoreSession(saved);
     } on ApiError catch (e) {
-      if (e.status == 401 || e.status == 403) {
+      if (_isUnauthorized(e)) {
         _clearAll();
         state = const AuthState(booting: false);
-      } else {
+        return;
+      }
+      // Transient first failure: retry once without leaving the splash loader.
+      try {
+        await _restoreSession(saved);
+      } on ApiError catch (retryError) {
+        if (_isUnauthorized(retryError)) {
+          _clearAll();
+          state = const AuthState(booting: false);
+        } else {
+          state = AuthState(booting: false, bootError: retryError);
+        }
+      } catch (_) {
         state = AuthState(booting: false, bootError: e);
+      }
+    } catch (_) {
+      // Non-API failure (decode/socket) — give it one more quiet attempt.
+      try {
+        await _restoreSession(saved);
+      } catch (_) {
+        state = AuthState(booting: false, bootError: networkError);
       }
     }
   }
+
+  Future<void> _restoreSession(String? saved) async {
+    if (saved == 'customer' && _repo.customerStore.get() != null) {
+      final me = await _repo.customerApi.getMe(AppRole.customer);
+      state = AuthState(booting: false, role: AppRole.customer, me: me);
+    } else if (saved == 'caregiver' && _repo.caregiverStore.get() != null) {
+      final me = await _repo.caregiverApi.getMe(AppRole.caregiver);
+      state = AuthState(booting: false, role: AppRole.caregiver, me: me);
+    } else {
+      state = const AuthState(booting: false);
+    }
+  }
+
+  static bool _isUnauthorized(ApiError e) =>
+      e.status == 401 || e.status == 403;
 
   void retryBoot() {
     boot();

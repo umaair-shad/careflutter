@@ -7,6 +7,7 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
@@ -362,7 +363,7 @@ class _VisitCard extends ConsumerWidget {
                       const SizedBox(width: 5),
                       Flexible(
                         child: AppText(
-                            '${v.timeWindowStart} – ${v.timeWindowEnd}',
+                            formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
                             variant: TypeVariant.small,
                             color: c.textMuted,
                             numeric: true,

@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
@@ -502,7 +503,7 @@ class _UpcomingVisit extends ConsumerWidget {
                       const SizedBox(width: 5),
                       Flexible(
                         child: AppText(
-                            '${item.visit.timeWindowStart} – ${item.visit.timeWindowEnd}',
+                            formatTimeRange12(item.visit.timeWindowStart, item.visit.timeWindowEnd),
                             variant: TypeVariant.caption,
                             color: c.textMuted,
                             numeric: true,
@@ -680,7 +681,7 @@ class _VisitRow extends ConsumerWidget {
                       maxLines: 1),
                   const SizedBox(height: 2),
                   AppText(
-                      '${_service(t, item.booking.serviceType)}  ·  ${item.visit.timeWindowStart}',
+                      '${_service(t, item.booking.serviceType)}  ·  ${formatTime12(item.visit.timeWindowStart)}',
                       variant: TypeVariant.caption,
                       color: c.textMuted,
                       maxLines: 1),

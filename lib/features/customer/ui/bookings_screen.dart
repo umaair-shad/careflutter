@@ -7,6 +7,7 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
@@ -289,7 +290,7 @@ class _BookingCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: AppText(
-                      '${_date(b.startDate)} · ${b.timeWindowStart}–${b.timeWindowEnd}',
+                      '${_date(b.startDate)} · ${formatTimeRange12(b.timeWindowStart, b.timeWindowEnd)}',
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1),

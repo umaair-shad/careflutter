@@ -10,6 +10,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
@@ -716,7 +717,7 @@ class _TimeButton extends StatelessWidget {
               children: [
                 Icon(LucideIcons.clock, size: 18, color: c.textMuted),
                 const SizedBox(width: Space.sm),
-                AppText(_hhmm(value), weight: AppFontWeight.semibold),
+                AppText(formatTimeOfDay12(value), weight: AppFontWeight.semibold),
               ],
             ),
           ),

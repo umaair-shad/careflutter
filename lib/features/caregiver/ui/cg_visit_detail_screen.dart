@@ -11,6 +11,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -529,7 +530,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             service: _specialtyLabel(t, b.serviceType),
             meta: heroMeta,
             date: _fmtDate(v.scheduledDate),
-            time: '${v.timeWindowStart} – ${v.timeWindowEnd}',
+            time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
             status: v.status,
           ),
         ),

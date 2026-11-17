@@ -846,19 +846,19 @@ class _Bubble extends StatelessWidget {
         maxWidth: MediaQuery.sizeOf(context).width * kBubbleMaxWidthFactor,
       ),
       padding: tight
-          ? const EdgeInsets.all(Space.xs)
-          : const EdgeInsets.symmetric(
-              horizontal: Space.md, vertical: Space.sm),
+          ? const EdgeInsets.all(3)
+          : const EdgeInsets.fromLTRB(10, 6, 10, 5),
       decoration: chatBubbleDecoration(c, isMine: isMine),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (message.replyTo != null)
             _ReplyPreviewBlock(message.replyTo!, isMine: isMine, t: t),
           _content(context, fg, subFg),
           if (showMeta) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             _meta(subFg),
           ],
         ],
@@ -882,7 +882,7 @@ class _Bubble extends StatelessWidget {
     switch (message.type) {
       case MessageType.text:
         return AppText(message.body ?? '',
-            variant: TypeVariant.body, color: fg);
+            variant: TypeVariant.small, color: fg);
 
       case MessageType.image:
         return Column(
@@ -971,7 +971,7 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(
           top: Space.xs, left: Space.xs, right: Space.xs),
-      child: AppText(message.body!, variant: TypeVariant.body, color: fg),
+      child: AppText(message.body!, variant: TypeVariant.small, color: fg),
     );
   }
 
@@ -986,14 +986,20 @@ class _Bubble extends StatelessWidget {
     );
   }
 
-  /// Time bottom-right, plus the delivery/read tick on my own messages
-  /// (`readAt` is the only delivery state the model carries).
+  /// WhatsApp-style meta line: my time + ticks sit at the right of my bubble,
+  /// theirs sit at the left of theirs. `readAt` is the only delivery state the
+  /// model carries, so incoming messages use a single quiet check.
   Widget _meta(Color subFg) {
     final time = message.createdAt == null ? '' : clockTime(message.createdAt!);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisAlignment:
+          isMine ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
+        if (!isMine && !message.isDeleted) ...[
+          Icon(LucideIcons.check, size: 11, color: subFg),
+          const SizedBox(width: 3),
+        ],
         if (message.editedAt != null && !message.isDeleted) ...[
           AppText(t('p4Chat.bubble.edited'),
               variant: TypeVariant.caption, color: subFg),
@@ -1004,7 +1010,7 @@ class _Bubble extends StatelessWidget {
           const SizedBox(width: 3),
           Icon(
             message.isRead ? LucideIcons.checkCheck : LucideIcons.check,
-            size: 14,
+            size: 11,
             color: subFg,
           ),
         ],

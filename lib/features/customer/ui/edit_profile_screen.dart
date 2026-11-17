@@ -12,7 +12,6 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/photo_picker_avatar.dart';
-import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
@@ -47,7 +46,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _name;
   late final TextEditingController _email;
   late final TextEditingController _phone;
-  late String _lang; // 'EN' | 'UR'
   bool _saving = false;
   bool _photoBusy = false;
   bool _removeBusy = false;
@@ -60,8 +58,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _name = TextEditingController(text: me?.fullName ?? '');
     _email = TextEditingController(text: me?.email ?? '');
     _phone = TextEditingController(text: me?.phone ?? '');
-    final pref = me?.preferredLanguage;
-    _lang = pref == 'UR' ? 'UR' : 'EN';
   }
 
   @override
@@ -89,7 +85,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             UpdateProfileInput(
               fullName: name,
               email: email.isNotEmpty ? email : null,
-              preferredLanguage: _lang,
             ),
           );
       // Keep the auth `Me` (and the Account screen) in sync. Best-effort.
@@ -277,23 +272,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: Space.md),
-
-                // Preferred Language
-                AppText(
-                  t('p4CustomerB.editProfile.preferredLanguage'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: c.textMuted,
-                ),
-                const SizedBox(height: Space.xs),
-                Segmented<String>(
-                  value: _lang,
-                  onChanged: (v) => setState(() => _lang = v),
-                  options: const [
-                    SegmentOption('EN', 'English'),
-                    SegmentOption('UR', 'اردو'),
-                  ],
-                ),
               ],
             ),
           ),

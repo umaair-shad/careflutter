@@ -9,6 +9,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
@@ -72,7 +73,7 @@ String _fmtDate(String iso) {
   return '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
-String _fmtTime(String hhmm) => hhmm;
+String _fmtTime(String hhmm) => formatTime12(hhmm);
 
 /// Opens the device maps app pointed at [lat],[lng].
 Future<void> _openMaps(
@@ -909,7 +910,7 @@ class _VisitTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText('${visit.timeWindowStart} – ${visit.timeWindowEnd}',
+                  AppText(formatTimeRange12(visit.timeWindowStart, visit.timeWindowEnd),
                       weight: AppFontWeight.semibold, maxLines: 1),
                   const SizedBox(height: 6),
                   Wrap(
@@ -1099,7 +1100,7 @@ class _WaitingBanner extends StatelessWidget {
     final by = DateTime.tryParse(respondBy)?.toLocal();
     final byText = by == null
         ? null
-        : '${by.day} ${_months[by.month - 1]}, ${by.hour.toString().padLeft(2, '0')}:${by.minute.toString().padLeft(2, '0')}';
+        : '${by.day} ${_months[by.month - 1]}, ${formatDateTimeTime12(by)}';
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -1317,7 +1318,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                 (
                   value: v.id,
                   label:
-                      '${_fmtDate(v.scheduledDate)} · ${v.timeWindowStart}–${v.timeWindowEnd}'
+                      '${_fmtDate(v.scheduledDate)} · ${formatTimeRange12(v.timeWindowStart, v.timeWindowEnd)}'
                 ),
             ],
             onChanged: (v) => setState(() => _visitId = v),
