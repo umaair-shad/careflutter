@@ -18,8 +18,10 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/customer_providers.dart';
 import '../domain/customer_enums.dart';
 import '../domain/payment.dart';
@@ -375,7 +377,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Column(
@@ -384,14 +386,9 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.md)),
-                  child: Icon(LucideIcons.wallet, color: c.brand(700), size: 20),
+                const TintedIcon(
+                  icon: LucideIcons.wallet,
+                  tone: IconTone.violet,
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
@@ -423,7 +420,8 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                         variant: TypeVariant.lead,
                         weight: AppFontWeight.extrabold,
                         color: c.brand(700),
-                        numeric: true),
+                        numeric: true,
+                        maxLines: 1),
                     const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -440,19 +438,48 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                 ),
               ],
             ),
+            // Compact inline action instead of a full-width 48px button: a
+            // pending row used to be ~2x taller than the paid rows beside it.
             if (canConfirmCash || canConfirmCard) ...[
-              const SizedBox(height: Space.md),
-              Divider(height: 1, color: c.border),
-              const SizedBox(height: Space.md),
-              AppButton(
-                label: canConfirmCash
-                    ? t('p4CustomerB.payments.confirmCashBtn')
-                    : t('p4CustomerB.payments.confirmBtn'),
-                variant: ButtonVariant.success,
-                icon: LucideIcons.circleCheck,
-                block: true,
-                loading: _busy,
-                onPressed: _busy ? null : () => _confirm(canConfirmCash),
+              const SizedBox(height: Space.sm + 2),
+              Align(
+                alignment: Alignment.centerRight,
+                child: PressScale(
+                  onTap: _busy ? null : () => _confirm(canConfirmCash),
+                  child: Container(
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                    decoration: BoxDecoration(
+                      color: c.feedback('success600'),
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_busy)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        else
+                          const Icon(LucideIcons.circleCheck,
+                              size: 15, color: Colors.white),
+                        const SizedBox(width: 6),
+                        AppText(
+                          canConfirmCash
+                              ? t('p4CustomerB.payments.confirmCashBtn')
+                              : t('p4CustomerB.payments.confirmBtn'),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          color: Colors.white,
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ],
@@ -548,7 +575,7 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
         Container(
           decoration: BoxDecoration(
             color: c.surface,
-            borderRadius: BorderRadius.circular(Radii.lg + 2),
+            borderRadius: BorderRadius.circular(Radii.card),
             border: Border.all(color: c.border),
           ),
           child: Column(

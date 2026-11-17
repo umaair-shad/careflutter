@@ -141,7 +141,7 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.all(Space.xl),
       decoration: BoxDecoration(
         color: CareColors.brandFixed(700),
-        borderRadius: BorderRadius.circular(Radii.xl),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +202,7 @@ class _RowGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(

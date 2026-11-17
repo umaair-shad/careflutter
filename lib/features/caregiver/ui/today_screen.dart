@@ -231,7 +231,7 @@ class _AvailableTodayCard extends ConsumerWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(Radii.xl),
+          borderRadius: BorderRadius.circular(Radii.card),
           boxShadow: [
             BoxShadow(
               color: (c.isDark ? const Color(0xFF0C4D45) : c.brand(900))
@@ -249,7 +249,7 @@ class _AvailableTodayCard extends ConsumerWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(Radii.md + 2),
+                borderRadius: BorderRadius.circular(Radii.md),
               ),
               child: const Icon(LucideIcons.calendarDays,
                   color: Colors.white, size: 25),
@@ -429,7 +429,7 @@ class _QuickTile extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(Radii.card),
               ),
               child: Icon(icon, color: iconColor, size: 25),
             ),
@@ -467,7 +467,7 @@ class _UpcomingVisit extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Row(
@@ -621,7 +621,7 @@ class _ScheduleList extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -709,7 +709,7 @@ class _NoVisits extends StatelessWidget {
           const EdgeInsets.symmetric(vertical: Space.xl, horizontal: Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -767,7 +767,7 @@ class _EncourageBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Row(
         children: [
@@ -806,7 +806,7 @@ class _TodaySkeleton extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Skeleton(height: 84, radius: Radii.xl),
+        const Skeleton(height: 84, radius: Radii.card),
         const SizedBox(height: Space.xl),
         const Skeleton(height: 18, width: 130),
         const SizedBox(height: Space.md),

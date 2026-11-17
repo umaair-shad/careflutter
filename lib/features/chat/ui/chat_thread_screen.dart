@@ -893,7 +893,7 @@ class _Bubble extends StatelessWidget {
               onTap: onImageTap,
               scale: 0.99,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(Radii.md + 2),
+                borderRadius: BorderRadius.circular(Radii.md),
                 child: SizedBox(
                   width: kChatMediaThumbWidth,
                   height: kChatMediaThumbHeight,

@@ -96,11 +96,11 @@ class AvailabilityScreen extends ConsumerWidget {
           children: const [
             Skeleton(height: 18, width: 140),
             SizedBox(height: Space.md),
-            Skeleton(height: 320, radius: Radii.lg + 2),
+            Skeleton(height: 320, radius: Radii.card),
             SizedBox(height: Space.xl),
             Skeleton(height: 18, width: 110),
             SizedBox(height: Space.md),
-            Skeleton(height: 96, radius: Radii.lg + 2),
+            Skeleton(height: 96, radius: Radii.card),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -357,7 +357,7 @@ class _Card extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: child,
@@ -536,7 +536,8 @@ class _DayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.md, vertical: Space.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -655,7 +656,7 @@ class _TimeOffRow extends StatelessWidget {
             'end': _fmtBlockDate(block.endDate),
           });
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.sm, Space.sm),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md),
       child: Row(
         children: [
           Container(

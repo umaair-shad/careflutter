@@ -41,7 +41,7 @@ class SplashScreen extends ConsumerWidget {
                         padding: const EdgeInsets.all(Space.xl),
                         decoration: BoxDecoration(
                           color: c.surface,
-                          borderRadius: BorderRadius.circular(Radii.lg + 2),
+                          borderRadius: BorderRadius.circular(Radii.card),
                           border: Border.all(color: c.border),
                         ),
                         child: Column(

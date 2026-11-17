@@ -189,7 +189,7 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.md + 2),
+      borderRadius: BorderRadius.circular(Radii.md),
       child: SizedBox(
         width: kChatMediaThumbWidth,
         height: kChatMediaThumbHeight,

@@ -172,7 +172,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             padding: const EdgeInsets.all(Space.md),
             decoration: BoxDecoration(
               color: c.surface,
-              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              borderRadius: BorderRadius.circular(Radii.card),
               border: Border.all(color: c.border),
             ),
             child: Column(
@@ -226,7 +226,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             padding: const EdgeInsets.all(Space.md),
             decoration: BoxDecoration(
               color: c.surface,
-              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              borderRadius: BorderRadius.circular(Radii.card),
               border: Border.all(color: c.border),
             ),
             child: Column(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/i18n/settings_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/care_colors.dart';
 import '../../core/theme/typography.dart';
@@ -103,49 +105,192 @@ class Wordmark extends StatelessWidget {
   }
 }
 
-/// Global loader: the brand mark gently pulsing, with the wordmark. Calmer and
-/// more premium than a spinner — used for full-screen / app-level waits.
-class BrandLoader extends StatefulWidget {
+/// The branded app-opening moment.
+///
+/// A slow brand-tinted wash with two drifting glows, an expanding halo behind
+/// the mark, an ease-back pop-in and a staggered wordmark reveal. Everything
+/// animates transforms/opacity only (cheap on the free-tier device) and the
+/// whole effect collapses to the static mark when Reduce Motion is on.
+class BrandLoader extends ConsumerStatefulWidget {
   const BrandLoader({super.key, this.fullScreen = true});
   final bool fullScreen;
 
   @override
-  State<BrandLoader> createState() => _BrandLoaderState();
+  ConsumerState<BrandLoader> createState() => _BrandLoaderState();
 }
 
-class _BrandLoaderState extends State<BrandLoader>
+class _BrandLoaderState extends ConsumerState<BrandLoader>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
+  late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: const Duration(milliseconds: 820),
+  );
+  late final AnimationController _loop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
   )..repeat(reverse: true);
 
   @override
+  void initState() {
+    super.initState();
+    if (!ref.read(settingsProvider).reduceMotion) _intro.forward();
+  }
+
+  @override
   void dispose() {
-    _c.dispose();
+    _intro.dispose();
+    _loop.dispose();
     super.dispose();
   }
+
+  Widget _glow(Color color, double size, double dx, double dy) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [color, color.withValues(alpha: 0)],
+          ),
+        ),
+        transform: Matrix4.translationValues(dx, dy, 0),
+      );
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final reduce = ref.watch(settingsProvider.select((s) => s.reduceMotion));
+    final drive = reduce ? const AlwaysStoppedAnimation<double>(0.4) : _loop;
+
+    final background = AnimatedBuilder(
+      animation: drive,
+      builder: (context, _) {
+        final v = Curves.easeInOut.transform(drive.value);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  // brand(50) is a pale teal in light mode and a deep teal in
+                  // dark mode — the right subtle wash in both schemes.
+                  colors: [c.bg, c.brand(50), c.bg],
+                ),
+              ),
+            ),
+            if (!reduce) ...[
+              Positioned(
+                top: -140 + v * 26,
+                left: -90 + v * 18,
+                child: _glow(c.brand(400).withValues(alpha: 0.20), 300, 0, 0),
+              ),
+              Positioned(
+                bottom: -160 - v * 22,
+                right: -70 - v * 16,
+                child: _glow(
+                    CareColors.accentFixed(400).withValues(alpha: 0.18),
+                    320,
+                    0,
+                    0),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+
+    final mark = AnimatedBuilder(
+      animation: reduce ? const AlwaysStoppedAnimation<double>(1) : _intro,
+      builder: (context, child) {
+        final v = reduce ? 1.0 : Curves.easeOutBack.transform(_intro.value);
+        return Opacity(
+          opacity: reduce ? 1 : Curves.easeOut.transform(_intro.value),
+          child: Transform.scale(scale: v.clamp(0.0, 1.08), child: child),
+        );
+      },
+      child: AnimatedBuilder(
+        animation: drive,
+        builder: (context, child) {
+          final float = reduce ? 0.0 : (drive.value - 0.5) * 8;
+          return Transform.translate(
+              offset: Offset(0, float), child: child);
+        },
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Two soft rings expanding out of the mark — the "pulse".
+            if (!reduce)
+              for (final phase in [0.0, 0.5])
+                AnimatedBuilder(
+                  animation: drive,
+                  builder: (context, _) {
+                    final p = ((drive.value + phase) % 1).clamp(0.0, 1.0);
+                    return Transform.scale(
+                      scale: 1 + p * 0.5,
+                      child: Opacity(
+                        opacity: (1 - p) * 0.28,
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.brand(500), width: 2),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: c.brand(700).withValues(alpha: c.isDark ? 0.5 : 0.28),
+                    blurRadius: 30,
+                    spreadRadius: 2,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: const LogoMark(size: 68),
+            ),
+          ],
+        ),
+      ),
+    );
+
     final content = Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ScaleTransition(
-          scale: Tween(begin: 0.94, end: 1.06).animate(
-              CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
-          child: FadeTransition(
-            opacity: Tween(begin: 0.75, end: 1.0).animate(_c),
-            child: const LogoMark(size: 60),
+        mark,
+        const SizedBox(height: 22),
+        if (reduce)
+          const Wordmark(size: 20)
+        else
+          FadeTransition(
+            opacity: CurvedAnimation(
+              parent: _intro,
+              curve: const Interval(0.35, 1, curve: Curves.easeOut),
+            ),
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.35),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: _intro,
+                curve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+              )),
+              child: const Wordmark(size: 20),
+            ),
           ),
-        ),
-        const SizedBox(height: 18),
-        const Wordmark(size: 19),
       ],
     );
+
     if (!widget.fullScreen) return Center(child: content);
-    return ColoredBox(color: c.bg, child: Center(child: content));
+    return Stack(
+      children: [background, Center(child: content)],
+    );
   }
 }

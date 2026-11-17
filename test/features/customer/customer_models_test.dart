@@ -8,7 +8,6 @@ import 'package:caresaath/features/customer/domain/medical_order.dart';
 import 'package:caresaath/features/customer/domain/notification.dart';
 import 'package:caresaath/features/customer/domain/pagination.dart';
 import 'package:caresaath/features/customer/domain/patient.dart';
-import 'package:caresaath/features/customer/domain/emergency_contact.dart';
 import 'package:caresaath/features/customer/domain/payment.dart';
 import 'package:caresaath/features/customer/domain/safety.dart';
 import 'package:caresaath/features/customer/domain/visit.dart';
@@ -67,17 +66,17 @@ void main() {
   test('Paginated maps items with the supplied parser', () {
     final page = Paginated.fromJson({
       'items': [
-        {'id': 'a', 'userId': 'u', 'name': 'Home', 'phone': '1'},
-        {'id': 'b', 'userId': 'u', 'name': 'Office', 'phone': '2'},
+        {'id': 'a', 'label': 'Home'},
+        {'id': 'b', 'label': 'Office'},
       ],
       'page': 1,
       'limit': 20,
       'total': 2,
-    }, EmergencyContact.fromJson);
+    }, Address.fromJson);
 
     expect(page.total, 2);
     expect(page.page, 1);
-    expect(page.items.map((e) => e.name), ['Home', 'Office']);
+    expect(page.items.map((e) => e.label), ['Home', 'Office']);
   });
 
   test('Address and AddressInput round-trip the key fields', () {

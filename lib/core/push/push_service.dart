@@ -12,6 +12,7 @@ class PushService {
   ({String role, String token})? _registered;
 
   /// Android 13+ POST_NOTIFICATIONS + FCM authorization in one call.
+  /// Called only after a successful login — never on splash/welcome.
   Future<bool> requestPermission() async {
     try {
       final s = await FirebaseMessaging.instance.requestPermission();
@@ -19,6 +20,19 @@ class PushService {
           s.authorizationStatus == AuthorizationStatus.provisional;
     } catch (e) {
       debugPrint('[push] permission error: $e');
+      return false;
+    }
+  }
+
+  /// Checks the current grant without prompting. Used on session restore so a
+  /// returning user is registered for pushes without seeing the OS dialog.
+  Future<bool> hasPermission() async {
+    try {
+      final s = await FirebaseMessaging.instance.getNotificationSettings();
+      return s.authorizationStatus == AuthorizationStatus.authorized ||
+          s.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (e) {
+      debugPrint('[push] settings error: $e');
       return false;
     }
   }

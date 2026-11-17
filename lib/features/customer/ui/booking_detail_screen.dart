@@ -428,7 +428,7 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -540,7 +540,7 @@ class _InfoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -663,7 +663,7 @@ class _AddressCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -740,7 +740,7 @@ class _CaregiverCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -807,7 +807,7 @@ class _Tile extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Row(
@@ -878,7 +878,7 @@ class _VisitTile extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Row(
@@ -1003,7 +1003,7 @@ class _PrescriptionTile extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Row(
@@ -1052,7 +1052,7 @@ class _NoticeCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
@@ -1080,7 +1080,7 @@ class _MutedCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
@@ -1104,7 +1104,7 @@ class _WaitingBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.accent(50),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.accent(200)),
       ),
       child: Row(
@@ -1155,7 +1155,7 @@ class _DueBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(

@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/emergency_services.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
@@ -922,8 +923,9 @@ class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
   }
 }
 
-/// The Safety & SOS sheet: an optional note and a prominent red Send SOS action
-/// that confirms, calls POST /sos, then shows who was notified.
+/// The Safety & SOS sheet: an optional note, public emergency numbers, and a
+/// prominent red Send SOS action that confirms, calls POST /sos, then shows the
+/// same public numbers. No personal family/doctor contacts are ever shown.
 class _SafetySheet extends ConsumerStatefulWidget {
   const _SafetySheet({required this.visitId});
   final String visitId;
@@ -935,7 +937,7 @@ class _SafetySheet extends ConsumerStatefulWidget {
 class _SafetySheetState extends ConsumerState<_SafetySheet> {
   final _note = TextEditingController();
   bool _sending = false;
-  ({int admins, int contacts})? _sent;
+  bool _sent = false;
 
   @override
   void dispose() {
@@ -978,14 +980,16 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
     setState(() => _sending = true);
     final note = _note.text.trim();
     try {
-      final res = await ref.read(customerApiProvider).sos(
+      await ref.read(customerApiProvider).sos(
             visitId: widget.visitId,
             note: note.isEmpty ? null : note,
           );
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _sent = (admins: res.notifiedAdmins, contacts: res.notifiedContacts);
+        // The backend may still report notifiedAdmins/Contacts; the mobile UI
+        // intentionally never renders personal contacts, only public services.
+        _sent = true;
       });
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -1020,8 +1024,8 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                 ),
               ),
               const SizedBox(height: Space.lg),
-              if (sent != null)
-                _SosSuccess(t: t, admins: sent.admins, contacts: sent.contacts)
+              if (sent)
+                _SosSuccess(t: t)
               else ...[
                 Row(
                   children: [
@@ -1061,7 +1065,9 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                   controller: _note,
                   keyboardType: TextInputType.multiline,
                 ),
-                const SizedBox(height: Space.xl),
+                const SizedBox(height: Space.md),
+                EmergencyServicesList(t: t),
+                const SizedBox(height: Space.lg),
                 AppButton(
                   label: t('p4Customer.visitDetail.sos.send'),
                   icon: LucideIcons.siren,
@@ -1087,28 +1093,15 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
 }
 
 class _SosSuccess extends StatelessWidget {
-  const _SosSuccess(
-      {required this.t, required this.admins, required this.contacts});
+  const _SosSuccess({required this.t});
   final Translate t;
-  final int admins;
-  final int contacts;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final parts = <String>[
-      if (admins > 0) t('p4Customer.visitDetail.sos.safetyTeam'),
-      if (contacts > 0)
-        t('p4Customer.visitDetail.sos.contacts', {'n': contacts}),
-    ];
-    final who = parts.isEmpty
-        ? t('p4Customer.visitDetail.sos.safetyTeam')
-        : parts.length == 1
-            ? parts.first
-            : t('p4Customer.visitDetail.sos.joinAnd',
-                {'a': parts.first, 'b': parts.last});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 56,
@@ -1125,9 +1118,11 @@ class _SosSuccess extends StatelessWidget {
             weight: AppFontWeight.bold,
             align: TextAlign.center),
         const SizedBox(height: Space.xs),
-        AppText(t('p4Customer.visitDetail.sos.notified', {'who': who}),
+        AppText(t('common.emergency.alerted'),
             color: c.textMuted, align: TextAlign.center),
-        const SizedBox(height: Space.xl),
+        const SizedBox(height: Space.lg),
+        EmergencyServicesList(t: t),
+        const SizedBox(height: Space.lg),
         AppButton(
           label: t('p4Customer.visitDetail.sos.done'),
           block: true,
@@ -1190,7 +1185,7 @@ class _HeaderCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(

@@ -11,12 +11,12 @@ import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/support_channels.dart';
 
-// TODO(real contact): swap these CareSaath support placeholders for the real
-// support line, WhatsApp number and inbox before launch.
-const _supportPhone = '+92 300 0000000';
-const _supportPhoneDigits = '+923000000000';
-const _supportEmail = 'support@caresaath.pk';
+// Verified public channels: 24/7 helpline + support inbox (no placeholders).
+const _supportPhone = supportPhoneDisplay;
+const _supportPhoneDigits = supportPhoneDial;
+const _supportEmail = supportEmail;
 const _appVersion = '1.0.0';
 
 // FAQ entries live under `p4Misc.help.faq.<key>.{q,a}`; the UI renders one tile
@@ -58,7 +58,7 @@ class HelpScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(Space.lg),
               decoration: BoxDecoration(
                 color: CareColors.brandFixed(700),
-                borderRadius: BorderRadius.circular(Radii.lg + 2),
+                borderRadius: BorderRadius.circular(Radii.card),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,16 +111,6 @@ class HelpScreen extends ConsumerWidget {
                   value: _supportPhone,
                   onTap: () => _launch(
                       context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
-                ),
-                _ContactRow(
-                  icon: LucideIcons.messageCircle,
-                  label: t('p4Misc.help.whatsapp'),
-                  value: _supportPhone,
-                  onTap: () => _launch(
-                      context,
-                      Uri.parse(
-                          'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
-                      cantOpen),
                 ),
                 _ContactRow(
                   icon: LucideIcons.mail,
@@ -184,12 +174,12 @@ class _RowGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       // Clip so a row's ink/expansion never paints over the rounded corners.
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        borderRadius: BorderRadius.circular(Radii.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

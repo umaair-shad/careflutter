@@ -154,11 +154,11 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 120, radius: Radii.xl),
+            Skeleton(height: 120, radius: Radii.card),
             SizedBox(height: Space.lg),
-            Skeleton(height: 96, radius: Radii.lg + 2),
+            Skeleton(height: 96, radius: Radii.card),
             SizedBox(height: Space.lg),
-            Skeleton(height: 140, radius: Radii.lg + 2),
+            Skeleton(height: 140, radius: Radii.card),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -421,7 +421,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(Radii.xl),
+              borderRadius: BorderRadius.circular(Radii.card),
               boxShadow: [
                 BoxShadow(
                   color: c.brand(900).withValues(alpha: 0.28),
@@ -1195,7 +1195,7 @@ class _Banner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: border),
       ),
       child: Row(
@@ -1269,7 +1269,7 @@ class _StatCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -1346,7 +1346,7 @@ class _DocumentsCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -1533,7 +1533,7 @@ class _InfoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -1599,7 +1599,7 @@ class _BlockCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: child,

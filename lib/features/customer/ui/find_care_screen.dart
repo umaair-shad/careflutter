@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/caregiver_directory.dart';
@@ -209,10 +210,10 @@ class _CaregiverCard extends StatelessWidget {
       onTap: () => context.push('/customer/caregiver/${item.id}'),
       scale: 0.985,
       child: Container(
-        padding: const EdgeInsets.all(Space.lg),
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.xl),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Column(
@@ -223,12 +224,16 @@ class _CaregiverCard extends StatelessWidget {
               children: [
                 // Avatar with a soft brand ring.
                 Container(
-                  padding: const EdgeInsets.all(2.5),
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: c.primarySoft,
                   ),
-                  child: _Avatar(name: name, photoUrl: item.photoUrl, size: 52),
+                  child: Avatar(
+                      name: name,
+                      photoUrl: item.photoUrl,
+                      size: 44,
+                      colorful: true),
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
@@ -283,16 +288,19 @@ class _CaregiverCard extends StatelessWidget {
                     AppText('Rs $rate',
                         variant: TypeVariant.body,
                         weight: AppFontWeight.bold,
-                        color: c.primaryText),
+                        color: c.primaryText,
+                        maxLines: 1),
                     AppText(t('p4Lists.findCare.perVisit'),
-                        variant: TypeVariant.caption, color: c.textMuted),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                        maxLines: 1),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: Space.md),
-            Divider(height: 1, thickness: 1, color: c.border),
-            const SizedBox(height: Space.md),
+            // No divider here — the row is its own visual separator, matching
+            // the other list cards instead of adding a second stacked block.
+            const SizedBox(height: Space.sm + 2),
             Row(
               children: [
                 Icon(LucideIcons.star, size: 15, color: c.accent(500)),
@@ -386,56 +394,3 @@ class _TierBadge extends StatelessWidget {
   }
 }
 
-/// Circular caregiver avatar: the uploaded photo, or colourful initials (a tint
-/// chosen deterministically from the theme so the list reads lively).
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, this.photoUrl, this.size = 56});
-  final String name;
-  final String? photoUrl;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final initials = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .take(2)
-        .map((w) => w[0])
-        .join()
-        .toUpperCase();
-    if (photoUrl != null && photoUrl!.isNotEmpty) {
-      return ClipOval(
-        child: Image.network(
-          photoUrl!,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) =>
-              _initials(c, initials, size),
-        ),
-      );
-    }
-    return _initials(c, initials, size);
-  }
-
-  Widget _initials(dynamic c, String initials, double size) {
-    final palettes = <(Color, Color)>[
-      (c.brand(100), c.brand(700)),
-      (c.accent(100), c.accent(700)),
-      (c.feedback('info50'), c.feedback('info600')),
-      (c.feedback('success50'), c.feedback('success600')),
-      (c.brand(50), c.brand(800)),
-    ];
-    final p = palettes[name.hashCode.abs() % palettes.length];
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: p.$1, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: AppText(initials,
-          variant: TypeVariant.lead, weight: AppFontWeight.bold, color: p.$2),
-    );
-  }
-}

@@ -63,8 +63,9 @@ void main() {
     await tester.pumpWidget(_wrapScreen(const MoreScreen(), overrides: overrides));
     await tester.pumpAndSettle();
 
-    // Verify Title
-    expect(find.text('More'), findsOneWidget);
+    // Verify Title — the caregiver tab is named "Account", same as the
+    // customer role, so both roles read as one app.
+    expect(find.text('Account'), findsOneWidget);
 
     // Verify Identity Card
     expect(find.text('Sana Tariq'), findsOneWidget);

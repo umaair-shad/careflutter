@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/profile_identity_card.dart';
 import '../../../shared/widgets/sign_out_confirm.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../../auth/state/auth_controller.dart';
 
 /// The customer's account menu: who you are, then the canonical settings
@@ -58,22 +59,22 @@ class AccountScreen extends ConsumerWidget {
                 _MenuGroup(children: [
                   _MenuRow(
                       icon: LucideIcons.users,
+                      iconTone: IconTone.blue,
                       label: t('p4CustomerB.account.patients'),
                       onTap: () => context.push('/customer/patients')),
                   _MenuRow(
                       icon: LucideIcons.mapPin,
+                      iconTone: IconTone.violet,
                       label: t('p4CustomerB.account.addresses'),
                       onTap: () => context.push('/customer/addresses')),
                   _MenuRow(
-                      icon: LucideIcons.shieldAlert,
-                      label: t('p4Contacts.title'),
-                      onTap: () => context.push('/customer/contacts')),
-                  _MenuRow(
                       icon: LucideIcons.wallet,
+                      iconTone: IconTone.emerald,
                       label: t('p4CustomerB.account.payments'),
                       onTap: () => context.push('/customer/payments')),
                   _MenuRow(
                       icon: LucideIcons.gavel,
+                      iconTone: IconTone.amber,
                       label: t('p4CustomerB.account.disputes'),
                       onTap: () => context.push('/customer/disputes')),
                 ]),
@@ -90,10 +91,12 @@ class AccountScreen extends ConsumerWidget {
                 _MenuGroup(children: [
                   _MenuRow(
                       icon: LucideIcons.user,
+                      iconTone: IconTone.violet,
                       label: t('p4CustomerB.account.editProfile'),
                       onTap: () => context.push('/customer/edit-profile')),
                   _MenuRow(
                     icon: LucideIcons.globe,
+                    iconTone: IconTone.blue,
                     label: t('p4CustomerB.account.language'),
                     trailing: AppText(locale == AppLocale.en ? 'English' : 'اردو',
                         variant: TypeVariant.small, color: c.textMuted),
@@ -102,10 +105,12 @@ class AccountScreen extends ConsumerWidget {
                   ),
                   _MenuRow(
                       icon: LucideIcons.bellRing,
+                      iconTone: IconTone.amber,
                       label: t('p4CgVisit.prefs.notifTitle'),
                       onTap: () => context.push('/settings/notifications')),
                   _MenuRow(
                       icon: LucideIcons.settings,
+                      iconTone: IconTone.slate,
                       label: t('p4CustomerB.account.settings'),
                       onTap: () => context.push('/settings')),
                 ]),
@@ -122,14 +127,17 @@ class AccountScreen extends ConsumerWidget {
                 _MenuGroup(children: [
                   _MenuRow(
                       icon: LucideIcons.circleHelp,
+                      iconTone: IconTone.blue,
                       label: t('p4CustomerB.account.help'),
                       onTap: () => context.push('/help')),
                   _MenuRow(
                       icon: LucideIcons.fileText,
+                      iconTone: IconTone.slate,
                       label: 'Terms of Service',
                       onTap: () => context.push('/legal/terms')),
                   _MenuRow(
                       icon: LucideIcons.shield,
+                      iconTone: IconTone.slate,
                       label: 'Privacy Policy',
                       onTap: () => context.push('/legal/privacy')),
                   _MenuRow(
@@ -160,7 +168,7 @@ class _MenuGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -192,6 +200,7 @@ class _MenuRow extends StatelessWidget {
     this.trailing,
     this.tone,
     this.chevron = true,
+    this.iconTone = IconTone.teal,
   });
   final IconData icon;
   final String label;
@@ -199,6 +208,7 @@ class _MenuRow extends StatelessWidget {
   final Widget? trailing;
   final Color? tone;
   final bool chevron;
+  final IconTone iconTone;
 
   @override
   Widget build(BuildContext context) {
@@ -212,15 +222,9 @@ class _MenuRow extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: destructive ? c.dangerSoft : c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: Icon(icon, size: 19, color: fg),
+            TintedIcon(
+              icon: icon,
+              tone: destructive ? IconTone.danger : iconTone,
             ),
             const SizedBox(width: Space.md),
             Expanded(

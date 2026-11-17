@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/enums.dart';
 import '../domain/safety.dart';
@@ -153,7 +154,7 @@ class ReportsScreen extends ConsumerWidget {
                   4,
                   (_) => const Padding(
                     padding: EdgeInsets.only(bottom: Space.md),
-                    child: Skeleton(height: 104, radius: Radii.lg + 2),
+                    child: Skeleton(height: 104, radius: Radii.card),
                   ),
                 ),
               ),
@@ -200,7 +201,7 @@ class _ReportCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -209,15 +210,14 @@ class _ReportCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: pt.bg,
-                  borderRadius: BorderRadius.circular(Radii.md),
-                ),
-                child: Icon(LucideIcons.flag, size: 19, color: pt.fg),
+              TintedIcon(
+                icon: LucideIcons.flag,
+                tone: switch (report.priority) {
+                  IncidentPriority.low => IconTone.teal,
+                  IncidentPriority.medium => IconTone.amber,
+                  IncidentPriority.high => IconTone.rose,
+                  IncidentPriority.critical => IconTone.danger,
+                },
               ),
               const SizedBox(width: Space.md),
               Expanded(

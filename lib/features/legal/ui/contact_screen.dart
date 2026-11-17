@@ -11,12 +11,12 @@ import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/support_channels.dart';
 
-// TODO(real contact): swap these Care Saath support placeholders for the real
-// support line, WhatsApp number and inbox before launch.
-const _supportPhone = '+92 300 0000000';
-const _supportPhoneDigits = '+923000000000';
-const _supportEmail = 'support@caresaath.pk';
+// Verified public channels: 24/7 helpline + support inbox (no placeholders).
+const _supportPhone = supportPhoneDisplay;
+const _supportPhoneDigits = supportPhoneDial;
+const _supportEmail = supportEmail;
 
 /// Static Contact page: call / WhatsApp / email actions plus a prominent
 /// "not an emergency service" notice. Copy from the `p4Legal.contact`
@@ -77,16 +77,6 @@ class ContactScreen extends ConsumerWidget {
                       context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
                 ),
                 _ContactRow(
-                  icon: LucideIcons.messageCircle,
-                  label: tr('whatsapp'),
-                  value: _supportPhone,
-                  onTap: () => _launch(
-                      context,
-                      Uri.parse(
-                          'https://wa.me/${_supportPhoneDigits.replaceAll('+', '')}'),
-                      cantOpen),
-                ),
-                _ContactRow(
                   icon: LucideIcons.mail,
                   label: tr('email'),
                   value: _supportEmail,
@@ -139,11 +129,11 @@ class _RowGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        borderRadius: BorderRadius.circular(Radii.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -241,7 +231,7 @@ class _EmergencyNotice extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: CareColors.accentFixed(700),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

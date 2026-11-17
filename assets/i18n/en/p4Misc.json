@@ -25,7 +25,7 @@
       },
       "sos": {
         "q": "What is the SOS button for?",
-        "a": "During an active visit you can send an SOS from the visit screen. It alerts our team and your emergency contacts so help can reach you quickly."
+        "a": "During an active visit you can send an SOS from the visit screen. It alerts our safety team and shows public emergency numbers (police, ambulance, Edhi, 1122) you can call for immediate help."
       },
       "wrong": {
         "q": "Something went wrong on a visit. What do I do?",

@@ -244,7 +244,7 @@ class _VideoThumbState extends ConsumerState<VideoThumb> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.md + 2),
+          borderRadius: BorderRadius.circular(Radii.md),
           child: SizedBox(
             width: widget.width,
             height: height,

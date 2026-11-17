@@ -15,6 +15,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/profile_identity_card.dart';
 import '../../../shared/widgets/sign_out_confirm.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
@@ -76,14 +77,17 @@ class MoreScreen extends ConsumerWidget {
                 _MenuGroup(children: [
                   _MenuRow(
                       icon: LucideIcons.wallet,
+                      iconTone: IconTone.emerald,
                       label: t('p4CaregiverB.more.earnings'),
                       onTap: () => context.push('/caregiver/earnings')),
                   _MenuRow(
                       icon: LucideIcons.calendarClock,
+                      iconTone: IconTone.blue,
                       label: t('p4CaregiverB.more.availability'),
                       onTap: () => context.push('/caregiver/availability')),
                   _MenuRow(
                       icon: LucideIcons.fileText,
+                      iconTone: IconTone.violet,
                       label: t('p4CaregiverB.more.reports'),
                       onTap: () => context.push('/caregiver/reports')),
                 ]),
@@ -100,10 +104,12 @@ class MoreScreen extends ConsumerWidget {
                 _MenuGroup(children: [
                   _MenuRow(
                       icon: LucideIcons.bell,
+                      iconTone: IconTone.amber,
                       label: t('p4CaregiverB.more.notifications'),
                       onTap: () => context.push('/caregiver/notifications')),
                   _MenuRow(
                       icon: LucideIcons.bellRing,
+                      iconTone: IconTone.rose,
                       label: t('p4CgVisit.prefs.notifTitle'),
                       onTap: () => context.push('/settings/notifications')),
                 ]),
@@ -120,6 +126,7 @@ class MoreScreen extends ConsumerWidget {
                 _MenuGroup(children: [
                   _MenuRow(
                       icon: LucideIcons.circleHelp,
+                      iconTone: IconTone.blue,
                       label: t('p4CaregiverB.more.helpSupport'),
                       onTap: () => context.push('/help')),
                   _MenuRow(
@@ -252,7 +259,7 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(
           color: on
               ? (c.isDark ? c.brand(700) : c.feedback('success200'))
@@ -268,7 +275,7 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        borderRadius: BorderRadius.circular(Radii.card),
         child: Column(
           children: [
             Container(
@@ -437,7 +444,7 @@ class _MenuGroup extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -467,12 +474,14 @@ class _MenuRow extends StatelessWidget {
     required this.onTap,
     this.tone,
     this.chevron = true,
+    this.iconTone = IconTone.teal,
   });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final Color? tone;
   final bool chevron;
+  final IconTone iconTone;
 
   @override
   Widget build(BuildContext context) {
@@ -486,15 +495,9 @@ class _MenuRow extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: destructive ? c.dangerSoft : c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: Icon(icon, size: 19, color: fg),
+            TintedIcon(
+              icon: icon,
+              tone: destructive ? IconTone.danger : iconTone,
             ),
             const SizedBox(width: Space.md),
             Expanded(

@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/notification_style.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/notification.dart';
 
@@ -159,27 +160,6 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
   }
 }
 
-/// Chooses an on-theme icon for a notification by its event. Every chip is
-/// mint with a teal glyph — the icon alone tells the rows apart, so the list
-/// stays calm instead of turning into a colour chart.
-IconData _glyphFor(AppNotification n) {
-  final e = n.event.toLowerCase();
-  if (e.contains('payout') || e.contains('payment') || e.contains('earning')) {
-    return LucideIcons.wallet;
-  }
-  if (e.contains('booking') || e.contains('request')) {
-    return LucideIcons.clipboardList;
-  }
-  if (e.contains('visit') || e.contains('schedule')) {
-    return LucideIcons.calendarCheck;
-  }
-  if (e.contains('review') || e.contains('rating')) return LucideIcons.star;
-  if (e.contains('cancel') || e.contains('declin') || e.contains('alert')) {
-    return LucideIcons.triangleAlert;
-  }
-  return LucideIcons.bell;
-}
-
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({required this.t, required this.item});
   final Translate t;
@@ -189,28 +169,20 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final unread = item.readAt == null;
-    final icon = _glyphFor(item);
+    // Same recipe as the customer notification card: category-tinted chip +
+    // accent dot for unread, title and relative time inline, two-line body.
+    // Previously this role had an extra timestamp row that made rows taller.
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        // Unread rows sit on a soft mint wash; read rows on plain surface.
         color: unread ? c.brand(50) : c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: unread ? c.brand(200) : c.border),
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: unread ? c.brand(100) : c.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: unread ? c.surface : c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(icon, size: 20, color: c.brand(700)),
-          ),
+          NotificationCategoryIcon(event: item.event, unread: unread),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
@@ -218,38 +190,30 @@ class _NotificationCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: AppText(_titleFor(t, item),
                           variant: TypeVariant.body,
-                          weight: AppFontWeight.bold,
+                          weight: unread
+                              ? AppFontWeight.bold
+                              : AppFontWeight.semibold,
                           maxLines: 1),
                     ),
-                    if (unread) ...[
-                      const SizedBox(width: Space.sm),
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                            color: c.brand(600), shape: BoxShape.circle),
-                      ),
-                    ],
+                    const SizedBox(width: Space.sm),
+                    AppText(_fmtWhen(t, item.sentAt ?? item.createdAt),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                        maxLines: 1),
                   ],
                 ),
                 if (item.body != null && item.body!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   AppText(item.body!,
-                      variant: TypeVariant.small, color: c.textMuted, maxLines: 3),
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 2),
                 ],
-                const SizedBox(height: Space.xs),
-                Row(
-                  children: [
-                    Icon(LucideIcons.clock, size: 12, color: c.textSubtle),
-                    const SizedBox(width: 4),
-                    AppText(_fmtWhen(t, item.sentAt ?? item.createdAt),
-                        variant: TypeVariant.caption, color: c.textSubtle),
-                  ],
-                ),
               ],
             ),
           ),

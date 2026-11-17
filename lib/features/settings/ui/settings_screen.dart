@@ -34,7 +34,7 @@ class SettingsScreen extends ConsumerWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: c.surface,
-                borderRadius: BorderRadius.circular(Radii.lg + 2),
+                borderRadius: BorderRadius.circular(Radii.card),
                 border: Border.all(color: c.border),
               ),
               child: Column(

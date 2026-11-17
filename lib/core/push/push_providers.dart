@@ -17,8 +17,11 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   debugPrint('[push] bg message: ${message.messageId}');
 }
 
-/// Binds FCM to the auth lifecycle: when a role signs in, ask permission and
-/// register this device for that role; when it signs out, remove the token.
+/// Binds FCM to the auth lifecycle. Permission is requested only by
+/// `wirePostLoginPermissions` in `core/permissions/post_login_permissions.dart`;
+/// this listener never shows an OS dialog. On an explicit login the post-login
+/// hook registers the device; on a restored session we register only if the
+/// user already granted notifications. Sign-out always removes the token.
 /// Also refreshes the unread badge/notification lists on a foreground push.
 /// Call once from the root widget's build (idempotent via [ref.listen]).
 void wirePushLifecycle(WidgetRef ref) {
@@ -34,15 +37,14 @@ void wirePushLifecycle(WidgetRef ref) {
     (prev, role) async {
       if (role == prev) return;
       if (role == null) {
-        // Signed out — drop the token via whichever role's session we had.
-        final dio = prev == AppRole.caregiver
-            ? ref.read(caregiverDioProvider)
-            : ref.read(customerDioProvider);
-        await push.unregister(dio);
+        // AuthController.signOut already unregistered the token while the
+        // session was still valid. By this point the stores are cleared, so a
+        // second call here would be unauthorised — only observe the change.
         return;
       }
-      final granted = await push.requestPermission();
-      if (!granted) return;
+      // No prompt here. A fresh login is registered by the post-login hook;
+      // a restored session is registered only with an existing grant.
+      if (!await push.hasPermission()) return;
       final dio = role == AppRole.caregiver
           ? ref.read(caregiverDioProvider)
           : ref.read(customerDioProvider);

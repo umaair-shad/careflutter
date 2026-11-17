@@ -7,6 +7,8 @@ import 'app/app.dart';
 import 'core/theme/app_theme.dart';
 import 'core/firebase/firebase_init.dart';
 import 'core/push/push_providers.dart';
+import 'core/push/push_service.dart';
+import 'core/push/push_unregister.dart';
 import 'core/i18n/messages.dart';
 import 'core/i18n/messages_provider.dart';
 import 'core/i18n/settings_controller.dart';
@@ -15,6 +17,7 @@ import 'core/session/secure_storage.dart';
 import 'core/session/session_providers.dart';
 import 'core/session/session_store.dart';
 import 'features/auth/data/auth_api.dart';
+import 'features/auth/domain/app_role.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/state/auth_controller.dart';
 import 'features/customer/data/customer_providers.dart';
@@ -56,6 +59,12 @@ Future<void> main() async {
         authRepositoryProvider.overrideWithValue(repository),
         customerDioProvider.overrideWithValue(customerDio),
         caregiverDioProvider.overrideWithValue(caregiverDio),
+        // Unregister FCM before auth state clears the tokens.
+        pushUnregisterProvider.overrideWithValue((role) async {
+          final dio =
+              role == AppRole.caregiver ? caregiverDio : customerDio;
+          await PushService().unregister(dio);
+        }),
         customerSessionStoreProvider.overrideWithValue(customerStore),
         caregiverSessionStoreProvider.overrideWithValue(caregiverStore),
       ],

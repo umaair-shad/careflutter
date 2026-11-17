@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/emergency_services.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -839,7 +840,7 @@ class _HeroHeader extends ConsumerWidget {
       decoration: BoxDecoration(
         // Mint, like the Today focus card — a flat white hero read as blank.
         color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.brand(100)),
       ),
       child: Stack(
@@ -1329,7 +1330,7 @@ class _NoteCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -1375,7 +1376,7 @@ class _NoticeCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg + 4),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
@@ -1438,7 +1439,7 @@ class _MutedCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg + 4),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(
             color: c.brand(100).withValues(alpha: c.isDark ? 0.6 : 1)),
       ),
@@ -1975,8 +1976,9 @@ class _CheckInChooserSheet extends ConsumerWidget {
   }
 }
 
-/// Emergency SOS sheet: an optional note, a confirm dialog, then POST /sos with
-/// the caregiver's live GPS. Mirrors the customer SOS flow.
+/// Emergency SOS sheet: an optional note, public emergency numbers, a confirm
+/// dialog, then POST /sos with the caregiver's live GPS. Mirrors the customer
+/// SOS flow. No personal family/doctor contacts are ever shown.
 class _SosSheet extends ConsumerStatefulWidget {
   const _SosSheet({required this.visitId});
   final String visitId;
@@ -1988,7 +1990,7 @@ class _SosSheet extends ConsumerStatefulWidget {
 class _SosSheetState extends ConsumerState<_SosSheet> {
   final _note = TextEditingController();
   bool _sending = false;
-  ({int admins, int contacts})? _sent;
+  bool _sent = false;
 
   @override
   void dispose() {
@@ -2030,7 +2032,7 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
     final loc = await ref.read(locationServiceProvider).current();
     final note = _note.text.trim();
     try {
-      final res = await ref.read(caregiverApiProvider).sos(SosInput(
+      await ref.read(caregiverApiProvider).sos(SosInput(
             visitId: widget.visitId,
             note: note.isEmpty ? null : note,
             latitude: loc?.lat.toString(),
@@ -2039,7 +2041,9 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _sent = (admins: res.notifiedAdmins, contacts: res.notifiedContacts);
+        // The backend may report notified contacts; the mobile UI intentionally
+        // never renders personal contacts, only public emergency services.
+        _sent = true;
       });
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -2064,8 +2068,8 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (sent != null)
-                _SosSuccess(t: t, admins: sent.admins, contacts: sent.contacts)
+              if (sent)
+                _SosSuccess(t: t)
               else ...[
                 _SheetHeader(
                   icon: LucideIcons.siren,
@@ -2081,7 +2085,9 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
                   controller: _note,
                   keyboardType: TextInputType.multiline,
                 ),
-                const SizedBox(height: Space.xl),
+                const SizedBox(height: Space.md),
+                EmergencyServicesList(t: t),
+                const SizedBox(height: Space.lg),
                 AppButton(
                   label: t('p4CgVisit.sos.send'),
                   icon: LucideIcons.siren,
@@ -2105,28 +2111,16 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
 }
 
 class _SosSuccess extends StatelessWidget {
-  const _SosSuccess(
-      {required this.t, required this.admins, required this.contacts});
+  const _SosSuccess({required this.t});
   final Translate t;
-  final int admins;
-  final int contacts;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final parts = <String>[
-      if (admins > 0) t('p4CgVisit.sos.safetyTeam'),
-      if (contacts > 0) t('p4CgVisit.sos.contacts', {'n': contacts}),
-    ];
-    final who = parts.isEmpty
-        ? t('p4CgVisit.sos.safetyTeam')
-        : parts.length == 1
-            ? parts.first
-            : t('p4CgVisit.sos.joinAnd', {'a': parts.first, 'b': parts.last});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(height: Space.sm),
         Container(
           width: 56,
           height: 56,
@@ -2142,9 +2136,11 @@ class _SosSuccess extends StatelessWidget {
             weight: AppFontWeight.bold,
             align: TextAlign.center),
         const SizedBox(height: Space.xs),
-        AppText(t('p4CgVisit.sos.notified', {'who': who}),
+        AppText(t('common.emergency.alerted'),
             color: c.textMuted, align: TextAlign.center),
-        const SizedBox(height: Space.xl),
+        const SizedBox(height: Space.lg),
+        EmergencyServicesList(t: t),
+        const SizedBox(height: Space.lg),
         AppButton(
           label: t('p4CgVisit.sos.done'),
           block: true,
@@ -2658,7 +2654,7 @@ class _CashCardState extends ConsumerState<_CashCard> {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Column(

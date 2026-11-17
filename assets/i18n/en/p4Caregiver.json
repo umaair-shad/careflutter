@@ -179,6 +179,7 @@
     "requests": "Requests",
     "visits": "Visits",
     "messages": "Messages",
-    "more": "More"
+    "more": "Account",
+    "account": "Account"
   }
 }

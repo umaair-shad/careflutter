@@ -83,15 +83,39 @@ class GradientHeader extends StatelessWidget {
 }
 
 /// A circular avatar showing a photo, else colourful initials on a theme tint.
+///
+/// Every avatar in the app goes through this widget, so a missing, broken or
+/// loading photo always falls back to initials instead of a blank circle.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.name, this.photoUrl, this.size = 48, this.onDark = false});
+  const Avatar({
+    super.key,
+    required this.name,
+    this.photoUrl,
+    this.size = 48,
+    this.height,
+    this.radius,
+    this.onDark = false,
+    this.colorful = false,
+    this.initialsVariant = TypeVariant.body,
+  });
   final String name;
   final String? photoUrl;
   final double size;
+
+  /// Only for non-square avatars (e.g. a tall profile card). Defaults to [size].
+  final double? height;
+
+  /// Card-style clip; null keeps the classic circular avatar.
+  final BorderRadius? radius;
   final bool onDark;
+
+  /// Deterministic per-name tint, used by directory lists to read lively.
+  final bool colorful;
+  final TypeVariant initialsVariant;
 
   @override
   Widget build(BuildContext context) {
+    final h = height ?? size;
     final initials = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -100,35 +124,60 @@ class Avatar extends StatelessWidget {
         .map((w) => w[0])
         .join()
         .toUpperCase();
+
+    Widget clip(Widget child) => radius != null
+        ? ClipRRect(borderRadius: radius!, child: child)
+        : ClipOval(child: child);
+
     if (photoUrl != null && photoUrl!.isNotEmpty) {
-      return ClipOval(
-        child: Image.network(photoUrl!,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => _initials(context, initials)),
-      );
+      return clip(Image.network(
+        photoUrl!,
+        width: size,
+        height: h,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _initials(context, initials, h),
+      ));
     }
-    return _initials(context, initials);
+    return _initials(context, initials, h);
   }
 
-  Widget _initials(BuildContext context, String initials) {
+  Widget _initials(BuildContext context, String initials, double h) {
     final c = context.care;
+    final Color bg;
+    final Color fg;
+    if (colorful) {
+      final palettes = <(Color, Color)>[
+        (c.brand(100), c.brand(700)),
+        (c.accent(100), c.accent(700)),
+        (c.feedback('info50'), c.feedback('info600')),
+        (c.feedback('success50'), c.feedback('success600')),
+        (c.brand(50), c.brand(800)),
+      ];
+      final p = palettes[name.hashCode.abs() % palettes.length];
+      bg = p.$1;
+      fg = p.$2;
+    } else if (onDark) {
+      bg = Colors.white.withValues(alpha: 0.18);
+      fg = Colors.white;
+    } else {
+      bg = c.brand(100);
+      fg = c.brand(700);
+    }
+    final border = onDark
+        ? Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5)
+        : null;
+    final decoration = radius == null
+        ? BoxDecoration(color: bg, shape: BoxShape.circle, border: border)
+        : BoxDecoration(color: bg, borderRadius: radius, border: border);
     return Container(
       width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: onDark ? Colors.white.withValues(alpha: 0.18) : c.brand(100),
-        border: onDark
-            ? Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5)
-            : null,
-      ),
+      height: h,
+      decoration: decoration,
       alignment: Alignment.center,
       child: AppText(initials.isEmpty ? '•' : initials,
-          variant: TypeVariant.body,
+          variant: initialsVariant,
           weight: AppFontWeight.extrabold,
-          color: onDark ? Colors.white : c.brand(700)),
+          color: fg),
     );
   }
 }
@@ -173,7 +222,7 @@ class StatTile extends StatelessWidget {
               )
             : null,
         color: filled ? null : c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: filled ? null : Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
@@ -248,7 +297,7 @@ class PremiumCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: gradient,
         color: gradient == null ? c.surface : null,
-        borderRadius: BorderRadius.circular(Radii.lg + 4),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: gradient == null ? Border.all(color: c.border) : null,
         // A bordered surface already separates itself; stacking a drop shadow
         // on top of the hairline reads as a grey halo in lists. Only the

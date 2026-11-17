@@ -12,11 +12,17 @@ class Space {
   static const double xxxl = 32;
 }
 
-/// Corner radii. Inputs/chips are tighter than cards; sheets/heroes are roundest.
+/// Corner radii. One token per surface type so every screen looks like it
+/// belongs to the same app: chips/buttons/inputs use [md], every content card
+/// uses [card], and only bottom sheets stay round at [xl].
 class Radii {
   const Radii._();
   static const double sm = 8;
   static const double md = 12;
+
+  /// The single card radius. Slightly tighter than a pill, calm and
+  /// professional — replaces the old 18/20/24px one-off card radii.
+  static const double card = 16;
   static const double lg = 16;
   static const double xl = 24;
   static const double pill = 999;

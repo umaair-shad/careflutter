@@ -11,7 +11,6 @@ import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/dispute.dart';
 import '../domain/documents.dart';
-import '../domain/emergency_contact.dart';
 import '../domain/medical_order.dart';
 import '../domain/notification.dart';
 import '../domain/pagination.dart';
@@ -77,32 +76,6 @@ class CustomerApi implements NotificationPrefsApi {
         );
         return UpdatedProfile.fromJson(res.data!);
       });
-
-  // ---- Emergency contacts --------------------------------------------------
-
-  /// GET /customer/emergency-contacts
-  Future<List<EmergencyContact>> listEmergencyContacts() => _call(() async {
-        final res = await _dio
-            .get<List<dynamic>>('/customer/emergency-contacts');
-        return _list(res.data, EmergencyContact.fromJson);
-      });
-
-  /// POST /customer/emergency-contacts
-  Future<EmergencyContact> addEmergencyContact({
-    required String name,
-    required String phone,
-  }) =>
-      _call(() async {
-        final res = await _dio.post<Map<String, dynamic>>(
-          '/customer/emergency-contacts',
-          data: {'name': name, 'phone': phone},
-        );
-        return EmergencyContact.fromJson(res.data!);
-      });
-
-  /// DELETE /customer/emergency-contacts/:id
-  Future<void> removeEmergencyContact(String id) =>
-      _call(() => _dio.delete('/customer/emergency-contacts/$id'));
 
   // ---- Patients ------------------------------------------------------------
 

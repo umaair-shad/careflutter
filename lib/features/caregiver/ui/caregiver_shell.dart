@@ -37,7 +37,7 @@ class CaregiverShell extends ConsumerWidget {
       (icon: LucideIcons.clipboardList, label: nav('requests')),
       (icon: LucideIcons.calendarDays, label: nav('visits')),
       (icon: LucideIcons.messageSquare, label: nav('messages')),
-      (icon: LucideIcons.menu, label: nav('more')),
+      (icon: LucideIcons.user, label: nav('account')),
     ];
 
     // Pending-requests badge on Requests (index 1) and unread-chat badge on

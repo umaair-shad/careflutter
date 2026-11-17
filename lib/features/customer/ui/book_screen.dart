@@ -118,7 +118,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       body: (sheetCtx) => Container(
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Column(
@@ -475,7 +475,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     horizontal: Space.md, vertical: Space.md),
                 decoration: BoxDecoration(
                   color: c.brand(50),
-                  borderRadius: BorderRadius.circular(Radii.lg + 2),
+                  borderRadius: BorderRadius.circular(Radii.card),
                 ),
                 child: Row(
                   children: [
@@ -582,7 +582,7 @@ class _InfoBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.accent(50),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.accent(200)),
       ),
       child: Row(

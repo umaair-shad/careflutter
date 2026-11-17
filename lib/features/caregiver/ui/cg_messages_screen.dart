@@ -96,7 +96,7 @@ class _CgMessagesScreenState extends ConsumerState<CgMessagesScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: Space.xxl),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
+                    separatorBuilder: (_, _) => const SizedBox(height: Space.md),
                     itemBuilder: (context, i) => Entrance(
                       delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
                       child: _ConversationCard(convo: filtered[i], t: t),
@@ -313,7 +313,7 @@ class _InboxSkeleton extends StatelessWidget {
       children: List.generate(
         5,
         (i) => const Padding(
-          padding: EdgeInsets.only(bottom: Space.sm),
+          padding: EdgeInsets.only(bottom: Space.md),
           child: _ConversationCardSkeleton(),
         ),
       ),
@@ -350,7 +350,7 @@ class _ConversationCardSkeleton extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Skeleton(height: 14, width: 130),
-                SizedBox(height: Space.sm),
+                SizedBox(height: 2),
                 Skeleton(height: 12, width: 200),
               ],
             ),

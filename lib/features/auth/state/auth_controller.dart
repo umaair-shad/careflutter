@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/i18n/settings_controller.dart' show sharedPreferencesProvider;
 import '../../../core/network/api_error.dart';
+import '../../../core/push/push_unregister.dart';
 import '../../../core/session/jwt.dart';
 import '../../../core/session/session_store.dart';
 import '../data/auth_repository.dart';
@@ -30,12 +31,18 @@ class AuthState {
     this.bootError,
     this.role,
     this.me,
+    this.signInEpoch = 0,
   });
 
   final bool booting;
   final Object? bootError;
   final AppRole? role;
   final Me? me;
+
+  /// Increments only on a real sign-in/sign-up (never on session restore).
+  /// Post-login one-time setup (notification + live-location permission) listens
+  /// to this, so the OS prompts can never appear on splash/welcome.
+  final int signInEpoch;
 
   CaregiverStage? get caregiverStage =>
       role == AppRole.caregiver && me != null ? me!.caregiverStage : null;
@@ -45,6 +52,7 @@ class AuthState {
     Object? bootError,
     AppRole? role,
     Me? me,
+    int? signInEpoch,
     bool clearError = false,
     bool clearSession = false,
   }) =>
@@ -53,6 +61,7 @@ class AuthState {
         bootError: clearError ? null : (bootError ?? this.bootError),
         role: clearSession ? null : (role ?? this.role),
         me: clearSession ? null : (me ?? this.me),
+        signInEpoch: signInEpoch ?? this.signInEpoch,
       );
 }
 
@@ -131,13 +140,24 @@ class AuthController extends Notifier<AuthState> {
     final me = await _repo.apiFor(role).getMe(role);
     await _prefs.setString(_roleKey, role.name);
     await _prefs.setString(_lastRoleKey, role.name);
-    state = AuthState(booting: false, role: role, me: me);
+    // Bump the epoch last: post-login permission wiring sees a fully signed-in
+    // state (role + me + tokens) when it reacts.
+    state = AuthState(
+      booting: false,
+      role: role,
+      me: me,
+      signInEpoch: state.signInEpoch + 1,
+    );
   }
 
   Future<void> signOut() async {
     final role = state.role;
     final refresh = role != null ? _repo.storeFor(role).get()?.refreshToken : null;
-    // TODO(P4): unregister push device before clearing the session.
+    // Drop the FCM token while the session is still valid, otherwise the
+    // unregister call has no bearer token and the device stays registered.
+    if (role != null) {
+      await ref.read(pushUnregisterProvider)(role).catchError((_) {});
+    }
     _clearAll();
     state = const AuthState(booting: false);
     if (role != null && refresh != null) {

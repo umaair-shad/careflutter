@@ -289,7 +289,7 @@ class _DisclaimerBanner extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(
@@ -500,18 +500,11 @@ class _NearbyCard extends StatelessWidget {
     final name = cg.user.fullName.isEmpty
         ? t('p4Customer.emergency.caregiverFallback')
         : cg.user.fullName;
-    final initials = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .take(2)
-        .map((w) => w[0])
-        .join()
-        .toUpperCase();
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -519,24 +512,8 @@ class _NearbyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Mint avatar circle, or the caregiver's photo when there is one.
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: c.brand(50),
-                  shape: BoxShape.circle,
-                  image: cg.photoUrl != null
-                      ? DecorationImage(
-                          image: NetworkImage(cg.photoUrl!), fit: BoxFit.cover)
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: cg.photoUrl == null
-                    ? AppText(initials,
-                        weight: AppFontWeight.extrabold, color: c.brand(700))
-                    : null,
-              ),
+              // Shared avatar: photo when available, initials on any failure.
+              Avatar(name: name, photoUrl: cg.photoUrl, size: 52),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -588,8 +565,6 @@ class _NearbyCard extends StatelessWidget {
             label: t('p4Customer.emergency.bookNow'),
             icon: LucideIcons.zap,
             block: true,
-            // TODO(route to Book): caregiversNearby is read-only; the host
-            // wires the booking flow through [onBook].
             onPressed: onBook == null ? null : () => onBook!(item),
           ),
         ],

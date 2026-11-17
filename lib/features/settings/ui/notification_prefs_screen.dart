@@ -161,7 +161,7 @@ class _PrefsFormState extends ConsumerState<_PrefsForm> {
           child: Container(
             decoration: BoxDecoration(
               color: c.surface,
-              borderRadius: BorderRadius.circular(Radii.lg + 2),
+              borderRadius: BorderRadius.circular(Radii.card),
               border: Border.all(color: c.border),
             ),
             child: Column(
@@ -211,7 +211,7 @@ class _IntroCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: CareColors.brandFixed(700),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Row(
         children: [
@@ -339,7 +339,7 @@ class _SafetyNote extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.feedback('danger200')),
       ),
       child: Row(

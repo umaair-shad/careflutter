@@ -454,7 +454,7 @@ class _FormCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -477,11 +477,11 @@ class _SourceGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        borderRadius: BorderRadius.circular(Radii.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -706,7 +706,7 @@ class _IntroCard extends ConsumerWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: CareColors.brandFixed(700),
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

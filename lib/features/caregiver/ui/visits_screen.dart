@@ -298,7 +298,7 @@ class _VisitCard extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Row(
@@ -360,10 +360,14 @@ class _VisitCard extends ConsumerWidget {
                     children: [
                       Icon(LucideIcons.clock, size: 14, color: c.textMuted),
                       const SizedBox(width: 5),
-                      AppText('${v.timeWindowStart} – ${v.timeWindowEnd}',
-                          variant: TypeVariant.small,
-                          color: c.textMuted,
-                          numeric: true),
+                      Flexible(
+                        child: AppText(
+                            '${v.timeWindowStart} – ${v.timeWindowEnd}',
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                            numeric: true,
+                            maxLines: 1),
+                      ),
                       const SizedBox(width: Space.md),
                       Icon(LucideIcons.mapPin, size: 14, color: c.textMuted),
                       const SizedBox(width: 5),

@@ -31,7 +31,7 @@
       },
       "conduct": {
         "h": "Conduct and safety",
-        "p": "Treat caregivers and customers with respect. An in-app SOS button is available during an active visit and alerts the Care Saath team and your emergency contact. You can raise a safety concern tied to a specific visit, which is escalated to our team."
+        "p": "Treat caregivers and customers with respect. An in-app SOS button is available during an active visit and alerts the Care Saath safety team. You can raise a safety concern tied to a specific visit, which is escalated to our team."
       },
       "disputes": {
         "h": "Disputes",
@@ -85,7 +85,7 @@
       },
       "choices": {
         "h": "Your choices",
-        "b1": "View and update your profile, patient profiles, addresses and emergency contacts in the app.",
+        "b1": "View and update your profile, patient profiles and addresses in the app.",
         "b2": "Switch the app language between Urdu and English at any time.",
         "b3": "Remove a patient profile or address when it is not tied to an active booking.",
         "b4": "Contact us to ask about the data we hold about you."
@@ -127,7 +127,7 @@
     "saf1T": "Know who's coming",
     "saf1B": "The caregiver's name and photo are shown to you before the visit begins.",
     "saf2T": "SOS during a visit",
-    "saf2B": "An in-app emergency button alerts our team and your emergency contact, with a clear escalation path.",
+    "saf2B": "An in-app emergency button alerts our safety team with a clear escalation path, and shows public emergency numbers to call for immediate help.",
     "saf3T": "Encrypted health data",
     "saf3B": "Medical documents and personal data are encrypted, with access limited to the assigned caregiver and admin.",
     "saf4T": "Full audit trail",
@@ -154,6 +154,6 @@
     "cantOpen": "Couldn't open that app.",
     "hoursNote": "Support hours: 9am – 9pm, 7 days a week.",
     "emergencyTitle": "This is not an emergency service",
-    "emergencyBody": "Care Saath is not an emergency service. For a medical emergency, call 1122 (Rescue) or your nearest hospital. During a visit, use the in-app SOS button to alert our team and your emergency contact."
+    "emergencyBody": "Care Saath is not an emergency service. For a medical emergency, call 1122 (Rescue), 15 (Police), 115 (Edhi) or your nearest hospital. During a visit, use the in-app SOS button to alert our safety team."
   }
 }

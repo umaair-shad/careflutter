@@ -4,7 +4,6 @@ import '../domain/address.dart';
 import '../domain/booking.dart';
 import '../domain/customer_enums.dart';
 import '../domain/dispute.dart';
-import '../domain/emergency_contact.dart';
 import '../domain/patient.dart';
 import 'customer_api.dart';
 
@@ -65,12 +64,6 @@ final customerPatientsProvider =
 final customerAddressesProvider =
     FutureProvider.autoDispose<List<Address>>((ref) async {
   return ref.watch(customerApiProvider).listAddresses();
-});
-
-/// The customer's SOS emergency contacts (most recent first).
-final customerEmergencyContactsProvider =
-    FutureProvider.autoDispose<List<EmergencyContact>>((ref) async {
-  return ref.watch(customerApiProvider).listEmergencyContacts();
 });
 
 /// The customer's disputes (most recent first), used by the Disputes screen.

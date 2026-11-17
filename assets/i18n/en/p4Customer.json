@@ -185,19 +185,15 @@
     },
     "sos": {
       "confirmTitle": "Send an SOS?",
-      "confirmBody": "This alerts the CareSaath safety team and your emergency contacts about this visit right away. Only use it in a real emergency.",
+      "confirmBody": "This alerts the CareSaath safety team about this visit right away. Only use it in a real emergency.",
       "cancel": "Cancel",
       "send": "Send SOS",
       "title": "Safety & SOS",
-      "subtitle": "Alert our team and your emergency contacts.",
+      "subtitle": "Alert our safety team.",
       "noteLabel": "Add a note (optional)",
       "noteHint": "What's happening? (optional)",
       "onlyEmergency": "Use only in a real emergency.",
-      "safetyTeam": "our safety team",
-      "contacts": "{n, plural, one {# emergency contact} other {# emergency contacts}}",
-      "joinAnd": "{a} and {b}",
       "successTitle": "Help is on the way",
-      "notified": "We notified {who}. Stay where you are if it is safe to do so.",
       "done": "Done"
     },
     "tracker": {

@@ -34,6 +34,15 @@
   "toast": {
     "dismiss": "Dismiss"
   },
+  "emergency": {
+    "servicesTitle": "Emergency services",
+    "servicesHint": "Public helplines — tap to call",
+    "police": "Police",
+    "ambulance": "Ambulance · Rescue 1122",
+    "edhi": "Edhi Ambulance",
+    "helpline": "CareSaath 24/7 Helpline",
+    "alerted": "The CareSaath safety team has been alerted. For immediate help, call a public emergency service below."
+  },
   "search": {
     "patients": "Search patient name",
     "clear": "Clear search"

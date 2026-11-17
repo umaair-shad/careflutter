@@ -17,20 +17,16 @@
   },
   "sos": {
     "title": "Emergency SOS",
-    "subtitle": "Alert the safety team and your emergency contacts.",
+    "subtitle": "Alert the safety team.",
     "noteLabel": "What's happening? (optional)",
     "noteHint": "Add a short note for the safety team",
     "send": "Send SOS",
     "confirmTitle": "Send emergency SOS?",
-    "confirmBody": "This alerts the Care Saath safety team and your emergency contacts with your live location. Use only in a real emergency.",
+    "confirmBody": "This alerts the Care Saath safety team with your live location. Use only in a real emergency.",
     "cancel": "Cancel",
     "locating": "Getting your location…",
     "onlyEmergency": "Only use SOS in a genuine emergency.",
     "successTitle": "Help is on the way",
-    "notified": "{who} been notified.",
-    "safetyTeam": "The safety team has",
-    "contacts": "{n} emergency contact(s) have",
-    "joinAnd": "{a} and {b}",
     "done": "Done"
   },
   "report": {

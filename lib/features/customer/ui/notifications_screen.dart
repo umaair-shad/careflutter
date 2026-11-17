@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/notification_style.dart';
 import '../data/customer_providers.dart';
 import '../domain/notification.dart';
 
@@ -139,42 +140,13 @@ class _NotificationCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: unread ? c.brand(50) : c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: unread ? c.brand(100) : c.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // Mint icon chip; a shade stronger on an unread (mint) card so it
-              // still separates from the surface behind it.
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: unread ? c.brand(100) : c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.bell, size: 20, color: c.brand(700)),
-              ),
-              if (unread)
-                Positioned(
-                  right: -1,
-                  top: -1,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: c.accent(500),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.brand(50), width: 2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          NotificationCategoryIcon(event: item.event, unread: unread),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
@@ -189,11 +161,13 @@ class _NotificationCard extends StatelessWidget {
                           weight: unread
                               ? AppFontWeight.bold
                               : AppFontWeight.semibold,
-                          maxLines: 2),
+                          maxLines: 1),
                     ),
                     const SizedBox(width: Space.sm),
                     AppText(_relativeTime(t, item.createdAt),
-                        variant: TypeVariant.caption, color: c.textMuted),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                        maxLines: 1),
                   ],
                 ),
                 if (item.body != null && item.body!.isNotEmpty) ...[
@@ -201,7 +175,7 @@ class _NotificationCard extends StatelessWidget {
                   AppText(item.body!,
                       variant: TypeVariant.small,
                       color: c.textMuted,
-                      maxLines: 3),
+                      maxLines: 2),
                 ],
               ],
             ),

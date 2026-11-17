@@ -12,6 +12,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
@@ -195,8 +196,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final initials =
-        name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0]).join().toUpperCase();
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -207,8 +206,7 @@ class _Header extends StatelessWidget {
               width: 96,
               height: 112,
               decoration: BoxDecoration(
-                color: c.brand(100),
-                borderRadius: BorderRadius.circular(Radii.xl),
+                borderRadius: BorderRadius.circular(Radii.card),
                 border: Border.all(color: c.border),
                 boxShadow: [
                   BoxShadow(
@@ -217,20 +215,16 @@ class _Header extends StatelessWidget {
                     offset: const Offset(0, 4),
                   ),
                 ],
-                image: cg.photoUrl != null
-                    ? DecorationImage(
-                        image: NetworkImage(cg.photoUrl!),
-                        fit: BoxFit.cover,
-                      )
-                    : null,
               ),
-              alignment: Alignment.center,
-              child: cg.photoUrl == null
-                  ? AppText(initials,
-                      variant: TypeVariant.h1,
-                      weight: AppFontWeight.extrabold,
-                      color: c.brand(800))
-                  : null,
+              clipBehavior: Clip.antiAlias,
+              child: Avatar(
+                name: name,
+                photoUrl: cg.photoUrl,
+                size: 96,
+                height: 112,
+                radius: BorderRadius.circular(Radii.card),
+                initialsVariant: TypeVariant.h1,
+              ),
             ),
             if (verified)
               Positioned(
@@ -402,7 +396,7 @@ class _StatRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: Space.md + 2, horizontal: Space.sm),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.xl),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(

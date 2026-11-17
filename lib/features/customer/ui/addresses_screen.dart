@@ -14,6 +14,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/customer_providers.dart';
 import '../domain/address.dart';
 
@@ -39,7 +40,7 @@ class AddressesScreen extends ConsumerWidget {
       scroll: false,
       trailing: IconButton(
         tooltip: t('p4CustomerB.addresses.addTooltip'),
-        onPressed: onAddAddress, // TODO(route)
+        onPressed: onAddAddress,
         icon: Icon(LucideIcons.mapPinPlus, color: c.brand(700)),
       ),
       child: async.when(
@@ -64,7 +65,7 @@ class AddressesScreen extends ConsumerWidget {
                 action: AppButton(
                   label: t('p4CustomerB.addresses.add'),
                   icon: LucideIcons.plus,
-                  onPressed: onAddAddress, // TODO(route)
+                  onPressed: onAddAddress,
                 ),
               ),
             );
@@ -178,22 +179,15 @@ class _AddressCard extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Mint icon chip (40px) — the app's standard list leading.
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: Icon(LucideIcons.mapPin, color: c.brand(700), size: 20),
+            const TintedIcon(
+              icon: LucideIcons.mapPin,
+              tone: IconTone.blue,
             ),
             const SizedBox(width: Space.md),
             Expanded(

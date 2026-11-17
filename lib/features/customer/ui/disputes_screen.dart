@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 import '../domain/dispute.dart';
@@ -180,7 +181,7 @@ class _DisputeCard extends ConsumerWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -188,14 +189,9 @@ class _DisputeCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child: Icon(LucideIcons.gavel, color: c.brand(700), size: 20),
+              const TintedIcon(
+                icon: LucideIcons.gavel,
+                tone: IconTone.amber,
               ),
               const SizedBox(width: Space.md),
               Expanded(
@@ -209,7 +205,9 @@ class _DisputeCard extends ConsumerWidget {
                         maxLines: 1),
                     const SizedBox(height: 2),
                     AppText(_fmtDate(dispute.createdAt),
-                        variant: TypeVariant.caption, color: c.textMuted),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                        maxLines: 1),
                   ],
                 ),
               ),
@@ -227,28 +225,32 @@ class _DisputeCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.sm + 2),
           AppText(dispute.description,
-              variant: TypeVariant.small, color: c.text, maxLines: 4),
+              variant: TypeVariant.small, color: c.text, maxLines: 2),
           if ((dispute.resolutionNote ?? '').isNotEmpty) ...[
-            const SizedBox(height: Space.md),
+            const SizedBox(height: Space.sm),
             Container(
-              padding: const EdgeInsets.all(Space.md),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Space.md, vertical: Space.sm),
               decoration: BoxDecoration(
                 color: c.feedback('success50'),
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  AppText(t('p4Misc.disputes.resolution'),
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.feedback('success700')),
-                  const SizedBox(height: 2),
-                  AppText(dispute.resolutionNote!,
+                  Icon(LucideIcons.circleCheck,
+                      size: 14, color: c.feedback('success700')),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: AppText(
+                      '${t('p4Misc.disputes.resolution')}: '
+                      '${dispute.resolutionNote!}',
                       variant: TypeVariant.small,
-                      color: c.feedback('success700')),
+                      color: c.feedback('success700'),
+                      maxLines: 1,
+                    ),
+                  ),
                 ],
               ),
             ),

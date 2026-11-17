@@ -23,6 +23,7 @@ import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/earnings.dart';
 import '../domain/enums.dart';
@@ -161,23 +162,23 @@ class EarningsScreen extends ConsumerWidget {
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: const [
-            Skeleton(height: 180, radius: Radii.xl),
+            Skeleton(height: 180, radius: Radii.card),
             SizedBox(height: Space.lg),
             Row(children: [
-              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
+              Expanded(child: Skeleton(height: 96, radius: Radii.card)),
               SizedBox(width: Space.md),
-              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
+              Expanded(child: Skeleton(height: 96, radius: Radii.card)),
             ]),
             SizedBox(height: Space.md),
             Row(children: [
-              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
+              Expanded(child: Skeleton(height: 96, radius: Radii.card)),
               SizedBox(width: Space.md),
-              Expanded(child: Skeleton(height: 96, radius: Radii.lg + 2)),
+              Expanded(child: Skeleton(height: 96, radius: Radii.card)),
             ]),
             SizedBox(height: Space.xl),
             Skeleton(height: 18, width: 150),
             SizedBox(height: Space.md),
-            Skeleton(height: 148, radius: Radii.lg + 2),
+            Skeleton(height: 148, radius: Radii.card),
           ],
         ),
         error: (e, _) => ErrorView(
@@ -302,6 +303,7 @@ class _EarningsBody extends ConsumerWidget {
                 delay: const Duration(milliseconds: 60),
                 child: _StatCard(
                   icon: LucideIcons.wallet,
+                  tone: IconTone.emerald,
                   label: t('p4CgEarn.stat.available'),
                   value: _rupees(earnings.availableAmount),
                 ),
@@ -313,6 +315,7 @@ class _EarningsBody extends ConsumerWidget {
                 delay: const Duration(milliseconds: 110),
                 child: _StatCard(
                   icon: LucideIcons.clock,
+                  tone: IconTone.amber,
                   label: t('p4CgEarn.stat.pending'),
                   value: _rupees(earnings.pendingAmount),
                 ),
@@ -328,6 +331,7 @@ class _EarningsBody extends ConsumerWidget {
                 delay: const Duration(milliseconds: 160),
                 child: _StatCard(
                   icon: LucideIcons.trendingUp,
+                  tone: IconTone.blue,
                   label: t('p4CgEarn.stat.paidOut'),
                   value: _rupees(earnings.lifetimeEarnings),
                 ),
@@ -339,6 +343,7 @@ class _EarningsBody extends ConsumerWidget {
                 delay: const Duration(milliseconds: 210),
                 child: _StatCard(
                   icon: LucideIcons.percent,
+                  tone: IconTone.violet,
                   label: t('p4CgEarn.stat.commission'),
                   value: _rupees(earnings.lifetimeCommission),
                 ),
@@ -357,7 +362,7 @@ class _EarningsBody extends ConsumerWidget {
         ),
         const SizedBox(height: Space.md),
         accountsAsync.when(
-          loading: () => const Skeleton(height: 76, radius: Radii.lg + 2),
+          loading: () => const Skeleton(height: 76, radius: Radii.card),
           error: (e, _) => ErrorView(
             error: e,
             onRetry: () => ref.invalidate(caregiverPayoutAccountsProvider),
@@ -366,6 +371,7 @@ class _EarningsBody extends ConsumerWidget {
             if (items.isEmpty) {
               return _InfoPanel(
                 icon: LucideIcons.landmark,
+                tone: IconTone.blue,
                 text: t('p4CaregiverB.earnings.noAccounts'),
               );
             }
@@ -390,7 +396,7 @@ class _EarningsBody extends ConsumerWidget {
         _SectionHead(title: t('p4CaregiverB.earnings.recentPayouts')),
         const SizedBox(height: Space.md),
         ref.watch(caregiverPayoutsProvider).when(
-              loading: () => const Skeleton(height: 96, radius: Radii.lg + 2),
+              loading: () => const Skeleton(height: 96, radius: Radii.card),
               error: (e, _) => ErrorView(
                 error: e,
                 onRetry: () => ref.invalidate(caregiverPayoutsProvider),
@@ -399,6 +405,7 @@ class _EarningsBody extends ConsumerWidget {
                 if (items.isEmpty) {
                   return _InfoPanel(
                     icon: LucideIcons.receipt,
+                    tone: IconTone.violet,
                     text: t('p4CaregiverB.earnings.noPayouts'),
                   );
                 }
@@ -432,7 +439,7 @@ class _BalanceHero extends ConsumerWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.brand(700),
-        borderRadius: BorderRadius.circular(Radii.xl),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,7 +452,7 @@ class _BalanceHero extends ConsumerWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(Radii.md + 2),
+                  borderRadius: BorderRadius.circular(Radii.md),
                 ),
                 child: const Icon(LucideIcons.wallet,
                     color: Colors.white, size: 22),
@@ -520,7 +527,7 @@ class _Card extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
       ),
       child: child,
@@ -597,13 +604,18 @@ class _SectionHead extends StatelessWidget {
   }
 }
 
-/// One money fact: a mint icon chip, the figure, and its label.
+/// One money fact: a tinted icon chip, the figure, and its label.
 class _StatCard extends StatelessWidget {
-  const _StatCard(
-      {required this.icon, required this.label, required this.value});
+  const _StatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.tone = IconTone.teal,
+  });
   final IconData icon;
   final String label;
   final String value;
+  final IconTone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -613,16 +625,7 @@ class _StatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(icon, size: 18, color: c.brand(700)),
-          ),
+          TintedIcon(icon: icon, tone: tone, size: 36),
           const SizedBox(height: Space.sm + 2),
           AppText(value,
               variant: TypeVariant.lead,
@@ -659,17 +662,10 @@ class _AccountRow extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                  color: c.brand(50),
-                  borderRadius: BorderRadius.circular(Radii.md)),
-              child: Icon(
-                  isBank ? LucideIcons.landmark : LucideIcons.smartphone,
-                  color: c.brand(700),
-                  size: 21),
+            TintedIcon(
+              icon: isBank ? LucideIcons.landmark : LucideIcons.smartphone,
+              tone: isBank ? IconTone.blue : IconTone.violet,
+              size: 44,
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -775,7 +771,8 @@ class _PayoutRow extends ConsumerWidget {
                 AppText(_rupees(r.amount),
                     variant: TypeVariant.lead,
                     weight: AppFontWeight.extrabold,
-                    numeric: true),
+                    numeric: true,
+                    maxLines: 1),
                 const SizedBox(height: 5),
                 _StatusChip(label: st.label, bg: st.bg, fg: st.fg),
                 if (_hasActions) ...[
@@ -826,11 +823,16 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-/// A soft mint panel — where this screen says something rather than shows it.
+/// A soft tinted panel — where this screen says something rather than shows it.
 class _InfoPanel extends StatelessWidget {
-  const _InfoPanel({required this.icon, required this.text});
+  const _InfoPanel({
+    required this.icon,
+    required this.text,
+    this.tone = IconTone.blue,
+  });
   final IconData icon;
   final String text;
+  final IconTone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -839,11 +841,11 @@ class _InfoPanel extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 24, color: c.brand(700)),
+          TintedIcon(icon: icon, tone: tone, size: 40),
           const SizedBox(width: Space.md),
           Expanded(
             child: AppText(text,

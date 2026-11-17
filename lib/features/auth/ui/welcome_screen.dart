@@ -323,7 +323,7 @@ class _Card extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.xl),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: Shadows.pop(dark: c.isDark),
       ),

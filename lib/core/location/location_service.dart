@@ -18,6 +18,19 @@ enum LocationFailure { serviceOff, denied, deniedForever, error }
 class LocationService {
   const LocationService();
 
+  /// Requests live-location access once, right after a successful login. This
+  /// never takes a GPS fix and is never called from splash/welcome — the OS
+  /// prompt therefore appears only after the user is actually signed in.
+  Future<void> requestPermission() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        await Geolocator.requestPermission();
+      }
+    } catch (_) {/* permission prompts must never block login */}
+  }
+
   /// Ensures location services are on and permission is granted, requesting it
   /// if needed. Returns null on success, or the reason it failed.
   Future<LocationFailure?> ensurePermission() async {

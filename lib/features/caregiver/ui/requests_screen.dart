@@ -19,6 +19,8 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../chat/ui/chat_format.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
@@ -336,7 +338,7 @@ class _CombinedRequestsView extends ConsumerWidget {
             ),
             for (var i = 0; i < historyItems.length; i++) ...[
               Padding(
-                padding: const EdgeInsets.only(bottom: Space.sm + 2),
+                padding: const EdgeInsets.only(bottom: Space.md),
                 child: Entrance(
                   delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
                   child: _HistoryRow(item: historyItems[i]),
@@ -401,15 +403,9 @@ class _HistoryRow extends ConsumerWidget {
       padding: const EdgeInsets.all(Space.md),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: st.bg,
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(LucideIcons.userRound, size: 19, color: st.fg),
+          const TintedIcon(
+            icon: LucideIcons.userRound,
+            tone: IconTone.blue,
           ),
           const SizedBox(width: Space.md),
           Expanded(
@@ -538,93 +534,60 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final urgent = deadline != null &&
         deadline.difference(DateTime.now()).inMinutes <= 120;
 
+    // One compact row for the patient + state, then the actions. The old
+    // layout had a separate chip row, a double avatar wrapper and a shadow,
+    // which made a pending card ~3x taller than the history rows below it.
     return Container(
-      padding: const EdgeInsets.all(Space.md + 2),
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 4),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Top state chip + elapsed time / countdown (matching reference design)
-          Row(
-            children: [
-              _StateChip(
-                label: urgent
-                    ? t('p4CgReq.urgent')
-                    : t('p4CgReq.newRequest'),
-                fg: urgent ? const Color(0xFFDC2626) : const Color(0xFF0369A1),
-                bg: urgent ? const Color(0xFFFEE2E2) : const Color(0xFFE0F2FE),
-              ),
-              const Spacer(),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(
-                    urgent ? '15 min ago' : '2 min ago',
-                    variant: TypeVariant.caption,
-                    color: c.textMuted,
-                  ),
-                  const SizedBox(width: 5),
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: urgent
-                          ? const Color(0xFFEA580C)
-                          : const Color(0xFF10B981),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          // Patient info row
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.brand(50),
-                  shape: BoxShape.circle,
-                ),
-                child: Avatar(name: patient.name, size: 48),
-              ),
+              Avatar(name: patient.name, size: 44),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(
-                      patient.name,
-                      variant: TypeVariant.body,
-                      weight: AppFontWeight.extrabold,
-                      maxLines: 1,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: AppText(patient.name,
+                              weight: AppFontWeight.bold, maxLines: 1),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        _StateChip(
+                          label: urgent
+                              ? t('p4CgReq.urgent')
+                              : t('p4CgReq.newRequest'),
+                          fg: urgent
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF0369A1),
+                          bg: urgent
+                              ? const Color(0xFFFEE2E2)
+                              : const Color(0xFFE0F2FE),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     AppText(
-                      _service(t, b.serviceType),
+                      '${_service(t, b.serviceType)}  ·  ${relativeTime(
+                        DateTime.tryParse(b.createdAt) ?? DateTime.now(), t,
+                      )}',
                       variant: TypeVariant.small,
                       color: c.textMuted,
                       maxLines: 1,
                     ),
-                    const SizedBox(height: 6),
-                    // Location & Time row
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
@@ -663,11 +626,11 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                 weight: AppFontWeight.extrabold,
                 color: c.brand(700),
                 numeric: true,
+                maxLines: 1,
               ),
             ],
           ),
-          const SizedBox(height: Space.md),
-          // Action buttons: "Decline" (secondary) + "Accept Request" (primary)
+          const SizedBox(height: Space.sm + 2),
           Row(
             children: [
               Expanded(
@@ -694,7 +657,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
   }
 }
 
-/// Small state pill — "New Request" (mint) or "Urgent" (red).
+/// Small state pill — "New Request" (blue) or "Urgent" (red).
 class _StateChip extends StatelessWidget {
   const _StateChip(
       {required this.label, required this.fg, required this.bg});
@@ -705,7 +668,7 @@ class _StateChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(Radii.pill),

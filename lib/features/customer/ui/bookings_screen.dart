@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 
@@ -231,7 +232,7 @@ class _BookingCard extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
         ),
         child: Column(
@@ -241,13 +242,10 @@ class _BookingCard extends StatelessWidget {
               children: [
                 // Caregiver avatar (identity line); the list item carries no
                 // name, so we show the service + a caregiver tag beside it.
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                      color: c.brand(50), shape: BoxShape.circle),
-                  child: Icon(LucideIcons.userRound,
-                      color: c.brand(700), size: 22),
+                const TintedIcon(
+                  icon: LucideIcons.userRound,
+                  tone: IconTone.teal,
+                  size: 44,
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(
