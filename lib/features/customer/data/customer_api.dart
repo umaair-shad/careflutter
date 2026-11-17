@@ -43,6 +43,32 @@ class CustomerApi implements NotificationPrefsApi {
         return Me.fromJson(res.data!);
       });
 
+  /// POST /customer/me/photo (multipart: file) — JPEG/PNG/WEBP, max 10 MB.
+  /// This route ships with the local web backend and may 404 on older servers.
+  Future<ProfilePhoto> uploadMePhoto({
+    required List<int> bytes,
+    required String filename,
+    required String contentType,
+  }) =>
+      _call(() async {
+        final form = FormData.fromMap({
+          'file': MultipartFile.fromBytes(
+            bytes,
+            filename: filename,
+            contentType: DioMediaType.parse(contentType),
+          ),
+        });
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/customer/me/photo',
+          data: form,
+        );
+        return ProfilePhoto.fromJson(res.data!);
+      });
+
+  /// DELETE /customer/me/photo — clears the user's profile photo.
+  Future<void> removeMePhoto() =>
+      _call(() => _dio.delete('/customer/me/photo'));
+
   /// PATCH /customer/me
   Future<UpdatedProfile> updateMe(UpdateProfileInput dto) => _call(() async {
         final res = await _dio.patch<Map<String, dynamic>>(

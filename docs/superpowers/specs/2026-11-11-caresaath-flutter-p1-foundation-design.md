@@ -25,7 +25,7 @@ Because the app is ~40 screens plus heavy subsystems (realtime chat, WebRTC call
 
 ### Constraints & rules
 - **No changes outside the Flutter project.** Any required backend change is surfaced to Sajid for a decision, not made directly.
-- Backend (local dev) is reached via the **ngrok tunnel**; the Render URL is the release default.
+- The app targets the **live Render backend** in every build mode; override with `--dart-define=API_BASE_URL` for local development.
 - The **Firebase Admin SDK key** in `careflutter/.env` is a server secret and is **never** bundled into the app. The app uses `google-services.json` (already present in `carenative/android/app/`) / `GoogleService-Info.plist` only.
 - Reuse the existing **en/ur i18n JSON** message files verbatim.
 
@@ -57,7 +57,7 @@ Exact versions are pinned during P1 scaffolding (latest stable compatible with F
 lib/
   main.dart                       # bootstrap: ensureInitialized, Firebase, ProviderScope, hydrate
   core/
-    config/        env.dart, api_config.dart        # ngrok vs prod base URL
+    config/        env.dart, api_config.dart        # live base URL + access key
     theme/         care_colors.dart, typography.dart, spacing.dart,
                    shadows.dart, app_theme.dart     # ported from carenative/src/theme
     network/       dio_client.dart, auth_interceptor.dart,
@@ -119,12 +119,12 @@ Two independent stores (`customerSession`, `caregiverSession`), each keyed separ
 - **Preemptive refresh:** before non-`/auth/` requests, if access token is expired/near-expiry (≤30s), refresh first. One in-flight refresh shared across concurrent requests.
 - **Reactive 401:** on a 401 that is an *auth-token* error, refresh (rotating the pair) and retry once. **Business 401s** (matching `/check[-_]?in|checkout|otp|webhook/i`) are **not** treated as auth failures.
 - **Refresh rules (critical):** network drop / timeout / 5xx on `/auth/refresh` **must not** clear the session; only an explicit **401/403** clears it. Cold-start-friendly timeouts (45s refresh; 25s JSON; 60s multipart).
-- **Headers:** always send `ngrok-skip-browser-warning: 1`; `Authorization: Bearer` when a token exists; let Dio set multipart boundaries.
+- **Headers:** send `x-api-key` when configured; `Authorization: Bearer` when a token exists; let Dio set multipart boundaries.
 - **Errors:** `ApiError(status, message)` parsing the NestJS `AllExceptionsFilter` shape (`message: string | string[]`). A dedicated `NETWORK_ERROR` for unreachable server.
 - `uploadFile`, `openFile` (download+open PDF), and `raw` (resumable chunk) equivalents are introduced when their consumers land (P2+), but the interceptor contract is set here.
 
 ### Config
-`Env` resolves `API_BASE_URL` from `--dart-define=API_BASE_URL=...`, defaulting to the **ngrok tunnel** `https://reoccupy-dodge-dexterity.ngrok-free.dev/api/v1` in debug and the Render URL in release. A `GET /health` probe is available.
+`Env` resolves `API_BASE_URL` from `--dart-define=API_BASE_URL=...` (or `--dart-define-from-file=config/env.json`), defaulting to the live Render URL `https://caresaath-api.onrender.com/api/v1` in every build mode. A `GET /health` probe is available.
 
 ---
 
@@ -184,7 +184,7 @@ Two independent stores (`customerSession`, `caregiverSession`), each keyed separ
 
 - **Unit:** JWT decode/expiry; auth interceptor refresh logic (preemptive, reactive 401, business-401 skip, 5xx-keeps-session, rotation race); session store get/set/clear/notify; ICU format/stripTags; token/role routing in the auth controller (admin blocked, caregiver intent, stage computation). Backend calls mocked.
 - **Widget:** auth screens render in light/dark and en/ur(RTL); theme extension resolves semantic colors; text scaling.
-- **Integration (manual, documented):** real phone + OTP against the ngrok backend using the console-printed dev OTP, landing in the placeholder home; relaunch restores session; airplane-mode launch keeps session and shows retry.
+- **Integration (manual, documented):** real phone + OTP against the live backend, relaunch restores session; airplane-mode launch keeps session and shows retry.
 - TDD per the test-driven-development skill where practical (logic-first units before UI).
 
 ---

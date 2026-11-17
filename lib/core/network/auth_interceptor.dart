@@ -33,7 +33,6 @@ class AuthInterceptor extends Interceptor {
   @override
   Future<void> onRequest(
       RequestOptions options, RequestInterceptorHandler handler) async {
-    options.headers['ngrok-skip-browser-warning'] = '1';
     if (options.data is FormData) {
       options.sendTimeout = const Duration(seconds: 60);
       options.receiveTimeout = const Duration(seconds: 60);
@@ -111,7 +110,6 @@ class AuthInterceptor extends Interceptor {
         '/auth/refresh',
         data: {'refreshToken': current.refreshToken},
         options: Options(
-          headers: {'ngrok-skip-browser-warning': '1'},
           receiveTimeout: const Duration(seconds: 45),
           sendTimeout: const Duration(seconds: 45),
         ),

@@ -25,6 +25,21 @@ class UpdatedProfile {
       );
 }
 
+/// `POST /customer/me/photo` response — the stored key and a delivery URL.
+/// The URL is ignored by the UI (it refetches `/customer/me`), but keeping it
+/// here means a future screen can render the photo without a second request.
+class ProfilePhoto {
+  const ProfilePhoto({required this.photoKey, required this.photoUrl});
+
+  final String photoKey;
+  final String photoUrl;
+
+  factory ProfilePhoto.fromJson(Map<String, dynamic> j) => ProfilePhoto(
+        photoKey: j['photoKey'] as String? ?? '',
+        photoUrl: j['photoUrl'] as String? ?? '',
+      );
+}
+
 /// PATCH `/customer/me` body. Fields optional (`UpdateProfileInput`).
 class UpdateProfileInput {
   const UpdateProfileInput({

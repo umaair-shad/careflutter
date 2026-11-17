@@ -16,7 +16,7 @@ import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -187,10 +187,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
+          AppSearchField(
             controller: _searchCtrl,
             hint: t('p4Pay.payments.searchHint'),
-            prefix: const Icon(LucideIcons.search, size: 20),
             onChanged: (v) => setState(() => _query = v),
           ),
           const SizedBox(height: Space.md),

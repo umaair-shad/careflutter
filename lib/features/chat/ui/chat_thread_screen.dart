@@ -18,11 +18,13 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../auth/state/auth_controller.dart';
 import '../data/chat_api.dart';
 import '../data/chat_providers.dart';
 import '../data/chat_uploads.dart';
 import '../data/voice_player.dart';
 import '../domain/chat_models.dart';
+import '../domain/upload_task.dart';
 import 'chat_composer.dart';
 import 'chat_format.dart';
 import 'chat_media.dart';
@@ -409,6 +411,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final convosAsync = ref.watch(conversationsProvider);
     final convo = ref.watch(conversationProvider(_counterpartId));
     final me = ref.watch(currentUserIdProvider);
+    final myProfile = ref.watch(authControllerProvider.select((s) => s.me));
     final messagesAsync = ref.watch(conversationMessagesProvider(_counterpartId));
     final name = convo?.counterpartName.isNotEmpty == true
         ? convo!.counterpartName
@@ -417,11 +420,26 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final canSend = convo?.activeBookingId != null;
     final convoLoading = convosAsync.isLoading && convo == null;
 
-    // Outgoing uploads for this thread, oldest first.
-    final uploads = [
+    // Outgoing uploads for this thread, oldest first. Confirmed uploads are
+    // rendered as regular message bubbles (see `bridging`) so the image stays
+    // put until the server list catches up; only still-active uploads get a
+    // progress bubble.
+    final allUploads = [
       for (final u in ref.watch(chatUploadsProvider))
         if (u.counterpartUserId == _counterpartId) u,
     ];
+    final uploads = [
+      for (final u in allUploads)
+        if (u.status != UploadStatus.confirming || u.confirmedMessage == null)
+          u,
+    ];
+    // Newest-first, matching the message page's ordering.
+    final bridging = [
+      for (final u in allUploads.reversed)
+        if (u.status == UploadStatus.confirming && u.confirmedMessage != null)
+          u.confirmedMessage!,
+    ];
+    final bridgingIds = bridging.map((m) => m.id).toSet();
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -484,7 +502,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 ],
               ),
               data: (page) {
-                final items = page.items;
+                // Merge server-confirmed messages that the refreshed page does
+                // not contain yet, and hide any duplicates once it does.
+                final items = [
+                  ...bridging,
+                  ...page.items.where((m) => !bridgingIds.contains(m.id)),
+                ];
                 if (items.isEmpty && uploads.isEmpty) {
                   return ListView(
                     children: [
@@ -567,6 +590,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                           isMine: isMine,
                           counterpartName: name,
                           currentUserId: me,
+                          myName: myProfile?.fullName ?? t('p4Chat.thread.defaultName'),
+                          myPhotoUrl: myProfile?.photoUrl,
                           runEnd: runEnd,
                           t: t,
                           onLongPress: () => _openMessageMenu(m, isMine),
@@ -698,6 +723,8 @@ class _MessageRow extends StatelessWidget {
     required this.isMine,
     required this.counterpartName,
     required this.currentUserId,
+    required this.myName,
+    this.myPhotoUrl,
     required this.runEnd,
     required this.t,
     required this.onLongPress,
@@ -710,6 +737,8 @@ class _MessageRow extends StatelessWidget {
   final bool isMine;
   final String counterpartName;
   final String? currentUserId;
+  final String myName;
+  final String? myPhotoUrl;
 
   /// True on the newest bubble of a run — the one that carries the avatar,
   /// the timestamp and the ticks.
@@ -752,7 +781,20 @@ class _MessageRow extends StatelessWidget {
     if (isMine) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
-        children: [Expanded(child: column)],
+        children: [
+          Expanded(child: column),
+          const SizedBox(width: Space.sm),
+          SizedBox(
+            width: _avatarSize,
+            child: runEnd
+                ? Avatar(
+                    name: myName,
+                    photoUrl: myPhotoUrl,
+                    size: _avatarSize,
+                  )
+                : null,
+          ),
+        ],
       );
     }
     return Row(
@@ -852,18 +894,24 @@ class _Bubble extends StatelessWidget {
               scale: 0.99,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(Radii.md + 2),
-                child: message.url == null
-                    ? _mediaFallback(context, LucideIcons.image)
-                    : Image.network(
-                        message.url!,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (ctx, child, progress) =>
-                            progress == null
-                                ? child
-                                : _mediaFallback(ctx, LucideIcons.image),
-                        errorBuilder: (ctx, _, _) =>
-                            _mediaFallback(ctx, LucideIcons.imageOff),
-                      ),
+                child: SizedBox(
+                  width: kChatMediaThumbWidth,
+                  height: kChatMediaThumbHeight,
+                  child: message.url == null
+                      ? _mediaFallback(context, LucideIcons.image)
+                      : Image.network(
+                          message.url!,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          cacheWidth: kChatMediaThumbWidth.toInt() * 2,
+                          loadingBuilder: (ctx, child, progress) =>
+                              progress == null
+                                  ? child
+                                  : _mediaFallback(ctx, LucideIcons.image),
+                          errorBuilder: (ctx, _, _) =>
+                              _mediaFallback(ctx, LucideIcons.imageOff),
+                        ),
+                ),
               ),
             ),
             _caption(fg),
@@ -930,8 +978,8 @@ class _Bubble extends StatelessWidget {
   Widget _mediaFallback(BuildContext context, IconData icon) {
     final c = context.care;
     return Container(
-      width: 200,
-      height: 150,
+      width: kChatMediaThumbWidth,
+      height: kChatMediaThumbHeight,
       alignment: Alignment.center,
       color: c.surfaceMuted,
       child: Icon(icon, color: c.textMuted, size: 32),

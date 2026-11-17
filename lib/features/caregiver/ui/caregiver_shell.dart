@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
+import '../../chat/data/chat_providers.dart';
 import '../data/caregiver_providers.dart';
 import 'cg_messages_screen.dart';
 import 'more_screen.dart';
@@ -43,8 +44,10 @@ class CaregiverShell extends ConsumerWidget {
     // Messages (index 3); 0 while loading / on error.
     final pending =
         ref.watch(caregiverPendingRequestsCountProvider).asData?.value ?? 0;
-    final unread = ref.watch(caregiverUnreadMessagesCountProvider);
-    final badges = <int>[0, pending, 0, unread, 0];
+    // Unread badge counts conversations, not individual messages.
+    final unread = ref.watch(unreadConversationCountProvider);
+    final visits = ref.watch(caregiverUpcomingVisitsCountProvider).asData?.value ?? 0;
+    final badges = <int>[0, pending, visits, unread, 0];
 
     return Scaffold(
       backgroundColor: c.bg,

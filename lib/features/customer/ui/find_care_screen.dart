@@ -11,7 +11,7 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/caregiver_directory.dart';
@@ -96,19 +96,15 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
         tooltip: 'Filter',
       ),
       scroll: false,
-      padding: const EdgeInsets.symmetric(horizontal: Space.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.md),
-            child: AppTextField(
-              controller: _searchCtrl,
-              hint: t('p4Customer.findCare.searchHint'),
-              prefix: const Icon(LucideIcons.search, size: 20),
-              onChanged: (v) => setState(() => _query = v),
-            ),
+          AppSearchField(
+            controller: _searchCtrl,
+            hint: t('p4Customer.findCare.searchHint'),
+            onChanged: (v) => setState(() => _query = v),
           ),
+          const SizedBox(height: Space.md),
           Expanded(
             child: async.when(
         loading: () => ListView(

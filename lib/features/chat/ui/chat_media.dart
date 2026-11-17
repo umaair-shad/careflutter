@@ -6,6 +6,12 @@ import '../domain/chat_models.dart';
 /// Bubbles never cross this share of the screen width.
 const double kBubbleMaxWidthFactor = 0.78;
 
+/// Fixed media thumbnail box (WhatsApp-style): every image in the thread gets
+/// the same footprint regardless of source resolution, so a 12 MP photo can't
+/// blow up into a full-screen bubble. Tapping opens the full-screen viewer.
+const double kChatMediaThumbWidth = 220;
+const double kChatMediaThumbHeight = 165;
+
 /// Every tappable control in the thread clears the 44pt / 48dp floor.
 const double kMediaControl = 44;
 

@@ -107,7 +107,10 @@
     "preferredLanguage": "Preferred language",
     "saveChanges": "Save changes",
     "saved": "Profile updated",
-    "saveError": "Could not save profile"
+    "saveError": "Could not save profile",
+    "photoUpdated": "Profile photo updated",
+    "photoRemoved": "Profile photo removed",
+    "photoError": "Couldn't update your photo. Please try again."
   },
   "account": {
     "title": "Account",

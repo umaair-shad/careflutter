@@ -16,7 +16,6 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
-import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -703,10 +702,8 @@ class _AddressCard extends StatelessWidget {
             ),
           ),
           if (hasLoc) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
-              child: MapEmbed(lat: la, lng: ln, height: 220),
-            ),
+            // A map tile duplicated the address line above and the native
+            // "Open in maps" action below; keep only the actionable link.
             Padding(
               padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
               child: AppButton(

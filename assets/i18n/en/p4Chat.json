@@ -1,5 +1,7 @@
 {
   "title": "Messages",
+  "searchHintCustomer": "Search by caregiver or message",
+  "searchHintCaregiver": "Search by patient or message",
   "thread": {
     "defaultName": "Chat",
     "call": "Call",

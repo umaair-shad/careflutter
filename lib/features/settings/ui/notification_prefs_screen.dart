@@ -62,7 +62,7 @@ class NotificationPrefsScreen extends ConsumerWidget {
       child: async.when(
         loading: () => const _PrefsLoading(),
         error: (e, _) => Padding(
-          padding: const EdgeInsets.only(top: Space.xxxl),
+          padding: const EdgeInsets.only(top: Space.lg),
           child: ErrorView(
             error: e,
             onRetry: () => ref.invalidate(notificationPrefsProvider),
@@ -71,7 +71,7 @@ class NotificationPrefsScreen extends ConsumerWidget {
         data: (prefs) {
           if (prefs.isEmpty) {
             return Padding(
-              padding: const EdgeInsets.only(top: Space.xxxl),
+              padding: const EdgeInsets.only(top: Space.lg),
               child: EmptyView(
                 icon: LucideIcons.bellOff,
                 title: t('p4Prefs.empty.title'),

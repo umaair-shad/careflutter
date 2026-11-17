@@ -10,7 +10,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/caregiver_providers.dart';
@@ -206,10 +206,9 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
+          AppSearchField(
             controller: _searchCtrl,
             hint: t('p4CgReq.searchHint'),
-            prefix: const Icon(LucideIcons.search, size: 20),
             onChanged: (v) => setState(() => _query = v),
           ),
           const SizedBox(height: Space.md),

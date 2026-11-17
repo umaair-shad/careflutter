@@ -1,5 +1,7 @@
 {
   "title": "پیغامات",
+  "searchHintCustomer": "نگہداشت کنندہ یا پیغام سے تلاش کریں",
+  "searchHintCaregiver": "مریض یا پیغام سے تلاش کریں",
   "thread": {
     "defaultName": "گفتگو",
     "call": "کال",

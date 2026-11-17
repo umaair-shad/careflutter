@@ -70,6 +70,33 @@ class ChatUploads extends Notifier<List<UploadTask>> {
     ];
   }
 
+  /// Retire a confirmed upload once (and only once) the authoritative message
+  /// list contains its server id. This is a local provider read on a short
+  /// bounded interval — no extra network requests — and the thread de-dupes by
+  /// message id, so removing a fraction late can never show two bubbles.
+  Future<void> _retireWhenVisible({
+    required String taskId,
+    required String counterpartUserId,
+    required String messageId,
+  }) async {
+    for (var attempt = 0; attempt < 40; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!state.any((x) => x.id == taskId)) return; // already gone
+      final items = ref
+          .read(conversationMessagesProvider(counterpartUserId))
+          .asData
+          ?.value
+          .items;
+      if (items != null && items.any((m) => m.id == messageId)) {
+        _remove(taskId);
+        return;
+      }
+    }
+    // Fallback: never strand a bridge task if the refetch never surfaces the
+    // message (e.g. the thread was left before it completed).
+    if (state.any((x) => x.id == taskId)) _remove(taskId);
+  }
+
   // ---- Public API -----------------------------------------------------------
 
   /// Queues [media] for [bookingId] and starts uploading. Returns the local
@@ -220,16 +247,31 @@ class ChatUploads extends Notifier<List<UploadTask>> {
         if (t.nextIndex >= t.chunkCount) {
           _patch(id, (x) => x.copyWith(status: UploadStatus.completing));
           try {
-            await _api.completeUpload(
+            final created = await _api.completeUpload(
               t.bookingId,
               t.uploadId!,
               caption: t.caption,
               replyToId: t.replyToId,
             );
-            _remove(id);
+            // Bridge the optimistic thumbnail to the server-backed bubble:
+            // keep the task alive rendering `created` until the refreshed list
+            // contains it. Removing immediately used to blank the image for
+            // several seconds while the refetch was in flight.
+            _patch(
+              id,
+              (x) => x.copyWith(
+                status: UploadStatus.confirming,
+                confirmedMessage: created,
+              ),
+            );
             ref.invalidate(
                 conversationMessagesProvider(t.counterpartUserId));
             ref.invalidate(conversationsProvider);
+            _retireWhenVisible(
+              taskId: id,
+              counterpartUserId: t.counterpartUserId,
+              messageId: created.id,
+            );
           } on ApiError catch (e) {
             if (_staleSession.contains(e.status)) {
               // Session lapsed between the last chunk and complete.

@@ -45,7 +45,7 @@ class TermsScreen extends ConsumerWidget {
           children: [
             LegalHeader(
               eyebrow: t('p4Legal.terms.word'),
-              title: t('p4Legal.terms.title'),
+              // AppScreen already shows this title in the AppBar.
               updated: t('p4Legal.terms.updated'),
               intro: t('p4Legal.terms.intro'),
             ),

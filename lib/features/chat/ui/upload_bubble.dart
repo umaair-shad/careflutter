@@ -15,9 +15,6 @@ import '../domain/upload_task.dart';
 import 'chat_format.dart';
 import 'chat_media.dart';
 
-/// Thumbnail width for an outgoing photo / video still being uploaded.
-const double _thumbWidth = 220;
-
 /// An outgoing media message that is still uploading.
 ///
 /// It looks like the bubble it is about to become, with a determinate ring over
@@ -78,6 +75,7 @@ class UploadBubble extends ConsumerWidget {
         case UploadStatus.failed:
           uploads.resume(task.id);
         case UploadStatus.completing:
+        case UploadStatus.confirming:
           break;
       }
     }
@@ -168,6 +166,7 @@ String _statusLine(UploadTask task, Translate t) => switch (task.status) {
           'total': formatBytes(task.totalBytes),
         }),
       UploadStatus.completing => t('mobile.chat.sending'),
+      UploadStatus.confirming => t('mobile.chat.sending'),
       UploadStatus.failed => t('mobile.chat.failed'),
     };
 
@@ -192,8 +191,8 @@ class _Thumb extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Radii.md + 2),
       child: SizedBox(
-        width: _thumbWidth,
-        height: 165,
+        width: kChatMediaThumbWidth,
+        height: kChatMediaThumbHeight,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -201,7 +200,7 @@ class _Thumb extends StatelessWidget {
               Image.memory(
                 task.bytes,
                 fit: BoxFit.cover,
-                cacheWidth: 520,
+                cacheWidth: kChatMediaThumbWidth.toInt() * 2,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) =>
                     ColoredBox(color: c.brand(900)),
@@ -266,8 +265,10 @@ class _ProgressControl extends StatelessWidget {
           t('mobile.chat.resume'),
         ),
       UploadStatus.completing => (LucideIcons.check, t('mobile.chat.sending')),
+      UploadStatus.confirming => (LucideIcons.check, t('mobile.chat.sending')),
     };
-    final busy = task.status == UploadStatus.completing;
+    final busy = task.status == UploadStatus.completing ||
+        task.status == UploadStatus.confirming;
 
     return Semantics(
       button: !busy,

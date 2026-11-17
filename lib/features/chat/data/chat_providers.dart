@@ -21,6 +21,15 @@ final conversationsProvider =
   return ref.watch(chatApiProvider).listConversations();
 });
 
+/// Number of **conversations with unread messages** — the badge on both roles'
+/// Messages tab. Deliberately not the sum of `unreadCount`: 60 messages in two
+/// conversations must read `2`, not `60`.
+final unreadConversationCountProvider = Provider.autoDispose<int>((ref) {
+  final convos = ref.watch(conversationsProvider).asData?.value;
+  if (convos == null) return 0;
+  return convos.where((c) => c.unreadCount > 0).length;
+});
+
 /// The single [Conversation] for a counterpart, derived from the inbox list
 /// (there is no single-conversation endpoint). Null while loading / unknown.
 final conversationProvider =

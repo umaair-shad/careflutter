@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -9,16 +11,28 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
-import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/photo_picker_avatar.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
 import '../domain/profile.dart';
 
+/// Accepted photo MIME types mirror the backend's image validation.
+String _photoMime(XFile x) {
+  final m = x.mimeType;
+  if (m != null && (m == 'image/jpeg' || m == 'image/png' || m == 'image/webp')) {
+    return m;
+  }
+  final n = x.name.toLowerCase();
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
 /// Edit the signed-in customer's profile.
-/// Allows updating Full Name and Email. Phone number is locked/read-only.
-/// Saves via `PATCH /customer/me`.
+/// Allows updating Full Name, Email and Photo. Phone number is locked/read-only.
+/// Saves via `PATCH /customer/me` / `POST /customer/me/photo`.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key, this.onDone});
 
@@ -35,6 +49,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _phone;
   late String _lang; // 'EN' | 'UR'
   bool _saving = false;
+  bool _photoBusy = false;
+  bool _removeBusy = false;
   String? _nameError;
 
   @override
@@ -77,9 +93,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
           );
       // Keep the auth `Me` (and the Account screen) in sync. Best-effort.
-      try {
-        await ref.read(authControllerProvider.notifier).reloadMe();
-      } catch (_) {/* the save already succeeded */}
+      await _reloadMe();
       if (!mounted) return;
       AppToast.show(context, t('p4CustomerB.editProfile.saved'));
       widget.onDone?.call();
@@ -90,6 +104,58 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Best-effort refresh so the Account card and this avatar pick up the photo.
+  Future<void> _reloadMe() async {
+    try {
+      await ref.read(authControllerProvider.notifier).reloadMe();
+    } catch (_) {/* the save/upload already succeeded */}
+  }
+
+  Future<void> _uploadPhoto(XFile x) async {
+    final t = ref.read(translateProvider);
+    setState(() => _photoBusy = true);
+    try {
+      final bytes = await x.readAsBytes();
+      await ref.read(customerApiProvider).uploadMePhoto(
+            bytes: bytes,
+            filename: x.name,
+            contentType: _photoMime(x),
+          );
+      await _reloadMe();
+      if (!mounted) return;
+      AppToast.show(context, t('p4CustomerB.editProfile.photoUpdated'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, t('p4CustomerB.editProfile.photoError'),
+            error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final t = ref.read(translateProvider);
+    setState(() => _removeBusy = true);
+    try {
+      await ref.read(customerApiProvider).removeMePhoto();
+      await _reloadMe();
+      if (!mounted) return;
+      AppToast.show(context, t('p4CustomerB.editProfile.photoRemoved'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, t('p4CustomerB.editProfile.photoError'),
+            error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _removeBusy = false);
     }
   }
 
@@ -108,32 +174,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Avatar Display
+          // Same camera-badged photo control the caregiver profile uses.
           Center(
-            child: Stack(
-              children: [
-                Container(
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(
-                    color: c.brand(50),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.brand(300), width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: c.shadow.withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Avatar(
-                    name: me?.fullName ?? 'User',
-                    size: 84,
-                  ),
-                ),
-              ],
+            child: PhotoPickerAvatar(
+              name: me?.fullName ?? 'User',
+              photoUrl: me?.photoUrl,
+              size: 88,
+              busy: _photoBusy,
+              showRemove: me?.photoUrl != null && me!.photoUrl!.isNotEmpty,
+              removeBusy: _removeBusy,
+              onPick: _uploadPhoto,
+              onRemove: _removePhoto,
             ),
           ),
           const SizedBox(height: Space.lg),

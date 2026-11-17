@@ -10,7 +10,6 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -213,10 +212,24 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
           loading: _locating,
           onPressed: _locating ? null : _useCurrentLocation,
         ),
-        if (_gpsLat != null && _gpsLng != null) ...[
-          const SizedBox(height: Space.md),
-          MapEmbed(lat: _gpsLat!, lng: _gpsLng!, height: 220),
-        ],
+        // The GPS fix only narrows the nearby list; a map here was decorative.
+        // Show a compact coordinate confirmation instead of a full map tile.
+        if (_gpsLat != null && _gpsLng != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: Row(
+              children: [
+                Icon(LucideIcons.mapPin,
+                    size: 16, color: context.care.brand(700)),
+                const SizedBox(width: Space.xs),
+                AppText(
+                  '${_gpsLat!.toStringAsFixed(4)}, ${_gpsLng!.toStringAsFixed(4)}',
+                  variant: TypeVariant.small,
+                  color: context.care.textMuted,
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: Space.lg),
         _SelectorSection(
           title: t('p4Customer.emergency.service'),

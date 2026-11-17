@@ -11,13 +11,16 @@ class LegalHeader extends StatelessWidget {
   const LegalHeader({
     super.key,
     required this.eyebrow,
-    required this.title,
+    this.title,
     required this.updated,
     required this.intro,
   });
 
   final String eyebrow;
-  final String title;
+
+  /// Omit when the surrounding AppScreen already shows this title in its
+  /// AppBar, so the page heading isn't rendered twice.
+  final String? title;
   final String updated;
   final String intro;
 
@@ -31,9 +34,11 @@ class LegalHeader extends StatelessWidget {
             variant: TypeVariant.caption,
             weight: AppFontWeight.extrabold,
             color: c.brand(600)),
-        const SizedBox(height: Space.sm),
-        AppText(title,
-            variant: TypeVariant.h1, weight: AppFontWeight.extrabold),
+        if (title != null) ...[
+          const SizedBox(height: Space.sm),
+          AppText(title!,
+              variant: TypeVariant.h1, weight: AppFontWeight.extrabold),
+        ],
         const SizedBox(height: Space.md),
         Container(
           padding:

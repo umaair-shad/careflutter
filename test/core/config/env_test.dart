@@ -9,7 +9,7 @@ void main() {
   test('apiBaseUrl falls back to the Render deployment without a define', () {
     // No --dart-define is set under `flutter test`, so the compile-time default
     // is used. Debug and release now share one default: point a build at a
-    // local/ngrok backend with --dart-define=API_BASE_URL=http://…/api/v1.
+    // a different backend with --dart-define=API_BASE_URL=http://…/api/v1.
     expect(
       Env.apiBaseUrl,
       'https://caresaath-api.onrender.com/api/v1',

@@ -196,7 +196,9 @@ class _MapEmbedState extends State<MapEmbed> {
                     Icon(LucideIcons.map, size: 12, color: c.brand(700)),
                     const SizedBox(width: 4),
                     Text(
-                      'CareSaath Live Map',
+                      widget.destLat != null && widget.destLng != null
+                          ? 'Live route'
+                          : 'Location',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,

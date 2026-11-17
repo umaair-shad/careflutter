@@ -9,9 +9,10 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
-import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/profile_identity_card.dart';
+import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../auth/state/auth_controller.dart';
 
 /// The customer's account menu: who you are, then the canonical settings
@@ -21,38 +22,6 @@ import '../../auth/state/auth_controller.dart';
 /// warmth comes from the mint avatar well and the uniform mint icon chips.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
-
-  void _confirmSignOut(BuildContext context, WidgetRef ref) {
-    showAppSheet(
-      context: context,
-      title: 'Sign Out',
-      subtitle: 'Are you sure you want to sign out of CareSaath?',
-      body: (ctx) => const SizedBox(height: Space.sm),
-      actions: (ctx) => Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: FilledButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                ref.read(authControllerProvider.notifier).signOut();
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: context.care.feedback('danger600'),
-              ),
-              child: const Text('Sign Out'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,8 +39,9 @@ class AccountScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Entrance(
-            child: _IdentityCard(
+            child: ProfileIdentityCard(
               name: name,
+              photoUrl: me?.photoUrl,
               phone: me?.phone,
               email: me?.email,
               editLabel: t('p4CustomerB.account.editProfile'),
@@ -167,99 +137,10 @@ class AccountScreen extends ConsumerWidget {
                     label: t('p4CustomerB.account.signOut'),
                     tone: c.feedback('danger600'),
                     chevron: false,
-                    onTap: () => _confirmSignOut(context, ref),
+                    onTap: () => confirmSignOut(context, ref),
                   ),
                 ]),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Who is signed in — a calm surface card with a mint avatar well, the name as
-/// the loudest thing on the screen, contact details beneath, and an edit
-/// affordance that opens the same profile editor as the menu row.
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({
-    required this.name,
-    required this.phone,
-    required this.email,
-    required this.editLabel,
-    required this.onEdit,
-  });
-  final String name;
-  final String? phone;
-  final String? email;
-  final String editLabel;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg + 2),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration:
-                BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
-            child: Avatar(name: name, size: 64),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(name,
-                    variant: TypeVariant.title,
-                    weight: AppFontWeight.extrabold,
-                    maxLines: 1),
-                if (phone?.isNotEmpty == true) ...[
-                  const SizedBox(height: 2),
-                  AppText(phone!,
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1,
-                      numeric: true),
-                ],
-                if (email?.isNotEmpty == true) ...[
-                  const SizedBox(height: 1),
-                  AppText(email!,
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: Space.sm),
-          Tooltip(
-            message: editLabel,
-            child: PressScale(
-              onTap: onEdit,
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.brand(50),
-                  borderRadius: BorderRadius.circular(Radii.md),
-                  border: Border.all(color: c.brand(100)),
-                ),
-                child: Icon(LucideIcons.pencil, size: 18, color: c.brand(700)),
-              ),
             ),
           ),
         ],

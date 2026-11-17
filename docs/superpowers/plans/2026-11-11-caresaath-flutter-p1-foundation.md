@@ -15,8 +15,8 @@
 - **No changes outside `careflutter/`.** Any needed backend change is surfaced to the user, not made.
 - **App id / bundle id:** `com.caresaath` (matches existing `google-services.json` + `GoogleService-Info.plist`, project `caresaath-2e460`).
 - **Platforms:** Android minSdk 26 (Android 8), iOS 13. Android-first for testing; iOS wired from the start.
-- **API base URL:** from `--dart-define=API_BASE_URL`; debug default `https://reoccupy-dodge-dexterity.ngrok-free.dev/api/v1`, release default `https://caresaath-api.onrender.com/api/v1`.
-- **Every request** sends header `ngrok-skip-browser-warning: 1`; `Authorization: Bearer <access>` when a token exists.
+- **API base URL:** from `--dart-define=API_BASE_URL` (or `--dart-define-from-file=config/env.json`); default `https://caresaath-api.onrender.com/api/v1` in every build mode.
+- **Every request** sends header `x-api-key` when configured; `Authorization: Bearer <access>` when a token exists.
 - **Session clearing:** ONLY an explicit `401`/`403` from `/auth/refresh` clears a session. Network/timeout/`5xx` must keep it.
 - **Business 401s** (message matches `/check[-_]?in|checkout|otp|webhook/i`) must NOT trigger token refresh.
 - **i18n:** copy `carenative/src/i18n/messages/{en,ur}/*.json` verbatim; namespacing preserved; unknown key renders as the key.
@@ -60,9 +60,9 @@
 **Interfaces:**
 - Produces: `class Env { static String get apiBaseUrl; static bool get isRelease; }`
 
-- [ ] **Step 1: Write the failing test** — `env_test.dart`: `test('apiBaseUrl falls back to ngrok default in debug', () { expect(Env.apiBaseUrl, contains('/api/v1')); });` and a test that a provided `String.fromEnvironment('API_BASE_URL')` is returned when set (document that `--dart-define` can't be injected at test time; assert the default branch and the getter shape).
+- [ ] **Step 1: Write the failing test** — `env_test.dart`: `test('apiBaseUrl falls back to Render default', () { expect(Env.apiBaseUrl, contains('/api/v1')); });` and a test that a provided `String.fromEnvironment('API_BASE_URL')` is returned when set (document that `--dart-define` can't be injected at test time; assert the default branch and the getter shape).
 - [ ] **Step 2:** Run `flutter test test/core/config/env_test.dart`. Expected: FAIL (Env undefined).
-- [ ] **Step 3:** Implement `Env.apiBaseUrl` reading `const String.fromEnvironment('API_BASE_URL', defaultValue: <debug ngrok>)`; use `kReleaseMode` to pick the Render default when the define is empty in release.
+- [ ] **Step 3:** Implement `Env.apiBaseUrl` reading `const String.fromEnvironment('API_BASE_URL', defaultValue: <Render URL>)`; use the Render default when the define is empty.
 - [ ] **Step 4:** Run the test. Expected: PASS.
 - [ ] **Step 5:** Commit.
 
@@ -179,7 +179,7 @@
 
 **Interfaces:**
 - Consumes: Task 8 `SessionStore`, Task 2 `Env`.
-- Produces: `class ApiError implements Exception { final int status; final String message; }` + `const networkError`; `Dio createDio(SessionStore store)` wiring `AuthInterceptor`. The interceptor: preemptive refresh before non-`/auth/` requests when access token expired/≤30s; reactive single-flight refresh on auth-token 401 then retry once; business-401 passthrough; refresh clears session only on 401/403, keeps it on network/timeout/5xx; sets `ngrok-skip-browser-warning` + Bearer headers; timeouts 25s JSON / 45s refresh / 60s multipart.
+- Produces: `class ApiError implements Exception { final int status; final String message; }` + `const networkError`; `Dio createDio(SessionStore store)` wiring `AuthInterceptor`. The interceptor: preemptive refresh before non-`/auth/` requests when access token expired/≤30s; reactive single-flight refresh on auth-token 401 then retry once; business-401 passthrough; refresh clears session only on 401/403, keeps it on network/timeout/5xx; sets `x-api-key` + Bearer headers; timeouts 25s JSON / 45s refresh / 60s multipart.
 
 - [ ] **Step 1: Write the failing tests** (Dio `MockAdapter` / mocktail), each asserting one Review-Focus behavior:
   - preemptive refresh: expired access ⇒ a `/auth/refresh` call precedes the real request; new token used.
@@ -318,9 +318,9 @@
 - Create: `docs/superpowers/plans/p1-verification.md` (steps + results)
 
 **Interfaces:**
-- Consumes: the running app + the live backend via ngrok.
+- Consumes: the running app + the live backend.
 
-- [ ] **Step 1:** With the backend running, launch the app with `flutter run --dart-define=API_BASE_URL=https://reoccupy-dodge-dexterity.ngrok-free.dev/api/v1`.
+- [ ] **Step 1:** Launch the app against the live backend with `flutter run --dart-define-from-file=config/env.json`.
 - [ ] **Step 2:** Enter a test phone, tap send; read the OTP from the backend console (`[DEV-SMS] OTP for +92…`), enter it, verify sign-in lands in the role placeholder home. Record the result.
 - [ ] **Step 3:** Kill and relaunch the app: confirm the session is restored (goes straight to the role home).
 - [ ] **Step 4:** Enable airplane mode and relaunch: confirm the session is kept and a retry/boot-error path shows (not a drop to login).

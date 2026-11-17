@@ -495,10 +495,24 @@ class _ServiceGrid extends StatelessWidget {
                     ),
                     const SizedBox(width: Space.md),
                     Expanded(
-                      child: AppText(t(_services[i].labelKey),
-                          variant: TypeVariant.body,
+                      // Vibrant service badge: a solid saturated pill so the
+                      // browse list reads as coloured chips at a glance, not
+                      // as five identical rows of plain text.
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: Space.sm + 2, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _serviceColors[i % _serviceColors.length].fg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: AppText(
+                          t(_services[i].labelKey),
+                          variant: TypeVariant.caption,
                           weight: AppFontWeight.bold,
-                          maxLines: 1),
+                          color: Colors.white,
+                          maxLines: 1,
+                        ),
+                      ),
                     ),
                     Icon(LucideIcons.chevronRight,
                         size: 18, color: c.textSubtle),

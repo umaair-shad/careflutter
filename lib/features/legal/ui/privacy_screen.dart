@@ -42,7 +42,7 @@ class PrivacyScreen extends ConsumerWidget {
           children: [
             LegalHeader(
               eyebrow: t('p4Legal.privacy.word'),
-              title: t('p4Legal.privacy.title'),
+              // AppScreen already shows this title in the AppBar.
               updated: t('p4Legal.privacy.updated'),
               intro: t('p4Legal.privacy.intro'),
             ),

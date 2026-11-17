@@ -11,7 +11,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../chat/data/chat_providers.dart';
@@ -47,18 +47,15 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     return AppScreen(
       title: t('p4Chat.title'),
       scroll: false,
-      padding: const EdgeInsets.symmetric(horizontal: Space.lg),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.md),
-            child: AppTextField(
-              controller: _searchCtrl,
-              hint: 'Search by caregiver or message...',
-              prefix: const Icon(LucideIcons.search, size: 20),
-              onChanged: (v) => setState(() => _query = v),
-            ),
+          AppSearchField(
+            controller: _searchCtrl,
+            hint: t('p4Chat.searchHintCustomer'),
+            onChanged: (v) => setState(() => _query = v),
           ),
+          const SizedBox(height: Space.md),
           Expanded(
             child: RefreshIndicator(
               color: c.brand(700),

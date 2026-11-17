@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
-import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -14,6 +13,8 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/profile_identity_card.dart';
+import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
@@ -42,14 +43,24 @@ class MoreScreen extends ConsumerWidget {
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final name = me?.fullName.trim().isNotEmpty == true
         ? me!.fullName
-        : 'Sana Tariq';
+        : 'Caregiver';
 
     return AppScreen(
       title: t('p4CaregiverB.more.title'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Entrance(child: _IdentityCard(name: name, phone: me?.phone, t: t)),
+          Entrance(
+            child: ProfileIdentityCard(
+              name: name,
+              photoUrl: me?.photoUrl,
+              phone: me?.phone,
+              email: me?.email,
+              subtitle: t('p4CaregiverB.more.myProfile'),
+              editLabel: t('common.actions.edit'),
+              onEdit: () => context.push('/caregiver/profile'),
+            ),
+          ),
           const SizedBox(height: Space.lg),
           const Entrance(
             delay: Duration(milliseconds: 50),
@@ -118,8 +129,7 @@ class MoreScreen extends ConsumerWidget {
                         : 'Log out',
                     tone: c.feedback('danger600'),
                     chevron: false,
-                    onTap: () =>
-                        ref.read(authControllerProvider.notifier).signOut(),
+                    onTap: () => confirmSignOut(context, ref),
                   ),
                 ]),
               ],
@@ -148,88 +158,6 @@ class _SectionHeader extends StatelessWidget {
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
           color: c.textMuted,
-        ),
-      ),
-    );
-  }
-}
-
-/// Who is signed in — a calm surface card with a mint avatar well.
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({required this.name, required this.phone, required this.t});
-  final String name;
-  final String? phone;
-  final Translate t;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PressScale(
-      onTap: () => context.push('/caregiver/profile'),
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
-          border: Border.all(color: c.border),
-          boxShadow: [
-            BoxShadow(
-              color: c.shadow.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.brand(50),
-                shape: BoxShape.circle,
-                border: Border.all(color: c.brand(200), width: 1.5),
-              ),
-              child: Avatar(name: name, size: 56),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: AppText(name,
-                            variant: TypeVariant.lead,
-                            weight: AppFontWeight.extrabold,
-                            maxLines: 1),
-                      ),
-                      const SizedBox(width: 5),
-                      Icon(LucideIcons.badgeCheck, size: 18, color: c.brand(600)),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText(t('p4CaregiverB.more.myProfile'),
-                          variant: TypeVariant.small,
-                          color: c.brand(700),
-                          weight: AppFontWeight.semibold,
-                          maxLines: 1),
-                      const SizedBox(width: 2),
-                      Icon(LucideIcons.chevronRight, size: 14, color: c.brand(700)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Icon(LucideIcons.chevronRight, size: 20, color: c.textMuted),
-          ],
         ),
       ),
     );

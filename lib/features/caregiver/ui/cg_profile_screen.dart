@@ -20,6 +20,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/document_viewer_sheet.dart';
+import '../../../shared/widgets/photo_picker_avatar.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
@@ -196,11 +197,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   CaregiverProfileRow get _p => widget.me.profile;
 
-  Future<void> _changePhoto() async {
+  /// The shared avatar widget hands us the picked file (camera or gallery).
+  Future<void> _changePhoto(XFile x) async {
     try {
-      final x = await ImagePicker().pickImage(
-          source: ImageSource.gallery, imageQuality: 85, maxWidth: 1400);
-      if (x == null) return;
       setState(() => _photoBusy = true);
       final bytes = await x.readAsBytes();
       final mime = x.mimeType ?? _guessMime(x.name);
@@ -462,11 +461,13 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   padding: const EdgeInsets.all(Space.lg),
                   child: Row(
                     children: [
-                      _PhotoAvatar(
+                      PhotoPickerAvatar(
                         name: widget.name,
                         photoUrl: p.photoUrl,
+                        size: 74,
                         busy: _photoBusy,
-                        onEdit: _photoBusy ? null : _changePhoto,
+                        onDark: true,
+                        onPick: _changePhoto,
                       ),
                       const SizedBox(width: Space.lg),
                       Expanded(
@@ -1162,84 +1163,6 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 // ---------------------------------------------------------------------------
 // Pieces
 // ---------------------------------------------------------------------------
-
-/// Hero avatar with an edit badge; shows a spinner while a photo uploads.
-class _PhotoAvatar extends StatelessWidget {
-  const _PhotoAvatar({
-    required this.name,
-    required this.photoUrl,
-    required this.busy,
-    required this.onEdit,
-  });
-  final String name;
-  final String? photoUrl;
-  final bool busy;
-  final VoidCallback? onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 74,
-      height: 74,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2.5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.22),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Avatar(name: name, photoUrl: photoUrl, onDark: true, size: 68),
-          ),
-          if (busy)
-            const Positioned.fill(
-              child: Center(
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.6, color: Colors.white),
-                ),
-              ),
-            ),
-          Positioned(
-            right: -2,
-            bottom: -2,
-            child: GestureDetector(
-              onTap: onEdit,
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: CareColors.brandFixed(700), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Icon(LucideIcons.camera,
-                    size: 14, color: CareColors.brandFixed(800)),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 enum _BannerTone { info, warning, danger }
 

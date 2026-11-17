@@ -14,6 +14,11 @@ enum UploadStatus {
   /// Every chunk is in; waiting for the server to assemble + create the message.
   completing,
 
+  /// The server created the message. We keep the task (rendering the confirmed
+  /// [confirmedMessage] as a normal bubble) until the refreshed message list
+  /// actually contains it, so the image never blinks out in between.
+  confirming,
+
   /// Something went wrong. The task stays so the user can retry or dismiss it.
   failed,
 }
@@ -37,6 +42,7 @@ class UploadTask {
     this.sentBytes = 0,
     this.nextIndex = 0,
     this.error,
+    this.confirmedMessage,
   });
 
   /// Local id (not the server's `uploadId`).
@@ -59,6 +65,11 @@ class UploadTask {
   /// The first chunk index that still has to go out.
   final int nextIndex;
   final String? error;
+
+  /// The authoritative message the server returned from `completeUpload`.
+  /// Present only in [UploadStatus.confirming]; the thread renders it as a
+  /// regular bubble until the refreshed list contains the same id.
+  final ChatMessage? confirmedMessage;
 
   String get filename => media.filename;
   String get mimeType => media.mimeType;
@@ -91,6 +102,7 @@ class UploadTask {
     int? nextIndex,
     String? error,
     bool clearError = false,
+    ChatMessage? confirmedMessage,
   }) =>
       UploadTask(
         id: id,
@@ -104,5 +116,6 @@ class UploadTask {
         sentBytes: sentBytes ?? this.sentBytes,
         nextIndex: nextIndex ?? this.nextIndex,
         error: clearError ? null : (error ?? this.error),
+        confirmedMessage: confirmedMessage ?? this.confirmedMessage,
       );
 }

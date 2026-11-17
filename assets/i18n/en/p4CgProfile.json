@@ -44,6 +44,7 @@
   },
   "photo": {
     "updated": "Profile photo updated",
+    "removed": "Profile photo removed",
     "updateError": "Couldn't update your photo. Please try again."
   },
   "picker": {

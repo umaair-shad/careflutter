@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
+import '../../chat/data/chat_providers.dart';
 import '../data/customer_providers.dart';
 import 'account_screen.dart';
 import 'bookings_screen.dart';
@@ -39,9 +40,11 @@ class CustomerShell extends ConsumerWidget {
       (icon: LucideIcons.user, label: nav('account')),
     ];
 
-    // Unread badge on the Messages tab (index 3); 0 while loading / on error.
-    final unread = ref.watch(customerUnreadCountProvider).asData?.value ?? 0;
-    final badges = <int>[0, 0, 0, unread, 0];
+    // Messages badge = conversations with unread messages (not total messages).
+    // Bookings badge = active bookings. Both are 0 while loading / on error.
+    final unread = ref.watch(unreadConversationCountProvider);
+    final activeBookings = ref.watch(customerActiveBookingsCountProvider);
+    final badges = <int>[0, 0, activeBookings, unread, 0];
 
     return Scaffold(
       backgroundColor: c.bg,

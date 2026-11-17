@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../chat/data/chat_providers.dart';
 import '../domain/enums.dart';
 import 'caregiver_api.dart';
 
@@ -33,12 +32,18 @@ final caregiverPendingRequestsCountProvider =
   return res.total;
 });
 
-/// Total unread chat messages — the badge on the Messages tab. Derived from the
-/// role-shared conversations inbox.
-final caregiverUnreadMessagesCountProvider = Provider.autoDispose<int>((ref) {
-  final convos = ref.watch(conversationsProvider).asData?.value;
-  if (convos == null) return 0;
-  return convos.fold<int>(0, (sum, c) => sum + c.unreadCount);
+/// Upcoming/in-progress visits — the Visits tab badge. One lightweight page;
+/// completed/cancelled visits don't need a call-to-action badge.
+final caregiverUpcomingVisitsCountProvider =
+    FutureProvider.autoDispose<int>((ref) async {
+  final res = await ref.watch(caregiverApiProvider).listVisits(limit: 50);
+  const active = {
+    VisitStatus.confirmed,
+    VisitStatus.enRoute,
+    VisitStatus.checkedIn,
+    VisitStatus.inProgress,
+  };
+  return res.items.where((v) => active.contains(v.visit.status)).length;
 });
 
 /// Unread in-app notifications — the badge in the shared home header. Uses the

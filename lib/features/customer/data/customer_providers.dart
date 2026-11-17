@@ -43,6 +43,18 @@ final customerBookingsProvider =
   return res.items;
 });
 
+/// Active (REQUESTED / CONFIRMED) bookings — the Bookings tab badge. Derived
+/// from the list Home + Bookings already load, so it costs no extra request.
+final customerActiveBookingsCountProvider = Provider.autoDispose<int>((ref) {
+  final bookings = ref.watch(customerBookingsProvider).asData?.value;
+  if (bookings == null) return 0;
+  return bookings
+      .where((b) =>
+          b.booking.status == BookingStatus.requested.wire ||
+          b.booking.status == BookingStatus.confirmed.wire)
+      .length;
+});
+
 /// The customer's patient profiles.
 final customerPatientsProvider =
     FutureProvider.autoDispose<List<PatientProfile>>((ref) async {

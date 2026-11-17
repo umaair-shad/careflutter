@@ -34,6 +34,25 @@
   "toast": {
     "dismiss": "Dismiss"
   },
+  "search": {
+    "patients": "Search patient name",
+    "clear": "Clear search"
+  },
+  "photo": {
+    "camera": "Take a photo",
+    "gallery": "Choose from gallery",
+    "change": "Change profile photo",
+    "add": "Add profile photo",
+    "remove": "Remove profile photo",
+    "invalid": "Choose a JPEG, PNG or WEBP image under 10 MB",
+    "error": "Couldn't open that photo. Please try again."
+  },
+  "signOut": {
+    "title": "Sign out",
+    "confirm": "Are you sure you want to sign out of CareSaath?",
+    "cancel": "Cancel",
+    "confirmAction": "Sign out"
+  },
   "language": {
     "label": "Language",
     "appLanguage": "App language",

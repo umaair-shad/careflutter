@@ -46,6 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+devtools_options.yaml
 
 # Secrets (Firebase Admin SDK key, API access key) — never commit
 .env
