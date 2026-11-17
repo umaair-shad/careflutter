@@ -99,6 +99,37 @@ void main() {
     expect(store.get()!.refreshToken, 'r2');
   });
 
+  test('retries a GET once after a free-tier cold-start 503', () async {
+    final store = await storeWith(freshJwt, 'r1');
+    var calls = 0;
+    final fake = FakeAdapter((o) {
+      calls++;
+      return calls == 1
+          ? (503, {'message': 'Service Unavailable'})
+          : (200, {'ok': true});
+    });
+    final dio = createDio(store, adapter: fake);
+
+    final res = await dio.get<Map>('/customer/me');
+    expect(res.data!['ok'], true);
+    expect(calls, 2); // one cold-start blip, then success
+  });
+
+  test('maps a 429 to a friendly free-limit message', () async {
+    final store = await storeWith(freshJwt, 'r1');
+    final fake = FakeAdapter((o) => (429, {'message': 'Too Many Requests'}));
+    final dio = createDio(store, adapter: fake);
+
+    await expectLater(
+      dio.get('/customer/me'),
+      throwsA(isA<DioException>().having(
+        (e) => (e.error as ApiError).message,
+        'message',
+        'Daily free limit reached. Please try again later.',
+      )),
+    );
+  });
+
   test('business 401 (check-in OTP) does NOT refresh', () async {
     final store = await storeWith(freshJwt, 'r1');
     final fake = FakeAdapter((o) => (401, {'message': 'Invalid check-in OTP'}));

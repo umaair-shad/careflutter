@@ -54,6 +54,24 @@ class AuthInterceptor extends Interceptor {
   Future<void> onError(
       DioException err, ErrorInterceptorHandler handler) async {
     final ro = err.requestOptions;
+
+    // The backend runs on a free tier that parks the dyno when idle. The first
+    // request after a pause can time out or return 503 while it wakes. Retry an
+    // idempotent GET once so a cold start never looks like "server unreachable"
+    // to the user. Non-GET requests are never auto-retried (uploads/payments).
+    final coldBlip =
+        _isConnectionError(err) || err.response?.statusCode == 503;
+    if (coldBlip && ro.method == 'GET' && ro.extra['__coldRetry'] != true) {
+      try {
+        final retried = await refreshDio.fetch(ro.copyWith(
+          extra: {...ro.extra, '__coldRetry': true},
+        ));
+        return handler.resolve(retried);
+      } on DioException catch (_) {
+        // Fall through to the normal error mapping below.
+      }
+    }
+
     if (_isConnectionError(err)) {
       return handler.reject(err.copyWith(error: networkError));
     }
@@ -158,6 +176,11 @@ class AuthInterceptor extends Interceptor {
 
   /// Parses the NestJS AllExceptionsFilter shape: `{ message: string | string[] }`.
   static String _messageOf(Response<dynamic>? res) {
+    // Free-plan quota / proxy rate limit. A raw "429" or an HTML body is not
+    // useful to the user, so surface a clear, actionable message instead.
+    if (res?.statusCode == 429) {
+      return 'Daily free limit reached. Please try again later.';
+    }
     final data = res?.data;
     if (data is Map) {
       final m = data['message'];
