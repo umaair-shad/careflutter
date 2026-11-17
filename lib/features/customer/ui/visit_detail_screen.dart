@@ -1646,91 +1646,153 @@ class _OrderCard extends ConsumerWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.brand(50),
-                  borderRadius: BorderRadius.circular(Radii.md),
-                ),
-                child: Icon(LucideIcons.fileText, size: 20, color: c.brand(700)),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
+          if ((order.diagnosis ?? '').isNotEmpty) ...[
+            AppText(t('p4Customer.visitDetail.orders.diagnosis'),
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.textMuted),
+            const SizedBox(height: 2),
+            AppText(order.diagnosis!, weight: AppFontWeight.semibold),
+          ],
+          if (order.medicines.isNotEmpty) ...[
+            if ((order.diagnosis ?? '').isNotEmpty)
+              const SizedBox(height: Space.md),
+            AppText(t('p4Customer.visitDetail.orders.medicines'),
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.textMuted),
+            const SizedBox(height: Space.xs),
+            for (final m in order.medicines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppText(
-                      t('p4Customer.visitDetail.orders.title',
-                          fallback: 'Medical Prescription'),
-                      weight: AppFontWeight.bold,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, right: Space.sm),
+                      child: Icon(LucideIcons.pill,
+                          size: 15, color: c.brand(600)),
                     ),
-                    const SizedBox(height: 2),
-                    AppText(
-                      'Issued on ${_fmtDate(order.createdAt)}',
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(m.name, weight: AppFontWeight.semibold, maxLines: 2),
+                          if (_medSub(m).isNotEmpty)
+                            AppText(_medSub(m),
+                                variant: TypeVariant.caption,
+                                color: c.textMuted,
+                                maxLines: 2),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          FilledButton.icon(
-            onPressed: () {
-              PrescriptionPdfBuilder.saveAndOpenPdf(
-                context: context,
-                orderId: order.id,
-                doctorName: 'Dr. Haris Ali, Consultant Physician',
-                doctorLicense: 'PMDC-61204-P',
-                patientName: 'Patient',
-                visitDate: _fmtDate(order.createdAt),
-                diagnosis: order.diagnosis,
-                medicines: [
-                  for (final m in order.medicines)
-                    PrescriptionMedicineItem(
-                      name: m.name,
-                      dosage: m.dosage,
-                      frequency: m.frequency,
-                      duration: m.duration,
-                      instructions: m.instructions,
+          ],
+          if (order.labTests.isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            AppText(t('p4Customer.visitDetail.orders.labTests'),
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.textMuted),
+            const SizedBox(height: Space.xs),
+            for (final t in order.labTests)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, right: Space.sm),
+                      child: Icon(LucideIcons.flaskConical,
+                          size: 15, color: c.accent(600)),
                     ),
-                ],
-                labTests: [
-                  for (final t in order.labTests)
-                    PrescriptionLabItem(
-                      name: t.name,
-                      instructions: t.instructions,
+                    Expanded(
+                      child: AppText(
+                        (t.instructions ?? '').isEmpty
+                            ? t.name
+                            : '${t.name} — ${t.instructions}',
+                        variant: TypeVariant.small,
+                        maxLines: 3,
+                      ),
                     ),
-                ],
-              );
-            },
-            icon: const Icon(LucideIcons.download, size: 16),
-            label: const Text('Download Prescription (PDF)'),
-            style: FilledButton.styleFrom(
-              backgroundColor: c.brand(700),
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(Radii.md),
+                  ],
+                ),
+              ),
+          ],
+          if (order.labTests.isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            OutlinedButton.icon(
+              onPressed: () {
+                AppToast.show(
+                  context,
+                  'Home sample collection request received for ${order.labTests.length} tests. Partner lab will contact you.',
+                );
+              },
+              icon: Icon(LucideIcons.truck, size: 14, color: c.brand(700)),
+              label: Text('Book Home Sample Collection (${order.labTests.length} tests)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.brand(700),
+                side: BorderSide(color: c.brand(200)),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               ),
             ),
+          ],
+          const SizedBox(height: Space.md),
+          const Divider(height: 1),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    PrescriptionPdfBuilder.saveAndOpenPdf(
+                      context: context,
+                      orderId: order.id,
+                      doctorName: 'Dr. Haris Ali, Consultant Physician',
+                      doctorLicense: 'PMDC-61204-P',
+                      patientName: 'Patient',
+                      visitDate: _fmtDate(order.createdAt),
+                      diagnosis: order.diagnosis,
+                      medicines: [
+                        for (final m in order.medicines)
+                          PrescriptionMedicineItem(
+                            name: m.name,
+                            dosage: m.dosage,
+                            frequency: m.frequency,
+                            duration: m.duration,
+                            instructions: m.instructions,
+                          ),
+                      ],
+                      labTests: [
+                        for (final t in order.labTests)
+                          PrescriptionLabItem(
+                            name: t.name,
+                            instructions: t.instructions,
+                          ),
+                      ],
+                    );
+                  },
+                  icon: const Icon(LucideIcons.download, size: 16),
+                  label: const Text('Download Prescription (PDF)'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.brand(700),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-}
       ),
     );
   }
