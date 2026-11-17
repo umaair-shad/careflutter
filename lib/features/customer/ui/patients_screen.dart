@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -61,17 +62,22 @@ class PatientsScreen extends ConsumerStatefulWidget {
 }
 
 class _PatientsScreenState extends ConsumerState<PatientsScreen> {
+  final _searchCtrl = TextEditingController();
   String? _relationship;
   String _query = '';
   String _sort = 'name';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _openFilters() async {
     final res = await showAppListingFilterSheet<String, String>(
       context: context,
       title: 'Filter Patients',
-      showSearch: true,
-      searchHint: 'Search patient name...',
-      initialQuery: _query.isNotEmpty ? _query : null,
+      showSearch: false,
       statusLabel: 'Relationship',
       statusOptions: const [
         FilterOption('SELF', 'Self'),
@@ -89,7 +95,6 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     if (res != null && mounted) {
       setState(() {
         _relationship = res.status;
-        _query = res.query ?? '';
         _sort = res.sort ?? 'name';
       });
     }
@@ -124,7 +129,18 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           ),
         ],
       ),
-      child: async.when(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            controller: _searchCtrl,
+            hint: 'Search patient name...',
+            prefix: const Icon(LucideIcons.search, size: 20),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: Space.md),
+          Expanded(
+            child: async.when(
         loading: () => ListView(
           children: List.generate(
             4,
@@ -197,6 +213,9 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           );
         },
       ),
+    ),
+  ],
+),
     );
   }
 }

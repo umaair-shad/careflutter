@@ -269,12 +269,22 @@ Object? _fixture(
       return {'updated': _bookingMessages(bookingRead).length};
     }
     if (path == '/customer/me') {
+      if (map.containsKey('fullName') && map['fullName'] != null) {
+        _me['fullName'] = map['fullName'];
+      }
+      if (map.containsKey('email')) {
+        _me['email'] = map['email'];
+      }
+      if (map.containsKey('preferredLanguage') && map['preferredLanguage'] != null) {
+        _me['preferredLanguage'] = map['preferredLanguage'];
+      }
       return {
-        'id': 'mock-user-cu',
+        'id': _me['id'] ?? 'mock-user-cu',
         'role': 'CUSTOMER',
-        'fullName': map['fullName'] ?? 'Sara Khan',
-        'preferredLanguage': map['preferredLanguage'] ?? 'EN',
-        'phone': '+923001234567',
+        'fullName': _me['fullName'] ?? 'Sara Khan',
+        'email': _me['email'],
+        'preferredLanguage': _me['preferredLanguage'] ?? 'EN',
+        'phone': _me['phone'] ?? '+923001234567',
       };
     }
     if (path.startsWith('/customer/patients/')) {

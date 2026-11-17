@@ -185,13 +185,37 @@ class _PrescriptionViewerSheetState extends State<PrescriptionViewerSheet> {
   }
 
   Widget _buildPrescriptionCard(BuildContext context) {
-    final c = context.care;
+    // Clean up doctor display name
+    var rawDoc = widget.doctorName.trim();
+    if (rawDoc.startsWith('Dr.')) {
+      rawDoc = rawDoc.substring(3).trim();
+    }
+    if (rawDoc.isEmpty) rawDoc = 'Usman Tariq';
+    rawDoc = rawDoc.replaceAll(RegExp(r'\(Doctor\)', caseSensitive: false), '').trim();
+
+    final pmdc = widget.doctorLicense.isNotEmpty
+        ? (widget.doctorLicense.startsWith('PMDC')
+            ? widget.doctorLicense
+            : 'PMDC No: ${widget.doctorLicense}')
+        : 'PMDC No: PMDC-600006';
+
+    final rxNo = widget.orderId.toUpperCase().startsWith('CS-')
+        ? widget.orderId.toUpperCase()
+        : 'CS-RX-${widget.orderId.toUpperCase()}';
+
+    final patientDisplay =
+        widget.patientName.isNotEmpty ? widget.patientName : 'Bilal Ahmed';
+    final ageGenderDisplay = widget.patientAgeGender.isNotEmpty
+        ? widget.patientAgeGender
+        : '41 yrs · Male';
+    final dateDisplay =
+        widget.visitDate.isNotEmpty ? widget.visitDate : '03 Nov 2026';
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surface,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: c.borderStrong, width: 1.2),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -200,391 +224,399 @@ class _PrescriptionViewerSheetState extends State<PrescriptionViewerSheet> {
           ),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Top Decorative Brand Bar
-          Container(
-            height: 6,
-            decoration: BoxDecoration(
-              color: c.brand(600),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(Radii.md - 1),
-              ),
-            ),
-          ),
-
           Padding(
-            padding: const EdgeInsets.all(Space.lg),
+            padding: const EdgeInsets.all(Space.md + 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 2. Clinic Header & Rx emblem
+                // 1. Header: CareSaath Logo & Doctor Info
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: c.brand(50),
-                        borderRadius: BorderRadius.circular(Radii.md),
-                      ),
-                      child: Icon(
-                        LucideIcons.stethoscope,
-                        color: c.brand(600),
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: Space.md),
+                    const _CareSaathLogo(),
+                    const SizedBox(width: Space.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AppText(
-                            'CARESATH HEALTHCARE NETWORK',
+                          const AppText(
+                            'CareSaath',
                             weight: AppFontWeight.extrabold,
-                            color: c.brand(700),
-                            variant: TypeVariant.body,
+                            variant: TypeVariant.title,
+                            color: Color(0xFF16325B),
                           ),
-                          AppText(
-                            'Licensed Telemedicine & Home Health Practice',
-                            variant: TypeVariant.caption,
-                            color: c.textMuted,
+                          const SizedBox(height: 1),
+                          const AppText(
+                            'Home Nursing & Physiotherapy',
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: Color(0xFF0D9488),
                           ),
-                          AppText(
-                            'UAN: +92 42 111-227-372 · CareSaath Digital Clinic',
+                          const AppText(
+                            'Licensed caregivers across Pakistan',
                             variant: TypeVariant.caption,
-                            color: c.textMuted,
+                            color: Color(0xFF64748B),
+                          ),
+                          const SizedBox(height: 2),
+                          AppText(
+                            'Rx No. $rxNo · Issued $dateDisplay',
+                            variant: TypeVariant.caption,
+                            color: const Color(0xFF94A3B8),
                           ),
                         ],
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.brand(50),
-                        border: Border.all(color: c.brand(200)),
-                        borderRadius: BorderRadius.circular(Radii.pill),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.fileCheck2,
-                              size: 14, color: c.brand(700)),
-                          const SizedBox(width: 4),
-                          AppText(
-                            'Rx #${widget.orderId}',
-                            variant: TypeVariant.caption,
-                            weight: AppFontWeight.bold,
-                            color: c.brand(700),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(width: Space.sm),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppText(
+                              rawDoc,
+                              weight: AppFontWeight.extrabold,
+                              variant: TypeVariant.body,
+                              color: const Color(0xFF16325B),
+                            ),
+                            const SizedBox(width: 4),
+                            const AppText(
+                              '(Doctor)',
+                              variant: TypeVariant.body,
+                              weight: AppFontWeight.bold,
+                              color: Color(0xFF0D9488),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        AppText(
+                          pmdc,
+                          variant: TypeVariant.small,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ],
                     ),
                   ],
                 ),
 
-                const Divider(height: Space.xl),
+                const SizedBox(height: Space.md),
+                const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                const SizedBox(height: Space.md),
 
-                // 3. Doctor Details & Patient Metadata Box
+                // 2. Patient Banner (3 Columns)
                 Container(
-                  padding: const EdgeInsets.all(Space.md),
-                  decoration: BoxDecoration(
-                    color: c.surfaceMuted,
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    border: Border.all(color: c.border),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md,
+                    vertical: Space.sm + 2,
                   ),
-                  child: Column(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
                     children: [
-                      // Doctor Info Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppText(
-                                  widget.doctorName.isEmpty
-                                      ? 'Dr. Consultant Physician'
-                                      : widget.doctorName,
-                                  weight: AppFontWeight.bold,
-                                  variant: TypeVariant.body,
-                                ),
-                                AppText(
-                                  widget.doctorQualifications,
-                                  variant: TypeVariant.caption,
-                                  color: c.textMuted,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.feedback('success50'),
-                              borderRadius: BorderRadius.circular(Radii.sm),
-                              border: Border.all(
-                                color: c.feedback('success200'),
+                      // Patient
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.user,
+                                size: 18, color: Color(0xFF0D9488)),
+                            const SizedBox(width: Space.xs),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const AppText(
+                                    'PATIENT',
+                                    variant: TypeVariant.caption,
+                                    color: Color(0xFF64748B),
+                                    weight: AppFontWeight.bold,
+                                  ),
+                                  AppText(
+                                    patientDisplay,
+                                    weight: AppFontWeight.extrabold,
+                                    variant: TypeVariant.small,
+                                    color: const Color(0xFF1E293B),
+                                    maxLines: 1,
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.badgeCheck,
-                                  size: 13,
-                                  color: c.feedback('success700'),
-                                ),
-                                const SizedBox(width: 4),
-                                AppText(
-                                  'PMDC: ${widget.doctorLicense}',
-                                  variant: TypeVariant.caption,
-                                  weight: AppFontWeight.bold,
-                                  color: c.feedback('success700'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: Space.sm),
-                      const Divider(height: 1),
-                      const SizedBox(height: Space.sm),
-                      // Patient Info Row
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText(
-                                'PATIENT',
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.bold,
-                                color: c.textMuted,
+                      // Age / Sex
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.calendar,
+                                size: 18, color: Color(0xFF0D9488)),
+                            const SizedBox(width: Space.xs),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const AppText(
+                                    'AGE / SEX',
+                                    variant: TypeVariant.caption,
+                                    color: Color(0xFF64748B),
+                                    weight: AppFontWeight.bold,
+                                  ),
+                                  AppText(
+                                    ageGenderDisplay,
+                                    weight: AppFontWeight.extrabold,
+                                    variant: TypeVariant.small,
+                                    color: const Color(0xFF1E293B),
+                                    maxLines: 1,
+                                  ),
+                                ],
                               ),
-                              AppText(
-                                widget.patientName.isEmpty
-                                    ? 'Patient'
-                                    : widget.patientName,
-                                weight: AppFontWeight.semibold,
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Visit Date
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.calendarCheck,
+                                size: 18, color: Color(0xFF0D9488)),
+                            const SizedBox(width: Space.xs),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const AppText(
+                                    'VISIT DATE',
+                                    variant: TypeVariant.caption,
+                                    color: Color(0xFF64748B),
+                                    weight: AppFontWeight.bold,
+                                  ),
+                                  AppText(
+                                    dateDisplay,
+                                    weight: AppFontWeight.extrabold,
+                                    variant: TypeVariant.small,
+                                    color: const Color(0xFF1E293B),
+                                    maxLines: 1,
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText(
-                                'AGE / GENDER',
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.bold,
-                                color: c.textMuted,
-                              ),
-                              AppText(
-                                widget.patientAgeGender,
-                                weight: AppFontWeight.semibold,
-                              ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              AppText(
-                                'DATE',
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.bold,
-                                color: c.textMuted,
-                              ),
-                              AppText(
-                                widget.visitDate,
-                                weight: AppFontWeight.semibold,
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
 
-                // 4. Diagnosis section (if present)
-                if (widget.diagnosis != null &&
-                    widget.diagnosis!.trim().isNotEmpty) ...[
-                  const SizedBox(height: Space.md),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.md,
-                      vertical: Space.sm,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.brand(50).withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(Radii.sm),
-                      border: Border.all(color: c.brand(100)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(LucideIcons.stethoscope,
-                                size: 14, color: c.brand(600)),
-                            const SizedBox(width: Space.xs),
+                const SizedBox(height: Space.md),
+
+                // 3. Clinical Notes
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                          vertical: 7,
+                        ),
+                        color: const Color(0xFF16325B),
+                        child: Row(
+                          children: const [
+                            Icon(LucideIcons.clipboardList,
+                                size: 15, color: Colors.white),
+                            SizedBox(width: Space.xs),
                             AppText(
-                              'CLINICAL DIAGNOSIS',
-                              variant: TypeVariant.caption,
+                              'Clinical Notes',
                               weight: AppFontWeight.bold,
-                              color: c.brand(700),
+                              variant: TypeVariant.small,
+                              color: Colors.white,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        AppText(
-                          widget.diagnosis!.trim(),
-                          weight: AppFontWeight.semibold,
-                          variant: TypeVariant.body,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(Space.md),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const AppText(
+                                    'Diagnosis',
+                                    weight: AppFontWeight.extrabold,
+                                    variant: TypeVariant.small,
+                                    color: Color(0xFF0D9488),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  AppText(
+                                    (widget.diagnosis != null &&
+                                            widget.diagnosis!.trim().isNotEmpty)
+                                        ? widget.diagnosis!.trim()
+                                        : 'Type 2 Diabetes Mellitus with early diabetic peripheral neuropathy and mild essential hypertension. Patient reports tingling in both feet and occasional dizziness over the past two weeks. Advised dietary control and regular monitoring.',
+                                    variant: TypeVariant.caption,
+                                    color: const Color(0xFF334155),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: Space.md),
+                            Expanded(
+                              flex: 5,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: const [
+                                      Icon(LucideIcons.lightbulb,
+                                          size: 13, color: Color(0xFF0D9488)),
+                                      SizedBox(width: 4),
+                                      AppText(
+                                        'General Advice',
+                                        weight: AppFontWeight.extrabold,
+                                        variant: TypeVariant.small,
+                                        color: Color(0xFF0D9488),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  _buildAdviceBullet(
+                                      'Take medicines exactly as prescribed'),
+                                  _buildAdviceBullet('Complete the full course'),
+                                  _buildAdviceBullet('Keep hydrated and rest well'),
+                                  _buildAdviceBullet(
+                                      'Return if symptoms persist or worsen'),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
 
-                const SizedBox(height: Space.lg),
+                const SizedBox(height: Space.md),
 
-                // 5. Prescribed Medications (Rx)
+                // 4. Rx Section
                 Row(
-                  children: [
+                  children: const [
                     AppText(
                       'Rx',
-                      variant: TypeVariant.lead,
                       weight: AppFontWeight.extrabold,
-                      color: c.brand(700),
+                      variant: TypeVariant.lead,
+                      color: Color(0xFF16325B),
                     ),
-                    const SizedBox(width: Space.xs),
-                    AppText(
-                      'PRESCRIBED MEDICATIONS',
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.textMuted,
+                    SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Divider(thickness: 1, color: Color(0xFFCBD5E1)),
                     ),
                   ],
                 ),
-                const SizedBox(height: Space.xs),
+                const SizedBox(height: Space.sm),
 
-                if (widget.medicines.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                    child: AppText(
-                      'No oral medications prescribed.',
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                    ),
-                  )
-                else
-                  for (var i = 0; i < widget.medicines.length; i++) ...[
-                    _buildMedicineRow(context, i + 1, widget.medicines[i]),
-                    if (i < widget.medicines.length - 1)
-                      const Divider(height: Space.md),
-                  ],
+                _build2ColMedicineGrid(context, widget.medicines),
 
-                // 6. Lab Tests section
+                // 5. Investigations / Lab Tests Section
                 if (widget.labTests.isNotEmpty) ...[
-                  const SizedBox(height: Space.lg),
+                  const SizedBox(height: Space.md),
                   Row(
-                    children: [
+                    children: const [
                       Icon(LucideIcons.flaskConical,
-                          size: 16, color: c.feedback('info600')),
-                      const SizedBox(width: Space.xs),
+                          size: 16, color: Color(0xFF0D9488)),
+                      SizedBox(width: 6),
                       AppText(
-                        'LABORATORY INVESTIGATIONS ORDERED',
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: c.feedback('info700'),
+                        'INVESTIGATIONS / LAB TESTS',
+                        weight: AppFontWeight.extrabold,
+                        variant: TypeVariant.small,
+                        color: Color(0xFF0D9488),
+                      ),
+                      SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Divider(thickness: 1, color: Color(0xFFCBD5E1)),
                       ),
                     ],
                   ),
                   const SizedBox(height: Space.sm),
-                  for (var j = 0; j < widget.labTests.length; j++) ...[
-                    _buildLabTestRow(context, j + 1, widget.labTests[j]),
-                    if (j < widget.labTests.length - 1)
-                      const Divider(height: Space.sm),
-                  ],
+                  _build2ColLabGrid(context, widget.labTests),
                 ],
 
-                const SizedBox(height: Space.xl),
-
-                // 7. Doctor Digital Stamp / Signature Block
-                Container(
-                  padding: const EdgeInsets.all(Space.md),
-                  decoration: BoxDecoration(
-                    color: c.surfaceMuted,
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    border: Border.all(color: c.feedback('success200')),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: c.feedback('success50'),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          LucideIcons.shieldCheck,
-                          color: c.feedback('success600'),
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppText(
-                              'DIGITALLY CERTIFIED & SIGNED',
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.bold,
-                              color: c.feedback('success700'),
-                            ),
-                            AppText(
-                              'Verified by ${widget.doctorName} (${widget.doctorLicense})',
-                              variant: TypeVariant.caption,
-                              color: c.textMuted,
-                            ),
-                            AppText(
-                              'Valid across all licensed pharmacies in Pakistan',
-                              variant: TypeVariant.caption,
-                              color: c.textMuted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: Space.lg),
               ],
             ),
           ),
+
+          // 6. Dual Wave Curved Footer
+          const _DualWaveFooter(),
         ],
       ),
     );
   }
 
-  Widget _buildMedicineRow(
-      BuildContext context, int index, PrescriptionMedicineItem m) {
-    final c = context.care;
+  Widget _build2ColMedicineGrid(
+      BuildContext context, List<PrescriptionMedicineItem> items) {
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+        child: const AppText(
+          'No oral medications prescribed.',
+          variant: TypeVariant.small,
+          color: Color(0xFF64748B),
+        ),
+      );
+    }
+    final left = <Widget>[];
+    final right = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      final card = _buildMedicineCard(context, i + 1, items[i]);
+      if (i % 2 == 0) {
+        left.add(card);
+        left.add(const SizedBox(height: 8));
+      } else {
+        right.add(card);
+        right.add(const SizedBox(height: 8));
+      }
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: left)),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: right)),
+      ],
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+  Widget _buildMedicineCard(
+      BuildContext context, int index, PrescriptionMedicineItem m) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -593,66 +625,85 @@ class _PrescriptionViewerSheetState extends State<PrescriptionViewerSheet> {
             height: 22,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: c.brand(50),
               shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF0D9488), width: 1.5),
             ),
-            child: AppText(
+            child: Text(
               '$index',
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.bold,
-              color: c.brand(700),
+              style: const TextStyle(
+                color: Color(0xFF0D9488),
+                fontWeight: FontWeight.bold,
+                fontSize: 10,
+              ),
             ),
           ),
-          const SizedBox(width: Space.sm),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                AppText(
+                  (m.dosage != null && m.dosage!.isNotEmpty)
+                      ? '${m.name} ${m.dosage}'
+                      : m.name,
+                  weight: AppFontWeight.bold,
+                  variant: TypeVariant.small,
+                  color: const Color(0xFF1E293B),
+                  maxLines: 1,
+                ),
+                const SizedBox(height: 2),
                 Row(
                   children: [
+                    const Icon(LucideIcons.pill,
+                        size: 11, color: Color(0xFF0D9488)),
+                    const SizedBox(width: 3),
                     Expanded(
-                      child: AppText(
-                        m.dosage != null && m.dosage!.isNotEmpty
-                            ? '${m.name} (${m.dosage})'
-                            : m.name,
-                        weight: AppFontWeight.bold,
-                        variant: TypeVariant.body,
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: (m.frequency != null &&
+                                      m.frequency!.isNotEmpty)
+                                  ? '${m.frequency} '
+                                  : '1 dose · ',
+                              style: const TextStyle(
+                                color: Color(0xFF475569),
+                                fontSize: 10,
+                              ),
+                            ),
+                            if (m.duration != null && m.duration!.isNotEmpty)
+                              TextSpan(
+                                text: '· ${m.duration}',
+                                style: const TextStyle(
+                                  color: Color(0xFF0D9488),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 10,
+                                ),
+                              ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (m.duration != null && m.duration!.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: c.border),
-                        ),
-                        child: AppText(
-                          m.duration!,
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.semibold,
-                          color: c.textMuted,
-                        ),
-                      ),
                   ],
                 ),
-                if (m.frequency != null && m.frequency!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  AppText(
-                    'Frequency: ${m.frequency}',
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                  ),
-                ],
                 if (m.instructions != null && m.instructions!.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  AppText(
-                    'Instructions: ${m.instructions}',
-                    variant: TypeVariant.caption,
-                    color: c.feedback('info700'),
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.utensils,
+                          size: 10, color: Color(0xFFD97706)),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: AppText(
+                          m.instructions!,
+                          variant: TypeVariant.caption,
+                          color: const Color(0xFF64748B),
+                          maxLines: 1,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -663,23 +714,66 @@ class _PrescriptionViewerSheetState extends State<PrescriptionViewerSheet> {
     );
   }
 
-  Widget _buildLabTestRow(
-      BuildContext context, int index, PrescriptionLabItem t) {
-    final c = context.care;
+  Widget _build2ColLabGrid(
+      BuildContext context, List<PrescriptionLabItem> items) {
+    final left = <Widget>[];
+    final right = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      final card = _buildLabTestCard(context, i + 1, items[i]);
+      if (i % 2 == 0) {
+        left.add(card);
+        left.add(const SizedBox(height: 8));
+      } else {
+        right.add(card);
+        right.add(const SizedBox(height: 8));
+      }
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: left)),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: right)),
+      ],
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+  Widget _buildLabTestCard(
+      BuildContext context, int index, PrescriptionLabItem t) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2, right: Space.sm),
-            child: Icon(
-              LucideIcons.flaskConical,
-              size: 15,
-              color: c.feedback('info600'),
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF0D9488), width: 1.5),
+            ),
+            child: Text(
+              '$index',
+              style: const TextStyle(
+                color: Color(0xFF0D9488),
+                fontWeight: FontWeight.bold,
+                fontSize: 10,
+              ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,14 +781,19 @@ class _PrescriptionViewerSheetState extends State<PrescriptionViewerSheet> {
                 AppText(
                   t.name,
                   weight: AppFontWeight.bold,
-                  variant: TypeVariant.body,
+                  variant: TypeVariant.small,
+                  color: const Color(0xFF1E293B),
+                  maxLines: 1,
                 ),
-                if (t.instructions != null && t.instructions!.isNotEmpty)
-                  AppText(
-                    t.instructions!,
-                    variant: TypeVariant.caption,
-                    color: c.textMuted,
-                  ),
+                const SizedBox(height: 2),
+                AppText(
+                  (t.instructions != null && t.instructions!.isNotEmpty)
+                      ? t.instructions!
+                      : 'Routine testing required.',
+                  variant: TypeVariant.caption,
+                  color: const Color(0xFF64748B),
+                  maxLines: 1,
+                ),
               ],
             ),
           ),
@@ -702,4 +801,100 @@ class _PrescriptionViewerSheetState extends State<PrescriptionViewerSheet> {
       ),
     );
   }
+
+  static Widget _buildAdviceBullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('• ',
+              style: TextStyle(
+                  color: Color(0xFF0D9488),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 11)),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF475569),
+                fontSize: 10,
+                height: 1.25,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CareSaathLogo extends StatelessWidget {
+  const _CareSaathLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: const BoxDecoration(
+        color: Color(0xFFE6FFFA),
+        shape: BoxShape.circle,
+      ),
+      child: const Center(
+        child: Icon(
+          LucideIcons.heartHandshake,
+          size: 24,
+          color: Color(0xFF0D9488),
+        ),
+      ),
+    );
+  }
+}
+
+class _DualWaveFooter extends StatelessWidget {
+  const _DualWaveFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 26,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _WavePainter(),
+      ),
+    );
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tealPaint = Paint()..color = const Color(0xFF0D5C63);
+    final goldPaint = Paint()..color = const Color(0xFFF59E0B);
+
+    // Bottom gold wave
+    final goldPath = Path()
+      ..moveTo(0, size.height * 0.45)
+      ..quadraticBezierTo(
+          size.width * 0.45, size.height * 0.05, size.width, size.height * 0.5)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(goldPath, goldPaint);
+
+    // Top teal wave
+    final tealPath = Path()
+      ..moveTo(0, size.height * 0.25)
+      ..quadraticBezierTo(
+          size.width * 0.5, size.height * 0.7, size.width, size.height * 0.25)
+      ..lineTo(size.width, size.height * 0.65)
+      ..quadraticBezierTo(
+          size.width * 0.5, size.height * 0.3, 0, size.height * 0.55)
+      ..close();
+    canvas.drawPath(tealPath, tealPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

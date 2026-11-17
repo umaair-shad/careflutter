@@ -10,6 +10,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
@@ -114,19 +115,24 @@ class VisitsScreen extends ConsumerStatefulWidget {
 }
 
 class _VisitsScreenState extends ConsumerState<VisitsScreen> {
+  final _searchCtrl = TextEditingController();
   _Tab _tab = _Tab.all;
   DateTime? _date;
   String _query = '';
   String _sort = 'default';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
     final res = await showAppListingFilterSheet<_Tab, String>(
       context: context,
       title: t('p4Caregiver.visits.title'),
-      showSearch: true,
-      searchHint: t('p4CgReq.searchHint'),
-      initialQuery: _query.isNotEmpty ? _query : null,
+      showSearch: false,
       showSingleDate: true,
       dateLabel: t('p4CgReq.filterDate'),
       initialDate: _date,
@@ -147,7 +153,6 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     if (res != null && mounted) {
       setState(() {
         if (res.status != null) _tab = res.status!;
-        _query = res.query ?? '';
         _date = res.date;
         _sort = res.sort ?? 'default';
       });
@@ -185,7 +190,7 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverVisitsProvider);
     final hasActiveFilters =
-        _date != null || _query.isNotEmpty || _sort != 'default';
+        _tab != _Tab.all || _date != null || _query.isNotEmpty || _sort != 'default';
 
     return AppScreen(
       title: t('p4Caregiver.visits.title'),
@@ -202,14 +207,11 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Segmented<_Tab>(
-            value: _tab,
-            onChanged: (v) => setState(() => _tab = v),
-            options: [
-              SegmentOption(_Tab.all, t('p4CgReq.visitsAll')),
-              SegmentOption(_Tab.upcoming, t('p4CgReq.visitsUpcoming')),
-              SegmentOption(_Tab.past, t('p4CgReq.visitsPast')),
-            ],
+          AppTextField(
+            controller: _searchCtrl,
+            hint: t('p4CgReq.searchHint'),
+            prefix: const Icon(LucideIcons.search, size: 20),
+            onChanged: (v) => setState(() => _query = v),
           ),
           const SizedBox(height: Space.md),
           Expanded(

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'toast.dart';
 
@@ -389,21 +388,14 @@ class PrescriptionPdfBuilder {
         labTests: labTests,
       );
 
-      final tempDir = await getTemporaryDirectory();
+      final tempDir = await getApplicationDocumentsDirectory();
       final sanitizedOrderId = orderId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
       final fileName = 'Prescription_$sanitizedOrderId.pdf';
       final file = File('${tempDir.path}/$fileName');
       await file.writeAsBytes(bytes, flush: true);
 
-      final uri = Uri.file(file.path);
-      final opened = await launchUrl(uri);
-      if (!opened) {
-        // Fallback: try external application mode
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-
       if (context.mounted) {
-        AppToast.show(context, 'Prescription PDF saved to ${file.path}');
+        AppToast.show(context, 'Prescription PDF saved to ${file.path.split('/').last}');
       }
       return file;
     } catch (e) {

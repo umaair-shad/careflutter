@@ -321,80 +321,122 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
     final async = ref.watch(cgShareStatusProvider);
     final on = _override ?? async.value ?? false;
     final working = _busy || _togglingNow;
-    return _MenuGroup(children: [
-      Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: Space.md, vertical: Space.sm + 2),
-        decoration: BoxDecoration(
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg + 2),
+        border: Border.all(
           color: on
-              ? (c.isDark ? c.brand(950) : c.feedback('success50'))
-              : c.surfaceMuted,
+              ? (c.isDark ? c.brand(700) : c.feedback('success200'))
+              : c.border,
+          width: on ? 1.5 : 1.0,
         ),
-        child: Row(
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: c.isDark ? 0.20 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.lg + 1),
+        child: Column(
           children: [
             Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(
-                color: on ? c.feedback('success600') : c.textMuted,
-                shape: BoxShape.circle,
-                boxShadow: on
-                    ? [
-                        BoxShadow(
-                          color:
-                              c.feedback('success600').withValues(alpha: 0.45),
-                          blurRadius: 6,
-                          spreadRadius: 2,
-                        )
-                      ]
-                    : null,
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Space.md, vertical: Space.sm + 2),
+              color: on
+                  ? (c.isDark ? c.brand(950) : const Color(0xFFECFDF5))
+                  : c.surfaceMuted,
+              child: Row(
+                children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: on ? const Color(0xFF10B981) : c.textMuted,
+                      shape: BoxShape.circle,
+                      boxShadow: on
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.5),
+                                blurRadius: 6,
+                                spreadRadius: 2,
+                              )
+                            ]
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: AppText(
+                      on
+                          ? (locale == AppLocale.ur
+                              ? 'ہنگامی دوروں کے لیے دستیاب اور لائیو ہیں'
+                              : 'Active for Emergency Visits')
+                          : (locale == AppLocale.ur
+                              ? 'صرف شیڈولڈ وزٹس (ہنگامی دستیابی بند ہے)'
+                              : 'Scheduled Visits Only (Emergency Off)'),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.bold,
+                      color: on
+                          ? (c.isDark
+                              ? c.brand(200)
+                              : const Color(0xFF047857))
+                          : c.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: AppText(
-                on
-                    ? (locale == AppLocale.ur
-                        ? 'آپ آن لائن ہیں اور درخواستوں کے لیے دستیاب ہیں'
-                        : "You're online and visible for requests")
-                    : (locale == AppLocale.ur
-                        ? 'آپ اس وقت آف لائن ہیں'
-                        : "You're offline"),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: on
-                    ? (c.isDark ? c.brand(200) : c.feedback('success700'))
-                    : c.textMuted,
-              ),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: on
+                  ? (c.isDark ? c.brand(900) : const Color(0xFFA7F3D0))
+                  : c.border,
+            ),
+            _ToggleRow(
+              icon: LucideIcons.zap,
+              label: locale == AppLocale.ur
+                  ? 'ہنگامی دستیابی'
+                  : 'Emergency Availability',
+              subtitle: locale == AppLocale.ur
+                  ? 'فوری اور ہنگامی بکنگ قبول کریں۔ شیڈولڈ وزٹس ہمیشہ فعال رہتے ہیں۔'
+                  : 'Accept instant emergency bookings. Scheduled visits remain active.',
+              value: on,
+              onChanged: working ? null : _toggleNow,
+            ),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: c.border,
+              indent: Space.md,
+              endIndent: Space.md,
+            ),
+            _ToggleRow(
+              icon: LucideIcons.locateFixed,
+              label: t('p4CgVisit.prefs.shareLocationTitle'),
+              subtitle: _busy
+                  ? t('p4CgVisit.prefs.locating')
+                  : _sharing
+                      ? t('p4CgVisit.prefs.shareLocationOn')
+                      : (locale == AppLocale.ur
+                          ? 'قریبی مریض فوری وزٹ کے لیے آپ کا فاصلہ دیکھ سکتے ہیں'
+                          : 'Nearby patients can see your real-time ETA for urgent care'),
+              value: _sharing,
+              onChanged: _busy ? null : _toggleShareLocation,
             ),
           ],
         ),
       ),
-      _ToggleRow(
-        icon: LucideIcons.zap,
-        label: t('p4CaregiverB.availability.availableNow'),
-        subtitle: t('p4CaregiverB.availability.availableNowSubtitle'),
-        value: on,
-        onChanged: working ? null : _toggleNow,
-      ),
-      _ToggleRow(
-        icon: LucideIcons.locateFixed,
-        label: t('p4CgVisit.prefs.shareLocationTitle'),
-        subtitle: _busy
-            ? t('p4CgVisit.prefs.locating')
-            : _sharing
-                ? t('p4CgVisit.prefs.shareLocationOn')
-                : t('p4CgVisit.prefs.shareLocationSubtitle'),
-        value: _sharing,
-        onChanged: _busy ? null : _toggleShareLocation,
-      ),
-    ]);
+    );
   }
 }
 
-/// One switch row: mint icon chip, bold label, muted explanation, switch. On:
-/// the row becomes a soft mint panel — the warm "you're live now" state, with
-/// no gradient and no second accent colour.
+/// One switch row: mint icon chip, bold label, muted explanation, switch.
 class _ToggleRow extends StatelessWidget {
   const _ToggleRow({
     required this.icon,
@@ -414,7 +456,7 @@ class _ToggleRow extends StatelessWidget {
     final c = context.care;
     return Container(
       padding: const EdgeInsets.all(Space.md),
-      color: value ? c.brand(50) : c.surface,
+      color: Colors.transparent,
       child: Row(
         children: [
           Container(

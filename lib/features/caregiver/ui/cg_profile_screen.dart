@@ -20,6 +20,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/document_viewer_sheet.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
@@ -331,11 +332,17 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     try {
       final url = doc.url ??
           (await ref.read(caregiverApiProvider).documentUrl(doc.id)).url;
-      final ok =
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        AppToast.show(context, _t('p4CgProfile.documents.openError'),
-            error: true);
+      final isPdf = doc.mimeType.contains('pdf') ||
+          url.toLowerCase().contains('.pdf') ||
+          doc.fileKey.toLowerCase().endsWith('.pdf');
+      if (mounted) {
+        await DocumentViewerSheet.show(
+          context: context,
+          title: _docTypeLabel(_t, doc.type),
+          subtitle: 'Verified document',
+          fileUrl: url,
+          isPdf: isPdf,
+        );
       }
     } catch (_) {
       if (mounted) {

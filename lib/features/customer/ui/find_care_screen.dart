@@ -11,6 +11,7 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/caregiver_directory.dart';
@@ -32,18 +33,23 @@ class FindCareScreen extends ConsumerStatefulWidget {
 enum _Sort { rating, price, experience }
 
 class _FindCareScreenState extends ConsumerState<FindCareScreen> {
+  final _searchCtrl = TextEditingController();
   Specialty? _specialty;
   String _query = '';
   _Sort _sort = _Sort.rating;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
     final res = await showAppListingFilterSheet<Specialty, _Sort>(
       context: context,
       title: t('p4Lists.findCare.sortTitle'),
-      showSearch: true,
-      searchHint: t('p4Customer.findCare.searchHint'),
-      initialQuery: _query.isNotEmpty ? _query : null,
+      showSearch: false,
       statusLabel: 'Specialty',
       statusOptions: [
         FilterOption(Specialty.nursing, t('p4Customer.findCare.filters.nursing')),
@@ -64,7 +70,6 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
     if (res != null && mounted) {
       setState(() {
         _specialty = res.status;
-        _query = res.query ?? '';
         _sort = res.sort ?? _Sort.rating;
       });
     }
@@ -91,8 +96,21 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
         tooltip: 'Filter',
       ),
       scroll: false,
-      padding: EdgeInsets.zero,
-      child: async.when(
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.md),
+            child: AppTextField(
+              controller: _searchCtrl,
+              hint: t('p4Customer.findCare.searchHint'),
+              prefix: const Icon(LucideIcons.search, size: 20),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          Expanded(
+            child: async.when(
         loading: () => ListView(
           padding: const EdgeInsets.all(Space.lg),
           children: List.generate(
@@ -149,7 +167,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
             onRefresh: () async =>
                 ref.invalidate(_searchProvider(_specialty)),
             child: ListView.separated(
-              padding: const EdgeInsets.all(Space.lg),
+              padding: const EdgeInsets.only(bottom: Space.xxl),
               itemCount: list.length,
               separatorBuilder: (_, _) =>
                   const SizedBox(height: Space.md),
@@ -159,6 +177,9 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
           );
         },
       ),
+    ),
+  ],
+),
     );
   }
 }

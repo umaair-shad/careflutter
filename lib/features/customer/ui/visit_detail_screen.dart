@@ -1756,46 +1756,6 @@ class _OrderCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    PrescriptionViewerSheet.show(
-                      context: context,
-                      orderId: order.id,
-                      doctorName: 'Dr. Haris Ali, Consultant Physician',
-                      doctorLicense: 'PMDC-61204-P',
-                      patientName: 'Patient',
-                      visitDate: _fmtDate(order.createdAt),
-                      diagnosis: order.diagnosis,
-                      medicines: [
-                        for (final m in order.medicines)
-                          PrescriptionMedicineItem(
-                            name: m.name,
-                            dosage: m.dosage,
-                            frequency: m.frequency,
-                            duration: m.duration,
-                            instructions: m.instructions,
-                          ),
-                      ],
-                      labTests: [
-                        for (final t in order.labTests)
-                          PrescriptionLabItem(
-                            name: t.name,
-                            instructions: t.instructions,
-                          ),
-                      ],
-                    );
-                  },
-                  icon: const Icon(LucideIcons.fileText, size: 15),
-                  label: const Text('View Prescription'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
-                    side: BorderSide(color: c.border),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
                 child: FilledButton.icon(
                   onPressed: () {
                     PrescriptionPdfBuilder.saveAndOpenPdf(
@@ -1825,13 +1785,13 @@ class _OrderCard extends ConsumerWidget {
                       ],
                     );
                   },
-                  icon: const Icon(LucideIcons.download, size: 15),
-                  label: const Text('Download PDF'),
+                  icon: const Icon(LucideIcons.download, size: 16),
+                  label: const Text('Download Prescription (PDF)'),
                   style: FilledButton.styleFrom(
                     backgroundColor: c.brand(700),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                        horizontal: 16, vertical: 10),
                   ),
                 ),
               ),

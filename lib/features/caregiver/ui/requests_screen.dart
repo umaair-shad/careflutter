@@ -49,7 +49,7 @@ final _historyProvider =
   return items;
 });
 
-enum _Tab { pending, history }
+// Removed _Tab in favor of unified search & header bottom-sheet filters.
 
 String _service(Translate t, Specialty s) => switch (s) {
       Specialty.nursing => t('p4Caregiver.service.nursing'),
@@ -93,20 +93,24 @@ class RequestsScreen extends ConsumerStatefulWidget {
 }
 
 class _RequestsScreenState extends ConsumerState<RequestsScreen> {
-  _Tab _tab = _Tab.pending;
+  final _searchCtrl = TextEditingController();
   CaregiverBookingStatus? _statusFilter;
-  String? _query;
+  String _query = '';
   String _sort = 'newest';
   DateTime? _date;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
     final res = await showAppListingFilterSheet<CaregiverBookingStatus, String>(
       context: context,
       title: t('p4Caregiver.requests.title'),
-      showSearch: true,
-      searchHint: t('p4CgReq.searchHint'),
-      initialQuery: _query,
+      showSearch: false,
       showSingleDate: true,
       dateLabel: t('p4CgReq.filterDate'),
       initialDate: _date,
@@ -129,14 +133,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     if (res != null && mounted) {
       setState(() {
         _statusFilter = res.status;
-        _query = res.query;
         _date = res.date;
         _sort = res.sort ?? 'newest';
-        if (_statusFilter == CaregiverBookingStatus.requested) {
-          _tab = _Tab.pending;
-        } else if (_statusFilter != null) {
-          _tab = _Tab.history;
-        }
       });
     }
   }
@@ -144,9 +142,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
-    final pendingCount = ref.watch(_pendingProvider).value?.length ?? 0;
     final hasActiveFilters = _statusFilter != null ||
-        (_query != null && _query!.isNotEmpty) ||
+        _query.isNotEmpty ||
         _date != null ||
         _sort != 'newest';
 
@@ -166,32 +163,20 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Segmented<_Tab>(
-            value: _tab,
-            onChanged: (v) => setState(() => _tab = v),
-            options: [
-              SegmentOption(
-                  _Tab.pending,
-                  pendingCount > 0
-                      ? '${t('p4CgReq.tabPending')} ($pendingCount)'
-                      : t('p4CgReq.tabPending')),
-              SegmentOption(_Tab.history, t('p4CgReq.tabHistory')),
-            ],
+          AppTextField(
+            controller: _searchCtrl,
+            hint: t('p4CgReq.searchHint'),
+            prefix: const Icon(LucideIcons.search, size: 20),
+            onChanged: (v) => setState(() => _query = v),
           ),
-          const SizedBox(height: Space.lg),
+          const SizedBox(height: Space.md),
           Expanded(
-            child: _tab == _Tab.pending
-                ? _PendingList(
-                    query: _query,
-                    date: _date,
-                    sort: _sort,
-                  )
-                : _HistoryList(
-                    status: _statusFilter,
-                    query: _query,
-                    date: _date,
-                    sort: _sort,
-                  ),
+            child: _CombinedRequestsView(
+              status: _statusFilter,
+              query: _query,
+              date: _date,
+              sort: _sort,
+            ),
           ),
         ],
       ),
@@ -199,185 +184,169 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   }
 }
 
-class _PendingList extends ConsumerWidget {
-  const _PendingList({this.query, this.date, this.sort = 'newest'});
-  final String? query;
+class _CombinedRequestsView extends ConsumerWidget {
+  const _CombinedRequestsView({
+    this.status,
+    required this.query,
+    this.date,
+    required this.sort,
+  });
+
+  final CaregiverBookingStatus? status;
+  final String query;
   final DateTime? date;
   final String sort;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
-    final async = ref.watch(_pendingProvider);
-    return async.when(
-      loading: () => ListView(
+    final c = context.care;
+    final pendingAsync = ref.watch(_pendingProvider);
+    final historyAsync = ref.watch(_historyProvider);
+
+    if (pendingAsync.isLoading && historyAsync.isLoading) {
+      return ListView(
         children: List.generate(
           4,
           (_) => const Padding(
             padding: EdgeInsets.only(bottom: Space.md),
-            child: Skeleton(height: 196),
+            child: Skeleton(height: 120),
           ),
         ),
-      ),
-      error: (e, _) =>
-          ErrorView(error: e, onRetry: () => ref.invalidate(_pendingProvider)),
-      data: (items) {
-        if (items.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      );
+    }
+
+    if (pendingAsync.hasError && historyAsync.hasError) {
+      return ErrorView(
+        error: pendingAsync.error ?? historyAsync.error!,
+        onRetry: () {
+          ref.invalidate(_pendingProvider);
+          ref.invalidate(_historyProvider);
+        },
+      );
+    }
+
+    final q = query.trim().toLowerCase();
+    final dateKey = date == null ? null : _ymd(date!);
+
+    // Filter pending items
+    final pendingItems = (pendingAsync.value ?? []).where((it) {
+      if (status != null && status != CaregiverBookingStatus.requested) {
+        return false;
+      }
+      final qOk = q.isEmpty ||
+          it.patient.name.toLowerCase().contains(q) ||
+          it.booking.serviceType.name.toLowerCase().contains(q);
+      final dateOk =
+          dateKey == null || it.booking.startDate.startsWith(dateKey);
+      return qOk && dateOk;
+    }).toList();
+
+    // Filter history items
+    final historyItems = (historyAsync.value ?? []).where((it) {
+      if (status != null && it.booking.status != status) {
+        return false;
+      }
+      final qOk = q.isEmpty ||
+          it.patient.name.toLowerCase().contains(q) ||
+          it.booking.serviceType.name.toLowerCase().contains(q);
+      final dateOk =
+          dateKey == null || it.booking.startDate.startsWith(dateKey);
+      return qOk && dateOk;
+    }).toList();
+
+    if (sort == 'oldest') {
+      pendingItems.sort(
+          (a, b) => a.booking.createdAt.compareTo(b.booking.createdAt));
+      historyItems.sort(
+          (a, b) => a.booking.updatedAt.compareTo(b.booking.updatedAt));
+    } else {
+      pendingItems.sort(
+          (a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
+      historyItems.sort(
+          (a, b) => b.booking.updatedAt.compareTo(a.booking.updatedAt));
+    }
+
+    if (pendingItems.isEmpty && historyItems.isEmpty) {
+      return Center(
+        child: EmptyView(
+          icon: LucideIcons.calendarClock,
+          title: t('p4CgReq.noMatches'),
+          text: t('p4CgReq.noMatchesText'),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: c.brand(700),
+      onRefresh: () async {
+        ref.invalidate(_pendingProvider);
+        ref.invalidate(_historyProvider);
+      },
+      child: ListView(
+        children: [
+          if (pendingItems.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.sm, top: Space.xs),
+              child: Row(
                 children: [
-                  Container(
-                    width: 80,
-                    height: 80,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: context.care.brand(50),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      LucideIcons.calendarClock,
-                      size: 38,
-                      color: context.care.brand(700),
-                    ),
-                  ),
-                  const SizedBox(height: Space.lg),
                   AppText(
-                    'No new requests',
-                    variant: TypeVariant.title,
-                    weight: AppFontWeight.extrabold,
-                    align: TextAlign.center,
-                  ),
-                  const SizedBox(height: Space.xs),
-                  AppText(
-                    'Incoming booking requests will appear here.',
+                    t('p4CgReq.tabPending'),
                     variant: TypeVariant.small,
-                    color: context.care.textMuted,
-                    align: TextAlign.center,
+                    weight: AppFontWeight.bold,
+                    color: c.brand(700),
+                  ),
+                  const SizedBox(width: Space.xs),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                    ),
+                    child: AppText(
+                      '${pendingItems.length}',
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(700),
+                    ),
                   ),
                 ],
               ),
             ),
-          );
-        }
-        final q = (query ?? '').trim().toLowerCase();
-        final dateKey = date == null ? null : _ymd(date!);
-        final filtered = items.where((it) {
-          final qOk = q.isEmpty ||
-              it.patient.name.toLowerCase().contains(q) ||
-              it.booking.serviceType.name.toLowerCase().contains(q);
-          final dateOk =
-              dateKey == null || it.booking.startDate.startsWith(dateKey);
-          return qOk && dateOk;
-        }).toList();
-        if (sort == 'oldest') {
-          filtered.sort(
-              (a, b) => a.booking.createdAt.compareTo(b.booking.createdAt));
-        } else {
-          filtered.sort(
-              (a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
-        }
-        if (filtered.isEmpty) {
-          return Center(
-            child: EmptyView(
-              icon: LucideIcons.searchX,
-              title: t('p4CgReq.noMatches'),
-              text: t('p4CgReq.noMatchesText'),
+            for (var i = 0; i < pendingItems.length; i++) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: Entrance(
+                  delay: Duration(milliseconds: 50 * (i.clamp(0, 5))),
+                  child: _RequestCard(item: pendingItems[i]),
+                ),
+              ),
+            ],
+          ],
+          if (historyItems.isNotEmpty) ...[
+            if (pendingItems.isNotEmpty) const SizedBox(height: Space.md),
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.sm, top: Space.xs),
+              child: AppText(
+                t('p4CgReq.tabHistory'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: c.textMuted,
+              ),
             ),
-          );
-        }
-        return RefreshIndicator(
-          color: context.care.brand(700),
-          onRefresh: () async => ref.invalidate(_pendingProvider),
-          child: ListView.separated(
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-            itemBuilder: (_, i) => Entrance(
-              delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
-              child: _RequestCard(item: filtered[i]),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _HistoryList extends ConsumerWidget {
-  const _HistoryList({this.status, this.query, this.date, this.sort = 'newest'});
-  final CaregiverBookingStatus? status;
-  final String? query;
-  final DateTime? date;
-  final String sort;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final async = ref.watch(_historyProvider);
-    return async.when(
-      loading: () => ListView(
-        children: List.generate(
-          5,
-          (_) => const Padding(
-            padding: EdgeInsets.only(bottom: Space.md),
-            child: Skeleton(height: 76),
-          ),
-        ),
+            for (var i = 0; i < historyItems.length; i++) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.sm + 2),
+                child: Entrance(
+                  delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                  child: _HistoryRow(item: historyItems[i]),
+                ),
+              ),
+            ],
+          ],
+        ],
       ),
-      error: (e, _) =>
-          ErrorView(error: e, onRetry: () => ref.invalidate(_historyProvider)),
-      data: (items) {
-        if (items.isEmpty) {
-          return Center(
-            child: EmptyView(
-              icon: LucideIcons.history,
-              title: t('p4CgReq.historyEmptyTitle'),
-              text: t('p4CgReq.historyEmptyText'),
-            ),
-          );
-        }
-        final q = (query ?? '').trim().toLowerCase();
-        final dateKey = date == null ? null : _ymd(date!);
-        final filtered = items.where((it) {
-          final statusOk = status == null || it.booking.status == status;
-          final qOk = q.isEmpty ||
-              it.patient.name.toLowerCase().contains(q) ||
-              it.booking.serviceType.name.toLowerCase().contains(q);
-          final dateOk =
-              dateKey == null || it.booking.startDate.startsWith(dateKey);
-          return statusOk && qOk && dateOk;
-        }).toList();
-        if (sort == 'oldest') {
-          filtered.sort(
-              (a, b) => a.booking.updatedAt.compareTo(b.booking.updatedAt));
-        } else {
-          filtered.sort(
-              (a, b) => b.booking.updatedAt.compareTo(a.booking.updatedAt));
-        }
-        if (filtered.isEmpty) {
-          return Center(
-            child: EmptyView(
-              icon: LucideIcons.searchX,
-              title: t('p4CgReq.noMatches'),
-              text: t('p4CgReq.noMatchesText'),
-            ),
-          );
-        }
-        return RefreshIndicator(
-          color: context.care.brand(700),
-          onRefresh: () async => ref.invalidate(_historyProvider),
-          child: ListView.separated(
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: Space.sm + 2),
-            itemBuilder: (_, i) => Entrance(
-              delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
-              child: _HistoryRow(item: filtered[i]),
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -699,32 +668,14 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
             ],
           ),
           const SizedBox(height: Space.md),
-          // Patient Note Bubble (matching reference design)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-                horizontal: Space.md, vertical: Space.sm + 2),
-            decoration: BoxDecoration(
-              color: c.isDark ? c.surfaceMuted : const Color(0xFFF4FAF9),
-              borderRadius: BorderRadius.circular(Radii.md),
-              border: Border.all(color: c.border),
-            ),
-            child: AppText(
-              'Patient needs assistance with daily activities and medication.',
-              variant: TypeVariant.small,
-              color: c.text,
-              maxLines: 2,
-            ),
-          ),
-          const SizedBox(height: Space.md),
-          // Two action buttons: "View Details" (outlined) + "Accept Request" (primary)
+          // Action buttons: "Decline" (secondary) + "Accept Request" (primary)
           Row(
             children: [
               Expanded(
                 child: AppButton(
-                  label: 'View Details',
+                  label: 'Decline',
                   variant: ButtonVariant.secondary,
-                  onPressed: _openDeclineSheet,
+                  onPressed: _busy ? null : _openDeclineSheet,
                 ),
               ),
               const SizedBox(width: Space.md),

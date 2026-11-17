@@ -11,6 +11,7 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../chat/data/chat_providers.dart';
@@ -20,11 +21,25 @@ import '../../chat/ui/chat_format.dart';
 /// Conversations inbox for the customer: distinct individual conversation cards,
 /// each with the counterpart's avatar, a one-line preview, the timestamp
 /// and an unread badge.
-class MessagesScreen extends ConsumerWidget {
+class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+class _MessagesScreenState extends ConsumerState<MessagesScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final c = context.care;
     final async = ref.watch(conversationsProvider);
@@ -33,46 +48,68 @@ class MessagesScreen extends ConsumerWidget {
       title: t('p4Chat.title'),
       scroll: false,
       padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-      child: RefreshIndicator(
-        color: c.brand(700),
-        onRefresh: () => ref.refresh(conversationsProvider.future),
-        child: async.when(
-          loading: () => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(top: Space.md, bottom: Space.xxl),
-            children: const [_InboxSkeleton()],
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.md),
+            child: AppTextField(
+              controller: _searchCtrl,
+              hint: 'Search by caregiver or message...',
+              prefix: const Icon(LucideIcons.search, size: 20),
+              onChanged: (v) => setState(() => _query = v),
+            ),
           ),
-          error: (e, _) => ListView(
-            children: [
-              const SizedBox(height: Space.xxxl),
-              ErrorView(
-                error: e,
-                onRetry: () => ref.invalidate(conversationsProvider),
+          Expanded(
+            child: RefreshIndicator(
+              color: c.brand(700),
+              onRefresh: () => ref.refresh(conversationsProvider.future),
+              child: async.when(
+                loading: () => ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: Space.xxl),
+                  children: const [_InboxSkeleton()],
+                ),
+                error: (e, _) => ListView(
+                  children: [
+                    const SizedBox(height: Space.xxxl),
+                    ErrorView(
+                      error: e,
+                      onRetry: () => ref.invalidate(conversationsProvider),
+                    ),
+                  ],
+                ),
+                data: (convos) {
+                  final q = _query.trim().toLowerCase();
+                  final filtered = convos.where((item) {
+                    if (q.isEmpty) return true;
+                    return item.counterpartName.toLowerCase().contains(q) ||
+                        (item.lastMessage?.body ?? '').toLowerCase().contains(q);
+                  }).toList();
+
+                  if (filtered.isEmpty) {
+                    return ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: Space.xxxl),
+                        _InboxEmpty(t: t),
+                      ],
+                    );
+                  }
+                  return ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: Space.xxl),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
+                    itemBuilder: (context, i) => Entrance(
+                      delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                      child: _ConversationCard(convo: filtered[i], t: t),
+                    ),
+                  );
+                },
               ),
-            ],
+            ),
           ),
-          data: (convos) {
-            if (convos.isEmpty) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  const SizedBox(height: Space.xxxl),
-                  _InboxEmpty(t: t),
-                ],
-              );
-            }
-            return ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(top: Space.md, bottom: Space.xxl),
-              itemCount: convos.length,
-              separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
-              itemBuilder: (context, i) => Entrance(
-                delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
-                child: _ConversationCard(convo: convos[i], t: t),
-              ),
-            );
-          },
-        ),
+        ],
       ),
     );
   }

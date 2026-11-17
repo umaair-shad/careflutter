@@ -11,6 +11,7 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
@@ -65,19 +66,24 @@ class BookingsScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
+  final _searchCtrl = TextEditingController();
   String _query = '';
   _Group _group = _Group.all;
   String _sort = 'newest';
   DateTime? _date;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
     final res = await showAppListingFilterSheet<_Group, String>(
       context: context,
       title: t('p4Customer.bookings.title'),
-      showSearch: true,
-      searchHint: t('p4Lists.bookings.searchHint'),
-      initialQuery: _query.isNotEmpty ? _query : null,
+      showSearch: false,
       showSingleDate: true,
       dateLabel: 'Date',
       initialDate: _date,
@@ -99,7 +105,6 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     if (res != null && mounted) {
       setState(() {
         if (res.status != null) _group = res.status!;
-        _query = res.query ?? '';
         _date = res.date;
         _sort = res.sort ?? 'newest';
       });
@@ -127,7 +132,18 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
         tooltip: 'Filter',
       ),
       scroll: false,
-      child: async.when(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            controller: _searchCtrl,
+            hint: t('p4Lists.bookings.searchHint'),
+            prefix: const Icon(LucideIcons.search, size: 20),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: Space.md),
+          Expanded(
+            child: async.when(
         loading: () => ListView(
           children: List.generate(
               4,
@@ -191,6 +207,9 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
           );
         },
       ),
+    ),
+  ],
+),
     );
   }
 }

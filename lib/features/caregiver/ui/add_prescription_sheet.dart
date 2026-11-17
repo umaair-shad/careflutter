@@ -11,7 +11,9 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
+import '../domain/enums.dart';
 import '../domain/medical_order.dart';
+import 'cg_profile_screen.dart';
 
 /// Doctor's bottom-sheet drawer to write a prescription and order lab tests.
 class AddPrescriptionSheet extends ConsumerStatefulWidget {
@@ -134,6 +136,16 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
   }
 
   Future<void> _submit() async {
+    final profile = ref.read(caregiverProfileProvider).asData?.value;
+    if (profile != null && profile.profile.specialty != Specialty.doctor) {
+      AppToast.show(
+        context,
+        'Only verified Doctors can issue prescriptions and medical orders',
+        error: true,
+      );
+      return;
+    }
+
     final diagnosis = _diagnosisCtrl.text.trim();
     final medicines = <Medicine>[];
     for (final m in _meds) {

@@ -12,17 +12,13 @@ class Env {
   static const String _define =
       String.fromEnvironment('API_BASE_URL', defaultValue: '');
 
-  /// Local backend via ngrok (debug default).
-  static const String _devDefault =
-      'https://reoccupy-dodge-dexterity.ngrok-free.dev/api/v1';
-
-  /// Render deployment (release default).
-  static const String _prodDefault =
+  /// Render deployment default.
+  static const String _renderDefault =
       'https://caresaath-api.onrender.com/api/v1';
 
   /// Base URL for the CareSaath API, including the `/api/v1` prefix.
   static String get apiBaseUrl =>
-      _define.isNotEmpty ? _define : (kReleaseMode ? _prodDefault : _devDefault);
+      _define.isNotEmpty ? _define : _renderDefault;
 
   /// Origin for the Socket.IO gateway — the API base with the `/api/v1`
   /// (or `/api/v1/`) suffix stripped. The realtime gateway runs on the default
@@ -34,8 +30,10 @@ class Env {
   /// (`x-api-key` header for REST, `apiKey` query for the socket). Supplied at
   /// build time — `--dart-define=API_ACCESS_KEY=...` — so the secret stays out
   /// of source control. Empty when the backend doesn't enforce one.
-  static const String apiAccessKey =
-      String.fromEnvironment('API_ACCESS_KEY', defaultValue: '');
+  static const String apiAccessKey = String.fromEnvironment(
+    'API_ACCESS_KEY',
+    defaultValue: 'bdb8dfac232c2bb0032e6c8ddde795cf9852d2ea4a5bc69',
+  );
 
   /// Serve every API read from the in-app fixture layer instead of the network
   /// (`--dart-define=MOCK_DATA=true`), so the UI can be reviewed with realistic

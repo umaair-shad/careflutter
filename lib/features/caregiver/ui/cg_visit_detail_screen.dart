@@ -507,8 +507,9 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     final terminal =
         v.status == VisitStatus.cancelled || v.status == VisitStatus.declined;
     final profile = ref.watch(caregiverProfileProvider).asData?.value;
-    final isDoctor = b.serviceType == Specialty.doctor ||
-        profile?.profile.specialty == Specialty.doctor;
+    final isDoctor = (profile != null)
+        ? profile.profile.specialty == Specialty.doctor
+        : b.serviceType == Specialty.doctor;
 
     // Context line for the hero: relationship, plus city when present.
     final heroMeta = <String>[
@@ -1510,14 +1511,42 @@ class _MedicalOrders extends ConsumerWidget {
                   padding: const EdgeInsets.all(Space.md),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.stethoscope,
-                          size: 20, color: c.textMuted),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: canAdd ? const Color(0xFFEFF6FF) : c.surfaceMuted,
+                          borderRadius: BorderRadius.circular(Radii.md),
+                        ),
+                        child: Icon(
+                          canAdd ? LucideIcons.stethoscope : LucideIcons.fileLock2,
+                          size: 20,
+                          color: canAdd ? const Color(0xFF2563EB) : c.textMuted,
+                        ),
+                      ),
                       const SizedBox(width: Space.md),
                       Expanded(
-                        child: AppText(
-                          'No prescriptions or lab tests issued yet for this visit.',
-                          variant: TypeVariant.small,
-                          color: c.textMuted,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              canAdd
+                                  ? 'No prescriptions or lab tests issued yet.'
+                                  : 'Doctor-Only Medical Orders',
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.bold,
+                              color: canAdd ? c.text : c.textMuted,
+                            ),
+                            const SizedBox(height: 2),
+                            AppText(
+                              canAdd
+                                  ? 'Tap "Issue Now" to write a digital prescription.'
+                                  : 'Only verified Doctors can issue clinical notes, medicines, and lab tests. Other caregivers record visit notes.',
+                              variant: TypeVariant.caption,
+                              color: c.textMuted,
+                            ),
+                          ],
                         ),
                       ),
                       if (canAdd)
@@ -1663,46 +1692,6 @@ class _OrderCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    PrescriptionViewerSheet.show(
-                      context: context,
-                      orderId: order.id,
-                      doctorName: doctorName,
-                      doctorLicense: doctorLicense,
-                      patientName: patientName,
-                      visitDate: _fmtDate(order.createdAt),
-                      diagnosis: order.diagnosis,
-                      medicines: [
-                        for (final m in order.medicines)
-                          PrescriptionMedicineItem(
-                            name: m.name,
-                            dosage: m.dosage,
-                            frequency: m.frequency,
-                            duration: m.duration,
-                            instructions: m.instructions,
-                          ),
-                      ],
-                      labTests: [
-                        for (final t in order.labTests)
-                          PrescriptionLabItem(
-                            name: t.name,
-                            instructions: t.instructions,
-                          ),
-                      ],
-                    );
-                  },
-                  icon: const Icon(LucideIcons.fileText, size: 15),
-                  label: const Text('View Prescription'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
-                    side: BorderSide(color: c.border),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
                 child: FilledButton.icon(
                   onPressed: () {
                     PrescriptionPdfBuilder.saveAndOpenPdf(
@@ -1732,13 +1721,13 @@ class _OrderCard extends ConsumerWidget {
                       ],
                     );
                   },
-                  icon: const Icon(LucideIcons.download, size: 15),
-                  label: const Text('Download PDF'),
+                  icon: const Icon(LucideIcons.download, size: 16),
+                  label: const Text('Download Prescription (PDF)'),
                   style: FilledButton.styleFrom(
                     backgroundColor: c.brand(700),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                        horizontal: 16, vertical: 10),
                   ),
                 ),
               ),

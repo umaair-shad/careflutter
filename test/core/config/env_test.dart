@@ -6,12 +6,13 @@ void main() {
     expect(Env.apiBaseUrl, contains('/api/v1'));
   });
 
-  test('apiBaseUrl falls back to the ngrok dev tunnel in debug/test', () {
-    // No --dart-define is set under `flutter test`, and kReleaseMode is false,
-    // so the debug default (the ngrok tunnel) is used.
+  test('apiBaseUrl falls back to the Render deployment without a define', () {
+    // No --dart-define is set under `flutter test`, so the compile-time default
+    // is used. Debug and release now share one default: point a build at a
+    // local/ngrok backend with --dart-define=API_BASE_URL=http://…/api/v1.
     expect(
       Env.apiBaseUrl,
-      'https://reoccupy-dodge-dexterity.ngrok-free.dev/api/v1',
+      'https://caresaath-api.onrender.com/api/v1',
     );
   });
 

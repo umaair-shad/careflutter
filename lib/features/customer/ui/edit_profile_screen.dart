@@ -9,15 +9,16 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
 import '../domain/profile.dart';
 
-/// Edit the signed-in customer's profile. Prefilled from the auth `Me`. Mirrors
-/// the RN `EditProfileScreen`: full name, an optional email, and a preferred
-/// language segmented control. Saves via `PATCH /customer/me`.
+/// Edit the signed-in customer's profile.
+/// Allows updating Full Name and Email. Phone number is locked/read-only.
+/// Saves via `PATCH /customer/me`.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key, this.onDone});
 
@@ -30,6 +31,8 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _name;
+  late final TextEditingController _email;
+  late final TextEditingController _phone;
   late String _lang; // 'EN' | 'UR'
   bool _saving = false;
   String? _nameError;
@@ -39,6 +42,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.initState();
     final me = ref.read(authControllerProvider).me;
     _name = TextEditingController(text: me?.fullName ?? '');
+    _email = TextEditingController(text: me?.email ?? '');
+    _phone = TextEditingController(text: me?.phone ?? '');
     final pref = me?.preferredLanguage;
     _lang = pref == 'UR' ? 'UR' : 'EN';
   }
@@ -46,12 +51,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _email.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final t = ref.read(translateProvider);
     final name = _name.text.trim();
+    final email = _email.text.trim();
     if (name.isEmpty) {
       setState(() => _nameError = t('p4CustomerB.editProfile.nameRequired'));
       return;
@@ -62,7 +70,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     });
     try {
       await ref.read(customerApiProvider).updateMe(
-            UpdateProfileInput(fullName: name, preferredLanguage: _lang),
+            UpdateProfileInput(
+              fullName: name,
+              email: email.isNotEmpty ? email : null,
+              preferredLanguage: _lang,
+            ),
           );
       // Keep the auth `Me` (and the Account screen) in sync. Best-effort.
       try {
@@ -81,20 +93,51 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  /// The form is valid once a name is present — the submit button stays
-  /// disabled until then.
+  /// The form is valid once a name is present.
   bool get _canSave => _name.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
+    final me = ref.watch(authControllerProvider).me;
+
     return AppScreen(
       title: t('p4CustomerB.editProfile.title'),
       showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Top Avatar Display
+          Center(
+            child: Stack(
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    color: c.brand(50),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.brand(300), width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: c.shadow.withValues(alpha: 0.08),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Avatar(
+                    name: me?.fullName ?? 'User',
+                    size: 84,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+
           Container(
             padding: const EdgeInsets.all(Space.md),
             decoration: BoxDecoration(
@@ -105,6 +148,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Full Name Field (Editable)
                 AppTextField(
                   label: t('p4CustomerB.editProfile.nameLabel'),
                   hint: t('p4CustomerB.editProfile.nameHint'),
@@ -116,10 +160,80 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   }),
                 ),
                 const SizedBox(height: Space.md),
-                AppText(t('p4CustomerB.editProfile.preferredLanguage'),
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.semibold,
-                    color: c.textMuted),
+
+                // Email Field (Editable)
+                AppTextField(
+                  label: 'Email address',
+                  hint: 'name@example.com',
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: Space.md),
+
+                // Phone Number Field (Read-Only / Disabled)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        AppText(
+                          'Phone number',
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.semibold,
+                          color: c.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(LucideIcons.lock, size: 13, color: c.textMuted),
+                      ],
+                    ),
+                    const SizedBox(height: Space.xs),
+                    TextField(
+                      controller: _phone,
+                      readOnly: true,
+                      enabled: false,
+                      style: TextStyle(
+                        color: c.textMuted,
+                        fontSize: 14,
+                        fontFamily: kFontFamily,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: c.isDark
+                            ? c.surfaceMuted
+                            : const Color(0xFFF1F5F9),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: Space.md, vertical: Space.sm + 4),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(Radii.md),
+                          borderSide: BorderSide(color: c.border),
+                        ),
+                        disabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(Radii.md),
+                          borderSide: BorderSide(color: c.border),
+                        ),
+                        suffixIcon: Icon(LucideIcons.lock,
+                            size: 16, color: c.textMuted),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    AppText(
+                      'Phone number is linked to your verified account and cannot be changed.',
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+
+                // Preferred Language
+                AppText(
+                  t('p4CustomerB.editProfile.preferredLanguage'),
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.semibold,
+                  color: c.textMuted,
+                ),
                 const SizedBox(height: Space.xs),
                 Segmented<String>(
                   value: _lang,

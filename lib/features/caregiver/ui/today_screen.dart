@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/theme_toggle.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
@@ -182,6 +183,10 @@ class _TopArea extends StatelessWidget {
                       const SizedBox(width: Space.sm),
                       const Wordmark(size: 21),
                       const Spacer(),
+                      const ThemeToggle(size: 22),
+                      const SizedBox(width: Space.sm),
+                      const LangToggle(),
+                      const SizedBox(width: Space.sm),
                       // Notification Bell with unread dot
                       PressScale(
                         onTap: () => context.push('/caregiver/notifications'),
@@ -543,11 +548,11 @@ class QuickTiles extends StatelessWidget {
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
-          icon: LucideIcons.clipboardList,
-          label: 'Clinical Notes',
+          icon: LucideIcons.wallet,
+          label: 'My Earnings',
           bgColor: isDark ? const Color(0xFF064E3B) : const Color(0xFFECFDF5),
           iconColor: const Color(0xFF059669),
-          onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
+          onTap: () => context.push('/caregiver/earnings'),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(

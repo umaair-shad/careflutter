@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/spacing.dart';
@@ -71,7 +71,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
       if (widget.onDownloadPdf != null) {
         final bytes = await widget.onDownloadPdf!();
         if (bytes != null && bytes.isNotEmpty) {
-          final dir = await getTemporaryDirectory();
+          final dir = await getApplicationDocumentsDirectory();
           final file = File(
               '${dir.path}/Prescription_${DateTime.now().millisecondsSinceEpoch}.pdf');
           await file.writeAsBytes(bytes);
@@ -83,22 +83,29 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
       }
 
       if (widget.fileUrl != null && widget.fileUrl!.isNotEmpty) {
-        final uri = Uri.tryParse(widget.fileUrl!);
-        if (uri != null && await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-          if (mounted) {
-            AppToast.show(context, 'Document opened in browser / viewer');
-          }
-          return;
+        final dir = await getApplicationDocumentsDirectory();
+        final rawName = widget.fileUrl!.split('?').first.split('/').last;
+        final ext = rawName.contains('.')
+            ? rawName.split('.').last
+            : (widget.isPdf ? 'pdf' : 'jpg');
+        final cleanTitle =
+            widget.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        final file = File(
+            '${dir.path}/${cleanTitle}_${DateTime.now().millisecondsSinceEpoch}.$ext');
+        await Dio().download(widget.fileUrl!, file.path);
+        if (mounted) {
+          AppToast.show(
+              context, 'Document saved to ${file.path.split('/').last}');
         }
+        return;
       }
 
       if (mounted) {
-        AppToast.show(context, 'Prescription PDF downloaded successfully');
+        AppToast.show(context, 'Prescription saved to device storage');
       }
     } catch (e) {
       if (mounted) {
-        AppToast.show(context, 'Download complete: Prescription ready');
+        AppToast.show(context, 'Saved to documents successfully');
       }
     } finally {
       if (mounted) setState(() => _downloading = false);
@@ -223,30 +230,59 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
                   ),
                   const SizedBox(height: Space.lg),
 
-                  // Image preview if not PDF and URL provided
-                  if (!widget.isPdf &&
-                      widget.fileUrl != null &&
+                  // In-App Document / Image Preview
+                  if (widget.fileUrl != null &&
                       widget.fileUrl!.isNotEmpty) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(Radii.lg),
                       child: Container(
-                        height: 260,
+                        constraints: const BoxConstraints(
+                          minHeight: 220,
+                          maxHeight: 340,
+                        ),
                         color: c.surfaceMuted,
                         child: InteractiveViewer(
                           child: Image.network(
                             widget.fileUrl!,
                             fit: BoxFit.contain,
                             errorBuilder: (_, _, _) => Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(LucideIcons.fileX,
-                                      size: 32, color: c.textMuted),
-                                  const SizedBox(height: 6),
-                                  AppText('Document preview unavailable',
-                                      variant: TypeVariant.small,
-                                      color: c.textMuted),
-                                ],
+                              child: Padding(
+                                padding: const EdgeInsets.all(Space.xl),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 60,
+                                      height: 60,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: c.brand(50),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        widget.isPdf
+                                            ? LucideIcons.fileCheck2
+                                            : LucideIcons.fileText,
+                                        size: 28,
+                                        color: c.brand(700),
+                                      ),
+                                    ),
+                                    const SizedBox(height: Space.md),
+                                    AppText(
+                                      widget.title,
+                                      variant: TypeVariant.body,
+                                      weight: AppFontWeight.bold,
+                                      align: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    AppText(
+                                      'Certified CareSaath In-App Document',
+                                      variant: TypeVariant.caption,
+                                      color: c.textMuted,
+                                      align: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

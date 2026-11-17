@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -86,20 +87,25 @@ class PaymentsScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
+  final _searchCtrl = TextEditingController();
   PaymentStatus? _filter;
   String _query = '';
   String _sort = 'newest';
   DateTime? _startDate;
   DateTime? _endDate;
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
     final res = await showAppListingFilterSheet<PaymentStatus, String>(
       context: context,
       title: t('p4CustomerB.payments.title'),
-      showSearch: true,
-      searchHint: t('p4Pay.payments.searchHint'),
-      initialQuery: _query.isNotEmpty ? _query : null,
+      showSearch: false,
       showDateRange: true,
       dateRangeLabel: 'Date Range',
       initialStartDate: _startDate,
@@ -124,7 +130,6 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
     if (res != null && mounted) {
       setState(() {
         _filter = res.status;
-        _query = res.query ?? '';
         _startDate = res.startDate;
         _endDate = res.endDate;
         _sort = res.sort ?? 'newest';
@@ -179,7 +184,18 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
         tooltip: 'Filter',
       ),
       scroll: false,
-      child: async.when(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            controller: _searchCtrl,
+            hint: t('p4Pay.payments.searchHint'),
+            prefix: const Icon(LucideIcons.search, size: 20),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: Space.md),
+          Expanded(
+            child: async.when(
         loading: () => ListView(
           children: List.generate(
             5,
@@ -240,6 +256,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
           );
         },
       ),
+    ),
+  ],
+),
     );
   }
 }
