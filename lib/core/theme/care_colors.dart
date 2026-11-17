@@ -32,6 +32,15 @@ class CareColors extends ThemeExtension<CareColors> {
     required this.shadow,
     required this.scrim,
     required this.ripple,
+    required this.headerBg,
+    required this.headerBgEnd,
+    required this.headerBlob,
+    required this.headerOn,
+    required this.headerMuted,
+    required this.headerControl,
+    required this.headerControlBorder,
+    required this.headerBadge,
+    required this.headerBadgeText,
   });
 
   final Brightness brightness;
@@ -59,6 +68,20 @@ class CareColors extends ThemeExtension<CareColors> {
   final Color shadow;
   final Color scrim;
   final Color ripple;
+
+  // ---- Home-header tokens -------------------------------------------------
+  // The branded home header is a deliberately teal surface in BOTH schemes.
+  // It cannot read `surface`/`text` directly: in dark mode those are neutral
+  // near-black/near-white and make the logo, wordmark and controls look muddy.
+  final Color headerBg;
+  final Color headerBgEnd;
+  final Color headerBlob;
+  final Color headerOn;
+  final Color headerMuted;
+  final Color headerControl;
+  final Color headerControlBorder;
+  final Color headerBadge;
+  final Color headerBadgeText;
 
   bool get isDark => brightness == Brightness.dark;
 
@@ -115,21 +138,35 @@ class CareColors extends ThemeExtension<CareColors> {
       borderStrong: ink[200]!,
       text: ink[900]!,
       textMuted: ink[500]!,
-      textSubtle: ink[500]!,
-      primary: dark ? const Color(0xFF1B8074) : brand[700]!,
-      primaryPressed: dark ? const Color(0xFF167267) : brand[800]!,
+      // Subtler than textMuted in BOTH schemes (the old dark value was the
+      // same ink[500] as textMuted, flattening every text hierarchy).
+      textSubtle: ink[400]!,
+      primary: dark ? const Color(0xFF158475) : brand[700]!,
+      primaryPressed: dark ? const Color(0xFF106C60) : brand[800]!,
       primarySoft: brand[50]!,
-      primaryText: dark ? brand[700]! : brand[700]!,
+      primaryText: brand[700]!,
       onPrimary: const Color(0xFFFFFFFF),
       live: accent[400]!,
       liveSoft: accent[50]!,
       danger: feedback['danger600']!,
       dangerSoft: feedback['danger50']!,
-      focus: dark ? brand[600]! : brand[500]!,
+      focus: brand[500]!,
       ring: ink[0]!,
       shadow: dark ? const Color(0xFF000000) : const Color(0xFF141A18),
       scrim: dark ? const Color(0x99000000) : const Color(0x73072522),
       ripple: dark ? const Color(0x1AFFFFFF) : const Color(0x1F135C54),
+      // A saturated deep-teal header in dark mode (not the near-black
+      // brand[50] of the old scale) with high-contrast, white-tinted content.
+      headerBg: dark ? const Color(0xFF0F4039) : brand[50]!,
+      headerBgEnd: dark ? const Color(0xFF0A2F2A) : const Color(0xFFE2F4F0),
+      headerBlob: dark ? const Color(0x1A73C6B9) : brand[100]!,
+      headerOn: dark ? const Color(0xFFF3FAF8) : brand[950]!,
+      headerMuted: dark ? const Color(0xFFB4D8D0) : const Color(0xFF4B5754),
+      headerControl: dark ? const Color(0x21FFFFFF) : const Color(0xFFFFFFFF),
+      headerControlBorder:
+          dark ? const Color(0x4A73C6B9) : const Color(0xFFA8DED5),
+      headerBadge: dark ? const Color(0xFFF26B6B) : feedback['danger600']!,
+      headerBadgeText: const Color(0xFFFFFFFF),
     );
   }
 
@@ -158,6 +195,15 @@ class CareColors extends ThemeExtension<CareColors> {
     Color? shadow,
     Color? scrim,
     Color? ripple,
+    Color? headerBg,
+    Color? headerBgEnd,
+    Color? headerBlob,
+    Color? headerOn,
+    Color? headerMuted,
+    Color? headerControl,
+    Color? headerControlBorder,
+    Color? headerBadge,
+    Color? headerBadgeText,
   }) {
     return CareColors(
       brightness: brightness ?? this.brightness,
@@ -183,6 +229,15 @@ class CareColors extends ThemeExtension<CareColors> {
       shadow: shadow ?? this.shadow,
       scrim: scrim ?? this.scrim,
       ripple: ripple ?? this.ripple,
+      headerBg: headerBg ?? this.headerBg,
+      headerBgEnd: headerBgEnd ?? this.headerBgEnd,
+      headerBlob: headerBlob ?? this.headerBlob,
+      headerOn: headerOn ?? this.headerOn,
+      headerMuted: headerMuted ?? this.headerMuted,
+      headerControl: headerControl ?? this.headerControl,
+      headerControlBorder: headerControlBorder ?? this.headerControlBorder,
+      headerBadge: headerBadge ?? this.headerBadge,
+      headerBadgeText: headerBadgeText ?? this.headerBadgeText,
     );
   }
 
@@ -255,16 +310,16 @@ class CareColors extends ThemeExtension<CareColors> {
   };
 
   static const Map<int, Color> _darkBrand = {
-    50: Color(0xFF10302C),
-    100: Color(0xFF163D38),
-    200: Color(0xFF1F544D),
-    300: Color(0xFF2B6B63),
-    400: Color(0xFF38857B),
-    500: Color(0xFF43A89A),
-    600: Color(0xFF5CC0B2),
-    700: Color(0xFF73C6B9),
-    800: Color(0xFF93D9CD),
-    900: Color(0xFFA8DED5),
+    50: Color(0xFF103A34),
+    100: Color(0xFF165047),
+    200: Color(0xFF1F6B60),
+    300: Color(0xFF2B8C7E),
+    400: Color(0xFF3BAE9E),
+    500: Color(0xFF4FC7B6),
+    600: Color(0xFF6BDAC9),
+    700: Color(0xFF8AE5D7),
+    800: Color(0xFFADEFE5),
+    900: Color(0xFFCFF7F0),
     950: Color(0xFF062320),
   };
   static const Map<int, Color> _darkAccent = {
@@ -277,18 +332,18 @@ class CareColors extends ThemeExtension<CareColors> {
     700: Color(0xFFF7C56B),
   };
   static const Map<int, Color> _darkInk = {
-    0: Color(0xFF161E1C),
-    25: Color(0xFF0D1312),
-    50: Color(0xFF1D2624),
-    100: Color(0xFF28322F),
-    200: Color(0xFF354240),
-    300: Color(0xFF4B5956),
-    400: Color(0xFF808D89),
-    500: Color(0xFF9BA7A3),
-    600: Color(0xFFB4BEBA),
-    700: Color(0xFFCAD2CF),
-    800: Color(0xFFDFE5E3),
-    900: Color(0xFFEEF2F1),
+    0: Color(0xFF182521),
+    25: Color(0xFF0C1513),
+    50: Color(0xFF1B2925),
+    100: Color(0xFF263833),
+    200: Color(0xFF354A44),
+    300: Color(0xFF4B635C),
+    400: Color(0xFF84978F),
+    500: Color(0xFFA7B9B2),
+    600: Color(0xFFC0D1CB),
+    700: Color(0xFFD3E1DC),
+    800: Color(0xFFE5EFEB),
+    900: Color(0xFFF4F9F7),
   };
   static const Map<String, Color> _darkFeedback = {
     'success50': Color(0xFF0F2A1C),

@@ -47,8 +47,9 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Secrets (Firebase Admin SDK key) — never commit
+# Secrets (Firebase Admin SDK key, API access key) — never commit
 .env
+/config/env.json
 
 # Firebase config — contains client keys; keep OUT of the repo (provide locally)
 **/google-services.json

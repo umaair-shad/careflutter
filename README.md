@@ -74,21 +74,27 @@ For security, the Firebase config files are **git‑ignored** and are **not** in
 > These contain **client** Firebase keys (not secrets), but keep them out of source control and **restrict the API key** (package name + SHA‑1) in Google Cloud Console.
 
 ### 3. Install & run
+The app talks to the **live** backend only — there is no in-app mock/fixture layer. Copy the config template and fill in the API access key:
+
 ```bash
 flutter pub get
-flutter run -d <device>           # debug
+cp config/env.example.json config/env.json   # Windows: copy the file in Explorer
+# edit config/env.json → set API_ACCESS_KEY
+flutter run -d <device> --dart-define-from-file=config/env.json
 ```
 
-### 4. Point at your backend
-The API base URL is resolved in `lib/core/config/env.dart` (debug → ngrok tunnel, release → Render). Override at build time:
+`config/env.json` is git‑ignored. The key is sent as the `x-api-key` header (REST) and `apiKey` query param (Socket.IO).
+
+### 4. Point at a different backend
+`lib/core/config/env.dart` defaults to the Render deployment for every build mode. Override with the config file or a direct define:
 ```bash
-flutter run --dart-define=API_BASE_URL=https://your-host/api/v1
+flutter run --dart-define=API_BASE_URL=https://your-host/api/v1 --dart-define=API_ACCESS_KEY=...
 ```
 The Socket.IO gateway is reached at the same host **origin** (the `/api/v1` suffix stripped).
 
 ### 5. Build a release APK
 ```bash
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=config/env.json
 ```
 
 ---

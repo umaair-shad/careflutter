@@ -10,10 +10,9 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/logo.dart';
+import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
-import '../../../shared/widgets/theme_toggle.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
@@ -76,6 +75,7 @@ class TodayScreen extends ConsumerWidget {
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final full = me?.fullName.trim() ?? '';
     final async = ref.watch(_todayProvider);
+    final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
     final topPad = MediaQuery.of(context).padding.top;
 
     return RefreshIndicator(
@@ -100,8 +100,15 @@ class TodayScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // Top area carries a soft mint wash + decorative blobs, like the brand sheet.
-          _TopArea(name: full, topPad: topPad, t: t),
+          // The same shared header the customer role sees — one design, both roles.
+          HomeHeader(
+            name: full,
+            greeting: t('p4Caregiver.today.greeting', {'period': _period()}),
+            subtitle: t('p4Caregiver.today.subtitle'),
+            unreadCount: unread,
+            topPadding: topPad,
+            notificationRoute: '/caregiver/notifications',
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -119,181 +126,6 @@ class TodayScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-
-/// Branded header: logo row, greeting and name, over a soft mint wash with medical motif.
-class _TopArea extends StatelessWidget {
-  const _TopArea(
-      {required this.name, required this.topPad, required this.t});
-  final String name;
-  final double topPad;
-  final Translate t;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      child: Container(
-        width: double.infinity,
-        color: c.brand(50),
-        child: Stack(
-          children: [
-            // Soft decorative blobs and medical stethoscope glow
-            Positioned(
-              right: -40,
-              top: -50,
-              child: _blob(c.brand(100), 170),
-            ),
-            Positioned(
-              right: 14,
-              top: 70,
-              child: Container(
-                width: 108,
-                height: 108,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: c.brand(200).withValues(alpha: 0.40),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  LucideIcons.stethoscope,
-                  size: 52,
-                  color: c.brand(600).withValues(alpha: 0.45),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 40,
-              bottom: -70,
-              child: _blob(c.brand(100).withValues(alpha: 0.7), 140),
-            ),
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    Space.lg, Space.md, Space.lg, Space.xl),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                  Row(
-                    children: [
-                      const LogoMark(size: 34, variant: LogoVariant.onLight),
-                      const SizedBox(width: Space.sm),
-                      const Wordmark(size: 21),
-                      const Spacer(),
-                      const ThemeToggle(size: 22),
-                      const SizedBox(width: Space.sm),
-                      const LangToggle(),
-                      const SizedBox(width: Space.sm),
-                      // Notification Bell with unread dot
-                      PressScale(
-                        onTap: () => context.push('/caregiver/notifications'),
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: c.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.border),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.shadow.withValues(alpha: 0.06),
-                                blurRadius: 6,
-                              ),
-                            ],
-                          ),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Icon(LucideIcons.bell, size: 20, color: c.text),
-                              Positioned(
-                                top: -2,
-                                right: -2,
-                                child: Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: c.feedback('danger600'),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: c.surface, width: 1.5),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: Space.sm + 2),
-                      // Caregiver profile avatar shortcut
-                      PressScale(
-                        onTap: () => context.push('/caregiver/profile'),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.brand(600), width: 1.8),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.shadow.withValues(alpha: 0.08),
-                                blurRadius: 6,
-                              ),
-                            ],
-                          ),
-                          child: Avatar(
-                            name: name.isNotEmpty ? name : 'Caregiver',
-                            size: 38,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.xl),
-                  AppText('${t('p4Caregiver.today.greeting', {
-                        'period': _period()
-                      })},',
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.regular,
-                      color: c.textMuted,
-                      maxLines: 1),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: AppText(
-                            name.isNotEmpty ? name : 'Dr. Ayesha Khan',
-                            variant: TypeVariant.h1,
-                            weight: AppFontWeight.extrabold,
-                            color: c.text,
-                            maxLines: 1),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(LucideIcons.badgeCheck,
-                          size: 22, color: c.brand(600)),
-                    ],
-                  ),
-                  const SizedBox(height: Space.xs),
-                  AppText(t('p4Caregiver.today.subtitle'),
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1),
-                ],
-              ),
-            ),
-          ),
-        ],
-        ),
-      ),
-    );
-  }
-
-  Widget _blob(Color color, double size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
 }
 
 class _TodayBody extends StatelessWidget {
@@ -534,32 +366,32 @@ class QuickTiles extends StatelessWidget {
         _QuickTile(
           icon: LucideIcons.calendarDays,
           label: t('p4Caregiver.today.qaSchedule'),
-          bgColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
-          iconColor: const Color(0xFF2563EB),
+          bgColor: isDark ? const Color(0xFF172A4A) : const Color(0xFFEFF6FF),
+          iconColor: isDark ? const Color(0xFF8FB8FF) : const Color(0xFF2563EB),
           onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
           icon: LucideIcons.users,
-          label: 'My Patients',
-          bgColor: isDark ? const Color(0xFF2E1065) : const Color(0xFFF3E8FF),
-          iconColor: const Color(0xFF7E22CE),
+          label: t('p4Caregiver.today.qaPatients'),
+          bgColor: isDark ? const Color(0xFF2B1B52) : const Color(0xFFF3E8FF),
+          iconColor: isDark ? const Color(0xFFCBA8FF) : const Color(0xFF7E22CE),
           onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
           icon: LucideIcons.wallet,
-          label: 'My Earnings',
-          bgColor: isDark ? const Color(0xFF064E3B) : const Color(0xFFECFDF5),
-          iconColor: const Color(0xFF059669),
+          label: t('p4Caregiver.today.qaEarnings'),
+          bgColor: isDark ? const Color(0xFF123F35) : const Color(0xFFECFDF5),
+          iconColor: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF059669),
           onTap: () => context.push('/caregiver/earnings'),
         ),
         const SizedBox(width: Space.sm),
         _QuickTile(
           icon: LucideIcons.headset,
           label: t('p4Caregiver.today.qaSupport'),
-          bgColor: isDark ? const Color(0xFF451A03) : const Color(0xFFFFFBEB),
-          iconColor: const Color(0xFFD97706),
+          bgColor: isDark ? const Color(0xFF3F2E12) : const Color(0xFFFFFBEB),
+          iconColor: isDark ? const Color(0xFFF7BE5C) : const Color(0xFFD97706),
           onTap: () => context.push('/help'),
         ),
       ],

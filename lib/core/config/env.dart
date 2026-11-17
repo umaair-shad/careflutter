@@ -1,18 +1,21 @@
 import 'package:flutter/foundation.dart' show kReleaseMode;
 
-/// Runtime configuration resolved from `--dart-define`, with sensible
-/// build-mode defaults.
+/// Runtime configuration for the **live** CareSaath API.
 ///
-/// Dev (debug) points at the ngrok tunnel to the local NestJS backend; release
-/// points at the Render deployment. Override either with
-/// `--dart-define=API_BASE_URL=https://.../api/v1`.
+/// Values come from `--dart-define` (or `--dart-define-from-file`). Copy
+/// `config/env.example.json` to `config/env.json` and fill in the access key,
+/// then run:
+///
+///   flutter run --dart-define-from-file=config/env.json
+///
+/// `config/env.json` is gitignored — the API key never lives in source.
 class Env {
   const Env._();
 
   static const String _define =
       String.fromEnvironment('API_BASE_URL', defaultValue: '');
 
-  /// Render deployment default.
+  /// Render deployment (used in every build mode unless overridden).
   static const String _renderDefault =
       'https://caresaath-api.onrender.com/api/v1';
 
@@ -28,20 +31,11 @@ class Env {
 
   /// Shared API access key the backend requires on every request
   /// (`x-api-key` header for REST, `apiKey` query for the socket). Supplied at
-  /// build time — `--dart-define=API_ACCESS_KEY=...` — so the secret stays out
-  /// of source control. Empty when the backend doesn't enforce one.
-  static const String apiAccessKey = String.fromEnvironment(
-    'API_ACCESS_KEY',
-    defaultValue: 'bdb8dfac232c2bb0032e6c8ddde795cf9852d2ea4a5bc69',
-  );
-
-  /// Serve every API read from the in-app fixture layer instead of the network
-  /// (`--dart-define=MOCK_DATA=true`), so the UI can be reviewed with realistic
-  /// data. Defaults to false: a normal build always talks to the live API.
-  ///
-  /// Remove this constant, `core/network/mock_interceptor.dart` and the single
-  /// `if (Env.mockData)` line in `dio_client.dart` to drop the layer entirely.
-  static const bool mockData = bool.fromEnvironment('MOCK_DATA');
+  /// build time — `--dart-define=API_ACCESS_KEY=...` — or via
+  /// `--dart-define-from-file=config/env.json`. Empty when the backend does
+  /// not enforce one.
+  static const String apiAccessKey =
+      String.fromEnvironment('API_ACCESS_KEY', defaultValue: '');
 
   /// Whether this is a release build.
   static bool get isRelease => kReleaseMode;

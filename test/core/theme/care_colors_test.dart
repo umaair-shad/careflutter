@@ -12,21 +12,31 @@ void main() {
     expect(c.text, const Color(0xFF141A18)); // ink900
   });
 
-  test('dark semantic roles match colors.ts', () {
+  test('dark semantic roles use the vivid, high-contrast palette', () {
     final c = CareColors.dark();
-    expect(c.surface, const Color(0xFF161E1C)); // dark ink0
-    expect(c.text, const Color(0xFFEEF2F1)); // dark ink900
-    // Deliberate divergence from the RN palette: the dark brand ramp was
-    // rebrightened for contrast, so brand700 is now a light teal and `primary`
-    // pins to the deep fill rather than reusing the ramp value.
-    expect(c.primary, const Color(0xFF1B8074));
-    expect(c.brand(700), const Color(0xFF73C6B9));
+    expect(c.surface, const Color(0xFF182521)); // dark ink0
+    expect(c.text, const Color(0xFFF4F9F7)); // dark ink900
+    // The dark brand ramp is brightened for contrast, while `primary` pins to
+    // a deep teal fill so white button labels keep a 4.5:1 contrast ratio.
+    expect(c.primary, const Color(0xFF158475));
+    expect(c.brand(700), const Color(0xFF8AE5D7));
   });
 
   test('raw scale accessors resolve per scheme', () {
     expect(CareColors.light().brand(50), const Color(0xFFEDF8F6));
-    expect(CareColors.dark().brand(50), const Color(0xFF10302C));
+    expect(CareColors.dark().brand(50), const Color(0xFF103A34));
     expect(CareColors.light().feedback('danger600'), const Color(0xFFDC2626));
+  });
+
+  test('textSubtle is distinct from textMuted and header tokens adapt', () {
+    for (final c in [CareColors.light(), CareColors.dark()]) {
+      expect(c.textSubtle, isNot(c.textMuted));
+      expect(c.headerOn, isNot(c.headerBg));
+      expect(c.headerControlBorder, isNot(c.headerBg));
+      expect(c.headerBadgeText, const Color(0xFFFFFFFF));
+    }
+    expect(CareColors.light().headerBg, const Color(0xFFEDF8F6));
+    expect(CareColors.dark().headerBg, const Color(0xFF0F4039));
   });
 
   test('brandFixed is the light brand scale in both schemes', () {

@@ -20,7 +20,6 @@ import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/prescription_pdf_builder.dart';
-import '../../../shared/widgets/prescription_viewer_sheet.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';

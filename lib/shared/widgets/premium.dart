@@ -22,7 +22,6 @@ class GradientHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: kLightStatusBar,
       child: ClipRRect(
@@ -34,7 +33,12 @@ class GradientHeader extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [c.brand(800), c.brand(600)],
+              // Always the deep teal ramp: the dark scheme's brand[800]/[600]
+              // are LIGHT mint, which would make the white copy unreadable.
+              colors: [
+                CareColors.brandFixed(800),
+                CareColors.brandFixed(600),
+              ],
             ),
           ),
           child: Stack(
@@ -155,7 +159,9 @@ class StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final base = tint ?? c.brand(600);
+    // A filled tile always uses white text, so its base must stay a deep teal
+    // in dark mode too (the dark brand ramp is light mint).
+    final base = tint ?? (c.isDark ? CareColors.brandFixed(600) : c.brand(600));
     final body = Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(

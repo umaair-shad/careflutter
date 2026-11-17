@@ -21,7 +21,6 @@ import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../../shared/widgets/prescription_viewer_sheet.dart';
 import '../../../shared/widgets/prescription_pdf_builder.dart';
 import '../../calling/call_controller.dart';
 import 'caregiver_profile_screen.dart' show caregiverProfileProvider;

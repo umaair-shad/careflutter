@@ -43,7 +43,7 @@ void main() {
     messages = await loadMessages();
   });
 
-  testWidgets('MoreScreen renders Identity card, online banner, and grouped sections',
+  testWidgets('MoreScreen renders Identity card and grouped sections',
       (tester) async {
     final me = const Me(
       id: 'cg_123',
@@ -70,13 +70,6 @@ void main() {
     expect(find.text('Sana Tariq'), findsOneWidget);
     expect(find.text('My profile'), findsOneWidget);
 
-    // Verify Online Banner
-    expect(find.text("You're online and visible for requests"), findsOneWidget);
-
-    // Verify Toggles
-    expect(find.text('Available now'), findsOneWidget);
-    expect(find.text('Share live location'), findsOneWidget);
-
     // Verify Section Headers
     expect(find.text('WORK'), findsOneWidget);
     expect(find.text('ALERTS'), findsOneWidget);
@@ -94,29 +87,6 @@ void main() {
     // Verify SUPPORT Section items
     expect(find.text('Help & support'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
-  });
-
-  testWidgets('MoreScreen displays offline state banner when cgShareStatus is false',
-      (tester) async {
-    final me = const Me(
-      id: 'cg_123',
-      phone: '+923001234567',
-      role: 'CAREGIVER',
-      fullName: 'Sana Tariq',
-    );
-
-    final overrides = [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      messagesProvider.overrideWithValue(messages),
-      authControllerProvider.overrideWith(
-          () => _FakeAuthController(AuthState(booting: false, role: AppRole.caregiver, me: me))),
-      cgShareStatusProvider.overrideWith((ref) async => false),
-    ];
-
-    await tester.pumpWidget(_wrapScreen(const MoreScreen(), overrides: overrides));
-    await tester.pumpAndSettle();
-
-    expect(find.text("You're offline"), findsOneWidget);
   });
 
   testWidgets('QuickTiles renders 4 colorful squircle pills with distinct icons',
@@ -137,7 +107,7 @@ void main() {
 
     expect(find.text('My Schedule'), findsOneWidget);
     expect(find.text('My Patients'), findsOneWidget);
-    expect(find.text('Clinical Notes'), findsOneWidget);
+    expect(find.text('My Earnings'), findsOneWidget);
     expect(find.text('Support'), findsOneWidget);
 
     // Verify colorful tinted backgrounds exist

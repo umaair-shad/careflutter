@@ -40,3 +40,14 @@ final caregiverUnreadMessagesCountProvider = Provider.autoDispose<int>((ref) {
   if (convos == null) return 0;
   return convos.fold<int>(0, (sum, c) => sum + c.unreadCount);
 });
+
+/// Unread in-app notifications — the badge in the shared home header. Uses the
+/// paginated `total`, so it never pulls more than one row.
+final caregiverUnreadNotificationsProvider =
+    FutureProvider.autoDispose<int>((ref) async {
+  final res = await ref.watch(caregiverApiProvider).notifications(
+        unread: true,
+        limit: 1,
+      );
+  return res.total;
+});
