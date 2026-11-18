@@ -51,7 +51,9 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
     await showIncomingCallNotification(
       callId: callId,
       visitId: call['visitId']?.toString(),
-      callerName: message.notification?.body,
+      // Call pushes are data-only on Android, so the name is no longer in the
+      // FCM notification block (and never arrives as "Name is calling you").
+      callerName: call['callerName']?.toString(),
     );
   }
 }
@@ -132,8 +134,10 @@ void wirePushLifecycle(WidgetRef ref) {
       if (ringing && !wasRinging) {
         await startCallRingtone();
       } else if (!ringing && wasRinging) {
-        await stopCallRingtone();
+        // Capture the id BEFORE awaiting: teardown keeps it now, but an early
+        // end reason must never leave the heads-up notification stuck.
         final callId = ref.read(callControllerProvider).callId;
+        await stopCallRingtone();
         if (callId != null) await cancelIncomingCallNotification(callId);
       }
     },
@@ -191,6 +195,7 @@ Map<String, dynamic>? _callPush(Map<String, dynamic> data) {
   return {
     'callId': callId,
     'visitId': payload?['visitId']?.toString(),
+    'callerName': payload?['callerName']?.toString(),
     'expiresAt':
         DateTime.now().add(_pendingCallTtl).millisecondsSinceEpoch,
   };

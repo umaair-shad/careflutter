@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -20,15 +21,20 @@ const _callAudioChannel = MethodChannel('com.caresaath/call_audio');
 Future<void> startCallRingtone() async {
   try {
     await _callAudioChannel.invokeMethod<void>('startRingtone');
-  } catch (_) {
-    // iOS/web have no such channel; the notification sound covers them.
+  } catch (e) {
+    // A background FCM isolate has no activity engine, so this channel is not
+    // registered there. The notification's ringing channel keeps sounding;
+    // logging the failure makes it distinguishable from a broken ringtone.
+    debugPrint('[push] startRingtone unavailable: $e');
   }
 }
 
 Future<void> stopCallRingtone() async {
   try {
     await _callAudioChannel.invokeMethod<void>('stopRingtone');
-  } catch (_) {}
+  } catch (e) {
+    debugPrint('[push] stopRingtone unavailable: $e');
+  }
 }
 
 /// Shows the heads-up/full-screen incoming-call notification. On Android the
@@ -95,7 +101,6 @@ bool _initialised = false;
 /// repeatedly — the plugin guards its own native channel setup.
 Future<void> initLocalNotifications() async {
   if (_initialised) return;
-  _initialised = true;
   await _plugin.initialize(
     settings: InitializationSettings(
       android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -109,6 +114,9 @@ Future<void> initLocalNotifications() async {
       _lastTap = response.payload;
     },
   );
+  // Only mark ready after the plugin is actually initialised — a failed first
+  // attempt must be retried instead of silently disabling all local pushes.
+  _initialised = true;
 }
 
 /// Payload of the last notification the user tapped. The call push replay in

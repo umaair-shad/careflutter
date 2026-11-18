@@ -717,7 +717,9 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
     _remoteDescriptionSet = false;
 
     if (state.phase == CallPhase.idle || state.phase == CallPhase.ended) return;
-    state = CallState(phase: CallPhase.ended, endReason: reason);
+    // Patch the existing state so the caller's name/photo and call id survive
+    // the brief "ended" card (and the notification teardown can find the id).
+    state = state.copyWith(phase: CallPhase.ended, endReason: reason);
 
     // Auto-dismiss the "ended" card shortly after.
     _endedReset?.cancel();
@@ -728,7 +730,9 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
 
   /// Ends before a call id exists (e.g. permission denied) with a brief reason.
   void _flashEnded(CallEndReason reason) {
-    state = CallState(phase: CallPhase.ended, endReason: reason);
+    // Patch the existing state so the caller's name/photo and call id survive
+    // the brief "ended" card (and the notification teardown can find the id).
+    state = state.copyWith(phase: CallPhase.ended, endReason: reason);
     _endedReset?.cancel();
     _endedReset = Timer(const Duration(milliseconds: 1600), () {
       if (state.phase == CallPhase.ended) state = const CallState.idle();
