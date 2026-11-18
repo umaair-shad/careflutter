@@ -119,9 +119,9 @@ class HomeScreen extends ConsumerWidget {
                     hint: t('mobileCustomer.emergency.homeHint'),
                   ),
                   _OnboardPatientCard(t: t),
-                  const SizedBox(height: Space.xl),
+                  const SizedBox(height: Space.lg),
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: AppText(
                       t('mobileCustomer.home.servicesTitle'),
                       variant: TypeVariant.title,
@@ -140,10 +140,10 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   // Tight rhythm: service tiles flow straight into the
                   // upcoming-visit cards without a large dead zone between.
-                  const SizedBox(height: Space.md),
+                  const SizedBox(height: Space.sm),
                   SectionHeader(
                     title: t('p4Customer.home.upcomingTitle'),
-                    bottomPadding: Space.sm,
+                    bottomPadding: 4,
                     action: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: InkWell(
