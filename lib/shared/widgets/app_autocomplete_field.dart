@@ -10,7 +10,7 @@ import 'app_text.dart';
 ///
 /// Suggestions are opt-in hints only: nothing is ever written into the form
 /// unless the doctor explicitly picks an option or types it themselves.
-class AppAutocompleteField extends StatelessWidget {
+class AppAutocompleteField extends StatefulWidget {
   const AppAutocompleteField({
     super.key,
     this.label,
@@ -35,27 +35,46 @@ class AppAutocompleteField extends StatelessWidget {
   final int maxLines;
 
   @override
+  State<AppAutocompleteField> createState() => _AppAutocompleteFieldState();
+}
+
+class _AppAutocompleteFieldState extends State<AppAutocompleteField> {
+  /// RawAutocomplete asserts that focusNode and textEditingController are
+  /// either both null or both provided. Callers pass a controller so their
+  /// medicine fields can be read on submit — so we must supply a focus node.
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.care;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (label != null) ...[
-          AppText(label!,
+        if (widget.label != null) ...[
+          AppText(widget.label!,
               variant: TypeVariant.small,
               weight: AppFontWeight.semibold,
               color: c.textMuted),
           const SizedBox(height: Space.xs),
         ],
         RawAutocomplete<String>(
-          textEditingController: controller,
+          // Both must be null or both non-null (RawAutocomplete assertion).
+          focusNode: widget.controller != null ? _focusNode : null,
+          textEditingController: widget.controller,
           optionsBuilder: (value) {
             final query = value.text.trim().toLowerCase();
             if (query.isEmpty) return const Iterable<String>.empty();
-            return suggestions.where((s) => s.toLowerCase().contains(query));
+            return widget.suggestions
+                .where((s) => s.toLowerCase().contains(query));
           },
           onSelected: (selection) {
-            controller?.value = TextEditingValue(
+            widget.controller?.value = TextEditingValue(
               text: selection,
               selection: TextSelection.collapsed(offset: selection.length),
             );
@@ -64,16 +83,16 @@ class AppAutocompleteField extends StatelessWidget {
               (context, fieldController, focusNode, onFieldSubmitted) => TextField(
             controller: fieldController,
             focusNode: focusNode,
-            keyboardType: keyboardType,
-            inputFormatters: inputFormatters,
-            textInputAction: textInputAction,
+            keyboardType: widget.keyboardType,
+            inputFormatters: widget.inputFormatters,
+            textInputAction: widget.textInputAction,
             onSubmitted: (_) => onFieldSubmitted(),
-            maxLines: maxLines,
+            maxLines: widget.maxLines,
             style: TextStyle(
                 fontFamily: kFontFamily, fontSize: 16, color: c.text),
             decoration: InputDecoration(
-              hintText: hint,
-              prefixIcon: prefix,
+              hintText: widget.hint,
+              prefixIcon: widget.prefix,
             ),
           ),
           optionsViewBuilder: (context, onSelected, options) => LayoutBuilder(

@@ -748,7 +748,7 @@ class _CaregiverCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Avatar(name: name, size: 48),
+              Avatar(name: name, photoUrl: caregiver.photoUrl, size: 48),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(

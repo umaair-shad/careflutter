@@ -5,7 +5,9 @@
   "thread": {
     "defaultName": "گفتگو",
     "call": "کال",
-    "callFromVisit": "کال وزٹ اسکرین سے شروع کریں",
+    "callNoBooking": "کال کرنے کے لیے کوئی فعال بکنگ نہیں",
+    "callUnavailable": "اس وزٹ پر ابھی کال کی سہولت دستیاب نہیں",
+    "callAlreadyActive": "پہلے ہی ایک کال جاری ہے",
     "typing": "لکھ رہے ہیں…",
     "typingNamed": "{name} لکھ رہے ہیں…",
     "bookingEnded": "یہ بکنگ ختم ہو چکی ہے",
@@ -37,6 +39,13 @@
     "document": "دستاویز",
     "voice": "صوتی پیغام",
     "edited": "ترمیم شدہ"
+  },
+  "call": {
+    "outgoing": "آؤٹ گوئنگ کال",
+    "incoming": "ان کمنگ کال",
+    "missed": "مس کال",
+    "rejected": "مسترد کال",
+    "duration": "مدت {value}"
   },
   "media": {
     "photo": "📷 تصویر",

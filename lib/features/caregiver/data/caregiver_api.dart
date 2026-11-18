@@ -195,9 +195,9 @@ class CaregiverApi implements NotificationPrefsApi {
         return AvailableNowStatus.fromJson(res.data!);
       });
 
-  /// PATCH /caregiver/location — share live GPS.
-  Future<void> updateLocation(double lat, double lng) => _call(
-      () => _dio.patch('/caregiver/location', data: {'lat': lat, 'lng': lng}));
+  /// Profile location is intentionally never written from the app. Service areas
+  /// are saved only through [setServiceAreas]; a visit's live GPS goes to the
+  /// visit-specific Redis/ETA channel below and is not stored in Postgres.
 
   // ---- Bookings -----------------------------------------------------------
 

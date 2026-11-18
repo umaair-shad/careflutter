@@ -81,6 +81,7 @@ class _CgNotificationsScreenState extends ConsumerState<CgNotificationsScreen> {
       await ref.read(caregiverApiProvider).markNotificationsRead();
       if (!mounted) return;
       ref.invalidate(caregiverNotificationsProvider);
+      ref.invalidate(caregiverUnreadNotificationsProvider);
       AppToast.show(
           context, ref.read(translateProvider)('p4CaregiverB.notifications.allCaughtUp'));
     } on ApiError catch (e) {

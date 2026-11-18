@@ -224,6 +224,10 @@
     "wholeCity": "No areas selected — you'll appear for the whole city.",
     "summary": "Families within {radius} of {areas} will see you.",
     "save": "Save coverage",
-    "saved": "Coverage areas updated"
+    "saved": "Coverage areas updated",
+    "addArea": "Add area",
+    "removeArea": "Remove area",
+    "radiusKm": "{n} km",
+    "saveError": "Could not save coverage areas"
   }
 }

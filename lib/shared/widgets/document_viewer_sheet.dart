@@ -11,6 +11,7 @@ import '../../core/theme/spacing.dart';
 import '../../core/theme/typography.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text.dart';
+import '../../shared/widgets/pdf_share.dart';
 import '../../shared/widgets/premium.dart';
 import '../../shared/widgets/toast.dart';
 
@@ -74,10 +75,8 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
           final dir = await getApplicationDocumentsDirectory();
           final file = File(
               '${dir.path}/Prescription_${DateTime.now().millisecondsSinceEpoch}.pdf');
-          await file.writeAsBytes(bytes);
-          if (mounted) {
-            AppToast.show(context, 'PDF saved to ${file.path.split('/').last}');
-          }
+          await file.writeAsBytes(bytes, flush: true);
+          await sharePdfFile(file, subject: 'Prescription PDF');
           return;
         }
       }
@@ -93,10 +92,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
         final file = File(
             '${dir.path}/${cleanTitle}_${DateTime.now().millisecondsSinceEpoch}.$ext');
         await Dio().download(widget.fileUrl!, file.path);
-        if (mounted) {
-          AppToast.show(
-              context, 'Document saved to ${file.path.split('/').last}');
-        }
+        await sharePdfFile(file, subject: widget.title);
         return;
       }
 

@@ -248,7 +248,7 @@ class _DisputeCard extends ConsumerWidget {
                       '${dispute.resolutionNote!}',
                       variant: TypeVariant.small,
                       color: c.feedback('success700'),
-                      maxLines: 1,
+                      maxLines: null,
                     ),
                   ),
                 ],

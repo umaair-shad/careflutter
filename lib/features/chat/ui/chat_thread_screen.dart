@@ -19,6 +19,8 @@ import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
+import '../../calling/call_controller.dart';
+import '../../calling/data/call_visit_resolver.dart';
 import '../data/chat_api.dart';
 import '../data/chat_providers.dart';
 import '../data/chat_uploads.dart';
@@ -70,6 +72,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   bool _otherTyping = false;
   bool _wasTyping = false;
   bool _busy = false;
+  bool _callResolving = false;
   ChatMessage? _replyTo;
 
   String get _counterpartId => widget.counterpartUserId;
@@ -148,8 +151,56 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   Future<void> _markRead() async {
     try {
       await ref.read(chatApiProvider).markConversationRead(_counterpartId);
+      // Refresh the thread too: our own messages' read receipts (double ticks)
+      // come back from the server, not from the local mark-read call.
+      ref.invalidate(conversationMessagesProvider(_counterpartId));
       ref.invalidate(conversationsProvider);
     } catch (_) {/* best-effort read receipt */}
+  }
+
+  /// Places the same real WebRTC call the visit screens place. Chat is
+  /// booking-scoped, so the booking id is resolved to a live, still-open visit
+  /// id first; the gateway will not accept a booking id in `call:invite`.
+  Future<void> _startCall() async {
+    if (_callResolving) return;
+    final t = ref.read(translateProvider);
+    final controller = ref.read(callControllerProvider.notifier);
+    if (ref.read(callControllerProvider).phase != CallPhase.idle) {
+      AppToast.show(context, t('p4Chat.thread.callAlreadyActive'), error: true);
+      return;
+    }
+
+    final convo = _convo;
+    final bookingId = convo?.activeBookingId ??
+        (convo == null || convo.bookingIds.isEmpty
+            ? null
+            : convo.bookingIds.first);
+    if (bookingId == null) {
+      AppToast.show(context, t('p4Chat.thread.callNoBooking'), error: true);
+      return;
+    }
+
+    setState(() => _callResolving = true);
+    try {
+      final visitId = await ref
+          .read(callVisitResolverProvider)
+          .openVisitIdForBooking(bookingId);
+      if (!mounted) return;
+      if (visitId == null) {
+        AppToast.show(context, t('p4Chat.thread.callUnavailable'), error: true);
+        return;
+      }
+      final counterpart = convo?.counterpartName;
+      await controller.startCall(
+        visitId,
+        peerName: (counterpart == null || counterpart.trim().isEmpty)
+            ? widget.counterpartName
+            : counterpart,
+        peerPhotoUrl: convo?.counterpartPhotoUrl,
+      );
+    } finally {
+      if (mounted) setState(() => _callResolving = false);
+    }
   }
 
   void _onComposerChanged(String _) {
@@ -416,6 +467,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final name = convo?.counterpartName.isNotEmpty == true
         ? convo!.counterpartName
         : (widget.counterpartName ?? t('p4Chat.thread.defaultName'));
+    final peerPhotoUrl = convo?.counterpartPhotoUrl;
 
     final canSend = convo?.activeBookingId != null;
     final convoLoading = convosAsync.isLoading && convo == null;
@@ -453,7 +505,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               alignment: Alignment.center,
               decoration:
                   BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
-              child: Avatar(name: name, size: 36),
+              child: Avatar(name: name, photoUrl: peerPhotoUrl, size: 36),
             ),
             const SizedBox(width: Space.sm),
             Expanded(
@@ -464,7 +516,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   AppText(name,
                       variant: TypeVariant.body,
                       weight: AppFontWeight.bold,
-                      maxLines: 1),
+                      maxLines: 2),
                   if (_otherTyping)
                     AppText(t('p4Chat.thread.typing'),
                         variant: TypeVariant.caption, color: c.primaryText),
@@ -477,12 +529,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
           IconButton(
             tooltip: t('p4Chat.thread.call'),
             icon: Icon(LucideIcons.phone, color: c.primaryText),
-            onPressed: () {
-              // A call is scoped to a visit, but a chat conversation only
-              // carries bookingIds (no visitId), so there's nothing cheap to
-              // resolve here — point the user at the visit screen instead.
-              AppToast.show(context, t('p4Chat.thread.callFromVisit'));
-            },
+            onPressed: _startCall,
           ),
         ],
       ),
@@ -569,6 +616,16 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     final older = mi + 1 < items.length ? items[mi + 1] : null;
                     final newer = mi > 0 ? items[mi - 1] : null;
 
+                    // Calls are audit rows from CallLog, shown in the same
+                    // timeline as a centred, tappable system line (WhatsApp style).
+                    if (m.isCall) {
+                      return _CallLogRow(
+                        message: m,
+                        isMine: isMine,
+                        t: t,
+                      );
+                    }
+
                     // A day chip goes above the first message of each calendar
                     // day (and above the oldest message we have).
                     final newDay =
@@ -589,6 +646,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                           message: m,
                           isMine: isMine,
                           counterpartName: name,
+                          counterpartPhotoUrl: peerPhotoUrl,
                           currentUserId: me,
                           myName: myProfile?.fullName ?? t('p4Chat.thread.defaultName'),
                           myPhotoUrl: myProfile?.photoUrl,
@@ -722,6 +780,7 @@ class _MessageRow extends StatelessWidget {
     required this.message,
     required this.isMine,
     required this.counterpartName,
+    this.counterpartPhotoUrl,
     required this.currentUserId,
     required this.myName,
     this.myPhotoUrl,
@@ -736,6 +795,7 @@ class _MessageRow extends StatelessWidget {
   final ChatMessage message;
   final bool isMine;
   final String counterpartName;
+  final String? counterpartPhotoUrl;
   final String? currentUserId;
   final String myName;
   final String? myPhotoUrl;
@@ -803,7 +863,11 @@ class _MessageRow extends StatelessWidget {
         SizedBox(
           width: _avatarSize,
           child: runEnd
-              ? Avatar(name: counterpartName, size: _avatarSize)
+              ? Avatar(
+                  name: counterpartName,
+                  photoUrl: counterpartPhotoUrl,
+                  size: _avatarSize,
+                )
               : null,
         ),
         const SizedBox(width: Space.sm),
@@ -963,6 +1027,12 @@ class _Bubble extends StatelessWidget {
               ),
           ],
         );
+
+      // Calls are rendered by _CallLogRow before _MessageRow; this is a safe
+      // fallback if one ever slips through.
+      case MessageType.call:
+        return AppText(t('p4Chat.call.incoming'),
+            variant: TypeVariant.small, color: subFg);
     }
   }
 
@@ -986,9 +1056,9 @@ class _Bubble extends StatelessWidget {
     );
   }
 
-  /// WhatsApp-style meta line: my time + ticks sit at the right of my bubble,
-  /// theirs sit at the left of theirs. `readAt` is the only delivery state the
-  /// model carries, so incoming messages use a single quiet check.
+  /// WhatsApp-style meta line: ticks belong to the sender only — the receiver
+  /// never sees them (their own `readAt` would be misleading here). Mine gets
+  /// single → double as the counterpart reads; theirs shows just the time.
   Widget _meta(Color subFg) {
     final time = message.createdAt == null ? '' : clockTime(message.createdAt!);
     return Row(
@@ -996,10 +1066,6 @@ class _Bubble extends StatelessWidget {
       mainAxisAlignment:
           isMine ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
-        if (!isMine && !message.isDeleted) ...[
-          Icon(LucideIcons.check, size: 11, color: subFg),
-          const SizedBox(width: 3),
-        ],
         if (message.editedAt != null && !message.isDeleted) ...[
           AppText(t('p4Chat.bubble.edited'),
               variant: TypeVariant.caption, color: subFg),
@@ -1037,6 +1103,7 @@ class _ReplyPreviewBlock extends StatelessWidget {
             MessageType.image => t('p4Chat.media.photo'),
             MessageType.file => t('p4Chat.media.file'),
             MessageType.voice => t('p4Chat.media.voice'),
+            MessageType.call => t('p4Chat.call.incoming'),
             MessageType.text => reply.body ?? '',
           };
     return Container(
@@ -1294,6 +1361,81 @@ class _ThreadEmpty extends StatelessWidget {
               color: c.textMuted,
               align: TextAlign.center),
         ],
+      ),
+    );
+  }
+}
+
+/// A call shown inline in the chat timeline. Caller sees outgoing, the other
+/// party sees incoming / missed / declined; a connected call carries mm:ss.
+class _CallLogRow extends StatelessWidget {
+  const _CallLogRow({
+    required this.message,
+    required this.isMine,
+    required this.t,
+  });
+
+  final ChatMessage message;
+  final bool isMine;
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final status = message.callStatus ?? '';
+    final statusKey = isMine
+        ? 'p4Chat.call.outgoing'
+        : status == 'MISSED'
+            ? 'p4Chat.call.missed'
+            : status == 'REJECTED'
+                ? 'p4Chat.call.rejected'
+                : 'p4Chat.call.incoming';
+    final icon = isMine
+        ? LucideIcons.phoneOutgoing
+        : status == 'MISSED'
+            ? LucideIcons.phoneMissed
+            : status == 'REJECTED'
+                ? LucideIcons.phoneOff
+                : LucideIcons.phoneIncoming;
+    final missed = !isMine && (status == 'MISSED' || status == 'REJECTED');
+    final color = missed ? c.danger : c.textMuted;
+    final dur = message.durationSec;
+    final label = StringBuffer(t(statusKey));
+    if (status == 'ENDED' && dur != null) {
+      final mm = (dur ~/ 60).toString().padLeft(2, '0');
+      final ss = (dur % 60).toString().padLeft(2, '0');
+      label.write(' · $mm:$ss');
+    }
+    final time = message.createdAt == null ? '' : clockTime(message.createdAt!);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: Space.md, vertical: Space.xs + 2),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.pill),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: Space.xs),
+              AppText(label.toString(),
+                  variant: TypeVariant.caption, color: color),
+              if (time.isNotEmpty) ...[
+                const SizedBox(width: Space.xs),
+                AppText(time,
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                    numeric: true),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

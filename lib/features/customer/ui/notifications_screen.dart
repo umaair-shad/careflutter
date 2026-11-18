@@ -18,7 +18,7 @@ import '../domain/notification.dart';
 /// All of the customer's in-app (PUSH) notifications, newest first. Mirrors the
 /// RN `NotificationsScreen`: a list of notification cards with an unread dot and
 /// a "Mark all read" header action.
-final _notificationsProvider =
+final customerNotificationsProvider =
     FutureProvider.autoDispose<List<AppNotification>>((ref) async {
   final res = await ref.watch(customerApiProvider).listNotifications(limit: 50);
   return res.items;
@@ -41,7 +41,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     setState(() => _marking = true);
     try {
       await ref.read(customerApiProvider).markNotificationsRead();
-      ref.invalidate(_notificationsProvider);
+      ref.invalidate(customerNotificationsProvider);
       ref.invalidate(customerUnreadCountProvider);
       if (mounted) {
         AppToast.show(context, t('p4CustomerB.notifications.allCaughtUp'));
@@ -60,7 +60,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final async = ref.watch(_notificationsProvider);
+    final async = ref.watch(customerNotificationsProvider);
     final hasUnread = async.value?.any((n) => !n.isRead) ?? false;
 
     return AppScreen(
@@ -97,7 +97,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           ),
         ),
         error: (e, _) =>
-            ErrorView(error: e, onRetry: () => ref.invalidate(_notificationsProvider)),
+            ErrorView(error: e, onRetry: () => ref.invalidate(customerNotificationsProvider)),
         data: (items) {
           if (items.isEmpty) {
             return Center(
@@ -110,7 +110,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           }
           return RefreshIndicator(
             color: c.brand(700),
-            onRefresh: () async => ref.invalidate(_notificationsProvider),
+            onRefresh: () async => ref.invalidate(customerNotificationsProvider),
             child: ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: Space.md),

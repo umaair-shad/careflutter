@@ -155,12 +155,18 @@ class CustomerApi implements NotificationPrefsApi {
 
   // ---- Public caregiver directory -----------------------------------------
 
-  /// GET /caregivers?specialty=&city=&page=&limit=
+  /// GET /caregivers?specialty=&city=&lat=&lng=&page=&limit=
+  ///
+  /// `lat`/`lng` come from a real saved address; when both are present the
+  /// backend applies its service-area radius filtering (as the web directory
+  /// does). Omitting them keeps the plain city/specialty listing.
   Future<Paginated<CaregiverSearchItem>> searchCaregivers({
     int? page,
     int? limit,
     Specialty? specialty,
     String? city,
+    double? lat,
+    double? lng,
   }) =>
       _call(() async {
         final res = await _dio.get<Map<String, dynamic>>(
@@ -170,6 +176,8 @@ class CustomerApi implements NotificationPrefsApi {
             'limit': limit,
             'specialty': specialty?.wire,
             'city': city,
+            'lat': (lat != null && lng != null) ? lat : null,
+            'lng': (lat != null && lng != null) ? lng : null,
           }),
         );
         return Paginated.fromJson(res.data!, CaregiverSearchItem.fromJson);

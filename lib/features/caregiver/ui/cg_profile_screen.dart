@@ -27,6 +27,7 @@ import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/caregiver_profile.dart';
 import '../domain/enums.dart';
+import 'service_areas_card.dart';
 
 /// GET /caregiver/profile — the signed-in caregiver's profile.
 final caregiverProfileProvider =
@@ -702,6 +703,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   ),
           ),
         ),
+        const SizedBox(height: Space.md),
+        const ServiceAreasCard(),
         const SizedBox(height: Space.xl),
         // Documents.
         _SectionHead(
@@ -1066,6 +1069,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
               variant: TypeVariant.caption,
               color: c.feedback('danger700')),
         ],
+        const SizedBox(height: Space.lg),
+        const ServiceAreasCard(),
         const SizedBox(height: Space.xl),
         _EditorSection(title: t('p4CgProfile.editor.credentialsTitle')),
         if (_showExpiry)

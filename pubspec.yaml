@@ -51,6 +51,7 @@ dependencies:
   flutter_webrtc: ^1.6.3
   permission_handler: ^13.0.2
   url_launcher: ^6.3.3
+  share_plus: ^13.3.1
   # Chat media (exact pins — see lib/features/chat/)
   record: 7.2.0
   just_audio: 0.10.6

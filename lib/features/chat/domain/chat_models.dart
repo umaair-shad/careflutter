@@ -9,16 +9,19 @@ enum MessageType {
   text,
   image,
   file,
-  voice;
+  voice,
+  call;
 
   static MessageType fromWire(String? s) => switch (s) {
         'IMAGE' => MessageType.image,
         'FILE' => MessageType.file,
         'VOICE' => MessageType.voice,
+        // Virtual item synthesized from a CallLog row (not a ChatMessage).
+        'CALL' => MessageType.call,
         _ => MessageType.text,
       };
 
-  bool get isMedia => this != MessageType.text;
+  bool get isMedia => this == MessageType.image || this == MessageType.file || this == MessageType.voice;
 }
 
 DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse(v as String);
@@ -91,6 +94,9 @@ class ChatMessage {
     this.url,
     this.reactions = const [],
     this.replyTo,
+    this.callId,
+    this.callStatus,
+    this.durationSec,
   });
 
   final String id;
@@ -109,8 +115,14 @@ class ChatMessage {
   final List<MessageReaction> reactions;
   final ReplyPreview? replyTo;
 
+  /// CALL-only: id of the CallLog row and its terminal status / duration.
+  final String? callId;
+  final String? callStatus;
+  final int? durationSec;
+
   bool get isDeleted => deletedAt != null;
   bool get isRead => readAt != null;
+  bool get isCall => type == MessageType.call;
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         id: j['id'] as String? ?? '',
@@ -132,6 +144,9 @@ class ChatMessage {
         replyTo: j['replyTo'] == null
             ? null
             : ReplyPreview.fromJson(j['replyTo'] as Map<String, dynamic>),
+        callId: j['callId'] as String?,
+        callStatus: j['callStatus'] as String?,
+        durationSec: (j['durationSec'] as num?)?.toInt(),
       );
 }
 
@@ -142,6 +157,7 @@ class Conversation {
   const Conversation({
     required this.counterpartUserId,
     required this.counterpartName,
+    this.counterpartPhotoUrl,
     required this.caregiverId,
     required this.bookingIds,
     required this.unreadCount,
@@ -152,6 +168,9 @@ class Conversation {
 
   final String counterpartUserId;
   final String counterpartName;
+
+  /// Real portrait URL from the backend conversation summary, when uploaded.
+  final String? counterpartPhotoUrl;
   final String caregiverId;
   final List<String> bookingIds;
   final String? activeBookingId;
@@ -164,6 +183,7 @@ class Conversation {
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
         counterpartUserId: j['counterpartUserId'] as String? ?? '',
         counterpartName: j['counterpartName'] as String? ?? '',
+        counterpartPhotoUrl: j['counterpartPhotoUrl'] as String?,
         caregiverId: j['caregiverId'] as String? ?? '',
         bookingIds: ((j['bookingIds'] as List?) ?? const [])
             .map((e) => e as String)

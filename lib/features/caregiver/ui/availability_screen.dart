@@ -77,9 +77,9 @@ String _ymd(DateTime d) =>
 /// "copy Monday to all" shortcut, and a time-off (blocked dates) section. Mint
 /// surfaces, bordered lists, dark-mode aware.
 ///
-/// The live work-status switches (available now / share live location) are
-/// day-to-day controls rather than schedule editing, so they live together on
-/// the More screen (`more_screen.dart`); this screen is schedule only.
+/// The "available now" work switch lives on the More screen
+/// (`more_screen.dart`); this screen is schedule only. Live location is always
+/// on during a signed-in session and has no switch.
 class AvailabilityScreen extends ConsumerWidget {
   const AvailabilityScreen({super.key});
 

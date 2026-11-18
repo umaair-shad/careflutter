@@ -34,6 +34,7 @@ class AppText extends ConsumerWidget {
     this.color,
     this.align,
     this.maxLines,
+    this.overflow,
     this.tabular = false,
     this.numeric = false,
   });
@@ -44,6 +45,11 @@ class AppText extends ConsumerWidget {
   final Color? color;
   final TextAlign? align;
   final int? maxLines;
+
+  /// Explicit overflow. Defaults to null so long text wraps instead of being
+  /// cut with "..."; callers that truly need a single-line ellipsis (compact
+  /// metric rows, nav labels) opt in explicitly.
+  final TextOverflow? overflow;
   final bool tabular;
   final bool numeric;
 
@@ -79,7 +85,7 @@ class AppText extends ConsumerWidget {
         style: style,
         textAlign: align ?? (isNumericLike ? TextAlign.start : null),
         maxLines: maxLines,
-        overflow: maxLines != null ? TextOverflow.ellipsis : null,
+        overflow: overflow,
         textDirection: isNumericLike ? TextDirection.ltr : null,
       );
     }
@@ -98,7 +104,7 @@ class AppText extends ConsumerWidget {
       style: style,
       textAlign: align,
       maxLines: maxLines,
-      overflow: maxLines != null ? TextOverflow.ellipsis : null,
+      overflow: overflow,
     );
   }
 }

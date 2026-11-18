@@ -129,13 +129,20 @@ class Avatar extends StatelessWidget {
         ? ClipRRect(borderRadius: radius!, child: child)
         : ClipOval(child: child);
 
-    if (photoUrl != null && photoUrl!.isNotEmpty) {
+    final url = photoUrl?.trim();
+    if (url != null && url.isNotEmpty) {
       return clip(Image.network(
-        photoUrl!,
+        url,
         width: size,
         height: h,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _initials(context, initials, h),
+        // Show initials while the bytes load so a slow network never leaves a
+        // blank circle. Once loaded, the real photo replaces them.
+        loadingBuilder: (_, child, progress) {
+          if (progress == null) return child;
+          return _initials(context, initials, h);
+        },
       ));
     }
     return _initials(context, initials, h);

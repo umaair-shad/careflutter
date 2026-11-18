@@ -22,8 +22,10 @@ import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
+import '../domain/address.dart';
 import '../domain/booking.dart';
 import '../domain/customer_enums.dart';
+import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
 
 const _slots = [
   (nameKey: 'morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
@@ -170,9 +172,27 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     }
   }
 
-  String? _validate(Translate t) {
+  String? _validate(
+    Translate t,
+    List<String> caregiverCities,
+    List<Address> addresses,
+  ) {
     if (_patientId == null || _addressId == null) {
       return t('p4Customer.book.selectPatientAddress');
+    }
+    // Web parity: a caregiver with a city restriction cannot be booked for an
+    // address outside it. An empty list means whole-city coverage, so no block.
+    if (caregiverCities.isNotEmpty) {
+      Address? selected;
+      for (final a in addresses) {
+        if (a.id == _addressId) {
+          selected = a;
+          break;
+        }
+      }
+      if (selected != null && !caregiverCities.contains(selected.city)) {
+        return t('p4Customer.book.outOfArea');
+      }
     }
     if (_type == _BookType.recurring) {
       if (_startDate == null || _endDate == null) {
@@ -194,7 +214,17 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   Future<void> _confirm() async {
     final t = ref.read(translateProvider);
     setState(() => _submitted = true);
-    final err = _validate(t);
+    final caregiverCities = ref
+            .read(caregiverProfileProvider(widget.caregiverId))
+            .asData
+            ?.value
+            .caregiver
+            .serviceArea
+            .cities ??
+        const <String>[];
+    final addresses =
+        ref.read(customerAddressesProvider).asData?.value ?? const <Address>[];
+    final err = _validate(t, caregiverCities, addresses);
     if (err != null) {
       AppToast.show(context, err, error: true);
       return;
@@ -275,6 +305,16 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     final t = ref.watch(translateProvider);
     final patients = ref.watch(customerPatientsProvider);
     final addresses = ref.watch(customerAddressesProvider);
+    // Non-blocking: the guard only needs the cities, and an empty list (or a
+    // still-loading/error profile) means no restriction, matching the web.
+    final caregiverCities = ref
+            .watch(caregiverProfileProvider(widget.caregiverId))
+            .asData
+            ?.value
+            .caregiver
+            .serviceArea
+            .cities ??
+        const <String>[];
     final c = context.care;
 
     return AppScreen(
@@ -321,7 +361,14 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       : _ChoiceColumn(
                           options: [
                             for (final a in list)
-                              (id: a.id, label: a.label ?? a.addressLine, sub: a.city)
+                              (
+                                id: a.id,
+                                label: a.label ?? a.addressLine,
+                                sub: caregiverCities.isNotEmpty &&
+                                        !caregiverCities.contains(a.city)
+                                    ? '${a.city} · ${t('p4Customer.book.outOfArea')}'
+                                    : a.city,
+                              )
                           ],
                           selected: _addressId,
                           onSelect: (id) => setState(() => _addressId = id),

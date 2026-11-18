@@ -28,7 +28,7 @@ typedef _TodayData = ({
   Earnings earnings,
 });
 
-final _todayProvider = FutureProvider.autoDispose<_TodayData>((ref) async {
+final caregiverTodayProvider = FutureProvider.autoDispose<_TodayData>((ref) async {
   final api = ref.watch(caregiverApiProvider);
   final today = _ymd(DateTime.now());
   final visitsF = api.listVisits(date: today, sort: 'asc', limit: 100);
@@ -75,15 +75,15 @@ class TodayScreen extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final full = me?.fullName.trim() ?? '';
-    final async = ref.watch(_todayProvider);
+    final async = ref.watch(caregiverTodayProvider);
     final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
     final topPad = MediaQuery.of(context).padding.top;
 
     return RefreshIndicator(
       color: context.care.brand(700),
       onRefresh: () async {
-        ref.invalidate(_todayProvider);
-        await ref.read(_todayProvider.future).catchError((_) => (
+        ref.invalidate(caregiverTodayProvider);
+        await ref.read(caregiverTodayProvider.future).catchError((_) => (
               visits: <CaregiverVisitListItem>[],
               requestCount: 0,
               earnings: const Earnings(
@@ -118,7 +118,7 @@ class TodayScreen extends ConsumerWidget {
               error: (e, _) => Padding(
                 padding: const EdgeInsets.only(top: Space.lg),
                 child: ErrorView(
-                    error: e, onRetry: () => ref.invalidate(_todayProvider)),
+                    error: e, onRetry: () => ref.invalidate(caregiverTodayProvider)),
               ),
               data: (data) => _TodayBody(ref: ref, data: data),
             ),

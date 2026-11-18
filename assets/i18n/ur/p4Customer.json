@@ -44,6 +44,7 @@
   "book": {
     "title": "وزٹ بک کریں",
     "selectPatientAddress": "مریض اور پتہ منتخب کریں",
+    "outOfArea": "یہ پتہ نگہداشت کنندہ کی سروس ایریا سے باہر ہے",
     "requested": "بکنگ کی درخواست بھیج دی گئی",
     "whoNeedsCare": "کسے دیکھ بھال درکار ہے؟",
     "addPatient": "مریض شامل کریں",
@@ -232,7 +233,9 @@
       "titleCount": "طبی ہدایات · {n}",
       "diagnosis": "تشخیص",
       "medicines": "ادویات",
-      "labTests": "لیب ٹیسٹ"
+      "labTests": "لیب ٹیسٹ",
+      "bookSampleCollection": "گھر پر سیمپل جمع کروائیں ({n} ٹیسٹ)",
+      "sampleCollectionQueued": "{n} ٹیسٹ کے لیے گھر پر سیمپل جمع کرنے کی درخواست موصول ہو گئی۔ ہمارا partnered لیب آپ سے رابطہ کرے گا۔"
     },
     "messageCaregiver": "پیغام"
   },

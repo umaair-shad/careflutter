@@ -92,13 +92,14 @@ class AppButton extends ConsumerWidget {
                 const SizedBox(width: Space.sm),
               ],
               Flexible(
+                fit: FlexFit.loose,
                 child: AppText(
                   label,
                   variant: TypeVariant.body,
                   weight: AppFontWeight.bold,
                   color: v.fg,
                   align: TextAlign.center,
-                  maxLines: 1,
+                  maxLines: null,
                 ),
               ),
             ],
@@ -106,8 +107,9 @@ class AppButton extends ConsumerWidget {
 
     final box = Container(
       key: bgKey,
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+      constraints: BoxConstraints(minHeight: height),
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.lg, vertical: Space.sm),
       decoration: BoxDecoration(
         color: v.bg,
         borderRadius: BorderRadius.circular(Radii.md),

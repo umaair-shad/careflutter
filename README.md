@@ -74,7 +74,7 @@ For security, the Firebase config files are **git‑ignored** and are **not** in
 > These contain **client** Firebase keys (not secrets), but keep them out of source control and **restrict the API key** (package name + SHA‑1) in Google Cloud Console.
 
 ### 3. Install & run
-The app talks to the **live** backend only — there is no in-app mock/fixture layer. Copy the config template and fill in the API access key:
+The app talks to the **live** backend only — there is no in-app data layer. Copy the config template and fill in the API access key:
 
 ```bash
 flutter pub get

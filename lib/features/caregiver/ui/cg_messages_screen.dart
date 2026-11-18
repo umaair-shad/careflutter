@@ -181,7 +181,11 @@ class _ConversationCard extends StatelessWidget {
                 color: unread ? c.brand(100) : c.brand(50),
                 shape: BoxShape.circle,
               ),
-              child: Avatar(name: name, size: 48),
+              child: Avatar(
+                name: name,
+                photoUrl: convo.counterpartPhotoUrl,
+                size: 48,
+              ),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -195,7 +199,7 @@ class _ConversationCard extends StatelessWidget {
                     weight: unread
                         ? AppFontWeight.extrabold
                         : AppFontWeight.bold,
-                    maxLines: 1,
+                    maxLines: 2,
                   ),
                   const SizedBox(height: 2),
                   AppText(
@@ -205,7 +209,7 @@ class _ConversationCard extends StatelessWidget {
                     weight: unread
                         ? AppFontWeight.bold
                         : AppFontWeight.regular,
-                    maxLines: 1,
+                    maxLines: 2,
                   ),
                 ],
               ),

@@ -1,7 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Thin key/value interface over the OS secure store, so session storage can be
-/// faked in tests. Tokens live here (Android Keystore / iOS Keychain), never in
+/// supplied by tests. Tokens live here (Android Keystore / iOS Keychain), never in
 /// plain shared_preferences.
 abstract interface class SecureKv {
   Future<String?> read(String key);

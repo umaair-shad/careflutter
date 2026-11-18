@@ -73,6 +73,8 @@
     "shareLocationOn": "You're visible for immediate bookings",
     "shareLocationError": "Couldn't update. Try again.",
     "locating": "Getting your location…",
+    "shareLocationVisitSubtitle": "Used only while you're on the way to an accepted visit, so the family can see how far you are.",
+    "visitOnly": "On visits",
     "notifTitle": "Notification preferences",
     "notifSubtitle": "Choose what you're notified about"
   },

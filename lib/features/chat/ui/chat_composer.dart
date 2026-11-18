@@ -629,6 +629,7 @@ class _ReplyChip extends StatelessWidget {
             MessageType.image => t('p4Chat.media.photo'),
             MessageType.file => t('p4Chat.media.file'),
             MessageType.voice => t('p4Chat.media.voice'),
+            MessageType.call => t('p4Chat.call.incoming'),
             MessageType.text => message.body ?? '',
           };
     return Container(
@@ -655,7 +656,7 @@ class _ReplyChip extends StatelessWidget {
                 AppText(preview,
                     variant: TypeVariant.small,
                     color: c.textMuted,
-                    maxLines: 1),
+                    maxLines: 2),
               ],
             ),
           ),

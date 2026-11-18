@@ -34,7 +34,8 @@ void wirePostLoginPermissions(WidgetRef ref) {
         debugPrint('[permissions] notification permission denied');
       }
 
-      // Live location: one prompt, no GPS fix. SOS / check-in reuse this grant.
+      // Live location: one prompt here. The GPS is only used while a visit is
+      // in progress (arrival distance/ETA); it is never written to the profile.
       await ref.read(locationServiceProvider).requestPermission();
     },
   );

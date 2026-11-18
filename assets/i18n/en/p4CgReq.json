@@ -28,6 +28,8 @@
   "clear": "Clear",
   "noMatches": "No matching visits",
   "noMatchesText": "Try a different date or search term.",
+  "emptyTitle": "No pending requests",
+  "emptyText": "New booking requests from families will show up here.",
   "newRequest": "New Request",
   "urgent": "Urgent"
 }

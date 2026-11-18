@@ -39,6 +39,9 @@ String conversationPreview(ChatMessage? m, Translate t) {
     MessageType.image => t('p4Chat.media.photo'),
     MessageType.file => t('p4Chat.media.file'),
     MessageType.voice => t('p4Chat.media.voice'),
+    // `conversationPreview` has no sender context — a neutral label avoids
+    // showing the wrong side's wording in the inbox row.
+    MessageType.call => t('p4Chat.call.incoming'),
     MessageType.text => (m.body == null || m.body!.trim().isEmpty)
         ? t('p4Chat.preview.message')
         : m.body!.trim(),

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'pdf_share.dart';
 import 'toast.dart';
 
 /// Normalized representation of a prescribed medicine line for PDF generation.
@@ -46,11 +47,10 @@ class PrescriptionPdfBuilder {
   static Uint8List buildPdf({
     required String orderId,
     required String doctorName,
-    String doctorLicense = 'PMDC-61204-P',
-    String doctorQualifications =
-        'MBBS, FCPS (Internal Medicine), Consultant Physician',
+    String doctorLicense = '',
+    String doctorQualifications = '',
     required String patientName,
-    String patientAgeGender = '65 Yrs / Male',
+    String patientAgeGender = '',
     required String visitDate,
     String? diagnosis,
     required List<PrescriptionMedicineItem> medicines,
@@ -130,20 +130,25 @@ class PrescriptionPdfBuilder {
     drawLine(290, 680, 290, 748, 0.85, 0.88, 0.9, lineWidth: 0.8);
 
     // Doctor column (Left)
-    writeText('F1', 11, 52, 730, doctorName.isEmpty ? 'Dr. Consultant' : doctorName,
-        r: 0.08, g: 0.12, b: 0.16);
-    writeText('F2', 8.5, 52, 715, doctorQualifications, r: 0.35, g: 0.4, b: 0.45);
-    writeText('F1', 8.5, 52, 700, 'PMDC License: $doctorLicense (Verified)',
-        r: 0.06, g: 0.45, b: 0.44);
+    writeText('F1', 11, 52, 730, doctorName, r: 0.08, g: 0.12, b: 0.16);
+    if (doctorQualifications.trim().isNotEmpty) {
+      writeText('F2', 8.5, 52, 715, doctorQualifications,
+          r: 0.35, g: 0.4, b: 0.45);
+    }
+    if (doctorLicense.trim().isNotEmpty) {
+      writeText('F1', 8.5, 52, 700, 'PMDC License: $doctorLicense (Verified)',
+          r: 0.06, g: 0.45, b: 0.44);
+    }
     writeText('F2', 8, 52, 688, 'Consultation Date: $visitDate',
         r: 0.4, g: 0.45, b: 0.5);
 
     // Patient column (Right)
     writeText('F1', 9, 302, 730, 'PATIENT DETAILS', r: 0.35, g: 0.4, b: 0.45);
-    writeText('F1', 11, 302, 715, patientName.isEmpty ? 'Patient' : patientName,
-        r: 0.08, g: 0.12, b: 0.16);
-    writeText('F2', 8.5, 302, 700, 'Age / Sex: $patientAgeGender',
-        r: 0.3, g: 0.35, b: 0.4);
+    writeText('F1', 11, 302, 715, patientName, r: 0.08, g: 0.12, b: 0.16);
+    if (patientAgeGender.trim().isNotEmpty) {
+      writeText('F2', 8.5, 302, 700, 'Age / Sex: $patientAgeGender',
+          r: 0.3, g: 0.35, b: 0.4);
+    }
     writeText('F2', 8, 302, 688, 'CareSaath Digital Record ID: PT-${orderId.hashCode.abs() % 100000}',
         r: 0.4, g: 0.45, b: 0.5);
 
@@ -364,11 +369,10 @@ class PrescriptionPdfBuilder {
     required BuildContext context,
     required String orderId,
     required String doctorName,
-    String doctorLicense = 'PMDC-61204-P',
-    String doctorQualifications =
-        'MBBS, FCPS (Internal Medicine), Consultant Physician',
+    String doctorLicense = '',
+    String doctorQualifications = '',
     required String patientName,
-    String patientAgeGender = '65 Yrs / Male',
+    String patientAgeGender = '',
     required String visitDate,
     String? diagnosis,
     required List<PrescriptionMedicineItem> medicines,
@@ -394,8 +398,12 @@ class PrescriptionPdfBuilder {
       final file = File('${tempDir.path}/$fileName');
       await file.writeAsBytes(bytes, flush: true);
 
+      // Hand the saved file to the system's PDF viewer / share sheet. Using
+      // share_plus (not a raw file:// URI) is what makes this work on Android
+      // 7+ — it grants the receiving app a content URI via its FileProvider.
+      await sharePdfFile(file, subject: 'Prescription PDF');
       if (context.mounted) {
-        AppToast.show(context, 'Prescription PDF saved to ${file.path.split('/').last}');
+        AppToast.show(context, 'Prescription PDF downloaded');
       }
       return file;
     } catch (e) {

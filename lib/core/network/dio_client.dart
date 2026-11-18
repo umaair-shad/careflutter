@@ -4,7 +4,7 @@ import '../session/session_store.dart';
 import 'auth_interceptor.dart';
 
 /// Builds a [Dio] bound to one role's [SessionStore], with the auth/token-refresh
-/// interceptor wired in. `adapter` is for tests (a fake HTTP adapter).
+/// interceptor wired in. `adapter` is only supplied by tests.
 Dio createDio(SessionStore store, {HttpClientAdapter? adapter}) {
   final base = BaseOptions(
     baseUrl: Env.apiBaseUrl,
@@ -28,7 +28,7 @@ Dio createDio(SessionStore store, {HttpClientAdapter? adapter}) {
     refreshDio.httpClientAdapter = adapter;
   }
 
-  // Every request goes to the live API — no in-app fixture/mock interceptor.
+  // Every request goes to the live API — there is no in-app data layer.
   dio.interceptors.add(AuthInterceptor(store, refreshDio));
   return dio;
 }

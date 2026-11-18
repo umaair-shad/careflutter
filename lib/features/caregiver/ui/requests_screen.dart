@@ -27,7 +27,7 @@ import '../domain/booking.dart';
 import '../domain/enums.dart';
 
 /// Incoming bookings still awaiting the caregiver's response.
-final _pendingProvider =
+final caregiverPendingRequestsProvider =
     FutureProvider.autoDispose<List<CaregiverBookingListItem>>((ref) async {
   final api = ref.watch(caregiverApiProvider);
   final res = await api.listBookings(
@@ -35,23 +35,8 @@ final _pendingProvider =
   return res.items;
 });
 
-/// Past requests the caregiver already acted on — accepted (confirmed),
-/// declined, cancelled or completed. Merged from the per-status endpoints and
-/// sorted newest-first by the booking's last update.
-final _historyProvider =
-    FutureProvider.autoDispose<List<CaregiverBookingListItem>>((ref) async {
-  final api = ref.watch(caregiverApiProvider);
-  final results = await Future.wait([
-    api.listBookings(status: CaregiverBookingStatus.confirmed, limit: 50),
-    api.listBookings(status: CaregiverBookingStatus.declined, limit: 50),
-    api.listBookings(status: CaregiverBookingStatus.cancelled, limit: 50),
-    api.listBookings(status: CaregiverBookingStatus.completed, limit: 50),
-  ]);
-  final items = [for (final r in results) ...r.items];
-  items.sort((a, b) => b.booking.updatedAt.compareTo(a.booking.updatedAt));
-  return items;
-});
-
+// Requests shows only what still needs a decision. Past bookings live in the
+// Visits / Bookings tabs — no request history here.
 // Removed _Tab in favor of unified search & header bottom-sheet filters.
 
 String _service(Translate t, Specialty s) => switch (s) {
@@ -61,16 +46,6 @@ String _service(Translate t, Specialty s) => switch (s) {
       Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
       Specialty.doctor => t('p4Caregiver.service.doctor'),
     };
-
-String _date(String iso) {
-  final d = DateTime.tryParse(iso);
-  if (d == null) return iso;
-  const m = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-  return '${d.day} ${m[d.month - 1]}';
-}
 
 String _rupees(int paisa) {
   final r = (paisa / 100).round();
@@ -86,8 +61,8 @@ String _rupees(int paisa) {
 String _ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// Caregiver requests inbox: pending requests with Accept / Decline, plus a
-/// history of past requests.
+/// Caregiver requests inbox: only the pending requests that still need an
+/// Accept / Decline decision. Past bookings live in the Visits tab.
 class RequestsScreen extends ConsumerStatefulWidget {
   const RequestsScreen({super.key});
 
@@ -97,7 +72,6 @@ class RequestsScreen extends ConsumerStatefulWidget {
 
 class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   final _searchCtrl = TextEditingController();
-  CaregiverBookingStatus? _statusFilter;
   String _query = '';
   String _sort = 'newest';
   DateTime? _date;
@@ -117,15 +91,6 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
       showSingleDate: true,
       dateLabel: t('p4CgReq.filterDate'),
       initialDate: _date,
-      statusLabel: 'Status',
-      statusOptions: [
-        FilterOption(CaregiverBookingStatus.requested, t('p4CgReq.tabPending')),
-        FilterOption(CaregiverBookingStatus.confirmed, t('p4Caregiver.status.confirmed')),
-        FilterOption(CaregiverBookingStatus.completed, t('p4Caregiver.status.completed')),
-        FilterOption(CaregiverBookingStatus.cancelled, t('p4Caregiver.status.cancelled')),
-        FilterOption(CaregiverBookingStatus.declined, t('p4Caregiver.status.declined')),
-      ],
-      initialStatus: _statusFilter,
       sortLabel: 'Sort Order',
       sortOptions: const [
         FilterOption('newest', 'Newest first'),
@@ -135,7 +100,6 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     );
     if (res != null && mounted) {
       setState(() {
-        _statusFilter = res.status;
         _date = res.date;
         _sort = res.sort ?? 'newest';
       });
@@ -145,10 +109,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
-    final hasActiveFilters = _statusFilter != null ||
-        _query.isNotEmpty ||
-        _date != null ||
-        _sort != 'newest';
+    final hasActiveFilters =
+        _query.isNotEmpty || _date != null || _sort != 'newest';
 
     return AppScreen(
       title: t('p4Caregiver.requests.title'),
@@ -174,7 +136,6 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
           const SizedBox(height: Space.md),
           Expanded(
             child: _CombinedRequestsView(
-              status: _statusFilter,
               query: _query,
               date: _date,
               sort: _sort,
@@ -188,13 +149,11 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
 
 class _CombinedRequestsView extends ConsumerWidget {
   const _CombinedRequestsView({
-    this.status,
     required this.query,
     this.date,
     required this.sort,
   });
 
-  final CaregiverBookingStatus? status;
   final String query;
   final DateTime? date;
   final String sort;
@@ -203,10 +162,9 @@ class _CombinedRequestsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    final pendingAsync = ref.watch(_pendingProvider);
-    final historyAsync = ref.watch(_historyProvider);
+    final pendingAsync = ref.watch(caregiverPendingRequestsProvider);
 
-    if (pendingAsync.isLoading && historyAsync.isLoading) {
+    if (pendingAsync.isLoading) {
       return ListView(
         children: List.generate(
           4,
@@ -218,24 +176,18 @@ class _CombinedRequestsView extends ConsumerWidget {
       );
     }
 
-    if (pendingAsync.hasError && historyAsync.hasError) {
+    if (pendingAsync.hasError) {
       return ErrorView(
-        error: pendingAsync.error ?? historyAsync.error!,
-        onRetry: () {
-          ref.invalidate(_pendingProvider);
-          ref.invalidate(_historyProvider);
-        },
+        error: pendingAsync.error!,
+        onRetry: () => ref.invalidate(caregiverPendingRequestsProvider),
       );
     }
 
     final q = query.trim().toLowerCase();
     final dateKey = date == null ? null : _ymd(date!);
+    final hasFilters = q.isNotEmpty || dateKey != null;
 
-    // Filter pending items
-    final pendingItems = (pendingAsync.value ?? []).where((it) {
-      if (status != null && status != CaregiverBookingStatus.requested) {
-        return false;
-      }
+    final items = (pendingAsync.value ?? []).where((it) {
       final qOk = q.isEmpty ||
           it.patient.name.toLowerCase().contains(q) ||
           it.booking.serviceType.name.toLowerCase().contains(q);
@@ -244,211 +196,74 @@ class _CombinedRequestsView extends ConsumerWidget {
       return qOk && dateOk;
     }).toList();
 
-    // Filter history items
-    final historyItems = (historyAsync.value ?? []).where((it) {
-      if (status != null && it.booking.status != status) {
-        return false;
-      }
-      final qOk = q.isEmpty ||
-          it.patient.name.toLowerCase().contains(q) ||
-          it.booking.serviceType.name.toLowerCase().contains(q);
-      final dateOk =
-          dateKey == null || it.booking.startDate.startsWith(dateKey);
-      return qOk && dateOk;
-    }).toList();
+    items.sort((a, b) => sort == 'oldest'
+        ? a.booking.createdAt.compareTo(b.booking.createdAt)
+        : b.booking.createdAt.compareTo(a.booking.createdAt));
 
-    if (sort == 'oldest') {
-      pendingItems.sort(
-          (a, b) => a.booking.createdAt.compareTo(b.booking.createdAt));
-      historyItems.sort(
-          (a, b) => a.booking.updatedAt.compareTo(b.booking.updatedAt));
-    } else {
-      pendingItems.sort(
-          (a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
-      historyItems.sort(
-          (a, b) => b.booking.updatedAt.compareTo(a.booking.updatedAt));
-    }
-
-    if (pendingItems.isEmpty && historyItems.isEmpty) {
+    if (items.isEmpty) {
+      // Two honest empty states: nothing pending at all vs. filters hid it.
       return Center(
-        child: EmptyView(
-          icon: LucideIcons.calendarClock,
-          title: t('p4CgReq.noMatches'),
-          text: t('p4CgReq.noMatchesText'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.xl),
+          child: EmptyView(
+            icon: hasFilters ? LucideIcons.searchX : LucideIcons.inbox,
+            title: t(hasFilters ? 'p4CgReq.noMatches' : 'p4CgReq.emptyTitle'),
+            text: t(hasFilters
+                ? 'p4CgReq.noMatchesText'
+                : 'p4CgReq.emptyText'),
+          ),
         ),
       );
     }
 
     return RefreshIndicator(
       color: c.brand(700),
-      onRefresh: () async {
-        ref.invalidate(_pendingProvider);
-        ref.invalidate(_historyProvider);
-      },
+      onRefresh: () async => ref.invalidate(caregiverPendingRequestsProvider),
       child: ListView(
         children: [
-          if (pendingItems.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.sm, top: Space.xs),
-              child: Row(
-                children: [
-                  AppText(
-                    t('p4CgReq.tabPending'),
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.bold,
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.sm, top: Space.xs),
+            child: Row(
+              children: [
+                TintedIcon(
+                  icon: LucideIcons.bellRing,
+                  tone: IconTone.teal,
+                  size: 30,
+                ),
+                const SizedBox(width: Space.xs + 2),
+                AppText(
+                  t('p4CgReq.tabPending'),
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.bold,
+                  color: c.brand(700),
+                ),
+                const SizedBox(width: Space.xs),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: c.brand(50),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: AppText(
+                    '${items.length}',
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.extrabold,
                     color: c.brand(700),
                   ),
-                  const SizedBox(width: Space.xs),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                    ),
-                    child: AppText(
-                      '${pendingItems.length}',
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.extrabold,
-                      color: c.brand(700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            for (var i = 0; i < pendingItems.length; i++) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.md),
-                child: Entrance(
-                  delay: Duration(milliseconds: 50 * (i.clamp(0, 5))),
-                  child: _RequestCard(item: pendingItems[i]),
                 ),
-              ),
-            ],
-          ],
-          if (historyItems.isNotEmpty) ...[
-            if (pendingItems.isNotEmpty) const SizedBox(height: Space.md),
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.sm, top: Space.xs),
-              child: AppText(
-                t('p4CgReq.tabHistory'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.textMuted,
-              ),
-            ),
-            for (var i = 0; i < historyItems.length; i++) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.md),
-                child: Entrance(
-                  delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
-                  child: _HistoryRow(item: historyItems[i]),
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-({Color bg, Color fg, String label}) _bookingStatus(
-    BuildContext ctx, Translate t, CaregiverBookingStatus s) {
-  final c = ctx.care;
-  switch (s) {
-    case CaregiverBookingStatus.confirmed:
-      return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.confirmed')
-      );
-    case CaregiverBookingStatus.completed:
-      return (
-        bg: c.brand(50),
-        fg: c.brand(700),
-        label: t('p4Caregiver.status.completed')
-      );
-    case CaregiverBookingStatus.declined:
-      return (
-        bg: c.dangerSoft,
-        fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.declined')
-      );
-    case CaregiverBookingStatus.cancelled:
-      return (
-        bg: c.dangerSoft,
-        fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.cancelled')
-      );
-    case CaregiverBookingStatus.requested:
-      return (
-        bg: c.accent(50),
-        fg: c.accent(700),
-        label: t('p4Caregiver.status.requested')
-      );
-  }
-}
-
-class _HistoryRow extends ConsumerWidget {
-  const _HistoryRow({required this.item});
-  final CaregiverBookingListItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    final b = item.booking;
-    final st = _bookingStatus(context, t, b.status);
-    return PremiumCard(
-      padding: const EdgeInsets.all(Space.md),
-      child: Row(
-        children: [
-          const TintedIcon(
-            icon: LucideIcons.userRound,
-            tone: IconTone.blue,
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(item.patient.name,
-                    weight: AppFontWeight.bold, maxLines: 1),
-                const SizedBox(height: 2),
-                AppText(
-                    '${_service(t, b.serviceType)}  ·  ${_date(b.startDate)}',
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 1),
               ],
             ),
           ),
-          const SizedBox(width: Space.sm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                    color: st.bg,
-                    borderRadius: BorderRadius.circular(Radii.pill)),
-                child: AppText(st.label,
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: st.fg),
+          for (var i = 0; i < items.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.md),
+              child: Entrance(
+                delay: Duration(milliseconds: 50 * (i.clamp(0, 5))),
+                child: _RequestCard(item: items[i]),
               ),
-              const SizedBox(height: 4),
-              AppText(_rupees(b.rateSnapshot),
-                  variant: TypeVariant.caption,
-                  weight: AppFontWeight.semibold,
-                  color: c.textMuted,
-                  numeric: true),
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );
@@ -478,8 +293,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
       if (!mounted) return;
       AppToast.show(
           context, ref.read(translateProvider)('p4Caregiver.requests.accepted'));
-      ref.invalidate(_pendingProvider);
-      ref.invalidate(_historyProvider);
+      ref.invalidate(caregiverPendingRequestsProvider);
       // Route into the created visit when the backend returned one.
       final visitId =
           detail.visits.isNotEmpty ? detail.visits.first.id : null;
@@ -514,8 +328,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
       if (!mounted) return;
       AppToast.show(
           context, ref.read(translateProvider)('p4Caregiver.requests.declined'));
-      ref.invalidate(_pendingProvider);
-      ref.invalidate(_historyProvider);
+      ref.invalidate(caregiverPendingRequestsProvider);
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);

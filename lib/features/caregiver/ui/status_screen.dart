@@ -118,8 +118,14 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                   Center(
                     child: Column(
                       children: [
-                        if (name.isNotEmpty) ...[
-                          Avatar(name: name, onDark: true, size: 64),
+                        if (name.isNotEmpty ||
+                            (me?.photoUrl ?? '').trim().isNotEmpty) ...[
+                          Avatar(
+                            name: name,
+                            photoUrl: me?.photoUrl,
+                            onDark: true,
+                            size: 64,
+                          ),
                           const SizedBox(height: Space.lg),
                         ],
                         Container(

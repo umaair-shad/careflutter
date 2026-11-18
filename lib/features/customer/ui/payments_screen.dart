@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -17,6 +16,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
+import '../../../shared/widgets/pdf_share.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/states.dart';
@@ -514,11 +514,7 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
       final file =
           File('${Directory.systemTemp.path}/care-sath-receipt-$id.pdf');
       await file.writeAsBytes(bytes, flush: true);
-      final ok = await launchUrl(Uri.file(file.path),
-          mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        AppToast.show(context, t('p4Pay.payments.downloadError'), error: true);
-      }
+      await sharePdfFile(file, subject: 'Payment Receipt');
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
     } catch (_) {

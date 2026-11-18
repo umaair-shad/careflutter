@@ -1,14 +1,18 @@
 {
   "status": {
-    "ringing": "Ringing…",
+    "ringing": "Ringing… waiting for answer",
+    "waitingForAnswer": "Waiting for answer…",
+    "reconnecting": "Reconnecting…",
     "incoming": "Incoming voice call",
     "connecting": "Connecting…"
   },
   "ended": {
     "ended": "Call ended",
     "declined": "Declined",
-    "missed": "No answer",
-    "failed": "Call failed",
+    "missed": "No answer — they may be unavailable. Please try again.",
+    "calleeOffline": "They're offline right now. Please try again later.",
+    "ringTimeout": "No answer. Please try again later.",
+    "failed": "Couldn't connect the call. Please try again.",
     "micPermission": "Microphone permission needed"
   },
   "actions": {

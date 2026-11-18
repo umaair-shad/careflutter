@@ -44,6 +44,7 @@
   "book": {
     "title": "Book a visit",
     "selectPatientAddress": "Select a patient and address",
+    "outOfArea": "This address is outside the caregiver's service area",
     "requested": "Booking requested",
     "whoNeedsCare": "Who needs care?",
     "addPatient": "Add a patient",
@@ -232,7 +233,9 @@
       "titleCount": "Medical orders · {n}",
       "diagnosis": "Diagnosis",
       "medicines": "Medicines",
-      "labTests": "Lab tests"
+      "labTests": "Lab tests",
+      "bookSampleCollection": "Book home sample collection ({n} tests)",
+      "sampleCollectionQueued": "Home sample collection requested for {n} tests. Our partner lab will contact you."
     },
     "messageCaregiver": "Message"
   },

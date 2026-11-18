@@ -1,12 +1,23 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/realtime/realtime_service.dart';
 import 'data/ice_api.dart';
+
+// Timings mirror the web client's call engine (`call-context.tsx`): 40s for the
+// call:outgoing ack, the server's 30s ring window + 5s grace, 45s for an
+// unanswered incoming call and 8s for a transient reconnect / app-background
+// grace. Keeping the same numbers makes Flutter and web behave identically.
+const _ringAckTimeout = Duration(seconds: 40);
+const _defaultRingSeconds = 30;
+const _ringGrace = Duration(seconds: 5);
+const _incomingTimeout = Duration(seconds: 45);
+const _reconnectGrace = Duration(seconds: 8);
+const _backgroundEndGrace = Duration(seconds: 8);
 
 /// The lifecycle of the single active voice call.
 ///
@@ -56,6 +67,12 @@ enum CallEndReason {
   /// The callee never answered (ringing timed out).
   missed,
 
+  /// The callee has no reachable device right now.
+  calleeOffline,
+
+  /// The ring window elapsed without an answer.
+  ringTimeout,
+
   /// A media / negotiation error, or the call otherwise failed.
   failed,
 
@@ -71,6 +88,9 @@ class CallState {
     this.callId,
     this.visitId,
     this.peerName,
+    this.peerPhotoUrl,
+    this.ringing = false,
+    this.reconnecting = false,
     this.muted = false,
     this.speakerOn = false,
     this.startedAt,
@@ -84,6 +104,14 @@ class CallState {
   final String? callId;
   final String? visitId;
   final String? peerName;
+  final String? peerPhotoUrl;
+
+  /// Caller side: the server acknowledged the invite and confirmed the callee
+  /// is online and ringing. Drives the "ringing / waiting for answer" state.
+  final bool ringing;
+
+  /// WebRTC dropped temporarily; the overlay shows "Reconnecting…".
+  final bool reconnecting;
   final bool muted;
   final bool speakerOn;
 
@@ -116,6 +144,9 @@ class CallState {
     String? callId,
     String? visitId,
     String? peerName,
+    String? peerPhotoUrl,
+    bool? ringing,
+    bool? reconnecting,
     bool? muted,
     bool? speakerOn,
     DateTime? startedAt,
@@ -127,6 +158,9 @@ class CallState {
       callId: callId ?? this.callId,
       visitId: visitId ?? this.visitId,
       peerName: peerName ?? this.peerName,
+      peerPhotoUrl: peerPhotoUrl ?? this.peerPhotoUrl,
+      ringing: ringing ?? this.ringing,
+      reconnecting: reconnecting ?? this.reconnecting,
       muted: muted ?? this.muted,
       speakerOn: speakerOn ?? this.speakerOn,
       startedAt: startedAt ?? this.startedAt,
@@ -143,7 +177,7 @@ class CallState {
 ///
 /// Audio only: `getUserMedia({audio:true, video:false})`, so the offer SDP has
 /// no `m=video` line — there is no protocol video flag (§3c).
-class CallController extends Notifier<CallState> {
+class CallController extends Notifier<CallState> with WidgetsBindingObserver {
   RTCPeerConnection? _pc;
   MediaStream? _localStream;
 
@@ -166,11 +200,34 @@ class CallController extends Notifier<CallState> {
   bool _remoteDescriptionSet = false;
   Timer? _ticker;
   Timer? _endedReset;
+
+  /// Ring/ack safety nets (see the web client's `armRingTimer`).
+  Timer? _ringTimer;
+
+  /// How long a transient ICE drop may last before we give up.
+  Timer? _reconnectTimer;
+
+  /// Grace after the app is backgrounded before a call is released, so a quick
+  /// app switch (or a route rebuild) does not drop a live call.
+  Timer? _backgroundTimer;
+
   StreamSubscription<RealtimeEvent>? _sub;
   VoidCallback? _connListener;
+  bool _observerAdded = false;
 
   @override
   CallState build() {
+    // App-level lifecycle (not screen-level): a route rebuild never reaches
+    // this observer, so an active call survives navigation. Guard against a
+    // provider rebuild adding the same observer/stream listener twice.
+    if (!_observerAdded) {
+      WidgetsBinding.instance.addObserver(this);
+      _observerAdded = true;
+    }
+    _sub?.cancel();
+    if (_connListener != null) {
+      ref.read(realtimeServiceProvider).connected.removeListener(_connListener!);
+    }
     final rt = ref.read(realtimeServiceProvider);
     _sub = rt.events.listen(_onEvent);
 
@@ -185,10 +242,16 @@ class CallController extends Notifier<CallState> {
     if (rt.connected.value) rt.emit('call:sync');
 
     ref.onDispose(() {
+      if (_observerAdded) {
+        WidgetsBinding.instance.removeObserver(this);
+        _observerAdded = false;
+      }
       _sub?.cancel();
       if (_connListener != null) rt.connected.removeListener(_connListener!);
       _ticker?.cancel();
       _endedReset?.cancel();
+      _cancelCallTimers();
+      _backgroundTimer?.cancel();
       _disposeMedia();
     });
 
@@ -197,12 +260,17 @@ class CallController extends Notifier<CallState> {
 
   RealtimeService get _rt => ref.read(realtimeServiceProvider);
 
+  /// Asks the gateway for a call still ringing for this user. Used when an
+  /// "incoming call" push arrives while the socket is already connected (the
+  /// controller also syncs automatically on every (re)connect).
+  void requestCallSync() => _rt.emit('call:sync');
+
   // ---- Outgoing -------------------------------------------------------------
 
   /// Places an audio call on [visitId]. Requests mic permission, captures audio,
   /// builds the peer connection, creates the offer and emits `call:invite`
   /// (the server resolves the callee from the visit — `calleeId` is omitted).
-  Future<void> startCall(String visitId, {String? peerName}) async {
+  Future<void> startCall(String visitId, {String? peerName, String? peerPhotoUrl}) async {
     if (state.phase != CallPhase.idle) return;
 
     if (!await _ensureMic()) {
@@ -214,7 +282,12 @@ class CallController extends Notifier<CallState> {
       phase: CallPhase.outgoing,
       visitId: visitId,
       peerName: peerName,
+      peerPhotoUrl: peerPhotoUrl,
     );
+
+    // Give up if the server never acknowledges the invite (socket down, bad
+    // visit id, etc.). `call:outgoing` replaces this with the ring-window timer.
+    _armRingTimer(_ringAckTimeout, _onRingTimedOut);
 
     try {
       await _openPeerConnection();
@@ -338,12 +411,14 @@ class CallController extends Notifier<CallState> {
     final callId = d['callId'] as String?;
     if (callId == null) return;
 
+    // Same call re-delivered by `call:sync` after a reconnect: keep the offer
+    // and the existing timer instead of restarting the ring.
+    if (callId == state.callId && state.phase == CallPhase.incoming) return;
+
     // Already in/placing a call: auto-decline the second caller (busy), exactly
     // as the web client does — there is no `busy` event in the protocol.
     if (state.phase != CallPhase.idle) {
-      if (callId != state.callId) {
-        _rt.emit('call:reject', {'callId': callId});
-      }
+      _rt.emit('call:reject', {'callId': callId});
       return;
     }
 
@@ -354,19 +429,45 @@ class CallController extends Notifier<CallState> {
       callId: callId,
       visitId: d['visitId'] as String?,
       peerName: d['callerName'] as String?,
+      peerPhotoUrl: d['callerPhotoUrl'] as String?,
     );
+    // Safety net if call:missed/ended never reaches this device.
+    _armRingTimer(_incomingTimeout, _onIncomingTimedOut);
   }
 
   void _onOutgoing(Map<String, dynamic> d) {
-    if (state.phase != CallPhase.outgoing) return;
     final callId = d['callId'] as String?;
     if (callId == null) return;
+
+    // The caller hung up before the server acknowledged the invite.
+    if (state.phase != CallPhase.outgoing) {
+      _rt.emit('call:end', {'callId': callId});
+      return;
+    }
+
+    _ringTimer?.cancel();
+    _ringTimer = null;
     state = state.copyWith(callId: callId);
     _flushLocalCandidates();
+
+    // `calleeOnline: false` means no device is reachable: stop ringing at once
+    // and let the overlay show the localized "couldn't reach them" copy.
+    if (d['calleeOnline'] == false) {
+      _rt.emit('call:end', {'callId': callId});
+      _teardown(reason: CallEndReason.calleeOffline);
+      return;
+    }
+
+    state = state.copyWith(ringing: true);
+    final ringSeconds = (d['ringSeconds'] as num?)?.toInt() ?? _defaultRingSeconds;
+    final window = Duration(seconds: ringSeconds > 0 ? ringSeconds : _defaultRingSeconds);
+    _armRingTimer(window + _ringGrace, _onRingTimedOut);
   }
 
   Future<void> _onAnswered(Map<String, dynamic> d) async {
     if (!_matchesActiveCall(d) || _pc == null) return;
+    _ringTimer?.cancel();
+    _ringTimer = null;
     final sdp = _asMap(d['sdp']);
     if (sdp == null) return;
     try {
@@ -448,12 +549,24 @@ class CallController extends Notifier<CallState> {
     pc.onConnectionState = (connState) {
       switch (connState) {
         case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
+          _reconnectTimer?.cancel();
+          _reconnectTimer = null;
+          if (state.reconnecting) {
+            state = state.copyWith(reconnecting: false);
+          }
           _goActive();
+        case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
+          // Temporary packet/signal drop: allow the same recovery window as web.
+          if (state.phase == CallPhase.active ||
+              state.phase == CallPhase.connecting) {
+            _armReconnectTimer();
+          }
         case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
         case RTCPeerConnectionState.RTCPeerConnectionStateClosed:
           if (state.phase != CallPhase.idle &&
               state.phase != CallPhase.ended) {
-            _teardown(reason: CallEndReason.ended);
+            _endSignaledCall();
+            _teardown(reason: CallEndReason.failed);
           }
         default:
           break;
@@ -501,18 +614,102 @@ class CallController extends Notifier<CallState> {
     _pendingRemoteCandidates.clear();
   }
 
+  // ---- Timers & lifecycle ---------------------------------------------------
+
+  /// Re-arms the single ring timer; only the first terminal event wins.
+  void _armRingTimer(Duration duration, void Function() onTimeout) {
+    _ringTimer?.cancel();
+    _ringTimer = Timer(duration, () {
+      _ringTimer = null;
+      onTimeout();
+    });
+  }
+
+  void _cancelCallTimers() {
+    _ringTimer?.cancel();
+    _ringTimer = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+  }
+
+  /// Caller gave up waiting: tell the server too, then show "No answer".
+  void _onRingTimedOut() {
+    if (state.phase != CallPhase.outgoing) return;
+    _endSignaledCall();
+    _teardown(reason: CallEndReason.ringTimeout);
+  }
+
+  void _onIncomingTimedOut() {
+    if (state.phase != CallPhase.incoming) return;
+    _teardown(reason: CallEndReason.missed);
+  }
+
+  void _armReconnectTimer() {
+    if (_reconnectTimer != null) return;
+    state = state.copyWith(reconnecting: true);
+    _reconnectTimer = Timer(_reconnectGrace, () {
+      _reconnectTimer = null;
+      if (state.phase != CallPhase.active &&
+          state.phase != CallPhase.connecting) {
+        return;
+      }
+      _endSignaledCall();
+      _teardown(reason: CallEndReason.failed);
+    });
+  }
+
+  /// Emits `call:end` only when the server already knows this call.
+  void _endSignaledCall() {
+    final callId = state.callId;
+    if (callId != null) _rt.emit('call:end', {'callId': callId});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    switch (state) {
+      case AppLifecycleState.resumed:
+        // A quick app switch must not kill a call.
+        _backgroundTimer?.cancel();
+        _backgroundTimer = null;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+        if (this.state.isOngoing && _backgroundTimer == null) {
+          _backgroundTimer = Timer(_backgroundEndGrace, () {
+            _backgroundTimer = null;
+            if (!this.state.isOngoing) return;
+            _endSignaledCall();
+            _teardown(reason: CallEndReason.ended);
+          });
+        }
+      case AppLifecycleState.detached:
+        // Mirrors the web client's beforeunload cleanup.
+        _backgroundTimer?.cancel();
+        _backgroundTimer = null;
+        if (this.state.isOngoing) {
+          _endSignaledCall();
+          _teardown(reason: CallEndReason.ended);
+        }
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
   // ---- Teardown -------------------------------------------------------------
 
   void _teardown({required CallEndReason reason}) {
     _ticker?.cancel();
     _ticker = null;
+    _cancelCallTimers();
+    _backgroundTimer?.cancel();
+    _backgroundTimer = null;
     _disposeMedia();
     _pendingOffer = null;
     _pendingLocalCandidates.clear();
     _pendingRemoteCandidates.clear();
     _remoteDescriptionSet = false;
 
-    if (state.phase == CallPhase.idle) return;
+    if (state.phase == CallPhase.idle || state.phase == CallPhase.ended) return;
     state = CallState(phase: CallPhase.ended, endReason: reason);
 
     // Auto-dismiss the "ended" card shortly after.

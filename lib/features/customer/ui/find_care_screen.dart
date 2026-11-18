@@ -15,14 +15,36 @@ import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
+import '../domain/address.dart';
 import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/pagination.dart';
 
-final _searchProvider = FutureProvider.autoDispose
-    .family<Paginated<CaregiverSearchItem>, Specialty?>((ref, specialty) {
-  return ref.watch(customerApiProvider).searchCaregivers(specialty: specialty, limit: 30);
+typedef _SearchKey = ({Specialty? specialty, double? lat, double? lng});
+
+final caregiverSearchProvider = FutureProvider.autoDispose
+    .family<Paginated<CaregiverSearchItem>, _SearchKey>((ref, key) {
+  return ref.watch(customerApiProvider).searchCaregivers(
+        specialty: key.specialty,
+        lat: key.lat,
+        lng: key.lng,
+        limit: 30,
+      );
 });
+
+/// The first saved address with real coordinates acts as the search origin, so
+/// the backend can apply service-area radius filtering. Find Care has no
+/// address picker, so no coordinates are ever invented here.
+({double lat, double lng})? _savedOrigin(List<Address> addresses) {
+  for (final a in addresses) {
+    final lat = double.tryParse(a.latitude.trim());
+    final lng = double.tryParse(a.longitude.trim());
+    if (lat != null && lng != null && lat.isFinite && lng.isFinite) {
+      return (lat: lat, lng: lng);
+    }
+  }
+  return null;
+}
 
 class FindCareScreen extends ConsumerStatefulWidget {
   const FindCareScreen({super.key});
@@ -82,7 +104,15 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
     final t = ref.watch(translateProvider);
     final globalSpecialty = ref.watch(customerSpecialtyFilterProvider);
     final effectiveSpecialty = _specialty ?? globalSpecialty;
-    final async = ref.watch(_searchProvider(effectiveSpecialty));
+    final addresses =
+        ref.watch(customerAddressesProvider).asData?.value ?? const <Address>[];
+    final origin = _savedOrigin(addresses);
+    final searchKey = (
+      specialty: effectiveSpecialty,
+      lat: origin?.lat,
+      lng: origin?.lng,
+    );
+    final async = ref.watch(caregiverSearchProvider(searchKey));
     final hasActiveFilters =
         _specialty != null || _query.isNotEmpty || _sort != _Sort.rating;
 
@@ -118,7 +148,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
         ),
         error: (e, _) => ErrorView(
             error: e,
-            onRetry: () => ref.invalidate(_searchProvider(effectiveSpecialty))),
+            onRetry: () => ref.invalidate(caregiverSearchProvider(searchKey))),
         data: (page) {
           final all = page.items;
           if (all.isEmpty) {
@@ -162,7 +192,7 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
           return RefreshIndicator(
             color: c.brand(700),
             onRefresh: () async =>
-                ref.invalidate(_searchProvider(_specialty)),
+                ref.invalidate(caregiverSearchProvider(searchKey)),
             child: ListView.separated(
               padding: const EdgeInsets.only(bottom: Space.xxl),
               itemCount: list.length,

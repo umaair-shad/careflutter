@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/tinted_icon.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/enums.dart';
@@ -306,10 +307,20 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AppText('DIAGNOSIS / CLINICAL IMPRESSION',
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.extrabold,
-                      color: c.brand(700)),
+                  Row(
+                    children: [
+                      const TintedIcon(
+                        icon: LucideIcons.notebookPen,
+                        tone: IconTone.blue,
+                        size: 28,
+                      ),
+                      const SizedBox(width: Space.xs + 2),
+                      AppText('DIAGNOSIS / CLINICAL IMPRESSION',
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.extrabold,
+                          color: c.brand(700)),
+                    ],
+                  ),
                   const SizedBox(height: Space.xs),
                   AppTextField(
                     controller: _diagnosisCtrl,
@@ -327,11 +338,21 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      AppText(
-                        'PRESCRIBED MEDICINES (${_meds.length})',
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.extrabold,
-                        color: const Color(0xFF0D9488),
+                      Row(
+                        children: [
+                          const TintedIcon(
+                            icon: LucideIcons.pill,
+                            tone: IconTone.teal,
+                            size: 28,
+                          ),
+                          const SizedBox(width: Space.xs + 2),
+                          AppText(
+                            'PRESCRIBED MEDICINES (${_meds.length})',
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.extrabold,
+                            color: c.brand(700),
+                          ),
+                        ],
                       ),
                       TextButton.icon(
                         onPressed: _addMed,
@@ -461,11 +482,21 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      AppText(
-                        'LAB TESTS & INVESTIGATIONS (${_labs.length})',
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.extrabold,
-                        color: c.brand(700),
+                      Row(
+                        children: [
+                          const TintedIcon(
+                            icon: LucideIcons.flaskConical,
+                            tone: IconTone.violet,
+                            size: 28,
+                          ),
+                          const SizedBox(width: Space.xs + 2),
+                          AppText(
+                            'LAB TESTS & INVESTIGATIONS (${_labs.length})',
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.extrabold,
+                            color: c.brand(700),
+                          ),
+                        ],
                       ),
                       TextButton.icon(
                         onPressed: _addLab,

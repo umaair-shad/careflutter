@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
-import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -20,9 +19,10 @@ import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 
-/// GET /caregiver/profile — the single source of truth that seeds both
-/// work-status toggles (available now / share live location), since each one
-/// writes the same server flag (`acceptingImmediate`).
+/// GET /caregiver/profile — the single source of truth for the emergency
+/// availability switch (`acceptingImmediate`). Live location is not a setting:
+/// GPS permission is taken after login and used only while an accepted visit is
+/// in progress, to show the family the caregiver's distance/ETA.
 final cgShareStatusProvider = FutureProvider.autoDispose<bool>((ref) async {
   final p = await ref.watch(caregiverApiProvider).getProfile();
   return p.acceptingImmediate;
@@ -194,13 +194,9 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// The day-to-day work switches, grouped: "available now" (opt in to immediate
-/// ASAP requests) and "share live location" (which shares a GPS fix first, so
-/// nearby families can book on the spot).
-///
-/// Both write the same server flag — `PUT /caregiver/available-now` →
-/// `acceptingImmediate` — so they share one optimistic override seeded by
-/// [cgShareStatusProvider] and can never drift apart.
+/// The day-to-day work status: "available now" opts the caregiver into instant
+/// emergency requests. There is no location switch — the GPS granted after login
+/// is used only during an accepted visit to show the family a live distance.
 class _WorkStatusGroup extends ConsumerStatefulWidget {
   const _WorkStatusGroup();
 
@@ -210,8 +206,6 @@ class _WorkStatusGroup extends ConsumerStatefulWidget {
 
 class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
   bool? _override;
-  bool _sharing = false;
-  bool _busy = false;
   bool _togglingNow = false;
 
   /// Available now — relocated from the availability screen: optimistic flip,
@@ -234,43 +228,6 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
     }
   }
 
-  /// Location sharing is purely about the device position: ask for the
-  /// permission and push a fix. It deliberately does NOT touch
-  /// `acceptingImmediate` — that flag belongs to the emergency toggle above,
-  /// so the two switches can no longer contradict each other.
-  Future<void> _toggleShareLocation(bool v) async {
-    final t = ref.read(translateProvider);
-    setState(() {
-      _sharing = v;
-      _busy = true;
-    });
-    try {
-      if (v) {
-        final loc = await ref.read(locationServiceProvider).current();
-        if (loc == null) {
-          // Permission denied or no fix available — fall back to off.
-          if (!mounted) return;
-          setState(() => _sharing = false);
-          AppToast.show(context, t('p4CgVisit.prefs.shareLocationError'),
-              error: true);
-          return;
-        }
-        await ref.read(caregiverApiProvider).updateLocation(loc.lat, loc.lng);
-      }
-    } on ApiError catch (e) {
-      if (!mounted) return;
-      setState(() => _sharing = !v);
-      AppToast.show(context, e.message, error: true);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _sharing = !v);
-      AppToast.show(context, t('p4CgVisit.prefs.shareLocationError'),
-          error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -278,7 +235,6 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
     final t = ref.watch(translateProvider);
     final async = ref.watch(cgShareStatusProvider);
     final on = _override ?? async.value ?? false;
-    final working = _busy || _togglingNow;
     final borderWidth = on ? 1.5 : 1.0;
     return Container(
       decoration: BoxDecoration(
@@ -366,7 +322,7 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
                   ? 'فوری اور ہنگامی بکنگ قبول کریں۔ شیڈولڈ وزٹس ہمیشہ فعال رہتے ہیں۔'
                   : 'Accept instant emergency bookings. Scheduled visits remain active.',
               value: on,
-              onChanged: working ? null : _toggleNow,
+              onChanged: _togglingNow ? null : _toggleNow,
             ),
             Divider(
               height: 1,
@@ -375,18 +331,11 @@ class _WorkStatusGroupState extends ConsumerState<_WorkStatusGroup> {
               indent: Space.md,
               endIndent: Space.md,
             ),
-            _ToggleRow(
+            _InfoRow(
               icon: LucideIcons.locateFixed,
               label: t('p4CgVisit.prefs.shareLocationTitle'),
-              subtitle: _busy
-                  ? t('p4CgVisit.prefs.locating')
-                  : _sharing
-                      ? t('p4CgVisit.prefs.shareLocationOn')
-                      : (locale == AppLocale.ur
-                          ? 'قریبی مریض فوری وزٹ کے لیے آپ کا فاصلہ دیکھ سکتے ہیں'
-                          : 'Nearby patients can see your real-time ETA for urgent care'),
-              value: _sharing,
-              onChanged: _busy ? null : _toggleShareLocation,
+              subtitle: t('p4CgVisit.prefs.shareLocationVisitSubtitle'),
+              trailingLabel: t('p4CgVisit.prefs.visitOnly'),
             ),
           ],
         ),
@@ -434,12 +383,12 @@ class _ToggleRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText(label, weight: AppFontWeight.bold, maxLines: 1),
+                AppText(label, weight: AppFontWeight.bold, maxLines: 2),
                 const SizedBox(height: 2),
                 AppText(subtitle,
                     variant: TypeVariant.small,
                     color: c.textMuted,
-                    maxLines: 2),
+                    maxLines: null),
               ],
             ),
           ),
@@ -449,6 +398,71 @@ class _ToggleRow extends StatelessWidget {
             activeThumbColor: Colors.white,
             activeTrackColor: c.brand(600),
             onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An informational row for capabilities that are always on. It uses the same
+/// mint chip/typography as a switch row but deliberately has no switch.
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.trailingLabel,
+  });
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final String trailingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.brand(100),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(icon, color: c.brand(700), size: 19),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(label, weight: AppFontWeight.bold, maxLines: 2),
+                const SizedBox(height: 2),
+                AppText(subtitle,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: null),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Space.sm, vertical: 4),
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+            child: AppText(trailingLabel,
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.bold,
+                color: c.brand(700)),
           ),
         ],
       ),

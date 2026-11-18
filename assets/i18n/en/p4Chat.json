@@ -5,7 +5,9 @@
   "thread": {
     "defaultName": "Chat",
     "call": "Call",
-    "callFromVisit": "Start a call from the visit screen",
+    "callNoBooking": "No active booking to call from",
+    "callUnavailable": "Calling isn't available for this visit right now",
+    "callAlreadyActive": "A call is already in progress",
     "typing": "typing…",
     "typingNamed": "{name} is typing…",
     "bookingEnded": "This booking has ended",
@@ -37,6 +39,13 @@
     "document": "Document",
     "voice": "Voice message",
     "edited": "edited"
+  },
+  "call": {
+    "outgoing": "Outgoing call",
+    "incoming": "Incoming call",
+    "missed": "Missed call",
+    "rejected": "Declined call",
+    "duration": "Duration {value}"
   },
   "media": {
     "photo": "📷 Photo",

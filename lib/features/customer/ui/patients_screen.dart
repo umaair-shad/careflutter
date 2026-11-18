@@ -36,17 +36,6 @@ int? _ageFrom(String? dob) {
   return age < 0 ? null : age;
 }
 
-String _initials(String name) {
-  final t = name.trim();
-  if (t.isEmpty) return '?';
-  return t
-      .split(RegExp(r'\s+'))
-      .take(2)
-      .map((w) => w.isEmpty ? '' : w[0])
-      .join()
-      .toUpperCase();
-}
-
 /// The customer's managed patients. Mirrors RN `PatientsScreen`.
 class PatientsScreen extends ConsumerStatefulWidget {
   const PatientsScreen({super.key, this.onAddPatient, this.onOpenPatient});
@@ -315,16 +304,8 @@ class _PatientCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Mint avatar circle: where this list gets its warmth.
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration:
-                  BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
-              child: AppText(_initials(name),
-                  weight: AppFontWeight.extrabold, color: c.brand(700)),
-            ),
+            // Shared avatar: identical initials/fallback behaviour in both roles.
+            Avatar(name: name, size: 44),
             const SizedBox(width: Space.md),
             Expanded(
               child: Column(

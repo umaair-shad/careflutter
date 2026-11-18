@@ -26,6 +26,7 @@ import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../../shared/widgets/document_viewer_sheet.dart';
+import '../../auth/state/auth_controller.dart';
 import '../../calling/call_controller.dart';
 import '../data/caregiver_providers.dart';
 import 'add_prescription_sheet.dart';
@@ -645,8 +646,8 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           visitId: _id,
           canAdd: isDoctor,
           patientName: detail.patient.name,
-          doctorName: 'Dr. Consultant Physician',
-          doctorLicense: profile?.profile.licenseNumber ?? 'PMDC-61204-P',
+          doctorName: ref.watch(authControllerProvider.select((s) => s.me?.fullName)) ?? '',
+          doctorLicense: profile?.profile.licenseNumber ?? '',
         ),
         SizedBox(height: MediaQuery.of(context).padding.bottom),
       ],
@@ -974,7 +975,7 @@ class _PatientCard extends ConsumerWidget {
                   child: AppText(address.addressLine,
                       variant: TypeVariant.small,
                       color: c.textMuted,
-                      maxLines: 3),
+                      maxLines: null),
                 ),
               ],
             ),
@@ -1462,9 +1463,9 @@ class _MedicalOrders extends ConsumerWidget {
   const _MedicalOrders({
     required this.visitId,
     this.canAdd = true,
-    this.patientName = 'Patient',
-    this.doctorName = 'Dr. Consultant Physician',
-    this.doctorLicense = 'PMDC-61204-P',
+    this.patientName = '',
+    this.doctorName = '',
+    this.doctorLicense = '',
   });
   final String visitId;
   final bool canAdd;
@@ -1591,9 +1592,9 @@ class _MedicalOrders extends ConsumerWidget {
 class _OrderCard extends ConsumerWidget {
   const _OrderCard({
     required this.order,
-    this.patientName = 'Patient',
-    this.doctorName = 'Dr. Consultant Physician',
-    this.doctorLicense = 'PMDC-61204-P',
+    this.patientName = '',
+    this.doctorName = '',
+    this.doctorLicense = '',
   });
   final MedicalOrder order;
   final String patientName;

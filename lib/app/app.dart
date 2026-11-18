@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../core/i18n/settings_controller.dart';
 import '../core/permissions/post_login_permissions.dart';
 import '../core/push/push_providers.dart';
+import '../core/realtime/realtime_invalidation.dart';
 import '../core/realtime/realtime_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/state/auth_controller.dart';
@@ -47,6 +48,9 @@ class _CareSaathAppState extends ConsumerState<CareSaathApp> {
     wirePostLoginPermissions(ref);
     // Open/close the realtime socket with the session.
     wireRealtimeLifecycle(ref);
+    // Backend events must invalidate cached screens (booking counts, badges,
+    // chats, profile photos) so web changes appear here without a reload.
+    wireRealtimeInvalidation(ref);
 
     return MaterialApp.router(
       title: 'CareSaath',

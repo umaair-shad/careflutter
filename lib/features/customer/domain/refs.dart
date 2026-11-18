@@ -69,6 +69,7 @@ class CaregiverRef {
     this.fullName,
     this.ratingAverage,
     this.ratingCount,
+    this.photoUrl,
   });
   final String id;
   final String specialty;
@@ -76,6 +77,9 @@ class CaregiverRef {
 
   /// The caregiver's display name (`user.fullName`).
   final String? fullName;
+
+  /// Real portrait URL from the booking's caregiver ref, when uploaded.
+  final String? photoUrl;
 
   /// Average star rating (0–5) and how many reviews it is based on.
   final double? ratingAverage;
@@ -88,6 +92,7 @@ class CaregiverRef {
       specialty: j['specialty'] as String,
       userId: j['userId'] as String,
       fullName: user is Map ? user['fullName'] as String? : null,
+      photoUrl: j['photoUrl'] as String?,
       ratingAverage: (j['ratingAverage'] as num?)?.toDouble(),
       ratingCount: (j['ratingCount'] as num?)?.toInt(),
     );

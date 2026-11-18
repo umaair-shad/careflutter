@@ -8,6 +8,7 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/premium.dart';
 import '../call_controller.dart';
 
 /// Full-screen audio-call UI shown as a global overlay whenever a call is in any
@@ -33,16 +34,7 @@ class CallScreen extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              CareColors.brandFixed(800),
-              CareColors.brandFixed(950),
-            ],
-          ),
-        ),
+        color: CareColors.brandFixed(900),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -50,7 +42,13 @@ class CallScreen extends ConsumerWidget {
             child: Column(
               children: [
                 const Spacer(flex: 2),
-                _Avatar(name: name),
+                Avatar(
+                  name: name,
+                  photoUrl: state.peerPhotoUrl,
+                  size: 132,
+                  onDark: true,
+                  initialsVariant: TypeVariant.display,
+                ),
                 const SizedBox(height: Space.xl),
                 AppText(
                   name,
@@ -58,7 +56,7 @@ class CallScreen extends ConsumerWidget {
                   weight: AppFontWeight.bold,
                   color: const Color(0xFFFFFFFF),
                   align: TextAlign.center,
-                  maxLines: 2,
+                  maxLines: null,
                 ),
                 const SizedBox(height: Space.md),
                 _StatusLine(state: state, t: t),
@@ -74,53 +72,12 @@ class CallScreen extends ConsumerWidget {
   }
 }
 
-String _initials(String name) {
-  final parts =
-      name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    return parts.first.characters.take(2).toString().toUpperCase();
-  }
-  return (parts.first.characters.first + parts.last.characters.first)
-      .toUpperCase();
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 132,
-      height: 132,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: CareColors.brandFixed(600),
-        border: Border.all(color: const Color(0x33FFFFFF), width: 3),
-        boxShadow: [
-          BoxShadow(
-            color: CareColors.brandFixed(950).withValues(alpha: 0.5),
-            blurRadius: 40,
-            spreadRadius: 4,
-          ),
-        ],
-      ),
-      child: AppText(
-        _initials(name),
-        variant: TypeVariant.display,
-        weight: AppFontWeight.bold,
-        color: const Color(0xFFFFFFFF),
-      ),
-    );
-  }
-}
-
 /// Maps a controller [CallEndReason] to localized end-of-call copy.
 String _endedLabel(Translate t, CallEndReason? reason) => switch (reason) {
       CallEndReason.declined => t('p4Call.ended.declined'),
       CallEndReason.missed => t('p4Call.ended.missed'),
+      CallEndReason.calleeOffline => t('p4Call.ended.calleeOffline'),
+      CallEndReason.ringTimeout => t('p4Call.ended.ringTimeout'),
       CallEndReason.failed => t('p4Call.ended.failed'),
       CallEndReason.micPermission => t('p4Call.ended.micPermission'),
       CallEndReason.ended || null => t('p4Call.ended.ended'),
@@ -133,8 +90,14 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = switch (state.phase) {
-      CallPhase.outgoing => t('p4Call.status.ringing'),
+    final label = state.reconnecting &&
+            (state.phase == CallPhase.active ||
+                state.phase == CallPhase.connecting)
+        ? t('p4Call.status.reconnecting')
+        : switch (state.phase) {
+      CallPhase.outgoing => state.ringing
+          ? t('p4Call.status.waitingForAnswer')
+          : t('p4Call.status.ringing'),
       CallPhase.incoming => t('p4Call.status.incoming'),
       CallPhase.connecting => t('p4Call.status.connecting'),
       CallPhase.active => state.elapsedLabel,

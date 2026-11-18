@@ -212,7 +212,8 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     final lng = double.tryParse(addr.longitude);
     final onTheWay = v.status == 'EN_ROUTE' || v.status == 'CHECKED_IN';
     // Name/rating for the header card come from the public caregiver profile.
-    final cg = ref.watch(caregiverProfileProvider(b.caregiverId)).value?.caregiver;
+    final publicCg = ref.watch(caregiverProfileProvider(b.caregiverId)).value;
+    final cg = publicCg?.caregiver;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -227,6 +228,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           // supplies the name and rating; the card degrades to the service
           // label until it loads.
           caregiverName: cg?.user.fullName,
+          caregiverPhotoUrl: publicCg?.caregiver.photoUrl,
           ratingAverage: cg == null ? null : double.tryParse(cg.ratingAverage),
           ratingCount: cg?.ratingCount,
           onCall: _call,
@@ -289,7 +291,13 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           ),
         ],
         const SizedBox(height: Space.lg),
-        _MedicalOrders(t: t, visitId: widget.visitId),
+        _MedicalOrders(
+          t: t,
+          visitId: widget.visitId,
+          doctorName: cg?.user.fullName ?? '',
+          doctorLicense: publicCg?.licenseNumber ?? '',
+          patientName: detail.booking.patient.name,
+        ),
         if (completed) ...[
           const SizedBox(height: Space.lg),
           _Section(
@@ -1142,6 +1150,7 @@ class _HeaderCard extends StatelessWidget {
     required this.time,
     required this.status,
     this.caregiverName,
+    this.caregiverPhotoUrl,
     this.ratingAverage,
     this.ratingCount,
     this.onCall,
@@ -1152,6 +1161,7 @@ class _HeaderCard extends StatelessWidget {
   final String time;
   final String status;
   final String? caregiverName;
+  final String? caregiverPhotoUrl;
   final double? ratingAverage;
   final int? ratingCount;
   final VoidCallback? onCall;
@@ -1232,7 +1242,11 @@ class _HeaderCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration:
                     BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
-                child: Avatar(name: name.isEmpty ? service : name, size: 56),
+                child: Avatar(
+                  name: name.isEmpty ? service : name,
+                  photoUrl: caregiverPhotoUrl,
+                  size: 56,
+                ),
               ),
               const SizedBox(width: Space.md),
               Expanded(
@@ -1600,9 +1614,18 @@ class _ReviewCard extends StatelessWidget {
 }
 
 class _MedicalOrders extends ConsumerWidget {
-  const _MedicalOrders({required this.t, required this.visitId});
+  const _MedicalOrders({
+    required this.t,
+    required this.visitId,
+    required this.doctorName,
+    required this.doctorLicense,
+    required this.patientName,
+  });
   final Translate t;
   final String visitId;
+  final String doctorName;
+  final String doctorLicense;
+  final String patientName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1624,7 +1647,13 @@ class _MedicalOrders extends ConsumerWidget {
             children: [
               for (var i = 0; i < orders.length; i++) ...[
                 if (i > 0) const SizedBox(height: Space.sm),
-                _OrderCard(t: t, order: orders[i]),
+                _OrderCard(
+                  t: t,
+                  order: orders[i],
+                  doctorName: doctorName,
+                  doctorLicense: doctorLicense,
+                  patientName: patientName,
+                ),
               ],
             ],
           ),
@@ -1635,9 +1664,18 @@ class _MedicalOrders extends ConsumerWidget {
 }
 
 class _OrderCard extends ConsumerWidget {
-  const _OrderCard({required this.t, required this.order});
+  const _OrderCard({
+    required this.t,
+    required this.order,
+    required this.doctorName,
+    required this.doctorLicense,
+    required this.patientName,
+  });
   final Translate t;
   final MedicalOrder order;
+  final String doctorName;
+  final String doctorLicense;
+  final String patientName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1733,11 +1771,14 @@ class _OrderCard extends ConsumerWidget {
               onPressed: () {
                 AppToast.show(
                   context,
-                  'Home sample collection request received for ${order.labTests.length} tests. Partner lab will contact you.',
+                  t('p4Customer.visitDetail.orders.sampleCollectionQueued',
+                      {'n': order.labTests.length}),
                 );
               },
               icon: Icon(LucideIcons.truck, size: 14, color: c.brand(700)),
-              label: Text('Book Home Sample Collection (${order.labTests.length} tests)'),
+              label: Text(t(
+                  'p4Customer.visitDetail.orders.bookSampleCollection',
+                  {'n': order.labTests.length})),
               style: OutlinedButton.styleFrom(
                 foregroundColor: c.brand(700),
                 side: BorderSide(color: c.brand(200)),
@@ -1756,9 +1797,9 @@ class _OrderCard extends ConsumerWidget {
                     PrescriptionPdfBuilder.saveAndOpenPdf(
                       context: context,
                       orderId: order.id,
-                      doctorName: 'Dr. Haris Ali, Consultant Physician',
-                      doctorLicense: 'PMDC-61204-P',
-                      patientName: 'Patient',
+                      doctorName: doctorName,
+                      doctorLicense: doctorLicense,
+                      patientName: patientName,
                       visitDate: _fmtDate(order.createdAt),
                       diagnosis: order.diagnosis,
                       medicines: [

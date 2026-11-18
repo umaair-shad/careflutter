@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -19,6 +19,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/pdf_share.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
@@ -1143,13 +1144,9 @@ class _PayoutActionsSheetState extends ConsumerState<_PayoutActionsSheet> {
       final file = File(
           '${Directory.systemTemp.path}/caresaath-payout-${_r.id.substring(0, 8)}.pdf');
       await file.writeAsBytes(bytes, flush: true);
-      final ok = await launchUrl(Uri.file(file.path),
-          mode: LaunchMode.externalApplication);
+      await sharePdfFile(file, subject: 'Payout Receipt');
       if (!mounted) return;
       setState(() => _busy = false);
-      if (!ok) {
-        AppToast.show(context, t('p4CgEarn.couldntOpenReceipt'), error: true);
-      }
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);

@@ -1,13 +1,32 @@
+import 'dart:convert';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../features/auth/domain/app_role.dart';
 import '../../features/auth/state/auth_controller.dart';
-import '../../features/customer/data/customer_providers.dart';
+import '../../features/calling/call_controller.dart';
 import '../../features/caregiver/data/caregiver_providers.dart';
+import '../../features/customer/data/customer_providers.dart';
+import '../firebase/firebase_init.dart';
+import '../realtime/realtime_invalidation.dart';
 import 'push_service.dart';
 
 final pushServiceProvider = Provider<PushService>((ref) => PushService());
+
+/// Where a call push received while the app was closed is kept until the socket
+/// is back and can answer it with `call:sync`.
+const _pendingCallKey = 'call.pendingIncoming';
+
+/// A call push is short-lived (the backend sends it with the ring-window TTL),
+/// so stale entries must never resurrect an old overlay.
+const _pendingCallTtl = Duration(seconds: 60);
+
+/// [wirePushLifecycle] is called from the root widget's build. Stream listeners
+/// must be attached once only, otherwise rebuilds duplicate call-sync handling.
+bool _pushLifecycleWired = false;
 
 /// Handles messages delivered while the app is in the background/terminated.
 /// Notification-type messages are shown by the OS tray automatically; this is
@@ -15,6 +34,12 @@ final pushServiceProvider = Provider<PushService>((ref) => PushService());
 @pragma('vm:entry-point')
 Future<void> pushBackgroundHandler(RemoteMessage message) async {
   debugPrint('[push] bg message: ${message.messageId}');
+  // A background isolate has its own bindings and Firebase app instance.
+  WidgetsFlutterBinding.ensureInitialized();
+  await initFirebase();
+  final call = _callPush(message.data);
+  if (call == null) return;
+  await _savePendingCall(call);
 }
 
 /// Binds FCM to the auth lifecycle. Permission is requested only by
@@ -22,15 +47,35 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
 /// this listener never shows an OS dialog. On an explicit login the post-login
 /// hook registers the device; on a restored session we register only if the
 /// user already granted notifications. Sign-out always removes the token.
-/// Also refreshes the unread badge/notification lists on a foreground push.
+/// Also refreshes the unread badge/notification lists on a foreground push and
+/// hands incoming-call pushes to the global call controller.
 /// Call once from the root widget's build (idempotent via [ref.listen]).
 void wirePushLifecycle(WidgetRef ref) {
+  if (_pushLifecycleWired) return;
+  _pushLifecycleWired = true;
   final push = ref.read(pushServiceProvider);
 
   // Foreground pushes → refresh notification surfaces.
-  FirebaseMessaging.onMessage.listen((_) {
-    ref.invalidate(customerUnreadCountProvider);
+  FirebaseMessaging.onMessage.listen((message) async {
+    // A push means something changed on the server (booking, chat, payment,
+    // notification) — refresh every cached list, not just one unread badge.
+    ref.read(dataRefreshProvider).all();
+    await _onCallPush(ref, message.data);
   });
+
+  // Tapping the "Incoming call" notification (cold start or background) should
+  // restore the ring UI via the gateway, which still holds the pending call.
+  FirebaseMessaging.onMessageOpenedApp.listen((message) {
+    _onCallPush(ref, message.data);
+  });
+  FirebaseMessaging.instance.getInitialMessage().then((message) {
+    if (message != null) _onCallPush(ref, message.data);
+  }).catchError((Object e) {
+    debugPrint('[push] initial message error: $e');
+  });
+
+  // A call push that arrived while the app was closed is replayed once here.
+  _replayPendingCall(ref);
 
   ref.listen<AppRole?>(
     authControllerProvider.select((s) => s.role),
@@ -51,4 +96,77 @@ void wirePushLifecycle(WidgetRef ref) {
       await push.register(role.name, dio);
     },
   );
+}
+
+/// Native FCM carries `{ notificationId, event, payload: '<json string>' }`;
+/// web push carries `{ call: true, callId, visitId, tag }` inside the same
+/// payload. Accept either shape, but only for a real `call.incoming` push.
+Map<String, dynamic>? _callPush(Map<String, dynamic> data) {
+  final event = data['event']?.toString();
+  Map<String, dynamic>? payload;
+  final raw = data['payload'] ?? data['call'];
+  if (raw is String) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) payload = Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      return null;
+    }
+  } else if (raw is Map) {
+    payload = Map<String, dynamic>.from(raw);
+  }
+
+  final flagged = payload?['call'] == true ||
+      payload?['call'] == 'true' ||
+      data['call'] == true ||
+      data['call'] == 'true';
+  if (event != 'call.incoming' && !flagged) return null;
+
+  final callId = (payload?['callId'] ?? data['callId'] ?? data['notificationId'])
+      ?.toString();
+  if (callId == null || callId.isEmpty) return null;
+
+  return {
+    'callId': callId,
+    'visitId': payload?['visitId']?.toString(),
+    'expiresAt':
+        DateTime.now().add(_pendingCallTtl).millisecondsSinceEpoch,
+  };
+}
+
+Future<void> _savePendingCall(Map<String, dynamic> call) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pendingCallKey, jsonEncode(call));
+  } catch (e) {
+    debugPrint('[push] could not remember call push: $e');
+  }
+}
+
+Future<void> _onCallPush(WidgetRef ref, Map<String, dynamic> data) async {
+  final call = _callPush(data);
+  if (call == null) return;
+  await _savePendingCall(call);
+  // The socket may not be up yet; the controller repeats this on every connect.
+  ref.read(callControllerProvider.notifier).requestCallSync();
+}
+
+Future<void> _replayPendingCall(WidgetRef ref) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_pendingCallKey);
+    if (raw == null) return;
+    await prefs.remove(_pendingCallKey);
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return;
+    final expiresAt = decoded['expiresAt'] as num?;
+    if (expiresAt == null ||
+        DateTime.fromMillisecondsSinceEpoch(expiresAt.toInt())
+            .isBefore(DateTime.now())) {
+      return;
+    }
+    ref.read(callControllerProvider.notifier).requestCallSync();
+  } catch (e) {
+    debugPrint('[push] could not replay call push: $e');
+  }
 }
