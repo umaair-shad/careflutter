@@ -163,8 +163,6 @@ class _TodayBody extends StatelessWidget {
           delay: const Duration(milliseconds: 60),
           child: _SectionHead(
             title: t('p4Caregiver.today.quickActions'),
-            action: t('p4Caregiver.today.seeAll'),
-            onAction: () => ref.read(caregiverTabProvider.notifier).select(4),
           ),
         ),
         const SizedBox(height: Space.md),
@@ -197,11 +195,6 @@ class _TodayBody extends StatelessWidget {
             child: _ScheduleList(items: rest),
           ),
         ],
-        const SizedBox(height: Space.xl),
-        Entrance(
-          delay: const Duration(milliseconds: 220),
-          child: _EncourageBanner(t: t),
-        ),
       ],
     );
   }
@@ -577,18 +570,35 @@ class _LivePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final green = c.feedback('success600');
-    final status = switch (item.visit.status) {
-      VisitStatus.enRoute => t('p4Caregiver.status.enRoute'),
-      VisitStatus.checkedIn => t('p4Caregiver.status.checkedIn'),
-      VisitStatus.inProgress => t('p4Caregiver.status.inProgress'),
-      _ => t('p4Caregiver.status.active'),
-    };
+    // Same palette as the detail screens: travel accent, live teal, done green.
+    final Color fg;
+    final Color bg;
+    final String? label;
+    switch (item.visit.status) {
+      case VisitStatus.enRoute:
+        fg = c.accent(700);
+        bg = c.accent(50);
+        label = t('p4Caregiver.status.enRoute');
+      case VisitStatus.checkedIn:
+      case VisitStatus.inProgress:
+        fg = c.brand(700);
+        bg = c.brand(50);
+        label = t('p4Caregiver.status.inProgress');
+      case VisitStatus.checkedOut:
+        fg = c.feedback('success700');
+        bg = c.feedback('success50');
+        label = t('p4Caregiver.status.checkedOut');
+      default:
+        fg = c.textMuted;
+        bg = c.surfaceMuted;
+        label = null;
+    }
+    final status = label ?? t('p4Caregiver.status.active');
     final since = _since();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: c.feedback('success50'),
+        color: bg,
         borderRadius: BorderRadius.circular(Radii.pill),
       ),
       child: Row(
@@ -597,13 +607,13 @@ class _LivePill extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(color: green, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           AppText(since == null ? status : '$status · $since',
               variant: TypeVariant.caption,
               weight: AppFontWeight.bold,
-              color: green),
+              color: fg),
         ],
       ),
     );
@@ -750,49 +760,6 @@ class _NoVisits extends StatelessWidget {
                   color: Colors.white),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-
-/// The human note at the bottom of the day — mint, warm, no numbers.
-class _EncourageBanner extends StatelessWidget {
-  const _EncourageBanner({required this.t});
-  final Translate t;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.card),
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.heartPulse, size: 26, color: c.brand(700)),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(t('p4Caregiver.today.encourageTitle'),
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.extrabold,
-                    color: c.brand(800),
-                    maxLines: 1),
-                const SizedBox(height: 1),
-                AppText(t('p4Caregiver.today.encourageText'),
-                    variant: TypeVariant.caption,
-                    color: c.textMuted,
-                    maxLines: 2),
-              ],
-            ),
-          ),
-          Icon(LucideIcons.leaf, size: 26, color: c.brand(200)),
         ],
       ),
     );

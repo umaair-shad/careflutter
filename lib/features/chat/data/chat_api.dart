@@ -62,6 +62,15 @@ class ChatApi {
             .toList(growable: false);
       });
 
+  /// Existing caregiver portrait from the public directory. Used as a fallback
+  /// when an older account has the photo on the caregiver profile but not yet
+  /// mirrored onto the generic user photo key the chat summary reads.
+  Future<String?> caregiverPhotoUrl(String caregiverId) => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/caregivers/$caregiverId');
+        return res.data?['photoUrl'] as String?;
+      });
+
   /// GET /chat/conversations/:counterpartUserId/messages → newest-first page,
   /// every booking shared with that person (each message carries its bookingId).
   Future<Paginated<ChatMessage>> conversationMessages(

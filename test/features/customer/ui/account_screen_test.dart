@@ -69,6 +69,7 @@ void main() {
 
     // Verify Section Headers
     expect(find.text('CARE & SERVICES'), findsOneWidget);
+    expect(find.text('ALERTS'), findsOneWidget);
     expect(find.text('PREFERENCES'), findsOneWidget);
     expect(find.text('SUPPORT'), findsOneWidget);
 
@@ -77,6 +78,9 @@ void main() {
     expect(find.text('Saved addresses'), findsOneWidget);
     expect(find.text('Payments'), findsOneWidget);
     expect(find.text('Disputes'), findsOneWidget);
+
+    // Verify ALERTS items
+    expect(find.text('Notifications'), findsOneWidget);
 
     // Verify PREFERENCES items: Edit profile, Notification preferences, Settings
     expect(find.text('Edit profile'), findsWidgets);
@@ -87,10 +91,12 @@ void main() {
     expect(find.text('Language'), findsNothing);
     expect(find.text('App language'), findsNothing);
 
-    // Verify SUPPORT items: Help & support, Terms of Service, Privacy Policy, Sign out
+    // Verify SUPPORT items: Help, Terms, Privacy, About, Contact, Sign out
     expect(find.text('Help & support'), findsOneWidget);
     expect(find.text('Terms of Service'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text('Contact'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
   });
 }

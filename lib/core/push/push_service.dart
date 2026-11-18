@@ -53,8 +53,10 @@ class PushService {
     if (token == null) return;
     if (_registered?.role == role && _registered?.token == token) return;
     try {
-      await dio.post('/notifications/devices',
-          data: {'token': token, 'platform': 'ANDROID'});
+      await dio.post('/notifications/devices', data: {
+        'token': token,
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID',
+      });
       _registered = (role: role, token: token);
     } catch (e) {
       debugPrint('[push] register error: $e');

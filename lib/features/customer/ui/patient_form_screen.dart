@@ -24,8 +24,9 @@ class PatientFormScreen extends ConsumerStatefulWidget {
   /// When present, the form edits this patient; otherwise it creates one.
   final PatientProfile? existing;
 
-  /// Called after a successful save.
-  final VoidCallback? onDone;
+  /// Called after a successful save with the patient id, so the caller can
+  /// select the new patient immediately.
+  final ValueChanged<String>? onDone;
 
   @override
   ConsumerState<PatientFormScreen> createState() => _PatientFormScreenState();
@@ -97,15 +98,18 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
 
     final api = ref.read(customerApiProvider);
     try {
+      final String savedId;
       if (widget.existing != null) {
-        await api.updatePatient(widget.existing!.id, input);
+        savedId = widget.existing!.id;
+        await api.updatePatient(savedId, input);
       } else {
-        await api.createPatient(input);
+        final created = await api.createPatient(input);
+        savedId = created.id;
       }
       if (!mounted) return;
       ref.invalidate(customerPatientsProvider);
       AppToast.show(context, t('p4CustomerB.patientForm.saved'));
-      widget.onDone?.call();
+      widget.onDone?.call(savedId);
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);

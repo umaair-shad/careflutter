@@ -95,6 +95,11 @@ class CaregiverApi implements NotificationPrefsApi {
         return PhotoUploadResult.fromJson(res.data!);
       });
 
+  /// DELETE /customer/me/photo — the shared identity endpoint clears the photo
+  /// on both the User and CaregiverProfile rows for every role, including caregivers.
+  Future<void> removeMePhoto() =>
+      _call(() => _dio.delete('/customer/me/photo'));
+
   /// GET /caregiver/photo/url — 404 when photoKey is null.
   Future<SignedUrl> photoUrl() => _call(() async {
         final res =

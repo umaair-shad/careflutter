@@ -197,7 +197,7 @@ createdAt  DateTime
 
 ## 3. CALLING (voice, WebRTC signaling over socket)
 
-The backend **never touches media**: audio is peer-to-peer WebRTC between the two apps. The gateway only relays SDP/ICE and authorizes against a **shared active visit** (`CallSignalingService`), logging each attempt to `CallLog`. `CallRingingService` makes it ring for `RING_SECONDS = 30` whether or not the callee is online (parks the invite in Redis, pushes the callee's devices, arms a missed-call timer).
+The backend **never touches media**: audio is peer-to-peer WebRTC between the two apps. The gateway only relays SDP/ICE and authorizes against a **shared active visit** (`CallSignalingService`), logging each attempt to `CallLog`. `CallRingingService` makes it ring for `RING_SECONDS = 60` whether or not the callee is online (parks the invite in Redis, pushes the callee's devices, arms a missed-call timer).
 
 ### 3a. Signaling events (exact names + payloads)
 

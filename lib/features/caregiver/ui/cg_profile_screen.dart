@@ -190,6 +190,7 @@ class _ProfileView extends ConsumerStatefulWidget {
 
 class _ProfileViewState extends ConsumerState<_ProfileView> {
   bool _photoBusy = false;
+  bool _removeBusy = false;
   bool _docBusy = false;
 
   Translate get _t => ref.read(translateProvider);
@@ -206,6 +207,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
           filename: x.name, contentType: _mediaType(mime));
       await ref.read(caregiverApiProvider).uploadPhoto(file);
       ref.invalidate(caregiverProfileProvider);
+      // Keep the More-screen identity card in sync; upload already succeeded.
+      try {
+        await ref.read(authControllerProvider.notifier).reloadMe();
+      } catch (_) {}
       if (mounted) AppToast.show(context, _t('p4CgProfile.photo.updated'));
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
@@ -215,6 +220,27 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
       }
     } finally {
       if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  /// Photo removal is offered from the web-style photo sheet, not a badge.
+  Future<void> _removePhoto() async {
+    setState(() => _removeBusy = true);
+    try {
+      await ref.read(caregiverApiProvider).removeMePhoto();
+      ref.invalidate(caregiverProfileProvider);
+      try {
+        await ref.read(authControllerProvider.notifier).reloadMe();
+      } catch (_) {}
+      if (mounted) AppToast.show(context, _t('p4CgProfile.photo.removed'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, _t('p4CgProfile.photo.updateError'), error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _removeBusy = false);
     }
   }
 
@@ -465,8 +491,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                         photoUrl: p.photoUrl,
                         size: 74,
                         busy: _photoBusy,
+                        removeBusy: _removeBusy,
                         onDark: true,
                         onPick: _changePhoto,
+                        onRemove: _removePhoto,
                       ),
                       const SizedBox(width: Space.lg),
                       Expanded(

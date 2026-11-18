@@ -57,17 +57,22 @@ class PrescriptionViewerSheet extends StatefulWidget {
       context: context,
       title: 'Digital Prescription',
       subtitle: 'Order #$orderId · $visitDate',
-      body: (ctx) => PrescriptionViewerSheet(
-        orderId: orderId,
-        doctorName: doctorName,
-        doctorLicense: doctorLicense,
-        doctorQualifications: doctorQualifications,
-        patientName: patientName,
-        patientAgeGender: patientAgeGender,
-        visitDate: visitDate,
-        diagnosis: diagnosis,
-        medicines: medicines,
-        labTests: labTests,
+      // A prescription is an English clinical document; pin its whole canvas
+      // to LTR so two-column grids and medicine text never mirror in Urdu mode.
+      body: (ctx) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: PrescriptionViewerSheet(
+          orderId: orderId,
+          doctorName: doctorName,
+          doctorLicense: doctorLicense,
+          doctorQualifications: doctorQualifications,
+          patientName: patientName,
+          patientAgeGender: patientAgeGender,
+          visitDate: visitDate,
+          diagnosis: diagnosis,
+          medicines: medicines,
+          labTests: labTests,
+        ),
       ),
     );
   }

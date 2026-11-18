@@ -13,6 +13,7 @@ import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/avatar_photo_editor.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
@@ -218,13 +219,19 @@ class _Header extends StatelessWidget {
                 ],
               ),
               clipBehavior: Clip.antiAlias,
-              child: Avatar(
-                name: name,
-                photoUrl: cg.photoUrl,
-                size: 96,
-                height: 112,
-                radius: BorderRadius.circular(Radii.card),
-                initialsVariant: TypeVariant.h1,
+              child: GestureDetector(
+                onTap: (cg.photoUrl ?? '').isEmpty
+                    ? null
+                    : () => openAvatarViewer(context,
+                        photoUrl: cg.photoUrl!, name: name),
+                child: Avatar(
+                  name: name,
+                  photoUrl: cg.photoUrl,
+                  size: 96,
+                  height: 112,
+                  radius: BorderRadius.circular(Radii.card),
+                  initialsVariant: TypeVariant.h1,
+                ),
               ),
             ),
             if (verified)
@@ -632,16 +639,21 @@ class _RecentVisitRow extends StatelessWidget {
       case 'COMPLETED':
       case 'CHECKED_OUT':
         return (
-          bg: c.brand(50),
-          fg: c.brand(700),
+          bg: c.feedback('success50'),
+          fg: c.feedback('success700'),
           label: t('p4Lists.caregiverProfile.visitStatus.completed')
         );
       case 'EN_ROUTE':
+        return (
+          bg: c.accent(50),
+          fg: c.accent(700),
+          label: t('p4Lists.caregiverProfile.visitStatus.active')
+        );
       case 'CHECKED_IN':
       case 'IN_PROGRESS':
         return (
-          bg: c.feedback('success50'),
-          fg: c.feedback('success700'),
+          bg: c.brand(50),
+          fg: c.brand(700),
           label: t('p4Lists.caregiverProfile.visitStatus.active')
         );
       case 'CANCELLED':
@@ -653,8 +665,8 @@ class _RecentVisitRow extends StatelessWidget {
         );
       default:
         return (
-          bg: c.accent(50),
-          fg: c.accent(700),
+          bg: c.surfaceMuted,
+          fg: c.textMuted,
           label: t('p4Lists.caregiverProfile.visitStatus.upcoming')
         );
     }

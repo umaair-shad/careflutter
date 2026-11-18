@@ -80,9 +80,14 @@ class AddPrescriptionSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => AddPrescriptionSheet(
-        visitId: visitId,
-        onCreated: onCreated,
+      // Prescriptions are clinical English documents — never mirror their
+      // layout or medicine/dosage text in the Urdu UI.
+      builder: (_) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: AddPrescriptionSheet(
+          visitId: visitId,
+          onCreated: onCreated,
+        ),
       ),
     );
   }

@@ -179,7 +179,16 @@ void main() {
         'createdAt': 't',
         'updatedAt': 't',
       },
-      'caregiver': {'id': 'cg1', 'specialty': 'NURSING', 'userId': 'cgu1'},
+      'caregiver': {
+        'id': 'cg1',
+        'specialty': 'NURSING',
+        'userId': 'cgu1',
+        // Backend exposes Prisma Decimal as a JSON string.
+        'ratingAverage': '4.80',
+        'ratingCount': 3,
+        'user': {'fullName': 'Ayesha', 'photoKey': 'cg-key'},
+        'photoUrl': 'https://cdn.example.com/avatar.jpg',
+      },
       'prescriptions': [
         {
           'id': 'pr1',
@@ -199,6 +208,10 @@ void main() {
     expect(b.patient.relationship, 'FAMILY_MEMBER');
     expect(b.address.city, 'Lahore');
     expect(b.caregiver.userId, 'cgu1');
+    expect(b.caregiver.ratingAverage, 4.8);
+    expect(b.caregiver.ratingCount, 3);
+    expect(b.caregiver.fullName, 'Ayesha');
+    expect(b.caregiver.photoUrl, 'https://cdn.example.com/avatar.jpg');
     expect(b.prescriptions.single.sizeBytes, 2048);
   });
 

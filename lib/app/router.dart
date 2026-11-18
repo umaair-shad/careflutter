@@ -112,9 +112,9 @@ GoRouter buildRouter(Ref ref) {
         builder: (c, s) => BookScreen(
           caregiverId: s.pathParameters['id']!,
           ratePerVisit: s.extra as int?,
-          onAddPatient: () => c.push('/customer/patient-form'),
-          onAddAddress: () => c.push('/customer/address-form'),
-          onBooked: () => c.go('/customer'),
+          onAddPatient: () => c.push<String>('/customer/patient-form'),
+          onAddAddress: () => c.push<String>('/customer/address-form'),
+          onBooked: (id) => c.go('/customer/booking/$id'),
         ),
       ),
       GoRoute(
@@ -138,7 +138,7 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/customer/patient-form',
         builder: (c, s) => PatientFormScreen(
-            existing: s.extra as PatientProfile?, onDone: () => c.pop()),
+            existing: s.extra as PatientProfile?, onDone: (id) => c.pop(id)),
       ),
       GoRoute(
         path: '/customer/addresses',
@@ -150,7 +150,7 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/customer/address-form',
         builder: (c, s) => AddressFormScreen(
-            existing: s.extra as Address?, onDone: () => c.pop()),
+            existing: s.extra as Address?, onDone: (id) => c.pop(id)),
       ),
       GoRoute(
           path: '/customer/payments', builder: (c, s) => const PaymentsScreen()),

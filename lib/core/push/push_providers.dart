@@ -12,6 +12,8 @@ import '../../features/caregiver/data/caregiver_providers.dart';
 import '../../features/customer/data/customer_providers.dart';
 import '../firebase/firebase_init.dart';
 import '../realtime/realtime_invalidation.dart';
+import '../realtime/realtime_service.dart';
+import 'local_notifications.dart';
 import 'push_service.dart';
 
 final pushServiceProvider = Provider<PushService>((ref) => PushService());
@@ -27,6 +29,7 @@ const _pendingCallTtl = Duration(seconds: 60);
 /// [wirePushLifecycle] is called from the root widget's build. Stream listeners
 /// must be attached once only, otherwise rebuilds duplicate call-sync handling.
 bool _pushLifecycleWired = false;
+bool _callReplayListenerWired = false;
 
 /// Handles messages delivered while the app is in the background/terminated.
 /// Notification-type messages are shown by the OS tray automatically; this is
@@ -37,6 +40,7 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   // A background isolate has its own bindings and Firebase app instance.
   WidgetsFlutterBinding.ensureInitialized();
   await initFirebase();
+  await initLocalNotifications();
   final call = _callPush(message.data);
   if (call == null) return;
   await _savePendingCall(call);
@@ -55,8 +59,21 @@ void wirePushLifecycle(WidgetRef ref) {
   _pushLifecycleWired = true;
   final push = ref.read(pushServiceProvider);
 
-  // Foreground pushes → refresh notification surfaces.
+  // FCM can rotate a device token at any time; re-register so pushes keep
+  // reaching this phone.
+  FirebaseMessaging.instance.onRegistered.listen((token) async {
+    final role = ref.read(authControllerProvider).role;
+    if (role == null) return;
+    final dio = role == AppRole.caregiver
+        ? ref.read(caregiverDioProvider)
+        : ref.read(customerDioProvider);
+    await push.register(role.name, dio);
+  });
+
+  // Foreground pushes → show a tray notification AND refresh cached lists.
+  // (FCM only displays the tray itself while the app is backgrounded/killed.)
   FirebaseMessaging.onMessage.listen((message) async {
+    await showForegroundPush(message);
     // A push means something changed on the server (booking, chat, payment,
     // notification) — refresh every cached list, not just one unread badge.
     ref.read(dataRefreshProvider).all();
@@ -74,7 +91,10 @@ void wirePushLifecycle(WidgetRef ref) {
     debugPrint('[push] initial message error: $e');
   });
 
-  // A call push that arrived while the app was closed is replayed once here.
+  // A call push that arrived while the app was closed is replayed as soon as
+  // the authenticated socket is ready — NOT at build time, when there is no
+  // session/socket yet and an early replay would consume the only trigger.
+  _wireCallReplayOnConnect(ref);
   _replayPendingCall(ref);
 
   ref.listen<AppRole?>(
@@ -151,21 +171,54 @@ Future<void> _onCallPush(WidgetRef ref, Map<String, dynamic> data) async {
   ref.read(callControllerProvider.notifier).requestCallSync();
 }
 
+/// The gateway only replays a pending invite when a client asks for it. Keep
+/// asking on every successful (re)connect until the call is shown or expires.
+void _wireCallReplayOnConnect(WidgetRef ref) {
+  if (_callReplayListenerWired) return;
+  _callReplayListenerWired = true;
+  final rt = ref.read(realtimeServiceProvider);
+  rt.connected.addListener(() {
+    if (rt.connected.value) _replayPendingCall(ref);
+  });
+}
+
+Future<void> _clearPendingCall() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_pendingCallKey);
+  } catch (e) {
+    debugPrint('[push] could not clear call push: $e');
+  }
+}
+
 Future<void> _replayPendingCall(WidgetRef ref) async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_pendingCallKey);
     if (raw == null) return;
-    await prefs.remove(_pendingCallKey);
     final decoded = jsonDecode(raw);
-    if (decoded is! Map) return;
+    if (decoded is! Map) {
+      await _clearPendingCall();
+      return;
+    }
     final expiresAt = decoded['expiresAt'] as num?;
     if (expiresAt == null ||
         DateTime.fromMillisecondsSinceEpoch(expiresAt.toInt())
             .isBefore(DateTime.now())) {
+      await _clearPendingCall();
       return;
     }
-    ref.read(callControllerProvider.notifier).requestCallSync();
+    // Already ringing/connected from a live `call:incoming` event: the saved
+    // flag has done its job and must not replay a stale invite later.
+    final callId = decoded['callId']?.toString();
+    if (callId != null && ref.read(callControllerProvider).callId == callId) {
+      await _clearPendingCall();
+      return;
+    }
+    // No socket yet: the listener above retries when `ready` arrives.
+    if (ref.read(realtimeServiceProvider).connected.value) {
+      ref.read(callControllerProvider.notifier).requestCallSync();
+    }
   } catch (e) {
     debugPrint('[push] could not replay call push: $e');
   }

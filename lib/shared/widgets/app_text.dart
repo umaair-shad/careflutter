@@ -37,6 +37,7 @@ class AppText extends ConsumerWidget {
     this.overflow,
     this.tabular = false,
     this.numeric = false,
+    this.textDirection,
   });
 
   final String data;
@@ -53,6 +54,12 @@ class AppText extends ConsumerWidget {
   final bool tabular;
   final bool numeric;
 
+  /// Optional hard override. When omitted, direction follows the CONTENT:
+  /// Arabic/Urdu script renders RTL, everything else (English, numbers, codes,
+  /// medicine names) stays LTR even while the app UI is in Urdu. This stops
+  /// clinical text and chat messages from being mirrored.
+  final TextDirection? textDirection;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider);
@@ -62,15 +69,15 @@ class AppText extends ConsumerWidget {
 
     final features = tabular ? const [FontFeature.tabularFigures()] : null;
 
-    // Digit-only strings (phone numbers, times, money, codes) must stay LTR:
-    // inside an RTL paragraph their runs get reordered, so "+92 300 1234567"
-    // renders back-to-front. Treat any string with digits and no Arabic-script
-    // letters as numeric, even when the caller forgot the flag.
-    final isNumericLike = numeric ||
-        (_digit.hasMatch(data) && !_rtlLetter.hasMatch(data));
+    // Direction follows the text itself, not the surrounding UI locale. An
+    // English sentence, a date, a medicine name or a phone number inside the
+    // Urdu UI must read left-to-right; only Urdu/Arabic script reads RTL.
+    final hasRtl = _rtlLetter.hasMatch(data);
+    final dir = textDirection ?? (hasRtl ? TextDirection.rtl : TextDirection.ltr);
+    final isNumericLike = numeric || (_digit.hasMatch(data) && !hasRtl);
 
-    if (isNumericLike || !s.isRTL) {
-      // Latin (Plus Jakarta) metrics regardless of language.
+    if (!hasRtl || !s.isRTL) {
+      // Latin (Plus Jakarta) metrics for English content and numbers.
       final size = (spec.size * scale);
       final style = TextStyle(
         fontFamily: kFontFamily,
@@ -86,7 +93,7 @@ class AppText extends ConsumerWidget {
         textAlign: align ?? (isNumericLike ? TextAlign.start : null),
         maxLines: maxLines,
         overflow: overflow,
-        textDirection: isNumericLike ? TextDirection.ltr : null,
+        textDirection: dir,
       );
     }
 
@@ -105,6 +112,7 @@ class AppText extends ConsumerWidget {
       textAlign: align,
       maxLines: maxLines,
       overflow: overflow,
+      textDirection: dir,
     );
   }
 }

@@ -586,7 +586,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 // at the bottom. items[i + 1] is therefore the message *above*
                 // (older) and items[i - 1] the one *below* (newer). Pending
                 // uploads occupy the indexes below the newest message.
-                return ListView.builder(
+                // Pin the timeline layout to LTR so "mine" always sits on the
+                // right and "theirs" on the left in both languages. Text inside
+                // each bubble still follows its own content direction.
+                return Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: ListView.builder(
                   reverse: true,
                   padding: const EdgeInsets.symmetric(
                       horizontal: Space.md, vertical: Space.md),
@@ -674,23 +679,29 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                       ],
                     );
                   },
+                  ),
                 );
               },
             ),
           ),
           if (_otherTyping) _TypingBar(name: name, t: t),
-          ChatComposer(
-            controller: _composer,
-            focusNode: _focus,
-            enabled: canSend && !_busy,
-            sending: _busy,
-            readOnly: !canSend && !convoLoading,
-            replyTo: _replyTo,
-            onChanged: _onComposerChanged,
-            onAttach: _openAttachSheet,
-            onSend: _send,
-            onCancelReply: () => setState(() => _replyTo = null),
-            onVoice: _enqueue,
+          // The input pill keeps a fixed left-to-right layout so typing English
+          // in Urdu mode doesn't flip the caret and attachments.
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: ChatComposer(
+              controller: _composer,
+              focusNode: _focus,
+              enabled: canSend && !_busy,
+              sending: _busy,
+              readOnly: !canSend && !convoLoading,
+              replyTo: _replyTo,
+              onChanged: _onComposerChanged,
+              onAttach: _openAttachSheet,
+              onSend: _send,
+              onCancelReply: () => setState(() => _replyTo = null),
+              onVoice: _enqueue,
+            ),
           ),
         ],
       ),

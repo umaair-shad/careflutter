@@ -6,7 +6,6 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/care_colors.dart';
-import '../../../core/theme/shadows.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
@@ -20,13 +19,56 @@ import '../domain/booking.dart';
 import '../domain/customer_enums.dart';
 import '../domain/visit.dart';
 
+/// Distinct but all drawn from the Care theme scales: soft surfaces with a
+/// semantic icon so the tiles stay readable in light and dark mode.
 const _services = [
-  (specialty: 'NURSING', labelKey: 'p4Customer.home.services.nursing', icon: LucideIcons.stethoscope),
-  (specialty: 'PHYSIOTHERAPY', labelKey: 'p4Customer.home.services.physiotherapy', icon: LucideIcons.activity),
-  (specialty: 'POST_SURGERY_CARE', labelKey: 'p4Customer.home.services.postSurgery', icon: LucideIcons.heartHandshake),
-  (specialty: 'ELDERLY_CARE', labelKey: 'p4Customer.home.services.elderly', icon: LucideIcons.accessibility),
-  (specialty: 'DOCTOR', labelKey: 'p4Lists.home.serviceDoctor', icon: LucideIcons.heartPulse),
+  (
+    specialty: 'NURSING',
+    labelKey: 'mobileCustomer.home.serviceNursing',
+    icon: LucideIcons.stethoscope,
+    tone: 'primary',
+  ),
+  (
+    specialty: 'PHYSIOTHERAPY',
+    labelKey: 'mobileCustomer.home.servicePhysio',
+    icon: LucideIcons.activity,
+    tone: 'info',
+  ),
+  (
+    specialty: 'POST_SURGERY_CARE',
+    labelKey: 'mobileCustomer.home.servicePostOp',
+    icon: LucideIcons.heartHandshake,
+    tone: 'warning',
+  ),
+  (
+    specialty: 'ELDERLY_CARE',
+    labelKey: 'mobileCustomer.home.serviceElderly',
+    icon: LucideIcons.accessibility,
+    tone: 'success',
+  ),
+  (
+    specialty: 'DOCTOR',
+    labelKey: 'mobileCustomer.home.serviceDoctor',
+    icon: LucideIcons.heartPulse,
+    tone: 'brand',
+  ),
 ];
+
+Color _serviceTileBg(CareColors c, String tone) => switch (tone) {
+      'info' => c.feedback('info50'),
+      'warning' => c.liveSoft,
+      'success' => c.feedback('success50'),
+      'brand' => c.brand(100),
+      _ => c.primarySoft,
+    };
+
+Color _serviceTileFg(CareColors c, String tone) => switch (tone) {
+      'info' => c.feedback('info600'),
+      'warning' => c.accent(600),
+      'success' => c.feedback('success600'),
+      'brand' => c.brand(600),
+      _ => c.primaryText,
+    };
 
 
 String _period() {
@@ -71,16 +113,6 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _ActiveVisitBanner(t: t),
-                  _SearchCard(
-                    title: t('mobileCustomer.home.searchTitle'),
-                    hint: t('mobileCustomer.home.searchHint'),
-                    onTap: () {
-                      ref
-                          .read(customerSpecialtyFilterProvider.notifier)
-                          .select(null);
-                      ref.read(customerTabProvider.notifier).select(1);
-                    },
-                  ),
                   const SizedBox(height: Space.md),
                   _EmergencyCard(
                     title: t('mobileCustomer.emergency.title'),
@@ -88,7 +120,14 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   _OnboardPatientCard(t: t),
                   const SizedBox(height: Space.xl),
-                  SectionHeader(title: t('mobileCustomer.home.servicesTitle')),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: AppText(
+                      t('mobileCustomer.home.servicesTitle'),
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.bold,
+                    ),
+                  ),
                   _ServiceGrid(
                     t: t,
                     onTap: (spWire) {
@@ -116,55 +155,6 @@ class HomeScreen extends ConsumerWidget {
               ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SearchCard extends StatelessWidget {
-  const _SearchCard(
-      {required this.title, required this.hint, required this.onTap});
-  final String title;
-  final String hint;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PressScale(
-      onTap: onTap,
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          boxShadow: Shadows.pop(dark: c.isDark),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                  color: CareColors.brandFixed(700), borderRadius: BorderRadius.circular(Radii.md)),
-              child: const Icon(LucideIcons.search, color: Colors.white, size: 24),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(title, weight: AppFontWeight.bold, maxLines: 1),
-                  AppText(hint,
-                      variant: TypeVariant.small, color: c.textMuted, maxLines: 1),
-                ],
-              ),
-            ),
-            Icon(LucideIcons.chevronRight, color: c.brand(600)),
-          ],
-        ),
       ),
     );
   }
@@ -416,41 +406,6 @@ class _OnboardPatientCard extends ConsumerWidget {
   }
 }
 
-// Light and dark variants are BOTH explicit: reusing the light icon colour on
-// a translucent dark tile is what made the service grid look washed out.
-const _serviceColors = [
-  (
-    bg: Color(0xFFEFF6FF),
-    fg: Color(0xFF2563EB),
-    darkBg: Color(0xFF172A4A),
-    darkFg: Color(0xFF8FB8FF),
-  ), // Nursing (Blue)
-  (
-    bg: Color(0xFFF3E8FF),
-    fg: Color(0xFF7E22CE),
-    darkBg: Color(0xFF2B1B52),
-    darkFg: Color(0xFFCBA8FF),
-  ), // Physio (Purple)
-  (
-    bg: Color(0xFFFFF1F2),
-    fg: Color(0xFFE11D48),
-    darkBg: Color(0xFF4A1F2B),
-    darkFg: Color(0xFFFF9BAE),
-  ), // Post Surgery (Rose)
-  (
-    bg: Color(0xFFECFDF5),
-    fg: Color(0xFF059669),
-    darkBg: Color(0xFF123F35),
-    darkFg: Color(0xFF6EE7B7),
-  ), // Elderly (Emerald)
-  (
-    bg: Color(0xFFFFFBEB),
-    fg: Color(0xFFD97706),
-    darkBg: Color(0xFF3F2E12),
-    darkFg: Color(0xFFF7BE5C),
-  ), // Doctor (Amber)
-];
-
 class _ServiceGrid extends StatelessWidget {
   const _ServiceGrid({required this.t, required this.onTap});
   final Translate t;
@@ -459,95 +414,48 @@ class _ServiceGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    // Compact rows rather than tall half-empty boxes: a service is a label,
-    // not a poster, and the old 2-column grid left the odd tile stranded.
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < _services.length; i++) ...[
-            if (i > 0)
-              Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: c.border,
-                  indent: Space.md,
-                  endIndent: Space.md),
-            PressScale(
-              onTap: () => onTap(_services[i].specialty),
-              scale: 0.995,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: Space.md, vertical: Space.sm + 2),
-                child: Row(
-                  children: [
-                    _ServiceTile(
-                      icon: _services[i].icon,
-                      bg: c.isDark
-                          ? _serviceColors[i % _serviceColors.length].darkBg
-                          : _serviceColors[i % _serviceColors.length].bg,
-                      fg: c.isDark
-                          ? _serviceColors[i % _serviceColors.length].darkFg
-                          : _serviceColors[i % _serviceColors.length].fg,
+    // Soft Care-theme surfaces with semantic icons: compact quick actions that
+    // stay readable in both light and dark mode, not a hardcoded rainbow.
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: Space.sm,
+      crossAxisSpacing: Space.sm,
+      childAspectRatio: 1.7,
+      children: [
+        for (final service in _services)
+          PressScale(
+            onTap: () => onTap(service.specialty),
+            scale: 0.97,
+            child: Container(
+              decoration: BoxDecoration(
+                color: _serviceTileBg(c, service.tone),
+                borderRadius: BorderRadius.circular(Radii.card),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(service.icon,
+                      color: _serviceTileFg(c, service.tone), size: 21),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: AppText(
+                      t(service.labelKey),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: c.text,
+                      align: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      // Vibrant service badge: a solid saturated pill so the
-                      // browse list reads as coloured chips at a glance, not
-                      // as five identical rows of plain text.
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: Space.sm + 2, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: _serviceColors[i % _serviceColors.length].fg,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: AppText(
-                          t(_services[i].labelKey),
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: Colors.white,
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                    Icon(LucideIcons.chevronRight,
-                        size: 18, color: c.textSubtle),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ServiceTile extends StatelessWidget {
-  const _ServiceTile({
-    required this.icon,
-    required this.bg,
-    required this.fg,
-  });
-  final IconData icon;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Icon(icon, color: fg, size: 24),
+          ),
+      ],
     );
   }
 }
@@ -693,7 +601,7 @@ class _VisitRow extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: confirmed ? c.feedback('success50') : c.accent(50),
+                      color: c.surfaceMuted,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: AppText(
@@ -702,7 +610,7 @@ class _VisitRow extends StatelessWidget {
                             : t('p4Customer.home.status.requested'),
                         variant: TypeVariant.caption,
                         weight: AppFontWeight.bold,
-                        color: confirmed ? c.feedback('success700') : c.accent(700)),
+                        color: c.textMuted),
                   ),
                 ],
               ),

@@ -47,20 +47,20 @@ String _ymd(DateTime d) =>
   switch (s) {
     case VisitStatus.completed:
       return (
-        bg: c.brand(50),
-        fg: c.brand(700),
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
         label: t('p4Caregiver.status.completed')
       );
     case VisitStatus.inProgress:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        bg: c.brand(50),
+        fg: c.brand(700),
         label: t('p4Caregiver.status.inProgress')
       );
     case VisitStatus.checkedIn:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        bg: c.brand(50),
+        fg: c.brand(700),
         label: t('p4Caregiver.status.checkedIn')
       );
     case VisitStatus.checkedOut:
@@ -77,8 +77,8 @@ String _ymd(DateTime d) =>
       );
     case VisitStatus.confirmed:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        bg: c.surfaceMuted,
+        fg: c.textMuted,
         label: t('p4Caregiver.status.confirmed')
       );
     case VisitStatus.cancelled:
@@ -95,8 +95,8 @@ String _ymd(DateTime d) =>
       );
     case VisitStatus.requested:
       return (
-        bg: c.accent(50),
-        fg: c.accent(700),
+        bg: c.surfaceMuted,
+        fg: c.textMuted,
         label: t('p4Caregiver.status.requested')
       );
   }
@@ -152,7 +152,15 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     );
     if (res != null && mounted) {
       setState(() {
-        if (res.status != null) _tab = res.status!;
+        if (res.reset) {
+          _tab = _Tab.all;
+          _date = null;
+          _sort = 'default';
+          _query = '';
+          _searchCtrl.clear();
+          return;
+        }
+        _tab = res.status ?? _Tab.all;
         _date = res.date;
         _sort = res.sort ?? 'default';
       });

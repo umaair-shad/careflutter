@@ -284,7 +284,7 @@ class PrescriptionPdfBuilder {
         '3. This electronic prescription complies with National Telemedicine Guidelines.',
         r: 0.4, g: 0.45, b: 0.5);
     writeText('F2', 7.5, 40, stampBottom + 10,
-        '4. Emergency SOS line: 1122 · CareSaath 24/7 Helpline: +92 42 111-227-372',
+        '4. Emergency SOS line: 1122 · CareSaath 24/7 Helpline: i12324556',
         r: 0.4, g: 0.45, b: 0.5);
 
     // 8. Footer Line and Branding

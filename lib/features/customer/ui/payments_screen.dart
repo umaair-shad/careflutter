@@ -131,6 +131,15 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
     );
     if (res != null && mounted) {
       setState(() {
+        if (res.reset) {
+          _filter = null;
+          _startDate = null;
+          _endDate = null;
+          _sort = 'newest';
+          _query = '';
+          _searchCtrl.clear();
+          return;
+        }
         _filter = res.status;
         _startDate = res.startDate;
         _endDate = res.endDate;

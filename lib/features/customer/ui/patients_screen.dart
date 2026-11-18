@@ -83,6 +83,13 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     );
     if (res != null && mounted) {
       setState(() {
+        if (res.reset) {
+          _relationship = null;
+          _sort = 'name';
+          _query = '';
+          _searchCtrl.clear();
+          return;
+        }
         _relationship = res.status;
         _sort = res.sort ?? 'name';
       });

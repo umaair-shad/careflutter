@@ -34,6 +34,12 @@
   "toast": {
     "dismiss": "Dismiss"
   },
+  "locationGate": {
+    "title": "Turn on location",
+    "message": "Location services are off. Turn them on to continue using CareSaath.",
+    "openSettings": "Open settings",
+    "checking": "Checking…"
+  },
   "emergency": {
     "servicesTitle": "Emergency services",
     "servicesHint": "Public helplines — tap to call",
@@ -53,6 +59,12 @@
     "change": "Change profile photo",
     "add": "Add profile photo",
     "remove": "Remove profile photo",
+    "manageTitle": "Profile photo",
+    "manageDescription": "Would you like to update or remove your profile photo?",
+    "cancel": "Cancel",
+    "removeAction": "Remove photo",
+    "updateAction": "Update photo",
+    "cropHint": "Drag and zoom to frame your photo inside the circle",
     "invalid": "Choose a JPEG, PNG or WEBP image under 10 MB",
     "error": "Couldn't open that photo. Please try again."
   },
@@ -100,7 +112,7 @@
     "document": "Document",
     "voice": "Voice message",
     "recording": "Recording…",
-    "recordVoice": "Record voice message",
+    "recordVoice": "Record voice",
     "delete": "Delete",
     "deleted": "This message was deleted",
     "messageActions": "Message actions",

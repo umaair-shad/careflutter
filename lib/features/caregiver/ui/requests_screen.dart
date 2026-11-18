@@ -100,6 +100,13 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     );
     if (res != null && mounted) {
       setState(() {
+        if (res.reset) {
+          _date = null;
+          _sort = 'newest';
+          _query = '';
+          _searchCtrl.clear();
+          return;
+        }
         _date = res.date;
         _sort = res.sort ?? 'newest';
       });

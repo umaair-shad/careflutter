@@ -47,7 +47,7 @@
     "card": "Card",
     "payCash": "Pay with cash",
     "payCard": "Pay with card",
-    "confirmCash": "Confirm cash payment",
+    "confirmCash": "Confirm cash",
     "paid": "Paid",
     "awaitingCaregiver": "Waiting for the caregiver to confirm they received the cash.",
     "cardProcessing": "Card payment is being processed.",
@@ -59,7 +59,7 @@
     "commentHint": "Add a comment (optional)"
   },
   "concern": {
-    "report": "Report a concern",
+    "report": "Report issue",
     "title": "Report a concern",
     "subtitle": "Tell us what went wrong. Our safety team will review it.",
     "priority": "How urgent is it?",
@@ -70,7 +70,7 @@
     "description": "What happened?",
     "descriptionHint": "Describe the concern",
     "required": "Please describe the concern",
-    "send": "Submit report",
+    "send": "Submit",
     "sent": "Thanks — your report was submitted"
   },
   "payments": {
@@ -87,7 +87,7 @@
     "gatewayRef": "Gateway reference",
     "paidOn": "Paid on",
     "payoutStatus": "Payout status",
-    "downloadPdf": "Download receipt (PDF)",
+    "downloadPdf": "Download PDF",
     "downloadError": "Couldn't open the receipt"
   },
   "bookingDetail": {
@@ -95,7 +95,7 @@
     "noLocation": "No location saved for this address",
     "mapsError": "Couldn't open maps",
     "declined": "The caregiver declined this request. Please book another caregiver.",
-    "messageCaregiver": "Message caregiver",
+    "messageCaregiver": "Message",
     "reviews": "{n, plural, one {# review} other {# reviews}}",
     "waitingTitle": "Waiting for the caregiver",
     "waitingBody": "We've sent your request. You'll be notified when it's accepted.",

@@ -164,10 +164,12 @@ Widget _statusChip(BuildContext context, ({Color bg, Color fg, String label}) st
     BuildContext ctx, Translate t, VisitStatus s) {
   final c = ctx.care;
   switch (s) {
+    // One palette everywhere: green = finished, teal = happening now,
+    // muted = still ahead, red = ended badly.
     case VisitStatus.completed:
       return (
-        bg: c.brand(50),
-        fg: c.brand(700),
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
         label: t('p4Caregiver.status.completed')
       );
     case VisitStatus.checkedOut:
@@ -178,14 +180,14 @@ Widget _statusChip(BuildContext context, ({Color bg, Color fg, String label}) st
       );
     case VisitStatus.inProgress:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        bg: c.brand(50),
+        fg: c.brand(700),
         label: t('p4Caregiver.status.inProgress')
       );
     case VisitStatus.checkedIn:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        bg: c.brand(50),
+        fg: c.brand(700),
         label: t('p4Caregiver.status.checkedIn')
       );
     case VisitStatus.enRoute:
@@ -196,8 +198,8 @@ Widget _statusChip(BuildContext context, ({Color bg, Color fg, String label}) st
       );
     case VisitStatus.confirmed:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
+        bg: c.surfaceMuted,
+        fg: c.textMuted,
         label: t('p4Caregiver.status.confirmed')
       );
     case VisitStatus.cancelled:
@@ -214,8 +216,8 @@ Widget _statusChip(BuildContext context, ({Color bg, Color fg, String label}) st
       );
     case VisitStatus.requested:
       return (
-        bg: c.accent(50),
-        fg: c.accent(700),
+        bg: c.surfaceMuted,
+        fg: c.textMuted,
         label: t('p4Caregiver.status.requested')
       );
   }
@@ -359,7 +361,12 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         }
         await ref.read(caregiverApiProvider).checkIn(
               _id,
-              CheckInInput(method: CheckMethod.gps, lat: loc.lat, lng: loc.lng),
+              CheckInInput(
+                method: CheckMethod.gps,
+                lat: loc.lat,
+                lng: loc.lng,
+                accuracy: loc.accuracy,
+              ),
             );
         if (!mounted) return;
         _refresh();
@@ -410,9 +417,27 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     );
     if (ok != true) return;
     await _run(() async {
-      await ref
-          .read(caregiverApiProvider)
-          .checkOut(_id, const CheckInInput(method: CheckMethod.gps));
+      // Check-out is geofenced on the server too, so it needs a fresh fix —
+      // posting only the method is rejected as "GPS check-out requires lat and lng".
+      LocationFailure? fail;
+      final loc = await ref
+          .read(locationServiceProvider)
+          .current(onError: (f) => fail = f);
+      if (!mounted) return;
+      if (loc == null) {
+        AppToast.show(context, fail?.message ?? _t('p4CgVisit.checkIn.gpsFailed'),
+            error: true);
+        return;
+      }
+      await ref.read(caregiverApiProvider).checkOut(
+            _id,
+            CheckInInput(
+              method: CheckMethod.gps,
+              lat: loc.lat,
+              lng: loc.lng,
+              accuracy: loc.accuracy,
+            ),
+          );
       if (!mounted) return;
       _refresh();
       AppToast.show(context, _t('p4Caregiver.detail.checkedOutToast'));
@@ -1121,7 +1146,9 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final reached = done || active;
-    final brand = c.brand(700);
+    // green = finished, teal = happening now, grey = still ahead.
+    final doneColor = c.feedback('success700');
+    final activeColor = c.brand(700);
 
     return IntrinsicHeight(
       child: Row(
@@ -1136,7 +1163,11 @@ class _StepRow extends StatelessWidget {
                     width: 2.5,
                     color: isFirst
                         ? Colors.transparent
-                        : (reached ? brand : c.border),
+                        : (done
+                            ? doneColor
+                            : active
+                                ? activeColor
+                                : c.border),
                   ),
                 ),
                 _Dot(done: done, active: active),
@@ -1145,7 +1176,7 @@ class _StepRow extends StatelessWidget {
                     width: 2.5,
                     color: isLast
                         ? Colors.transparent
-                        : (nextDone ? brand : c.border),
+                        : (nextDone ? doneColor : c.border),
                   ),
                 ),
               ],
@@ -1176,13 +1207,15 @@ class _StepRow extends StatelessWidget {
                             ? AppFontWeight.bold
                             : AppFontWeight.medium,
                         color: active
-                            ? c.brand(800)
-                            : (done ? c.text : c.textMuted)),
+                            ? activeColor
+                            : (done ? doneColor : c.textMuted)),
                     if (at != null) ...[
                       const SizedBox(height: 1),
                       AppText(_fmtDateTime(at!),
                           variant: TypeVariant.caption,
-                          color: active ? c.brand(700) : c.textMuted),
+                          color: active
+                              ? activeColor
+                              : (done ? doneColor : c.textMuted)),
                     ],
                   ],
                 ),
@@ -1205,14 +1238,15 @@ class _Dot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final doneColor = c.feedback('success700');
     final brand = c.brand(700);
     if (done) {
       return Container(
         width: 22,
         height: 22,
-        decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: doneColor, shape: BoxShape.circle),
         child: Icon(LucideIcons.check,
-            size: 13, color: c.isDark ? c.brand(950) : c.onPrimary),
+            size: 13, color: c.onPrimary),
       );
     }
     if (active) {

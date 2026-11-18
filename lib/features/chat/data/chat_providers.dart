@@ -18,7 +18,34 @@ final currentUserIdProvider = Provider<String?>(
 /// GET /chat/conversations — the inbox, most recent first.
 final conversationsProvider =
     FutureProvider.autoDispose<List<Conversation>>((ref) async {
-  return ref.watch(chatApiProvider).listConversations();
+  final api = ref.watch(chatApiProvider);
+  final convos = await api.listConversations();
+  final role = ref.read(authControllerProvider.select((s) => s.me?.role));
+  // A customer's counterpart is a caregiver, whose portrait may live on the
+  // caregiver profile rather than the mirrored user photo key. Fill it from the
+  // public directory so both the inbox and the thread header show the photo.
+  if (role != 'CUSTOMER') return convos;
+  final missing = convos
+      .where((c) =>
+          (c.counterpartPhotoUrl ?? '').isEmpty && c.caregiverId.isNotEmpty)
+      .toList();
+  if (missing.isEmpty) return convos;
+  final photos = await Future.wait<List<Object?>>(missing.map((c) async {
+    try {
+      return [c.counterpartUserId, await api.caregiverPhotoUrl(c.caregiverId)];
+    } catch (_) {
+      return [c.counterpartUserId, null];
+    }
+  }));
+  final byId = <String, String?>{
+    for (final entry in photos)
+      entry[0] as String: entry[1] as String?,
+  };
+  return convos
+      .map((c) => (c.counterpartPhotoUrl ?? '').isEmpty
+          ? c.withPhoto(byId[c.counterpartUserId])
+          : c)
+      .toList(growable: false);
 });
 
 /// Number of **conversations with unread messages** — the badge on both roles'

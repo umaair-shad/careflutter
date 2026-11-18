@@ -43,6 +43,11 @@
     "searchTitle": "نرس یا فزیوتھراپسٹ تلاش کریں",
     "searchHint": "سروس اور شہر کے لحاظ سے تلاش کریں",
     "servicesTitle": "سروس کے مطابق دیکھیں",
+    "serviceNursing": "نرسنگ",
+    "servicePhysio": "فزیو",
+    "servicePostOp": "آپریشن کے بعد",
+    "serviceElderly": "بزرگ",
+    "serviceDoctor": "ڈاکٹر",
     "upcomingEmpty": "ابھی کوئی وزٹ طے نہیں",
     "upcomingEmptyText": "تصدیق شدہ کیئرگیور بک کریں، آپ کے وزٹ یہاں نظر آئیں گے۔"
   },
@@ -72,7 +77,7 @@
   },
   "payment": {
     "cashHint": "نگہداشت کنندہ کو نقد رقم دینے کے بعد یہاں تصدیق کریں۔ دونوں کی تصدیق کے بعد وزٹ مکمل ہو جاتا ہے۔",
-    "confirmCash": "میں نے نقد رقم دے دی",
+    "confirmCash": "نقد دے دی",
     "confirmCashTitle": "نقد ادائیگی کی تصدیق کریں؟",
     "confirmCashBody": "آپ نے اس وزٹ کے لیے نگہداشت کنندہ کو {amount} نقد دیے۔",
     "confirmCashNote": "نگہداشت کنندہ بھی رقم وصول ہونے کی تصدیق کرے گا۔ یہ واپس نہیں ہو سکتا۔",

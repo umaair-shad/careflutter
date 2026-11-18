@@ -92,6 +92,8 @@ void main() {
     expect(find.text('Help & support'), findsOneWidget);
     expect(find.text('Terms of Service'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text('Contact'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
   });
 

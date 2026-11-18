@@ -42,7 +42,7 @@ class AuthInterceptor extends Interceptor {
     if (!isAuthPath) {
       final s = store.get();
       if (s != null && isTokenExpired(s.accessToken, skewSeconds: 30)) {
-        await _refresh();
+        await refresh();
       }
     }
     final token = store.get()?.accessToken;
@@ -84,7 +84,7 @@ class AuthInterceptor extends Interceptor {
         ro.extra['__retried'] != true;
 
     if (canRetry && _isAuthTokenError(status, message)) {
-      final ok = await _refresh();
+      final ok = await refresh();
       if (ok) {
         try {
           final retried = await _retry(ro);
@@ -116,7 +116,10 @@ class AuthInterceptor extends Interceptor {
     ));
   }
 
-  Future<bool> _refresh() {
+  /// Public so the realtime socket can ask for a fresh access token when the
+  /// gateway reports an expired/rejected handshake. Shares the same in-flight
+  /// refresh as REST requests, so tokens are never rotated twice at once.
+  Future<bool> refresh() {
     return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
   }
 

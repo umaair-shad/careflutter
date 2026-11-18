@@ -217,17 +217,22 @@ class CustomerRef {
 
 /// POST /caregiver/visits/:id/check-in | check-out body (`CheckInInput`).
 class CheckInInput {
-  const CheckInInput({this.method, this.lat, this.lng, this.code});
+  const CheckInInput({this.method, this.lat, this.lng, this.accuracy, this.code});
 
   final CheckMethod? method;
   final double? lat;
   final double? lng;
+
+  /// Device-reported GPS accuracy in metres; the server uses it only to
+  /// forgive drift at the geofence boundary.
+  final double? accuracy;
   final String? code;
 
   Map<String, dynamic> toJson() => {
         if (method != null) 'method': method!.wire,
         if (lat != null) 'lat': lat,
         if (lng != null) 'lng': lng,
+        if (accuracy != null) 'accuracy': accuracy,
         if (code != null) 'code': code,
       };
 }

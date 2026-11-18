@@ -3,9 +3,14 @@ import 'package:geolocator/geolocator.dart';
 
 /// A plain latitude/longitude pair (kept independent of any map SDK).
 class LatLng {
-  const LatLng(this.lat, this.lng);
+  const LatLng(this.lat, this.lng, [this.accuracy = 0]);
   final double lat;
   final double lng;
+
+  /// Device-reported horizontal accuracy in metres. The backend widens its
+  /// geofence by up to a capped amount so an uncertain fix near the doorstep
+  /// still passes. Always the device's own figure, never an invented one.
+  final double accuracy;
 }
 
 /// Why a location request could not complete — surfaced so the UI can show a
@@ -48,6 +53,16 @@ class LocationService {
     return null;
   }
 
+  /// Read-only check used by the signed-in location gate. Never prompts.
+  /// Returns true on error so a plugin failure can never lock the app.
+  Future<bool> isEnabled() async {
+    try {
+      return await Geolocator.isLocationServiceEnabled();
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// A single high-accuracy fix, or null with the failure reason via [onError].
   Future<LatLng?> current({void Function(LocationFailure)? onError}) async {
     final fail = await ensurePermission();
@@ -59,7 +74,7 @@ class LocationService {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
-      return LatLng(pos.latitude, pos.longitude);
+      return LatLng(pos.latitude, pos.longitude, pos.accuracy);
     } catch (_) {
       onError?.call(LocationFailure.error);
       return null;

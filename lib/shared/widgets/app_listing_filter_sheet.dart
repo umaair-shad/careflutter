@@ -26,8 +26,13 @@ class ListingFilterResult<TStatus, TSort> {
     this.date,
     this.startDate,
     this.endDate,
+    this.reset = false,
   });
 
+  /// True when the user tapped Reset. Callers must restore *all* defaults,
+  /// including state that lives outside the sheet (search fields, global
+  /// specialty filter, ...), instead of treating null as "keep current".
+  final bool reset;
   final TStatus? status;
   final TSort? sort;
   final String? query;
@@ -160,14 +165,11 @@ class _ListingFilterBodyState<TStatus, TSort>
   }
 
   void _reset() {
-    setState(() {
-      _status = null;
-      _sort = null;
-      _queryController.clear();
-      _date = null;
-      _startDate = null;
-      _endDate = null;
-    });
+    // Reset must reach the caller. Dismissing the sheet after a local-only
+    // reset used to return null, leaving the previous filters in place.
+    Navigator.of(widget.sheetContext).pop(
+      ListingFilterResult<TStatus, TSort>(reset: true),
+    );
   }
 
   void _apply() {
@@ -290,8 +292,12 @@ class _ListingFilterBodyState<TStatus, TSort>
             ],
           ),
           const SizedBox(height: Space.sm),
-          Row(
-            children: [
+          // From → To is a chronological English range; keep it in that visual
+          // order even while the surrounding UI is Urdu RTL.
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              children: [
               Expanded(
                 child: AppDateField(
                   label: 'From',
@@ -318,7 +324,8 @@ class _ListingFilterBodyState<TStatus, TSort>
                   onChanged: (d) => setState(() => _endDate = d),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: Space.lg),
         ],

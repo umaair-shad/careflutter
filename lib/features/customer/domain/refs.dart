@@ -1,6 +1,14 @@
 // Small nested value types shared across the customer entities (lightweight
 // relation objects the backend embeds in larger responses).
 
+/// Prisma Decimal values arrive as JSON strings ("4.80"), while some older
+/// endpoints send numbers. Accept both so a real response never breaks parsing.
+double? _doubleOrNull(Object? v) =>
+    v is num ? v.toDouble() : (v == null ? null : double.tryParse(v.toString()));
+
+int? _intOrNull(Object? v) =>
+    v is num ? v.toInt() : (v == null ? null : int.tryParse(v.toString()));
+
 /// A caregiver's service coverage (`serviceArea: { cities }`).
 class ServiceArea {
   const ServiceArea({required this.cities});
@@ -93,8 +101,8 @@ class CaregiverRef {
       userId: j['userId'] as String,
       fullName: user is Map ? user['fullName'] as String? : null,
       photoUrl: j['photoUrl'] as String?,
-      ratingAverage: (j['ratingAverage'] as num?)?.toDouble(),
-      ratingCount: (j['ratingCount'] as num?)?.toInt(),
+      ratingAverage: _doubleOrNull(j['ratingAverage']),
+      ratingCount: _intOrNull(j['ratingCount']),
     );
   }
 }

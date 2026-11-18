@@ -9,13 +9,13 @@ import '../../core/realtime/realtime_service.dart';
 import 'data/ice_api.dart';
 
 // Timings mirror the web client's call engine (`call-context.tsx`): 40s for the
-// call:outgoing ack, the server's 30s ring window + 5s grace, 45s for an
+// call:outgoing ack, the server's 60s ring window + 5s grace, 65s for an
 // unanswered incoming call and 8s for a transient reconnect / app-background
-// grace. Keeping the same numbers makes Flutter and web behave identically.
+// grace. The longer ring window gives a delayed FCM wake-up time to arrive.
 const _ringAckTimeout = Duration(seconds: 40);
-const _defaultRingSeconds = 30;
+const _defaultRingSeconds = 60;
 const _ringGrace = Duration(seconds: 5);
-const _incomingTimeout = Duration(seconds: 45);
+const _incomingTimeout = Duration(seconds: 65);
 const _reconnectGrace = Duration(seconds: 8);
 const _backgroundEndGrace = Duration(seconds: 8);
 
@@ -90,6 +90,7 @@ class CallState {
     this.peerName,
     this.peerPhotoUrl,
     this.ringing = false,
+    this.calleeOnline = false,
     this.reconnecting = false,
     this.muted = false,
     this.speakerOn = false,
@@ -109,6 +110,11 @@ class CallState {
   /// Caller side: the server acknowledged the invite and confirmed the callee
   /// is online and ringing. Drives the "ringing / waiting for answer" state.
   final bool ringing;
+
+  /// Caller side: whether the callee had a live socket when the invite was sent.
+  /// When false the backend still sent a push, so the UI must not claim the
+  /// callee is "waiting" on a screen that never opened.
+  final bool calleeOnline;
 
   /// WebRTC dropped temporarily; the overlay shows "Reconnecting…".
   final bool reconnecting;
@@ -146,6 +152,7 @@ class CallState {
     String? peerName,
     String? peerPhotoUrl,
     bool? ringing,
+    bool? calleeOnline,
     bool? reconnecting,
     bool? muted,
     bool? speakerOn,
@@ -160,6 +167,7 @@ class CallState {
       peerName: peerName ?? this.peerName,
       peerPhotoUrl: peerPhotoUrl ?? this.peerPhotoUrl,
       ringing: ringing ?? this.ringing,
+      calleeOnline: calleeOnline ?? this.calleeOnline,
       reconnecting: reconnecting ?? this.reconnecting,
       muted: muted ?? this.muted,
       speakerOn: speakerOn ?? this.speakerOn,
@@ -411,13 +419,16 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
     final callId = d['callId'] as String?;
     if (callId == null) return;
 
-    // Same call re-delivered by `call:sync` after a reconnect: keep the offer
-    // and the existing timer instead of restarting the ring.
-    if (callId == state.callId && state.phase == CallPhase.incoming) return;
+    // `call:sync`, FCM replay and multi-device fan-out can re-deliver the SAME
+    // call while we are ringing, connecting, active or in the brief `ended`
+    // state. Rejecting that would mark our own answered call REJECTED on the
+    // server and bounce it back to the caller ("call aayi, wapas chali gayi").
+    if (callId == state.callId) return;
 
-    // Already in/placing a call: auto-decline the second caller (busy), exactly
-    // as the web client does — there is no `busy` event in the protocol.
-    if (state.phase != CallPhase.idle) {
+    // `ended` is only a transient UI status — a new call arriving just after
+    // the previous one finished must ring, not be auto-declined as busy.
+    final busy = state.phase != CallPhase.idle && state.phase != CallPhase.ended;
+    if (busy) {
       _rt.emit('call:reject', {'callId': callId});
       return;
     }
@@ -450,15 +461,11 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
     state = state.copyWith(callId: callId);
     _flushLocalCandidates();
 
-    // `calleeOnline: false` means no device is reachable: stop ringing at once
-    // and let the overlay show the localized "couldn't reach them" copy.
-    if (d['calleeOnline'] == false) {
-      _rt.emit('call:end', {'callId': callId});
-      _teardown(reason: CallEndReason.calleeOffline);
-      return;
-    }
-
-    state = state.copyWith(ringing: true);
+    // `calleeOnline: false` only means no socket is open right now — the
+    // backend parks the invite and sends a push, so keep ringing. Tell the UI
+    // honestly that the push was delivered instead of "waiting for answer".
+    final online = d['calleeOnline'] == true;
+    state = state.copyWith(ringing: true, calleeOnline: online);
     final ringSeconds = (d['ringSeconds'] as num?)?.toInt() ?? _defaultRingSeconds;
     final window = Duration(seconds: ringSeconds > 0 ? ringSeconds : _defaultRingSeconds);
     _armRingTimer(window + _ringGrace, _onRingTimedOut);

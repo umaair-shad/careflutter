@@ -88,7 +88,7 @@ void main() {
     expect(appliedResult!.query, 'nurse');
   });
 
-  testWidgets('showAppListingFilterSheet reset clears selections',
+  testWidgets('showAppListingFilterSheet reset returns an explicit reset result',
       (tester) async {
     ListingFilterResult<String, String>? appliedResult;
 
@@ -120,15 +120,12 @@ void main() {
     await tester.tap(find.text('Open Filters'));
     await tester.pumpAndSettle();
 
-    // Tap Reset
+    // Tap Reset — it closes the sheet and tells the caller to restore defaults.
     await tester.tap(find.text('Reset'));
-    await tester.pump();
-
-    // Tap Apply Filters
-    await tester.tap(find.text('Apply Filters'));
     await tester.pumpAndSettle();
 
     expect(appliedResult, isNotNull);
+    expect(appliedResult!.reset, isTrue);
     expect(appliedResult!.status, isNull);
     expect(appliedResult!.sort, isNull);
   });

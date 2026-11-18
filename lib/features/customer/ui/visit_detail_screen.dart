@@ -1169,20 +1169,24 @@ class _HeaderCard extends StatelessWidget {
   ({Color bg, Color fg, String label}) _chip(BuildContext ctx) {
     final c = ctx.care;
     switch (status) {
+      // One palette everywhere: green = finished, teal = happening now,
+      // muted = still ahead, red = ended badly.
       case 'COMPLETED':
-        return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.visitDetail.status.completed'));
+      case 'CHECKED_OUT':
+        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.completed'));
       case 'IN_PROGRESS':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.inProgress'));
+        return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.visitDetail.status.inProgress'));
       case 'CHECKED_IN':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.checkedIn'));
+        return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.visitDetail.status.checkedIn'));
       case 'EN_ROUTE':
         return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.visitDetail.status.enRoute'));
       case 'CONFIRMED':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.confirmed'));
+        return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.visitDetail.status.confirmed'));
       case 'CANCELLED':
+      case 'DECLINED':
         return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.visitDetail.status.cancelled'));
       default:
-        return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.visitDetail.status.requested'));
+        return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.visitDetail.status.requested'));
     }
   }
 
@@ -1399,9 +1403,19 @@ class _StepRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final reached = done || active;
-    final dotColor = reached ? c.brand(700) : c.surface;
-    final ringColor = reached ? c.brand(700) : c.borderStrong;
+    // green = finished, teal = happening now, grey = still ahead.
+    final doneColor = c.feedback('success700');
+    final activeColor = c.brand(700);
+    final dotColor = done
+        ? doneColor
+        : active
+            ? activeColor
+            : c.surface;
+    final ringColor = done
+        ? doneColor
+        : active
+            ? activeColor
+            : c.borderStrong;
 
     return IntrinsicHeight(
       child: Row(
@@ -1416,7 +1430,11 @@ class _StepRow extends StatelessWidget {
                     width: 2,
                     color: isFirst
                         ? Colors.transparent
-                        : (done || active ? c.brand(700) : c.border),
+                        : (done
+                            ? doneColor
+                            : active
+                                ? activeColor
+                                : c.border),
                   ),
                 ),
                 Container(
@@ -1429,8 +1447,7 @@ class _StepRow extends StatelessWidget {
                   ),
                   child: done
                       ? Icon(LucideIcons.check,
-                          size: 11,
-                          color: c.isDark ? c.brand(950) : Colors.white)
+                          size: 11, color: Colors.white)
                       : null,
                 ),
                 Expanded(
@@ -1438,7 +1455,7 @@ class _StepRow extends StatelessWidget {
                     width: 2,
                     color: isLast
                         ? Colors.transparent
-                        : (nextDone ? c.brand(700) : c.border),
+                        : (nextDone ? doneColor : c.border),
                   ),
                 ),
               ],
@@ -1456,10 +1473,15 @@ class _StepRow extends StatelessWidget {
                       weight: active || done
                           ? AppFontWeight.bold
                           : AppFontWeight.medium,
-                      color: reached ? c.text : c.textMuted),
+                      color: active
+                          ? activeColor
+                          : (done ? doneColor : c.textMuted)),
                   if (at != null)
                     AppText(_fmtDateTime(at!),
-                        variant: TypeVariant.caption, color: c.textMuted),
+                        variant: TypeVariant.caption,
+                        color: active
+                            ? activeColor
+                            : (done ? doneColor : c.textMuted)),
                 ],
               ),
             ),

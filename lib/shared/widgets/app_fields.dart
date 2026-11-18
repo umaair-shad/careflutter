@@ -214,11 +214,18 @@ class AppDateField extends StatelessWidget {
     var init = value ?? DateTime(now.year - 20, now.month, now.day);
     if (init.isBefore(fd)) init = fd;
     if (init.isAfter(ld)) init = ld;
-    final picked = await showDatePicker(
+    // The calendar is an English/LTR control. Under the app's global Urdu RTL
+    // wrapper its weekday header, chevrons and day grid mirror and dates read
+    // backwards, so pin the picker to LTR regardless of UI language.
+    final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: init,
       firstDate: fd,
       lastDate: ld,
+      builder: (pickerContext, child) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
     if (picked != null) onChanged(picked);
   }

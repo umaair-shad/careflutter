@@ -12,6 +12,7 @@ import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/avatar_photo_editor.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -26,6 +27,7 @@ import '../domain/booking.dart';
 import '../domain/payment.dart';
 import '../domain/refs.dart';
 import '../domain/visit.dart';
+import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
 import 'payments_screen.dart' show customerPaymentsProvider;
 import 'visit_detail_screen.dart' show visitDetailProvider;
 
@@ -103,15 +105,15 @@ Future<void> _openMaps(
   final c = ctx.care;
   switch (s) {
     case 'CONFIRMED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
+      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
     case 'COMPLETED':
-      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.bookingStatus.completed'));
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.bookingStatus.completed'));
     case 'CANCELLED':
       return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.bookingStatus.cancelled'));
     case 'DECLINED':
       return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.bookingStatus.declined'));
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookingDetail.bookingStatus.requested'));
+      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookingDetail.bookingStatus.requested'));
   }
 }
 
@@ -120,19 +122,21 @@ Future<void> _openMaps(
   final c = ctx.care;
   switch (s) {
     case 'COMPLETED':
-      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.visitStatus.completed'));
+    case 'CHECKED_OUT':
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.completed'));
     case 'IN_PROGRESS':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.inProgress'));
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.visitStatus.inProgress'));
     case 'CHECKED_IN':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.checkedIn'));
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.visitStatus.checkedIn'));
     case 'EN_ROUTE':
       return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookingDetail.visitStatus.enRoute'));
     case 'CONFIRMED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.visitStatus.confirmed'));
+      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookingDetail.visitStatus.confirmed'));
     case 'CANCELLED':
+    case 'DECLINED':
       return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.visitStatus.cancelled'));
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookingDetail.visitStatus.requested'));
+      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookingDetail.visitStatus.requested'));
   }
 }
 
@@ -722,7 +726,7 @@ class _AddressCard extends StatelessWidget {
   }
 }
 
-class _CaregiverCard extends StatelessWidget {
+class _CaregiverCard extends ConsumerWidget {
   const _CaregiverCard(
       {required this.t, required this.caregiver, required this.onMessage});
   final Translate t;
@@ -730,13 +734,20 @@ class _CaregiverCard extends StatelessWidget {
   final VoidCallback onMessage;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final name = (caregiver.fullName ?? '').isNotEmpty
         ? caregiver.fullName!
         : _specialtyLabel(t, caregiver.specialty);
     final avg = caregiver.ratingAverage;
     final count = caregiver.ratingCount ?? 0;
+    // The booking payload's portrait is may be absent on older deployments or
+    // legacy accounts. Fall back to the public caregiver profile so this page
+    // never shows initials when a real photo exists (same source as visit detail).
+    final publicPhoto = ref.watch(caregiverProfileProvider(caregiver.id)).value?.caregiver.photoUrl;
+    final photoUrl = (caregiver.photoUrl ?? '').isNotEmpty
+        ? caregiver.photoUrl
+        : publicPhoto;
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -748,7 +759,13 @@ class _CaregiverCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Avatar(name: name, photoUrl: caregiver.photoUrl, size: 48),
+              GestureDetector(
+                onTap: (photoUrl ?? '').isEmpty
+                    ? null
+                    : () => openAvatarViewer(context,
+                        photoUrl: photoUrl!, name: name),
+                child: Avatar(name: name, photoUrl: photoUrl, size: 48),
+              ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(

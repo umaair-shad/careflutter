@@ -31,16 +31,15 @@ String _service(Translate t, String s) => switch (s) {
     BuildContext ctx, Translate t, String s) {
   final c = ctx.care;
   switch (s) {
-    case 'CONFIRMED':
     case 'IN_PROGRESS':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookings.status.active'));
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookings.status.active'));
     case 'COMPLETED':
-      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookings.status.completed'));
+      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookings.status.completed'));
     case 'CANCELLED':
     case 'DECLINED':
       return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookings.status.cancelled'));
     default:
-      return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.bookings.status.requested'));
+      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookings.status.requested'));
   }
 }
 
@@ -106,7 +105,15 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     );
     if (res != null && mounted) {
       setState(() {
-        if (res.status != null) _group = res.status!;
+        if (res.reset) {
+          _group = _Group.all;
+          _date = null;
+          _sort = 'newest';
+          _query = '';
+          _searchCtrl.clear();
+          return;
+        }
+        _group = res.status ?? _Group.all;
         _date = res.date;
         _sort = res.sort ?? 'newest';
       });

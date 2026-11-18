@@ -27,8 +27,9 @@ class AddressFormScreen extends ConsumerStatefulWidget {
   /// When present, the form edits this address; otherwise it creates one.
   final Address? existing;
 
-  /// Called after a successful save.
-  final VoidCallback? onDone;
+  /// Called after a successful save with the address id, so the caller can
+  /// select the new address immediately.
+  final ValueChanged<String>? onDone;
 
   @override
   ConsumerState<AddressFormScreen> createState() => _AddressFormScreenState();
@@ -54,13 +55,44 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     'Gujranwala',
   ];
 
+  /// Backend requires decimal coordinates. When the user does not drop a GPS
+  /// pin, fall back to the selected city's centre (same approach as web) so a
+  /// normal address save never turns into a 400.
+  static const _cityCenters = <String, ({double lat, double lng})>{
+    'Lahore': (lat: 31.5204, lng: 74.3587),
+    'Karachi': (lat: 24.8607, lng: 67.0011),
+    'Islamabad': (lat: 33.6844, lng: 73.0479),
+    'Rawalpindi': (lat: 33.6844, lng: 73.0479),
+    'Faisalabad': (lat: 31.4187, lng: 73.0791),
+    'Multan': (lat: 30.1575, lng: 71.5249),
+    'Peshawar': (lat: 34.0151, lng: 71.5800),
+    'Quetta': (lat: 30.3753, lng: 69.3451),
+    'Hyderabad': (lat: 25.3960, lng: 68.3578),
+    'Gujranwala': (lat: 32.1877, lng: 74.1945),
+  };
+
   String? _lineError;
   String? _cityError;
+  String? _coordsError;
   bool _saving = false;
   bool _locating = false;
 
   double? get _coordLat => double.tryParse(_lat.text.trim());
   double? get _coordLng => double.tryParse(_lng.text.trim());
+
+  ({String lat, String lng})? _coordsForSave() {
+    final lat = _coordLat;
+    final lng = _coordLng;
+    if (lat != null && lng != null) {
+      return (lat: lat.toStringAsFixed(6), lng: lng.toStringAsFixed(6));
+    }
+    final center = _cityCenters[_city?.trim() ?? ''];
+    if (center == null) return null;
+    return (
+      lat: center.lat.toStringAsFixed(6),
+      lng: center.lng.toStringAsFixed(6),
+    );
+  }
 
   /// Capture a single GPS fix and drop it into the lat/lng controllers (the
   /// values the API is given), updating the inline map preview.
@@ -77,6 +109,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       if (loc != null) {
         _lat.text = loc.lat.toStringAsFixed(6);
         _lng.text = loc.lng.toStringAsFixed(6);
+        _coordsError = null;
       }
     });
   }
@@ -105,18 +138,22 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     final t = ref.read(translateProvider);
     final line = _line.text.trim();
     final city = _city?.trim() ?? '';
-    if (line.isEmpty || city.isEmpty) {
+    final coords = _coordsForSave();
+    if (line.isEmpty || city.isEmpty || coords == null) {
       setState(() {
         _lineError =
             line.isEmpty ? t('p4CustomerB.addressForm.lineRequired') : null;
         _cityError =
             city.isEmpty ? t('p4CustomerB.addressForm.cityRequired') : null;
+        _coordsError =
+            coords == null ? t('p4CustomerB.addressForm.coordsRequired') : null;
       });
       return;
     }
     setState(() {
       _lineError = null;
       _cityError = null;
+      _coordsError = null;
       _saving = true;
     });
 
@@ -125,21 +162,24 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       label: label.isEmpty ? null : label,
       addressLine: line,
       city: city,
-      latitude: _lat.text.trim(),
-      longitude: _lng.text.trim(),
+      latitude: coords.lat,
+      longitude: coords.lng,
     );
 
     final api = ref.read(customerApiProvider);
     try {
+      final String savedId;
       if (widget.existing != null) {
-        await api.updateAddress(widget.existing!.id, input);
+        savedId = widget.existing!.id;
+        await api.updateAddress(savedId, input);
       } else {
-        await api.createAddress(input);
+        final created = await api.createAddress(input);
+        savedId = created.id;
       }
       if (!mounted) return;
       ref.invalidate(customerAddressesProvider);
       AppToast.show(context, t('p4CustomerB.addressForm.saved'));
-      widget.onDone?.call();
+      widget.onDone?.call(savedId);
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);
@@ -151,7 +191,9 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   /// The address line and a city are required — the submit button stays
   /// disabled until both are present.
   bool get _canSave =>
-      _line.text.trim().isNotEmpty && (_city?.trim().isNotEmpty ?? false);
+      _line.text.trim().isNotEmpty &&
+      (_city?.trim().isNotEmpty ?? false) &&
+      _coordsForSave() != null;
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +251,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                   onChanged: (v) => setState(() {
                     _city = v;
                     _cityError = null;
+                    _coordsError = null;
                   }),
                 ),
               ],
@@ -268,6 +311,14 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                   loading: _locating,
                   onPressed: _locating ? null : _useCurrentLocation,
                 ),
+                if (_coordsError != null) ...[
+                  const SizedBox(height: Space.sm),
+                  AppText(
+                    _coordsError!,
+                    variant: TypeVariant.small,
+                    color: c.feedback('danger600'),
+                  ),
+                ],
               ],
             ),
           ),

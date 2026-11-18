@@ -176,7 +176,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               photoUrl: me?.photoUrl,
               size: 88,
               busy: _photoBusy,
-              showRemove: me?.photoUrl != null && me!.photoUrl!.isNotEmpty,
               removeBusy: _removeBusy,
               onPick: _uploadPhoto,
               onRemove: _removePhoto,

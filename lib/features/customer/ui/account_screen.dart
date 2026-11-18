@@ -81,6 +81,23 @@ class AccountScreen extends ConsumerWidget {
           ),
           const SizedBox(height: Space.lg),
           Entrance(
+            delay: const Duration(milliseconds: 85),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeader('ALERTS'),
+                _MenuGroup(children: [
+                  _MenuRow(
+                      icon: LucideIcons.bell,
+                      iconTone: IconTone.amber,
+                      label: t('p4CustomerB.notifications.title'),
+                      onTap: () => context.push('/customer/notifications')),
+                ]),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Entrance(
             delay: const Duration(milliseconds: 110),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,6 +146,16 @@ class AccountScreen extends ConsumerWidget {
                       iconTone: IconTone.slate,
                       label: t('p4Legal.privacy.title'),
                       onTap: () => context.push('/legal/privacy')),
+                  _MenuRow(
+                      icon: LucideIcons.info,
+                      iconTone: IconTone.slate,
+                      label: t('p4Legal.about.title'),
+                      onTap: () => context.push('/legal/about')),
+                  _MenuRow(
+                      icon: LucideIcons.mail,
+                      iconTone: IconTone.slate,
+                      label: t('p4Legal.contact.title'),
+                      onTap: () => context.push('/legal/contact')),
                   _MenuRow(
                     icon: LucideIcons.logOut,
                     label: t('p4CustomerB.account.signOut'),

@@ -180,6 +180,18 @@ class Conversation {
 
   bool get isReadOnly => activeBookingId == null;
 
+  Conversation withPhoto(String? url) => Conversation(
+        counterpartUserId: counterpartUserId,
+        counterpartName: counterpartName,
+        counterpartPhotoUrl: url?.trim().isEmpty ?? true ? null : url,
+        caregiverId: caregiverId,
+        bookingIds: bookingIds,
+        unreadCount: unreadCount,
+        activeBookingId: activeBookingId,
+        lastMessage: lastMessage,
+        lastActivityAt: lastActivityAt,
+      );
+
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
         counterpartUserId: j['counterpartUserId'] as String? ?? '',
         counterpartName: j['counterpartName'] as String? ?? '',

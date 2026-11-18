@@ -87,7 +87,7 @@ class _ResumeSyncObserver extends WidgetsBindingObserver {
 
 void _apply(Ref ref, RealtimeEvent event) {
   final data = event.data;
-  if (event.event == 'ready') {
+  if (event.event == 'ready' || event.event == 'connect') {
     // Socket (re)authenticated — events emitted while offline were lost.
     invalidateAllDataCaches(ref);
     return;

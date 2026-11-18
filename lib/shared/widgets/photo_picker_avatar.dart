@@ -7,11 +7,16 @@ import '../../core/i18n/messages_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/care_colors.dart';
 import '../../core/theme/spacing.dart';
+import '../../core/theme/typography.dart';
+import 'app_button.dart';
 import 'app_text.dart';
+import 'avatar_photo_editor.dart';
 import 'premium.dart';
 import 'toast.dart';
 
 typedef PhotoPicked = Future<void> Function(XFile file);
+
+enum _PhotoAction { update, remove }
 
 /// The one profile-photo control used by **both** roles.
 ///
@@ -27,7 +32,6 @@ class PhotoPickerAvatar extends ConsumerWidget {
     this.photoUrl,
     this.size = 88,
     this.busy = false,
-    this.showRemove = false,
     this.removeBusy = false,
     this.onRemove,
     this.onDark = false,
@@ -38,10 +42,9 @@ class PhotoPickerAvatar extends ConsumerWidget {
   final double size;
   final bool busy;
 
-  /// Only show the trash badge when there is actually a photo to remove.
-  final bool showRemove;
+  /// Called from the web-style photo sheet, never from a badge on the avatar.
   final bool removeBusy;
-  final VoidCallback? onRemove;
+  final Future<void> Function()? onRemove;
 
   /// Caregiver profile hero sits on a dark banner; lighten its ring/badges.
   final bool onDark;
@@ -96,11 +99,94 @@ class PhotoPickerAvatar extends ConsumerWidget {
       );
       if (x == null) return;
       if (!context.mounted) return;
-      await onPick(x);
+      // Frame the photo in a circular crop so the avatar always looks right.
+      final cropped = await cropAvatar(context, x);
+      if (cropped == null) return;
+      if (!context.mounted) return;
+      await onPick(cropped);
     } catch (_) {
       if (context.mounted) {
         AppToast.show(context, t('common.photo.error'), error: true);
       }
+    }
+  }
+
+  /// Mirrors the web PhotoPicker: the camera badge always opens the file
+  /// picker, but an existing photo first offers Update / Remove in one sheet.
+  /// No trash icon sits on the avatar itself.
+  Future<void> _openManageSheet(BuildContext context, WidgetRef ref) async {
+    if (photoUrl == null || photoUrl!.isEmpty || onRemove == null) {
+      await _openSourceSheet(context, ref);
+      return;
+    }
+    final t = ref.read(translateProvider);
+    final action = await showModalBottomSheet<_PhotoAction>(
+      context: context,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.sm, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: ctx.care.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              AppText(
+                t('common.photo.manageTitle'),
+                variant: TypeVariant.title,
+                weight: AppFontWeight.bold,
+              ),
+              const SizedBox(height: Space.xs),
+              AppText(
+                t('common.photo.manageDescription'),
+                color: ctx.care.textMuted,
+              ),
+              const SizedBox(height: Space.lg),
+              AppButton(
+                label: t('common.photo.cancel'),
+                variant: ButtonVariant.ghost,
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+              const SizedBox(height: Space.sm),
+              AppButton(
+                label: t('common.photo.removeAction'),
+                icon: LucideIcons.trash2,
+                variant: ButtonVariant.danger,
+                loading: removeBusy,
+                onPressed: removeBusy
+                    ? null
+                    : () => Navigator.of(ctx).pop(_PhotoAction.remove),
+              ),
+              const SizedBox(height: Space.sm),
+              AppButton(
+                label: t('common.photo.updateAction'),
+                icon: LucideIcons.camera,
+                onPressed: () => Navigator.of(ctx).pop(_PhotoAction.update),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted || action == null) return;
+    if (action == _PhotoAction.update) {
+      await _openSourceSheet(context, ref);
+    } else {
+      await onRemove!();
     }
   }
 
@@ -118,26 +204,31 @@ class PhotoPickerAvatar extends ConsumerWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: ring, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: c.shadow.withValues(alpha: 0.12),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+          GestureDetector(
+            onTap: photoUrl == null || photoUrl!.isEmpty
+                ? null
+                : () => openAvatarViewer(context, photoUrl: photoUrl!, name: name),
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: ring, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: c.shadow.withValues(alpha: 0.12),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ClipOval(
+                child: Avatar(
+                  name: name,
+                  photoUrl: photoUrl,
+                  size: size - 4,
+                  onDark: onDark,
                 ),
-              ],
-            ),
-            child: ClipOval(
-              child: Avatar(
-                name: name,
-                photoUrl: photoUrl,
-                size: size - 4,
-                onDark: onDark,
               ),
             ),
           ),
@@ -160,7 +251,9 @@ class PhotoPickerAvatar extends ConsumerWidget {
             right: -2,
             bottom: -2,
             child: GestureDetector(
-              onTap: busy ? null : () => _openSourceSheet(context, ref),
+              onTap: busy || removeBusy
+                  ? null
+                  : () => _openManageSheet(context, ref),
               child: Tooltip(
                 message: photoUrl == null || photoUrl!.isEmpty
                     ? t('common.photo.add')
@@ -186,37 +279,6 @@ class PhotoPickerAvatar extends ConsumerWidget {
               ),
             ),
           ),
-          if (showRemove && onRemove != null)
-            Positioned(
-              left: -2,
-              bottom: -2,
-              child: GestureDetector(
-                onTap: removeBusy ? null : onRemove,
-                child: Tooltip(
-                  message: t('common.photo.remove'),
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: c.danger,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: badgeRing, width: 2),
-                    ),
-                    child: removeBusy
-                        ? const Center(
-                            child: SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            ),
-                          )
-                        : const Icon(LucideIcons.trash2,
-                            size: 13, color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

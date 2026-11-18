@@ -92,6 +92,16 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
     );
     if (res != null && mounted) {
       setState(() {
+        if (res.reset) {
+          _specialty = null;
+          _sort = _Sort.rating;
+          _query = '';
+          _searchCtrl.clear();
+          ref
+              .read(customerSpecialtyFilterProvider.notifier)
+              .select(null);
+          return;
+        }
         _specialty = res.status;
         _sort = res.sort ?? _Sort.rating;
       });

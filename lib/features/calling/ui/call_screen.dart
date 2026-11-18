@@ -96,7 +96,9 @@ class _StatusLine extends StatelessWidget {
         ? t('p4Call.status.reconnecting')
         : switch (state.phase) {
       CallPhase.outgoing => state.ringing
-          ? t('p4Call.status.waitingForAnswer')
+          ? (state.calleeOnline
+              ? t('p4Call.status.waitingForAnswer')
+              : t('p4Call.status.pushSent'))
           : t('p4Call.status.ringing'),
       CallPhase.incoming => t('p4Call.status.incoming'),
       CallPhase.connecting => t('p4Call.status.connecting'),
