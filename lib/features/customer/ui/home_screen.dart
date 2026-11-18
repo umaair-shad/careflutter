@@ -425,6 +425,9 @@ class _ServiceGrid extends StatelessWidget {
     return GridView.count(
       crossAxisCount: 3,
       shrinkWrap: true,
+      // Flutter otherwise injects MediaQuery.padding (status bar height) here,
+      // which leaves a large dead gap under the section heading.
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: Space.sm,
       crossAxisSpacing: Space.sm,
