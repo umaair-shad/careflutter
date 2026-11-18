@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/config/env.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -741,13 +742,18 @@ class _CaregiverCard extends ConsumerWidget {
         : _specialtyLabel(t, caregiver.specialty);
     final avg = caregiver.ratingAverage;
     final count = caregiver.ratingCount ?? 0;
-    // The booking payload's portrait is may be absent on older deployments or
-    // legacy accounts. Fall back to the public caregiver profile so this page
-    // never shows initials when a real photo exists (same source as visit detail).
+    // Three sources, newest first:
+    // 1. booking payload (new backend), 2. public caregiver profile (legacy
+    // profile-key uploads), 3. the long-standing public user-avatar route,
+    // which serves the mirrored User.photoKey even on older deployments.
     final publicPhoto = ref.watch(caregiverProfileProvider(caregiver.id)).value?.caregiver.photoUrl;
-    final photoUrl = (caregiver.photoUrl ?? '').isNotEmpty
+    final resolvedPhoto = (caregiver.photoUrl ?? '').isNotEmpty
         ? caregiver.photoUrl
-        : publicPhoto;
+        : ((publicPhoto ?? '').isNotEmpty
+            ? publicPhoto
+            : null);
+    final avatarUrl = resolvedPhoto ??
+        '${Env.apiBaseUrl}/customer/${caregiver.userId}/photo';
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
@@ -760,11 +766,11 @@ class _CaregiverCard extends ConsumerWidget {
           Row(
             children: [
               GestureDetector(
-                onTap: (photoUrl ?? '').isEmpty
+                onTap: resolvedPhoto == null
                     ? null
                     : () => openAvatarViewer(context,
-                        photoUrl: photoUrl!, name: name),
-                child: Avatar(name: name, photoUrl: photoUrl, size: 48),
+                        photoUrl: resolvedPhoto, name: name),
+                child: Avatar(name: name, photoUrl: avatarUrl, size: 48),
               ),
               const SizedBox(width: Space.md),
               Expanded(
