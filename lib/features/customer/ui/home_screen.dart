@@ -138,16 +138,22 @@ class HomeScreen extends ConsumerWidget {
                       ref.read(customerTabProvider.notifier).select(1);
                     },
                   ),
-                  const SizedBox(height: Space.xl),
+                  // Tight rhythm: service tiles flow straight into the
+                  // upcoming-visit cards without a large dead zone between.
+                  const SizedBox(height: Space.md),
                   SectionHeader(
                     title: t('p4Customer.home.upcomingTitle'),
-                    action: TextButton(
-                      onPressed: () =>
-                          ref.read(customerTabProvider.notifier).select(2),
-                      child: AppText(t('p4Customer.home.seeAll'),
-                          variant: TypeVariant.small,
-                          weight: AppFontWeight.bold,
-                          color: c.brand(700)),
+                    bottomPadding: Space.sm,
+                    action: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: InkWell(
+                        onTap: () =>
+                            ref.read(customerTabProvider.notifier).select(2),
+                        child: AppText(t('p4Customer.home.seeAll'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: c.brand(700)),
+                      ),
                     ),
                   ),
                   _UpcomingVisits(t: t),

@@ -44,6 +44,16 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   final call = _callPush(message.data);
   if (call == null) return;
   await _savePendingCall(call);
+  // Show a full-screen ringing notification from the background isolate so the
+  // call UI opens and the tone plays even though Dart UI is not running yet.
+  final callId = call['callId']?.toString();
+  if (callId != null) {
+    await showIncomingCallNotification(
+      callId: callId,
+      visitId: call['visitId']?.toString(),
+      callerName: message.notification?.body,
+    );
+  }
 }
 
 /// Binds FCM to the auth lifecycle. Permission is requested only by
@@ -91,11 +101,43 @@ void wirePushLifecycle(WidgetRef ref) {
     debugPrint('[push] initial message error: $e');
   });
 
+  // A locally posted full-screen call notification is not an FCM message, so a
+  // cold-start tap only reaches us through its payload. Restore the ring UI.
+  final tapped = consumeLocalNotificationTap();
+  if (tapped != null) {
+    try {
+      final decoded = jsonDecode(tapped);
+      if (decoded is Map<String, dynamic>) _onCallPush(ref, decoded);
+    } on FormatException {
+      // Not a call payload — nothing to restore.
+    }
+  }
+
   // A call push that arrived while the app was closed is replayed as soon as
   // the authenticated socket is ready — NOT at build time, when there is no
   // session/socket yet and an early replay would consume the only trigger.
   _wireCallReplayOnConnect(ref);
   _replayPendingCall(ref);
+
+  // Single source of truth for the phone-style ring: start it while a call is
+  // ringing (live socket or replayed push), stop it and drop the heads-up when
+  // the call is answered/rejected/ended.
+  ref.listen<CallPhase>(
+    callControllerProvider.select((s) => s.phase),
+    (prev, phase) async {
+      final wasRinging =
+          prev == CallPhase.incoming || prev == CallPhase.outgoing;
+      final ringing =
+          phase == CallPhase.incoming || phase == CallPhase.outgoing;
+      if (ringing && !wasRinging) {
+        await startCallRingtone();
+      } else if (!ringing && wasRinging) {
+        await stopCallRingtone();
+        final callId = ref.read(callControllerProvider).callId;
+        if (callId != null) await cancelIncomingCallNotification(callId);
+      }
+    },
+  );
 
   ref.listen<AppRole?>(
     authControllerProvider.select((s) => s.role),

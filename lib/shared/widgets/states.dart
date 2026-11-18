@@ -9,14 +9,19 @@ import 'app_text.dart';
 
 /// A section title with an optional trailing action (e.g. "See all").
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.action});
+  const SectionHeader(
+      {super.key, required this.title, this.action, this.bottomPadding = Space.md});
   final String title;
   final Widget? action;
+
+  /// Gap below the title before its content. Screens with tight vertical rhythm
+  /// (e.g. the customer home) can pass [Space.sm] so cards follow closely.
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: Space.md),
+      padding: EdgeInsets.only(bottom: bottomPadding),
       child: Row(
         children: [
           Expanded(
