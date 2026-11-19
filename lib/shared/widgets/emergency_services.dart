@@ -119,7 +119,7 @@ class _ServiceRow extends StatelessWidget {
   Future<void> _call(BuildContext context) async {
     final uri = Uri.parse(service.tel);
     try {
-      if (!await launchUrl(uri, mode: LaunchMode.platformDefault)) {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         if (context.mounted) {
           AppToast.show(context, service.number, error: true);
         }
