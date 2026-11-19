@@ -19,4 +19,8 @@ void main() {
   test('isRelease is false under the test runner', () {
     expect(Env.isRelease, isFalse);
   });
+
+  test('apiAccessKey has default value', () {
+    expect(Env.apiAccessKey, isNotEmpty);
+  });
 }

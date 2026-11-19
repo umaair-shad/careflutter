@@ -32,10 +32,15 @@ class Env {
   /// Shared API access key the backend requires on every request
   /// (`x-api-key` header for REST, `apiKey` query for the socket). Supplied at
   /// build time — `--dart-define=API_ACCESS_KEY=...` — or via
-  /// `--dart-define-from-file=config/env.json`. Empty when the backend does
-  /// not enforce one.
-  static const String apiAccessKey =
-      String.fromEnvironment('API_ACCESS_KEY', defaultValue: '');
+  /// `--dart-define-from-file=config/env.json`. Defaults to the access key from
+  /// `config/env.json` so builds without `--dart-define-from-file` don't fail.
+  static const String _defaultAccessKey =
+      'bdb8dfac232c2bb0032e6c8ddde795cf9852d2ea4a5bc69';
+
+  static const String apiAccessKey = String.fromEnvironment(
+    'API_ACCESS_KEY',
+    defaultValue: _defaultAccessKey,
+  );
 
   /// Whether this is a release build.
   static bool get isRelease => kReleaseMode;
