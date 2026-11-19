@@ -45,7 +45,7 @@
     "allow": "Allow",
     "openSettings": "Open settings",
     "skip": "Skip for now",
-    "oemHint": "Switch CareSaath on in your phone settings, then come back.",
+    "oemHint": "Open settings, switch CareSaath on, then come back to continue.",
     "notifications": {
       "title": "Allow notifications",
       "body": "Calls must ring and open even when the app is closed."
@@ -60,11 +60,11 @@
     },
     "autostart": {
       "title": "Allow auto-start",
-      "body": "Your phone blocks apps from waking on their own. CareSaath needs this to open for a closed-app call."
+      "body": "Your phone stops apps from waking on their own. Turn on auto-start for CareSaath so a closed-app emergency call can still open."
     },
     "overlay": {
-      "title": "Show on the lock screen",
-      "body": "Your phone needs this to display the full-screen call screen over other apps."
+      "title": "Show calls over other apps",
+      "body": "In phone settings, turn on BOTH 'Show on lock screen' and 'Display pop-up windows' for CareSaath. Together they let an emergency call open full-screen on a locked phone."
     },
     "location": {
       "title": "Location for visits",

@@ -44,6 +44,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "needsFullScreenIntent" -> result.success(needsFullScreenIntent())
+                    "isOemDevice" -> result.success(isOemDevice())
                     "canOpenAutostartSettings" ->
                         result.success(autostartIntent() != null)
                     "openAutostartSettings" -> result.success(openAutostartSettings())
@@ -87,6 +88,19 @@ class MainActivity : FlutterActivity() {
     private fun needsFullScreenIntent(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
         return !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    }
+
+    /**
+     * MIUI/ColorOS/Funtouch/EMUI and friends silently kill background wakes,
+     * so their auto-start and "show over other apps" toggles must always be
+     * shown in setup even when no dedicated settings intent can be resolved.
+     */
+    private fun isOemDevice(): Boolean {
+        val maker = Build.MANUFACTURER.lowercase()
+        return listOf(
+            "xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "iqoo",
+            "huawei", "honor", "oneplus", "meizu", "asus", "samsung",
+        ).any { maker.contains(it) }
     }
 
     /**

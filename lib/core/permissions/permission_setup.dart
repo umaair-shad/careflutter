@@ -8,7 +8,14 @@ import '../../features/caregiver/data/caregiver_providers.dart';
 import '../../features/customer/data/customer_providers.dart';
 import '../i18n/settings_controller.dart' show sharedPreferencesProvider;
 import '../location/location_service.dart';
-import '../push/local_notifications.dart';
+import '../push/local_notifications.dart' show
+    canOpenAutostartSettings,
+    ensureCallScreenPermission,
+    ensureOverlayPermission,
+    isOemDevice,
+    needsCallScreenPermission,
+    openAutostartSettings,
+    needsOverlayPermission;
 import '../push/push_providers.dart';
 
 /// The one-time, post-login permission checklist. Deliberately small: every
@@ -25,7 +32,7 @@ enum PermissionStep {
 
 // Bump whenever a step is added, so already-set-up users are shown the new
 // grants (e.g. MIUI lock-screen/overlay) without having to log out.
-const _setupVersion = '5';
+const _setupVersion = '6';
 const _setupKey = 'caresaath.app.permissionSetupVersion';
 
 /// Flipped by the post-login hook; the overlay mounted in app.dart watches it.
@@ -52,6 +59,7 @@ Future<void> finishPermissionSetup(WidgetRef ref) async {
 /// Only steps that are still missing are shown — the rest are silently passed.
 Future<List<PermissionStep>> pendingPermissionSteps(WidgetRef ref) async {
   final steps = <PermissionStep>[];
+  final oem = await isOemDevice();
   if (!await ref.read(pushServiceProvider).hasPermission()) {
     steps.add(PermissionStep.notifications);
   }
@@ -59,10 +67,15 @@ Future<List<PermissionStep>> pendingPermissionSteps(WidgetRef ref) async {
   if (!(await Permission.ignoreBatteryOptimizations.status.isGranted)) {
     steps.add(PermissionStep.battery);
   }
-  if (await canOpenAutostartSettings()) steps.add(PermissionStep.autostart);
-  // MIUI denies "show when locked" / background pop-ups by default, which makes
-  // a closed-app emergency call degrade to a plain notification.
-  if (await needsOverlayPermission()) steps.add(PermissionStep.overlay);
+  // On MIUI/ColorOS/etc. these two are hidden behind vendor toggles that no
+  // readable OS flag reports. Always walk the user through them on an OEM
+  // phone; on stock Android only offer them when a real settings page exists.
+  if (oem || await canOpenAutostartSettings()) {
+    steps.add(PermissionStep.autostart);
+  }
+  // MIUI keeps "show on lock screen" and "display pop-up windows" separate
+  // from Android's overlay flag, so `canDrawOverlays` is not a reliable signal.
+  if (oem || await needsOverlayPermission()) steps.add(PermissionStep.overlay);
   final locationEnabled = await ref.read(locationServiceProvider).isEnabled();
   final locationPerm = await Geolocator.checkPermission();
   if (!locationEnabled ||

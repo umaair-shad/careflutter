@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text.dart';
@@ -14,9 +15,9 @@ import 'permission_setup.dart';
 /// inDrive-style, one-thing-at-a-time setup shown right after a real sign-in.
 ///
 /// Runtime permissions are requested straight through Android's own dialog by
-/// the post-login hook — no custom UI in front of them. This widget only shows
-/// a plain dialog for the OEM toggles that have no OS prompt. It is rendered
-/// inline instead of pushed through [Navigator] because the
+/// the post-login hook. This widget is the soft bottom drawer used only for the
+/// OEM toggles that have no OS prompt (auto-start, lock-screen, overlay). It is
+/// rendered inline instead of pushed through [Navigator] because the
 /// `MaterialApp.router` builder sits ABOVE the Navigator here.
 ///
 /// Mounted ABOVE the location gate but BELOW the call overlay: a live call must
@@ -70,7 +71,7 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
     if (_loading) return;
     _loading = true;
     // Runtime permissions were already asked through Android's own dialog by
-    // the post-login hook. Only OEM toggles need this explanation dialog.
+    // the post-login hook. Only OEM toggles need this drawer.
     final steps =
         (await pendingPermissionSteps(ref)).where(needsCustomPrompt).toList();
     if (!mounted) return;
@@ -108,7 +109,7 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
   Future<void> _onPrimary() async {
     final step = _steps[_index];
     // The user has already been sent to phone settings for this step. A second
-    // tap is the confirmation; the sheet keeps a single action button.
+    // tap is the confirmation; the drawer keeps a single action button.
     if (_isSettingsOnly(step) && _openedSettingsStep == step) {
       _advance();
       return;
@@ -132,6 +133,15 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
     });
     if (_index >= _steps.length) unawaited(finishPermissionSetup(ref));
   }
+
+  IconData _iconFor(PermissionStep step) => switch (step) {
+        PermissionStep.notifications => LucideIcons.bell,
+        PermissionStep.callScreen => LucideIcons.lock,
+        PermissionStep.battery => LucideIcons.batteryCharging,
+        PermissionStep.autostart => LucideIcons.zap,
+        PermissionStep.overlay => LucideIcons.layers,
+        PermissionStep.location => LucideIcons.mapPin,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -157,10 +167,8 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
             : t('$ns.openSettings')
         : t('$ns.allow');
     final isAutostart = step == PermissionStep.autostart;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    // No handle, step bar or underlines: the real Android permission dialogs
-    // handle notifications/battery/location themselves. This plain dialog is
-    // only for OEM toggles, which have no OS prompt of their own.
     return Stack(
       children: [
         widget.child,
@@ -169,31 +177,82 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
             canPop: false,
             child: ColoredBox(
               color: c.scrim,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(Space.xl),
-                  child: Dialog(
-                    backgroundColor: c.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 32, end: 0),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, dy, sheet) => Transform.translate(
+                    offset: Offset(0, dy),
+                    child: sheet,
+                  ),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24)),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.xl),
+                    padding: EdgeInsets.fromLTRB(
+                      Space.xl,
+                      Space.lg,
+                      Space.xl,
+                      Space.lg + bottomInset,
+                    ),
+                    child: SingleChildScrollView(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: c.primarySoft,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(_iconFor(step),
+                                size: 22, color: c.brand(700)),
+                          ),
+                          const SizedBox(height: Space.md),
                           AppText(title,
-                              variant: TypeVariant.title,
-                              weight: AppFontWeight.bold),
-                          const SizedBox(height: Space.sm),
+                              variant: TypeVariant.lead,
+                              weight: AppFontWeight.extrabold),
+                          const SizedBox(height: Space.xs),
+                          AppText(
+                            t('$ns.step', {
+                              'current': '${_index + 1}',
+                              'total': '${_steps.length}',
+                            }),
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(height: Space.md),
                           AppText(body,
                               variant: TypeVariant.body, color: c.textMuted),
                           if (settingsOnly) ...[
-                            const SizedBox(height: Space.sm),
-                            AppText(t('$ns.oemHint'),
-                                variant: TypeVariant.small,
-                                color: c.textSubtle),
+                            const SizedBox(height: Space.md),
+                            Container(
+                              padding: const EdgeInsets.all(Space.md),
+                              decoration: BoxDecoration(
+                                color: c.surfaceMuted,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(LucideIcons.info,
+                                      size: 16, color: c.textSubtle),
+                                  const SizedBox(width: Space.sm),
+                                  Expanded(
+                                    child: AppText(t('$ns.oemHint'),
+                                        variant: TypeVariant.small,
+                                        color: c.textSubtle),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                           const SizedBox(height: Space.lg),
                           AppButton(

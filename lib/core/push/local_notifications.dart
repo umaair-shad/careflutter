@@ -53,6 +53,17 @@ Future<bool> needsCallScreenPermission() async {
   }
 }
 
+/// MIUI/ColorOS/Funtouch/EMUI and friends need their auto-start and overlay
+/// toggles explained even when no dedicated settings intent resolves.
+Future<bool> isOemDevice() async {
+  try {
+    return await _callAudioChannel.invokeMethod<bool>('isOemDevice') ?? false;
+  } catch (e) {
+    debugPrint('[push] isOemDevice failed: $e');
+    return false;
+  }
+}
+
 /// Whether this phone exposes an OEM auto-start settings screen.
 Future<bool> canOpenAutostartSettings() async {
   try {
