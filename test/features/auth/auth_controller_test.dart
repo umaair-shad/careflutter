@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:caresaath/core/i18n/settings_controller.dart' show sharedPreferencesProvider;
 import 'package:caresaath/core/network/api_error.dart';
+import 'package:caresaath/core/session/jwt.dart';
 import 'package:caresaath/core/session/secure_storage.dart';
 import 'package:caresaath/core/session/session_store.dart';
 import 'package:caresaath/features/auth/data/auth_api.dart';
@@ -148,6 +149,32 @@ void main() {
     expect(h.state.role, isNull);
     expect(h.state.bootError, isNull);
     expect(h.customerStore.get(), isNull);
+  });
+
+  test('reloadMe repairs the caregiver role only once, never in a loop', () async {
+    final h = Harness();
+    await h.setup();
+    when(() => h.customerApi.otpVerify(any(), any())).thenAnswer((_) async =>
+        TokenPair(accessToken: jwtRole('CUSTOMER'), refreshToken: 'r'));
+    when(() => h.caregiverApi.getMe(AppRole.caregiver))
+        .thenAnswer((_) async => meRole('CAREGIVER', verification: 'APPROVED'));
+    when(() => h.customerApi.refresh(any())).thenAnswer((_) async =>
+        TokenPair(accessToken: jwtRole('CAREGIVER'), refreshToken: 'r2'));
+
+    await h.ctrl.signIn('+92', '123456', intent: AppRole.caregiver);
+
+    // Right after caregiver registration the JWT still says CUSTOMER, so one
+    // repair is expected.
+    await h.ctrl.reloadMe();
+    expect(decodeToken(h.caregiverStore.get()!.accessToken)?['role'],
+        'CAREGIVER');
+
+    // Once the claim says CAREGIVER, repeated /me reads (socket ready, resume,
+    // foreground push) must NOT rotate the refresh token again — that was the
+    // loop which wiped the session and looked like a spontaneous logout.
+    await h.ctrl.reloadMe();
+    await h.ctrl.reloadMe();
+    verify(() => h.customerApi.refresh(any())).called(1);
   });
 
   test('signOut clears both stores', () async {

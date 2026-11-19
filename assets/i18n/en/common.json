@@ -40,6 +40,37 @@
     "openSettings": "Open settings",
     "checking": "Checking…"
   },
+  "permissionSetup": {
+    "step": "Step {current} of {total}",
+    "allow": "Allow",
+    "openSettings": "Open settings",
+    "skip": "Skip for now",
+    "oemHint": "Switch CareSaath on in your phone settings, then come back.",
+    "notifications": {
+      "title": "Allow notifications",
+      "body": "Calls must ring and open even when the app is closed."
+    },
+    "callScreen": {
+      "title": "Calls on the lock screen",
+      "body": "Let an emergency call open the call screen when the phone is locked."
+    },
+    "battery": {
+      "title": "Keep calls audible",
+      "body": "Exclude CareSaath from battery optimisation so calls stay loud in the background."
+    },
+    "autostart": {
+      "title": "Allow auto-start",
+      "body": "Your phone blocks apps from waking on their own. CareSaath needs this to open for a closed-app call."
+    },
+    "overlay": {
+      "title": "Show on the lock screen",
+      "body": "Your phone needs this to display the full-screen call screen over other apps."
+    },
+    "location": {
+      "title": "Location for visits",
+      "body": "Used only for doorstep arrival and ETA during an accepted visit."
+    }
+  },
   "emergency": {
     "servicesTitle": "Emergency services",
     "servicesHint": "Public helplines — tap to call",

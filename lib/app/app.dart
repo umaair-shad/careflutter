@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/i18n/settings_controller.dart';
 import '../core/location/location_gate.dart';
+import '../core/permissions/permission_setup_screen.dart';
 import '../core/permissions/post_login_permissions.dart';
 import '../core/push/push_providers.dart';
 import '../core/realtime/realtime_invalidation.dart';
@@ -63,7 +64,9 @@ class _CareSaathAppState extends ConsumerState<CareSaathApp> {
       builder: (context, child) => Directionality(
         textDirection:
             settings.isRTL ? TextDirection.rtl : TextDirection.ltr,
-        child: _CallOverlayHost(child: LocationGate(child: child!)),
+        child: _CallOverlayHost(
+          child: PermissionSetupScreen(child: LocationGate(child: child!)),
+        ),
       ),
     );
   }

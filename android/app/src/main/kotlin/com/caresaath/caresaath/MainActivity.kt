@@ -1,7 +1,9 @@
 package com.caresaath.caresaath
 
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
@@ -41,6 +43,13 @@ class MainActivity : FlutterActivity() {
                         ensureFullScreenIntent()
                         result.success(null)
                     }
+                    "needsFullScreenIntent" -> result.success(needsFullScreenIntent())
+                    "canOpenAutostartSettings" ->
+                        result.success(autostartIntent() != null)
+                    "openAutostartSettings" -> result.success(openAutostartSettings())
+                    "needsOverlayPermission" ->
+                        result.success(needsOverlayPermission())
+                    "ensureOverlayPermission" -> result.success(ensureOverlayPermission())
                     "consumeIncomingCallExtras" -> {
                         val id = intent.getStringExtra("incomingCallId")
                         if (id.isNullOrEmpty()) {
@@ -72,6 +81,114 @@ class MainActivity : FlutterActivity() {
             )
         } catch (e: Exception) {
             Log.w("CareSaathCall", "full-screen intent settings unavailable: ${e.message}")
+        }
+    }
+
+    private fun needsFullScreenIntent(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        return !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    }
+
+    /**
+     * OEM skins (MIUI, ColorOS, Funtouch, EMUI, OnePlus) each hide their
+     * auto-start list behind a different component. Resolve the first one that
+     * exists, then fall back to the standard app-details page.
+     */
+    private fun autostartIntent(): Intent? {
+        val candidates = listOf(
+            Intent("miui.intent.action.AUTOSTART"),
+            Intent().setComponent(
+                ComponentName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                ),
+            ),
+            Intent("oppo.intent.action.AUTOSTART"),
+            Intent().setComponent(
+                ComponentName(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                ),
+            ),
+            Intent().setComponent(
+                ComponentName(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                ),
+            ),
+            Intent("com.huawei.systemmanager.action.STARTUP_MANAGER"),
+            Intent().setComponent(
+                ComponentName(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                ),
+            ),
+            Intent().setComponent(
+                ComponentName(
+                    "com.oneplus.security",
+                    "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity",
+                ),
+            ),
+        )
+        for (intent in candidates) {
+            if (intent.resolveActivity(packageManager) != null) return intent
+        }
+        return null
+    }
+
+    private fun openAutostartSettings(): Boolean {
+        val intent = autostartIntent()
+            ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:$packageName"))
+        return try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) {
+            Log.w("CareSaathCall", "autostart settings unavailable: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * MIUI hides "show on lock screen" / background pop-ups behind its own
+     * permission editor. Without those, Android's full-screen call intent is
+     * swallowed and the phone only shows a normal notification. There is no
+     * runtime dialog, so we send the user to the OEM page (or the standard
+     * overlay setting as a fallback).
+     */
+    private fun needsOverlayPermission(): Boolean {
+        return try {
+            !Settings.canDrawOverlays(this)
+        } catch (e: Exception) {
+            Log.w("CareSaathCall", "overlay check failed: ${e.message}")
+            false
+        }
+    }
+
+    private fun ensureOverlayPermission(): Boolean {
+        val intent = try {
+            // MIUI's all-in-one permission editor also carries the lock-screen
+            // toggle that earlier logcat shows MIUI denying to com.caresaath.
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                putExtra("extra_pkgname", packageName)
+            }.takeIf { it.resolveActivity(packageManager) != null }
+                ?: Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName"),
+                )
+        } catch (e: Exception) {
+            Log.w("CareSaathCall", "overlay intent resolve failed: ${e.message}")
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName"),
+            )
+        }
+        return try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) {
+            Log.w("CareSaathCall", "overlay settings unavailable: ${e.message}")
+            false
         }
     }
 

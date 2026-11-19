@@ -32,6 +32,21 @@ const _pendingCallTtl = Duration(seconds: 60);
 bool _pushLifecycleWired = false;
 bool _callReplayListenerWired = false;
 
+/// Safety net: a call push that never turns into a real call (stale Redis entry,
+/// caller hung up before sync) must not leave the phone ringing forever.
+Timer? _ringGuard;
+
+Future<void> _startRingWithGuard(WidgetRef ref) async {
+  await startCallRingtone();
+  _ringGuard?.cancel();
+  _ringGuard = Timer(const Duration(seconds: 25), () {
+    final phase = ref.read(callControllerProvider).phase;
+    if (phase != CallPhase.incoming && phase != CallPhase.outgoing) {
+      unawaited(stopCallRingtone());
+    }
+  });
+}
+
 /// Handles messages delivered while the app is in the background/terminated.
 /// Notification-type messages are shown by the OS tray automatically; this is
 /// the entry point for data-only messages. Must be a top-level function.
@@ -55,6 +70,9 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   final endedCallId = _callEndId(message.data);
   if (endedCallId != null) {
     await cancelIncomingCallNotification(endedCallId);
+    // No activity channel in a killed-app isolate; harmless no-op there, but
+    // it stops the native MediaPlayer when the app is merely backgrounded.
+    await stopCallRingtone();
     return;
   }
   final call = _callPush(message.data);
@@ -107,6 +125,7 @@ void wirePushLifecycle(WidgetRef ref) {
     ref.read(dataRefreshProvider).all();
     final endedCallId = _callEndId(message.data);
     if (endedCallId != null) {
+      await stopCallRingtone();
       await cancelIncomingCallNotification(endedCallId);
       return;
     }
@@ -143,6 +162,9 @@ void wirePushLifecycle(WidgetRef ref) {
         'expiresAt':
             DateTime.now().add(_pendingCallTtl).millisecondsSinceEpoch,
       });
+      // Start the loop immediately: the notification's sound is one-shot, and
+      // waiting for the socket/sync would leave a silent gap on cold start.
+      unawaited(_startRingWithGuard(ref));
       ref.read(callControllerProvider.notifier).requestCallSync();
     }
     final tapped = consumeLocalNotificationTap();
@@ -176,11 +198,17 @@ void wirePushLifecycle(WidgetRef ref) {
       final ringing =
           phase == CallPhase.incoming || phase == CallPhase.outgoing;
       if (ringing && !wasRinging) {
+        // Start the looping native ring FIRST, then drop the notification. Its
+        // one-shot channel sound hands over without a silent gap.
         await startCallRingtone();
+        final callId = ref.read(callControllerProvider).callId;
+        if (callId != null) await cancelIncomingCallNotification(callId);
       } else if (!ringing && wasRinging) {
         // Capture the id BEFORE awaiting: teardown keeps it now, but an early
         // end reason must never leave the heads-up notification stuck.
         final callId = ref.read(callControllerProvider).callId;
+        _ringGuard?.cancel();
+        _ringGuard = null;
         await stopCallRingtone();
         if (callId != null) await cancelIncomingCallNotification(callId);
       }
@@ -192,7 +220,11 @@ void wirePushLifecycle(WidgetRef ref) {
   // ring is running for the phase we actually see now.
   final initialPhase = ref.read(callControllerProvider).phase;
   if (initialPhase == CallPhase.incoming || initialPhase == CallPhase.outgoing) {
-    unawaited(startCallRingtone());
+    unawaited(() async {
+      await startCallRingtone();
+      final callId = ref.read(callControllerProvider).callId;
+      if (callId != null) await cancelIncomingCallNotification(callId);
+    }());
   }
 
   ref.listen<AppRole?>(
@@ -203,6 +235,8 @@ void wirePushLifecycle(WidgetRef ref) {
         // Sign-out already removed the backend token. Also drop anything left
         // on this device: a ringing overlay, its notification, and the replay
         // flag that would otherwise re-open the call after the next login.
+        _ringGuard?.cancel();
+        _ringGuard = null;
         await stopCallRingtone();
         await cancelAllLocalNotifications();
         await _clearPendingCall();
@@ -293,10 +327,13 @@ Future<void> _onCallPush(WidgetRef ref, Map<String, dynamic> data) async {
   final call = _callPush(data);
   if (call == null) return;
   await _savePendingCall(call);
-  // Once the app is actually opening for this call, the heads-up has done its
-  // job. The live overlay and its native ringtone take over from here.
-  final callId = call['callId']?.toString();
-  if (callId != null) await cancelIncomingCallNotification(callId);
+  // Do NOT cancel the ringing notification here. Its sound is the only ring
+  // until the live overlay starts the native loop; cancelling first caused a
+  // silent gap on notification tap. The phase listener cancels it exactly when
+  // the native ringtone takes over.
+  // Start the loop right here too — on a notification tap the main isolate is
+  // alive, so this covers the gap before the socket answers call:sync.
+  unawaited(_startRingWithGuard(ref));
   // The socket may not be up yet; the controller repeats this on every connect.
   ref.read(callControllerProvider.notifier).requestCallSync();
 }

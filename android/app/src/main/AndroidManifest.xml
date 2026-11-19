@@ -10,6 +10,9 @@
     <!-- Let an incoming call open the full-screen call UI over the lock screen
          while the app is killed/backgrounded, and keep the CPU awake for the ring. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- MIUI suppresses full-screen call intents unless "show over other apps"
+         / "show on lock screen" is granted for the package. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Care Saath"

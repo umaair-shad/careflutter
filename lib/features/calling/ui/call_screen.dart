@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -31,39 +32,54 @@ class CallScreen extends ConsumerWidget {
         ? state.peerName!.trim()
         : 'CareSaath';
 
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        color: CareColors.brandFixed(900),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                Space.xl, Space.xxxl, Space.xl, Space.xl),
-            child: Column(
-              children: [
-                const Spacer(flex: 2),
-                Avatar(
-                  name: name,
-                  photoUrl: state.peerPhotoUrl,
-                  size: 132,
-                  onDark: true,
-                  initialsVariant: TypeVariant.display,
-                ),
-                const SizedBox(height: Space.xl),
-                AppText(
-                  name,
-                  variant: TypeVariant.h1,
-                  weight: AppFontWeight.bold,
-                  color: const Color(0xFFFFFFFF),
-                  align: TextAlign.center,
-                  maxLines: null,
-                ),
-                const SizedBox(height: Space.md),
-                _StatusLine(state: state, t: t),
-                const Spacer(flex: 3),
-                _Controls(state: state, notifier: notifier, t: t),
-                const SizedBox(height: Space.lg),
-              ],
+    // The call surface is a fixed dark teal in both themes. Force light system
+    // icons over it, otherwise the status bar (battery/time) and the notch area
+    // inherit the light-theme dark icons and disappear into the green.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Color(0xFF123E3A),
+        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarDividerColor: Colors.transparent,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          color: CareColors.brandFixed(900),
+          // SafeArea keeps every control below the notch/status bar; the extra
+          // top padding only starts *after* that inset, so the cutout stays clear.
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  Space.xl, Space.xxxl, Space.xl, Space.xl),
+              child: Column(
+                children: [
+                  const Spacer(flex: 2),
+                  Avatar(
+                    name: name,
+                    photoUrl: state.peerPhotoUrl,
+                    size: 132,
+                    onDark: true,
+                    initialsVariant: TypeVariant.display,
+                  ),
+                  const SizedBox(height: Space.xl),
+                  AppText(
+                    name,
+                    variant: TypeVariant.h1,
+                    weight: AppFontWeight.bold,
+                    color: const Color(0xFFFFFFFF),
+                    align: TextAlign.center,
+                    maxLines: null,
+                  ),
+                  const SizedBox(height: Space.md),
+                  _StatusLine(state: state, t: t),
+                  const Spacer(flex: 3),
+                  _Controls(state: state, notifier: notifier, t: t),
+                  const SizedBox(height: Space.lg),
+                ],
+              ),
             ),
           ),
         ),

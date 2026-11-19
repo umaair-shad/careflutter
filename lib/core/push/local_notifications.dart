@@ -42,6 +42,59 @@ Future<void> ensureCallScreenPermission() async {
   }
 }
 
+/// True only when the OS still requires the lock-screen call permission.
+Future<bool> needsCallScreenPermission() async {
+  try {
+    return await _callAudioChannel.invokeMethod<bool>('needsFullScreenIntent') ??
+        false;
+  } catch (e) {
+    debugPrint('[push] needsFullScreenIntent failed: $e');
+    return false;
+  }
+}
+
+/// Whether this phone exposes an OEM auto-start settings screen.
+Future<bool> canOpenAutostartSettings() async {
+  try {
+    return await _callAudioChannel
+            .invokeMethod<bool>('canOpenAutostartSettings') ??
+        false;
+  } catch (e) {
+    debugPrint('[push] canOpenAutostartSettings failed: $e');
+    return false;
+  }
+}
+
+/// Opens the phone maker's auto-start list (or app details as a fallback).
+Future<void> openAutostartSettings() async {
+  try {
+    await _callAudioChannel.invokeMethod<void>('openAutostartSettings');
+  } catch (e) {
+    debugPrint('[push] openAutostartSettings failed: $e');
+  }
+}
+
+/// MIUI blocks full-screen call intents unless the app is also allowed to show
+/// over the lock screen. There is no runtime dialog for it, so the setup walks
+/// the user to the OEM permission editor (or the standard overlay setting).
+Future<bool> needsOverlayPermission() async {
+  try {
+    return await _callAudioChannel.invokeMethod<bool>('needsOverlayPermission') ??
+        false;
+  } catch (e) {
+    debugPrint('[push] needsOverlayPermission failed: $e');
+    return false;
+  }
+}
+
+Future<void> ensureOverlayPermission() async {
+  try {
+    await _callAudioChannel.invokeMethod<void>('ensureOverlayPermission');
+  } catch (e) {
+    debugPrint('[push] ensureOverlayPermission failed: $e');
+  }
+}
+
 /// Extras written by the native FCM wake receiver when it launches the app.
 /// Reading them lets Dart replay the call even if the background isolate has
 /// not written its pending-call flag yet.

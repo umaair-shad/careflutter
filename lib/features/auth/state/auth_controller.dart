@@ -195,23 +195,37 @@ class AuthController extends Notifier<AuthState> {
   }
 
   /// Re-read /me (after registering, or to check verification status).
+  Future<void>? _roleRepair;
+
   Future<void> reloadMe() async {
     final role = state.role;
     if (role == null) return;
     if (role == AppRole.caregiver) {
-      // After /caregiver/register the access token still says CUSTOMER; refresh.
       final s = _repo.caregiverStore.get();
       if (s != null) {
-        try {
-          final t = await _repo.authApi.refresh(s.refreshToken);
-          await _repo.caregiverStore.set(
-            s.copyWith(accessToken: t.accessToken, refreshToken: t.refreshToken),
-          );
-        } catch (_) {/* keep going; getMe below will surface real failures */}
+        final claim = decodeToken(s.accessToken)?['role']?.toString().toUpperCase();
+        // Only repair the token once, right after /caregiver/register, when it
+        // still carries the CUSTOMER role. Rotating on EVERY /me read created a
+        // loop: socket ready -> reloadMe -> refresh -> token write -> hard
+        // reconnect -> ready -> ... The backend only tolerates refresh-token
+        // reuse for 30s, so the loop eventually wiped the session ("logout").
+        if (claim != null && claim != 'CAREGIVER') {
+          await (_roleRepair ??= _repairCaregiverRole(s)
+              .whenComplete(() => _roleRepair = null));
+        }
       }
     }
     final me = await _repo.apiFor(role).getMe(role);
     state = state.copyWith(me: me);
+  }
+
+  Future<void> _repairCaregiverRole(Session s) async {
+    try {
+      final t = await _repo.authApi.refresh(s.refreshToken);
+      await _repo.caregiverStore.set(
+        s.copyWith(accessToken: t.accessToken, refreshToken: t.refreshToken),
+      );
+    } catch (_) {/* getMe below surfaces any real failure */}
   }
 }
 

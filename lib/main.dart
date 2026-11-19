@@ -28,6 +28,12 @@ Future<void> main() async {
   // Default to dark status-bar icons (most screens are light); teal banners
   // override to light via AnnotatedRegion.
   SystemChrome.setSystemUIOverlayStyle(kDarkStatusBar);
+  // The UI (especially the call screen) is portrait-only. Keep the app in
+  // portrait even if the device has auto-rotate on, so a ringing phone does not
+  // flip sideways when it is picked up. This does not touch the system setting.
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.portraitUp,
+  ]);
   await initFirebase();
   FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
 

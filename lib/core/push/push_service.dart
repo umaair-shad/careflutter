@@ -58,6 +58,7 @@ class PushService {
         'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID',
       });
       _registered = (role: role, token: token);
+      debugPrint('[push] device registered for $role (${token.substring(0, token.length < 12 ? token.length : 12)}…)');
     } catch (e) {
       debugPrint('[push] register error: $e');
     }

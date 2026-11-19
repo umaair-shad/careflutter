@@ -24,7 +24,11 @@ class AuthInterceptor extends Interceptor {
   Future<bool>? _refreshing;
 
   /// 401 messages that are business validation errors, not auth-token failures.
-  static final _business401 = RegExp(r'check[-_]?in|checkout|otp|webhook',
+  /// An API-key/gateway rejection is a build/config problem, never a reason to
+  /// delete the user's tokens — doing so made every cold start look like a
+  /// logout when the key was missing from a build.
+  static final _business401 = RegExp(
+      r'check[-_]?in|checkout|otp|webhook|api[-_ ]?(access[-_ ]?)?key',
       caseSensitive: false);
 
   static bool _isAuthTokenError(int status, String message) =>

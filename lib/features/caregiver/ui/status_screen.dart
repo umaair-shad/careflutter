@@ -13,6 +13,7 @@ import '../../../shared/widgets/content_width.dart';
 import '../../../shared/widgets/hero_band.dart';
 import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
@@ -104,8 +105,7 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
-                      onPressed: () =>
-                          ref.read(authControllerProvider.notifier).signOut(),
+                      onPressed: () => confirmSignOut(context, ref),
                       icon: const Icon(LucideIcons.logOut,
                           size: 18, color: Colors.white),
                       label: AppText(t('p4CaregiverB.status.signOut'),

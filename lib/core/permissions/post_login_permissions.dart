@@ -5,43 +5,56 @@ import '../../features/auth/domain/app_role.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../../features/caregiver/data/caregiver_providers.dart';
 import '../../features/customer/data/customer_providers.dart';
-import '../location/location_service.dart';
-import '../push/local_notifications.dart';
 import '../push/push_providers.dart';
+import 'permission_setup.dart';
 
-/// One-time permission setup that runs **only after a successful login**.
+/// One-time setup for the permissions a closed-app emergency call depends on.
 ///
-/// The OS notification and live-location prompts are user-visible, intrusive
-/// things. They used to fire on any auth-role change, which included restoring
-/// a saved session while the splash screen was still up. Wiring them to
-/// [AuthState.signInEpoch] instead means they happen exactly once, right after
-/// the OTP verify succeeds — never on splash, welcome, or onboarding.
+/// Two entry points, both harmless to repeat:
+///  * a real sign-in/sign-up (`signInEpoch` only increments there), and
+///  * a restored session right after `boot()` finishes — a user who is already
+///    logged in still needs the MIUI/lock-screen grants and a fresh device
+///    registration, and must not be forced to log out to get them.
 ///
-/// Call once from the root widget (idempotent via [ref.listen]).
+/// Splash/welcome/signed-out states never trigger it.
 void wirePostLoginPermissions(WidgetRef ref) {
   ref.listen<int>(
     authControllerProvider.select((s) => s.signInEpoch),
     (prev, epoch) async {
-      // epoch 0 = no explicit sign-in yet (boot restore / signed out).
+      // epoch 0 = boot restore / signed out; the booting listener handles that.
       if (epoch == 0 || epoch == prev) return;
-      final role = ref.read(authControllerProvider.select((s) => s.role));
-      if (role == null) return;
-
-      // Notifications first: this is the Android 13 POST_NOTIFICATIONS prompt.
-      final granted = await ref.read(pushServiceProvider).requestPermission();
-      if (granted) {
-        // Emergency calls must be able to open over the lock screen (Android 14+).
-        await ensureCallScreenPermission();
-        await _registerDevice(ref, role);
-      } else {
-        debugPrint('[permissions] notification permission denied');
-      }
-
-      // Live location: one prompt here. The GPS is only used while a visit is
-      // in progress (arrival distance/ETA); it is never written to the profile.
-      await ref.read(locationServiceProvider).requestPermission();
+      await _maybeStartSetup(ref);
     },
   );
+
+  ref.listen<bool>(
+    authControllerProvider.select((s) => s.booting),
+    (prev, booting) async {
+      if (prev != true || booting) return;
+      await _maybeStartSetup(ref);
+    },
+  );
+}
+
+Future<void> _maybeStartSetup(WidgetRef ref) async {
+  final role = ref.read(authControllerProvider.select((s) => s.role));
+  if (role == null) return;
+
+  // A returning user with an existing grant must stay reachable for calls even
+  // though they will never see an OS prompt again. This also refreshes a device
+  // token that a sign-out (or a stale backend row) may have dropped.
+  if (await ref.read(pushServiceProvider).hasPermission()) {
+    await _registerDevice(ref, role);
+  }
+
+  if (await isPermissionSetupDone(ref)) return;
+  final pending = await pendingPermissionSteps(ref);
+  if (pending.isEmpty) {
+    await finishPermissionSetup(ref);
+    return;
+  }
+  debugPrint('[permissions] setup needed for ${pending.length} steps');
+  ref.read(permissionSetupVisibleProvider.notifier).show();
 }
 
 Future<void> _registerDevice(WidgetRef ref, AppRole role) async {
