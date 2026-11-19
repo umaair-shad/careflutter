@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
@@ -140,6 +141,86 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
             hint: t('p4CgReq.searchHint'),
             onChanged: (v) => setState(() => _query = v),
           ),
+          if (_date != null || _sort != 'newest') ...[
+            const SizedBox(height: Space.xs + 2),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (_date != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: context.care.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border: Border.all(color: context.care.brand(200)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.calendar,
+                                size: 12, color: context.care.brand(700)),
+                            const SizedBox(width: 4),
+                            Text(
+                              _ymd(_date!),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: context.care.brand(700),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            InkWell(
+                              onTap: () => setState(() => _date = null),
+                              child: Icon(LucideIcons.x,
+                                  size: 13, color: context.care.brand(700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_sort != 'newest')
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: context.care.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border: Border.all(color: context.care.brand(200)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.arrowUpDown,
+                                size: 12, color: context.care.brand(700)),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Oldest first',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: context.care.brand(700),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            InkWell(
+                              onTap: () => setState(() => _sort = 'newest'),
+                              child: Icon(LucideIcons.x,
+                                  size: 13, color: context.care.brand(700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: Space.md),
           Expanded(
             child: _CombinedRequestsView(
@@ -355,124 +436,278 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final urgent = deadline != null &&
         deadline.difference(DateTime.now()).inMinutes <= 120;
 
-    // One compact row for the patient + state, then the actions. The old
-    // layout had a separate chip row, a double avatar wrapper and a shadow,
-    // which made a pending card ~3x taller than the history rows below it.
+    final serviceIcon = switch (b.serviceType) {
+      Specialty.doctor => LucideIcons.heartPulse,
+      Specialty.nursing => LucideIcons.stethoscope,
+      Specialty.physiotherapy => LucideIcons.activity,
+      Specialty.postSurgeryCare => LucideIcons.heartHandshake,
+      Specialty.elderlyCare => LucideIcons.accessibility,
+    };
+
     return Container(
-      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: c.surface,
+        color: urgent ? const Color(0xFFFEF2F2) : c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Avatar(name: patient.name, size: 44),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: AppText(patient.name,
-                              weight: AppFontWeight.bold, maxLines: 1),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        _StateChip(
-                          label: urgent
-                              ? t('p4CgReq.urgent')
-                              : t('p4CgReq.newRequest'),
-                          fg: urgent
-                              ? const Color(0xFFDC2626)
-                              : const Color(0xFF0369A1),
-                          bg: urgent
-                              ? const Color(0xFFFEE2E2)
-                              : const Color(0xFFE0F2FE),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    AppText(
-                      '${_service(t, b.serviceType)}  ·  ${relativeTime(
-                        DateTime.tryParse(b.createdAt) ?? DateTime.now(), t,
-                      )}',
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: AppText(
-                            widget.item.address.city.isNotEmpty
-                                ? widget.item.address.city
-                                : 'Lahore',
-                            variant: TypeVariant.caption,
-                            color: c.textMuted,
-                            maxLines: 1,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(LucideIcons.clock, size: 13, color: c.textMuted),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: AppText(
-                            formatTimeRange12(b.timeWindowStart, b.timeWindowEnd),
-                            variant: TypeVariant.caption,
-                            color: c.textMuted,
-                            numeric: true,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Space.xs),
-              AppText(
-                _rupees(b.rateSnapshot),
-                variant: TypeVariant.body,
-                weight: AppFontWeight.extrabold,
-                color: c.brand(700),
-                numeric: true,
-                maxLines: 1,
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.sm + 2),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Decline',
-                  variant: ButtonVariant.secondary,
-                  onPressed: _busy ? null : _openDeclineSheet,
-                ),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: AppButton(
-                  label: t('p4Caregiver.requests.accept'),
-                  variant: ButtonVariant.primary,
-                  loading: _accepting,
-                  onPressed: _busy ? null : _accept,
-                ),
-              ),
-            ],
+        border: Border.all(
+          color: urgent ? const Color(0xFFFCA5A5) : c.border,
+          width: urgent ? 1.5 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: urgent
+                ? const Color(0xFFDC2626).withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.04),
+            blurRadius: urgent ? 12 : 8,
+            offset: const Offset(0, 3),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Header alert stripe
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
+              color: urgent ? const Color(0xFFDC2626) : c.brand(50),
+              child: Row(
+                children: [
+                  Icon(
+                    urgent ? LucideIcons.alarmClock : LucideIcons.sparkles,
+                    size: 13,
+                    color: urgent ? Colors.white : c.brand(700),
+                  ),
+                  const SizedBox(width: 6),
+                  AppText(
+                    urgent
+                        ? 'URGENT · DECISION NEEDED SOON'
+                        : 'NEW REQUEST AWAITING RESPONSE',
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.extrabold,
+                    color: urgent ? Colors.white : c.brand(700),
+                  ),
+                  const Spacer(),
+                  if (deadline != null)
+                    AppText(
+                      relativeTime(deadline, t),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: urgent
+                          ? Colors.white.withValues(alpha: 0.9)
+                          : c.brand(600),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color:
+                                urgent ? const Color(0xFFF87171) : c.brand(200),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Avatar(name: patient.name, size: 44),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              patient.name,
+                              variant: TypeVariant.body,
+                              weight: AppFontWeight.bold,
+                              maxLines: 1,
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(serviceIcon,
+                                    size: 13, color: c.brand(700)),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: AppText(
+                                    _service(t, b.serviceType),
+                                    variant: TypeVariant.small,
+                                    weight: AppFontWeight.semibold,
+                                    color: c.brand(700),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      // Prominent earnings pill
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: c.feedback('success50'),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border: Border.all(color: c.feedback('success200')),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.wallet,
+                                size: 13, color: c.feedback('success700')),
+                            const SizedBox(width: 4),
+                            AppText(
+                              _rupees(b.rateSnapshot),
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.extrabold,
+                              color: c.feedback('success700'),
+                              numeric: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                  // Location & Time chips
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(Radii.sm),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.mapPin,
+                                  size: 13, color: c.textMuted),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: AppText(
+                                  widget.item.address.city.isNotEmpty
+                                      ? widget.item.address.city
+                                      : 'Lahore',
+                                  variant: TypeVariant.caption,
+                                  weight: AppFontWeight.medium,
+                                  color: c.textMuted,
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(Radii.sm),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.clock,
+                                  size: 13, color: c.textMuted),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: AppText(
+                                  formatTimeRange12(
+                                      b.timeWindowStart, b.timeWindowEnd),
+                                  variant: TypeVariant.caption,
+                                  weight: AppFontWeight.medium,
+                                  color: c.textMuted,
+                                  numeric: true,
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                  // Action buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _openDeclineSheet,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: c.danger,
+                            side: BorderSide(color: c.feedback('danger200')),
+                            backgroundColor: c.surface,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(Radii.md),
+                            ),
+                          ),
+                          icon: const Icon(LucideIcons.x, size: 15),
+                          label: const Text(
+                            'Decline',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        flex: 3,
+                        child: ElevatedButton.icon(
+                          onPressed: _busy ? null : _accept,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: c.brand(700),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(Radii.md),
+                            ),
+                          ),
+                          icon: _accepting
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.checkCheck, size: 16),
+                          label: Text(
+                            _accepting
+                                ? 'Accepting...'
+                                : t('p4Caregiver.requests.accept'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

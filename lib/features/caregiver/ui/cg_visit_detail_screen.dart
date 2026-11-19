@@ -544,6 +544,10 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
       if (detail.address.city.isNotEmpty) detail.address.city,
     ].join(' · ');
 
+    final lat = double.tryParse(detail.address.latitude);
+    final lng = double.tryParse(detail.address.longitude);
+    final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+
     return ListView(
       padding:
           const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -558,6 +562,9 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             date: _fmtDate(v.scheduledDate),
             time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
             status: v.status,
+            onCall: _call,
+            onNavigate:
+                hasCoords ? () => _openMaps(context, t, lat, lng) : null,
           ),
         ),
         const SizedBox(height: Space.xl),
@@ -838,7 +845,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 }
 
 /// Visit identity: status pill, patient avatar + name, service/relation meta,
-/// then the date and time under a hairline.
+/// quick action bar (Call, Directions), then the date and time.
 class _HeroHeader extends ConsumerWidget {
   const _HeroHeader({
     required this.patientName,
@@ -847,6 +854,8 @@ class _HeroHeader extends ConsumerWidget {
     required this.date,
     required this.time,
     required this.status,
+    this.onCall,
+    this.onNavigate,
   });
 
   final String patientName;
@@ -855,90 +864,223 @@ class _HeroHeader extends ConsumerWidget {
   final String date;
   final String time;
   final VisitStatus status;
+  final VoidCallback? onCall;
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
     final st = _chip(context, t, status);
+    final isLive = status == VisitStatus.inProgress ||
+        status == VisitStatus.checkedIn ||
+        status == VisitStatus.enRoute;
 
     return Container(
-      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        // Mint, like the Today focus card — a flat white hero read as blank.
-        color: c.brand(50),
+        color: isLive ? c.brand(50).withValues(alpha: 0.4) : c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.brand(100)),
-      ),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        color: c.surface, shape: BoxShape.circle),
-                    child: Avatar(name: patientName, size: 54),
-                  ),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppText(patientName,
-                            variant: TypeVariant.title,
-                            weight: AppFontWeight.extrabold,
-                            color: c.text,
-                            maxLines: 2),
-                        const SizedBox(height: 3),
-                        AppText(meta.isEmpty ? service : '$service · $meta',
-                            variant: TypeVariant.small,
-                            color: c.textMuted,
-                            maxLines: 2),
-                        const SizedBox(height: Space.sm),
-                        // Status sits under the identity rather than alone on
-                        // its own row, which left the card looking empty.
-                        _statusChip(context, st),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.md),
-              Divider(height: 1, thickness: 1, color: c.brand(100)),
-              const SizedBox(height: Space.md),
-              Row(
-                children: [
-                  Icon(LucideIcons.calendarDays, size: 14, color: c.textMuted),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: AppText(date,
-                        variant: TypeVariant.small,
-                        color: c.textMuted,
-                        maxLines: 1),
-                  ),
-                  const SizedBox(width: Space.lg),
-                  Icon(LucideIcons.clock, size: 14, color: c.textMuted),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: AppText(time,
-                        variant: TypeVariant.small,
-                        color: c.textMuted,
-                        numeric: true,
-                        maxLines: 1),
-                  ),
-                ],
-              ),
-            ],
+        border: Border.all(
+          color: isLive ? c.brand(400) : c.border,
+          width: isLive ? 1.5 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isLive
+                ? c.brand(500).withValues(alpha: 0.1)
+                : Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.04),
+            blurRadius: isLive ? 14 : 8,
+            offset: const Offset(0, 3),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isLive)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md, vertical: 6),
+                color: c.brand(600),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    AppText(
+                      status == VisitStatus.enRoute
+                          ? 'EN ROUTE · SHARING LIVE LOCATION'
+                          : (status == VisitStatus.checkedIn
+                              ? 'CHECKED IN · ARRIVED AT LOCATION'
+                              : 'VISIT CURRENTLY IN PROGRESS'),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.extrabold,
+                      color: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isLive ? c.brand(400) : c.brand(200),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Avatar(name: patientName, size: 54),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppText(patientName,
+                                variant: TypeVariant.title,
+                                weight: AppFontWeight.extrabold,
+                                color: c.text,
+                                maxLines: 2),
+                            const SizedBox(height: 3),
+                            AppText(meta.isEmpty ? service : '$service · $meta',
+                                variant: TypeVariant.small,
+                                color: c.textMuted,
+                                maxLines: 2),
+                            const SizedBox(height: Space.sm),
+                            _statusChip(context, st),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                  Divider(height: 1, thickness: 1, color: c.border),
+                  const SizedBox(height: Space.md),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: c.surfaceMuted,
+                          borderRadius: BorderRadius.circular(Radii.xs),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.calendarDays,
+                                size: 12, color: c.textMuted),
+                            const SizedBox(width: 4),
+                            AppText(date,
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.semibold,
+                                color: c.textMuted,
+                                maxLines: 1),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: c.surfaceMuted,
+                          borderRadius: BorderRadius.circular(Radii.xs),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.clock,
+                                size: 12, color: c.textMuted),
+                            const SizedBox(width: 4),
+                            AppText(time,
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.semibold,
+                                color: c.textMuted,
+                                numeric: true,
+                                maxLines: 1),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (onCall != null || onNavigate != null) ...[
+                    const SizedBox(height: Space.md),
+                    Row(
+                      children: [
+                        if (onCall != null)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: onCall,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: c.brand(700),
+                                side: BorderSide(color: c.brand(300)),
+                                backgroundColor: c.brand(50),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 9),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.md),
+                                ),
+                              ),
+                              icon: const Icon(LucideIcons.phone, size: 14),
+                              label: const Text(
+                                'Call Patient',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                        if (onCall != null && onNavigate != null)
+                          const SizedBox(width: Space.sm),
+                        if (onNavigate != null)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: onNavigate,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: c.accent(700),
+                                side: BorderSide(color: c.accent(300)),
+                                backgroundColor: c.accent(50),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 9),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.md),
+                                ),
+                              ),
+                              icon: const Icon(LucideIcons.navigation, size: 14),
+                              label: const Text(
+                                'Directions',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
