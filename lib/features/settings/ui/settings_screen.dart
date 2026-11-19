@@ -169,66 +169,79 @@ class SettingsScreen extends ConsumerWidget {
                 side: BorderSide(color: c.border),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.lg,
-                  vertical: Space.md,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: c.brand(50),
-                        borderRadius: BorderRadius.circular(Radii.md),
+              child: InkWell(
+                onTap: lockState.isAuthenticating
+                    ? null
+                    : () async {
+                        final nextVal = !lockState.isEnabled;
+                        final reason = nextVal
+                            ? t('common.appLock.enableReason')
+                            : t('common.appLock.disableReason');
+                        await ref
+                            .read(appLockProvider.notifier)
+                            .setEnabled(nextVal, localizedReason: reason);
+                      },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.lg,
+                    vertical: Space.md,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.md),
+                        ),
+                        child: Icon(
+                          lockState.hasFace
+                              ? LucideIcons.scanFace
+                              : LucideIcons.fingerprint,
+                          size: 20,
+                          color: c.brand(700),
+                        ),
                       ),
-                      child: Icon(
-                        lockState.hasFace
-                            ? LucideIcons.scanFace
-                            : LucideIcons.fingerprint,
-                        size: 20,
-                        color: c.brand(700),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppText(
+                              t('common.appLock.settingsTitle'),
+                              variant: TypeVariant.body,
+                              weight: AppFontWeight.bold,
+                              maxLines: 1,
+                            ),
+                            const SizedBox(height: 1),
+                            AppText(
+                              t('common.appLock.settingsHelper'),
+                              variant: TypeVariant.small,
+                              color: c.textMuted,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppText(
-                            t('common.appLock.settingsTitle'),
-                            variant: TypeVariant.body,
-                            weight: AppFontWeight.bold,
-                            maxLines: 1,
-                          ),
-                          const SizedBox(height: 1),
-                          AppText(
-                            t('common.appLock.settingsHelper'),
-                            variant: TypeVariant.small,
-                            color: c.textMuted,
-                          ),
-                        ],
+                      const SizedBox(width: Space.sm),
+                      Switch.adaptive(
+                        value: lockState.isEnabled,
+                        activeColor: c.brand(600),
+                        onChanged: lockState.isAuthenticating
+                            ? null
+                            : (val) async {
+                                final reason = val
+                                    ? t('common.appLock.enableReason')
+                                    : t('common.appLock.disableReason');
+                                await ref
+                                    .read(appLockProvider.notifier)
+                                    .setEnabled(val, localizedReason: reason);
+                              },
                       ),
-                    ),
-                    const SizedBox(width: Space.sm),
-                    Switch.adaptive(
-                      value: lockState.isEnabled,
-                      activeColor: c.brand(600),
-                      onChanged: lockState.isAuthenticating
-                          ? null
-                          : (val) async {
-                              final reason = val
-                                  ? t('common.appLock.enableReason')
-                                  : t('common.appLock.disableReason');
-                              await ref
-                                  .read(appLockProvider.notifier)
-                                  .setEnabled(val, localizedReason: reason);
-                            },
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
