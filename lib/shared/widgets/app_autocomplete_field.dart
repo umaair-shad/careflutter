@@ -20,8 +20,9 @@ class AppAutocompleteField extends StatefulWidget {
     this.prefix,
     this.keyboardType,
     this.inputFormatters,
-    this.textInputAction = TextInputAction.next,
+    this.textInputAction,
     this.maxLines = 1,
+    this.minLines,
   });
 
   final String? label;
@@ -31,8 +32,9 @@ class AppAutocompleteField extends StatefulWidget {
   final Widget? prefix;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
-  final TextInputAction textInputAction;
+  final TextInputAction? textInputAction;
   final int maxLines;
+  final int? minLines;
 
   @override
   State<AppAutocompleteField> createState() => _AppAutocompleteFieldState();
@@ -85,9 +87,13 @@ class _AppAutocompleteFieldState extends State<AppAutocompleteField> {
             focusNode: focusNode,
             keyboardType: widget.keyboardType,
             inputFormatters: widget.inputFormatters,
-            textInputAction: widget.textInputAction,
+            textInputAction: widget.textInputAction ??
+                (widget.maxLines > 1
+                    ? TextInputAction.newline
+                    : TextInputAction.next),
             onSubmitted: (_) => onFieldSubmitted(),
             maxLines: widget.maxLines,
+            minLines: widget.minLines,
             style: TextStyle(
                 fontFamily: kFontFamily, fontSize: 16, color: c.text),
             decoration: InputDecoration(

@@ -537,31 +537,13 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                               ),
                             ),
                             const SizedBox(height: Space.sm),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: AppAutocompleteField(
-                                    label: 'Duration',
-                                    hint: 'e.g. 5 days',
-                                    controller: _meds[i].durCtrl,
-                                    suggestions: _medDurations,
-                                    inputFormatters: [
-                                      LengthLimitingTextInputFormatter(50),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: Space.sm),
-                                Expanded(
-                                  child: AppAutocompleteField(
-                                    label: 'Instructions',
-                                    hint: 'e.g. Take after meals',
-                                    controller: _meds[i].notesCtrl,
-                                    suggestions: _medInstructions,
-                                    inputFormatters: [
-                                      LengthLimitingTextInputFormatter(500),
-                                    ],
-                                  ),
-                                ),
+                            AppAutocompleteField(
+                              label: 'Duration',
+                              hint: 'e.g. 5 days',
+                              controller: _meds[i].durCtrl,
+                              suggestions: _medDurations,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(50),
                               ],
                             ),
                             const SizedBox(height: 6),
@@ -615,6 +597,19 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                                   ],
                                 ],
                               ),
+                            ),
+                            const SizedBox(height: Space.sm),
+                            AppAutocompleteField(
+                              label: 'Instructions',
+                              hint: 'e.g. Take after meals with warm water, avoid dairy...',
+                              controller: _meds[i].notesCtrl,
+                              suggestions: _medInstructions,
+                              minLines: 2,
+                              maxLines: 3,
+                              keyboardType: TextInputType.multiline,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(500),
+                              ],
                             ),
                           ],
                         ),
@@ -729,9 +724,12 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                             const SizedBox(height: Space.sm),
                             AppAutocompleteField(
                               label: 'Instructions (optional)',
-                              hint: 'e.g. 10h fasting required',
+                              hint: 'e.g. 10h fasting required, avoid fatty foods before test...',
                               controller: _labs[i].notesCtrl,
                               suggestions: _labInstructions,
+                              minLines: 2,
+                              maxLines: 3,
+                              keyboardType: TextInputType.multiline,
                               inputFormatters: [
                                 LengthLimitingTextInputFormatter(500),
                               ],
