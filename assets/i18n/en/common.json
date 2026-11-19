@@ -41,34 +41,51 @@
     "checking": "Checking…"
   },
   "permissionSetup": {
+    "headerTitle": "Set up emergency access",
+    "headerBody": "Allow these so calls ring on the lock screen and visits track reliably in real time.",
+    "allSetTitle": "You're all set",
+    "allSetBody": "All permissions are ready for real-time calls and visits.",
+    "readyProgress": "{ready} of {total} ready",
     "step": "Step {current} of {total}",
     "allow": "Allow",
-    "openSettings": "Open settings",
+    "enable": "Enable",
+    "allowed": "Allowed",
+    "reviewed": "Done",
+    "allowNext": "Allow next permission",
+    "enableNext": "Enable {name}",
+    "continueToApp": "Continue to CareSaath",
+    "openSettings": "Settings",
     "skip": "Skip for now",
-    "oemHint": "Open settings, switch CareSaath on, then come back to continue.",
+    "settingsRowTitle": "App permissions",
+    "settingsRowHelper": "Notifications, location, microphone and lock-screen calls",
+    "oemHint": "Open settings, switch CareSaath on, then come back.",
     "notifications": {
-      "title": "Allow notifications",
-      "body": "Calls must ring and open even when the app is closed."
-    },
-    "callScreen": {
-      "title": "Calls on the lock screen",
-      "body": "Let an emergency call open the call screen when the phone is locked."
-    },
-    "battery": {
-      "title": "Keep calls audible",
-      "body": "Exclude CareSaath from battery optimisation so calls stay loud in the background."
-    },
-    "autostart": {
-      "title": "Allow auto-start",
-      "body": "Your phone stops apps from waking on their own. Turn on auto-start for CareSaath so a closed-app emergency call can still open."
-    },
-    "overlay": {
-      "title": "Show calls over other apps",
-      "body": "In phone settings, turn on BOTH 'Show on lock screen' and 'Display pop-up windows' for CareSaath. Together they let an emergency call open full-screen on a locked phone."
+      "title": "Notifications",
+      "body": "Ring and alert you for incoming calls and visit updates."
     },
     "location": {
-      "title": "Location for visits",
-      "body": "Used only for doorstep arrival and ETA during an accepted visit."
+      "title": "Location",
+      "body": "Live arrival tracking and accurate ETA during visits."
+    },
+    "microphone": {
+      "title": "Microphone",
+      "body": "Required for in-app emergency voice calls and voice notes."
+    },
+    "battery": {
+      "title": "Unrestricted background",
+      "body": "Prevents your phone from silencing calls while in the background."
+    },
+    "callScreen": {
+      "title": "Calls on lock screen",
+      "body": "Lets incoming emergency calls open full-screen when locked."
+    },
+    "overlay": {
+      "title": "Display over other apps",
+      "body": "Allows emergency call alerts to appear over other apps and the lock screen."
+    },
+    "autostart": {
+      "title": "Auto-start",
+      "body": "Allows CareSaath to wake up for incoming calls when the app is closed."
     }
   },
   "emergency": {

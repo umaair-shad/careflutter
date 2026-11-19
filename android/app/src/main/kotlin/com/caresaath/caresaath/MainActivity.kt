@@ -99,7 +99,7 @@ class MainActivity : FlutterActivity() {
         val maker = Build.MANUFACTURER.lowercase()
         return listOf(
             "xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "iqoo",
-            "huawei", "honor", "oneplus", "meizu", "asus", "samsung",
+            "huawei", "honor", "oneplus", "meizu", "asus",
         ).any { maker.contains(it) }
     }
 

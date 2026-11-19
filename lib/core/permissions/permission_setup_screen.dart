@@ -12,16 +12,17 @@ import '../theme/spacing.dart';
 import '../theme/typography.dart';
 import 'permission_setup.dart';
 
-/// inDrive-style, one-thing-at-a-time setup shown right after a real sign-in.
+/// Clean, full-screen Permission Readiness Checklist shown only when one or more
+/// permissions still need user action after the native OS dialogs run (or when
+/// opened manually from Settings).
 ///
-/// Runtime permissions are requested straight through Android's own dialog by
-/// the post-login hook. This widget is the soft bottom drawer used only for the
-/// OEM toggles that have no OS prompt (auto-start, lock-screen, overlay). It is
-/// rendered inline instead of pushed through [Navigator] because the
-/// `MaterialApp.router` builder sits ABOVE the Navigator here.
-///
-/// Mounted ABOVE the location gate but BELOW the call overlay: a live call must
-/// always be able to take over the screen, even mid-setup.
+/// Key UX guarantees:
+///  * Runtime permissions trigger Android/iOS's real native dialog directly.
+///  * Settings-only permissions (`callScreen`, `overlay`) open the exact OS
+///    settings screen and **automatically verify** on `AppLifecycleState.resumed`,
+///    flipping to a green "Allowed" badge without any fake "Continue" button.
+///  * Mounted ABOVE [LocationGate] and BELOW the call overlay so an incoming
+///    emergency call can always take over the screen.
 class PermissionSetupScreen extends ConsumerStatefulWidget {
   const PermissionSetupScreen({required this.child, super.key});
 
@@ -34,139 +35,174 @@ class PermissionSetupScreen extends ConsumerStatefulWidget {
 
 class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
     with WidgetsBindingObserver {
-  List<PermissionStep> _steps = const [];
-  int _index = 0;
+  /// Ordered list of steps displayed in this session. Keeping the initial list
+  /// intact lets granted items turn green in place instead of vanishing.
+  List<PermissionStep> _trackedSteps = const [];
+  Map<PermissionStep, PermissionItemStatus> _statuses = const {};
   bool _loading = false;
-  bool _busy = false;
-
-  /// An OEM step opens phone settings instead of a runtime dialog. Remember it
-  /// so the same button can then act as "Continue" — no extra "Done" button.
-  PermissionStep? _openedSettingsStep;
+  PermissionStep? _busyStep;
+  bool _awaitingAutostartReturn = false;
+  Timer? _autoFinishTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // A login can finish during a rebuild, so ref.listen below would miss it.
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoad());
   }
 
   @override
   void dispose() {
+    _autoFinishTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_recheck());
+    if (state != AppLifecycleState.resumed) return;
+    if (!ref.read(permissionSetupVisibleProvider)) return;
+    unawaited(_onResumed());
   }
 
   void _maybeLoad() {
     if (!ref.read(permissionSetupVisibleProvider)) return;
-    unawaited(_load());
+    unawaited(_load(initial: true));
   }
 
-  Future<void> _load() async {
+  Future<void> _onResumed() async {
+    if (_awaitingAutostartReturn) {
+      _awaitingAutostartReturn = false;
+      await markAutostartReviewed(ref);
+    }
+    await _load(initial: false);
+  }
+
+  Future<void> _load({required bool initial}) async {
     if (_loading) return;
     _loading = true;
-    // Runtime permissions were already asked through Android's own dialog by
-    // the post-login hook. Only OEM toggles need this drawer.
-    final steps =
-        (await pendingPermissionSteps(ref)).where(needsCustomPrompt).toList();
-    if (!mounted) return;
-    _loading = false;
-    if (steps.isEmpty) {
-      await finishPermissionSetup(ref);
-      return;
+    try {
+      final allItems = await checkAllPermissionItems(ref);
+      if (!mounted) return;
+
+      final liveMap = <PermissionStep, PermissionItemStatus>{
+        for (final item in allItems) item.step: item.status,
+      };
+
+      // When opening fresh: show all applicable steps if everything is already
+      // ready (e.g. opened from Settings), otherwise show all applicable steps
+      // so the user sees a complete, transparent readiness overview.
+      final steps = initial || _trackedSteps.isEmpty
+          ? allItems.map((i) => i.step).toList(growable: false)
+          : _trackedSteps;
+
+      // For OS-verifiable steps that disappeared from `allItems` because they
+      // are now granted (e.g. callScreen, overlay), mark them as granted.
+      final resolvedMap = <PermissionStep, PermissionItemStatus>{
+        for (final step in steps)
+          step: liveMap[step] ?? PermissionItemStatus.granted,
+      };
+
+      setState(() {
+        _trackedSteps = steps;
+        _statuses = resolvedMap;
+        _busyStep = null;
+      });
+
+      final allReady = steps.isNotEmpty &&
+          steps.every((s) => _isReady(resolvedMap[s]));
+
+      // Auto-complete cleanly once every item turns green during post-login
+      // setup (not when the user opened this screen manually from Settings).
+      if (allReady && !(await isPermissionSetupDone(ref))) {
+        _autoFinishTimer?.cancel();
+        _autoFinishTimer = Timer(const Duration(milliseconds: 550), () {
+          if (mounted && ref.read(permissionSetupVisibleProvider)) {
+            unawaited(finishPermissionSetup(ref));
+          }
+        });
+      }
+    } finally {
+      _loading = false;
     }
-    setState(() {
-      _steps = steps;
-      _index = 0;
-      _openedSettingsStep = null;
-    });
   }
 
-  /// Returning from an OEM settings page often grants the permission without
-  /// the app being notified. Drop any step that is no longer pending.
-  Future<void> _recheck() async {
-    if (!mounted || _steps.isEmpty) return;
-    final pending =
-        (await pendingPermissionSteps(ref)).where(needsCustomPrompt).toList();
-    if (!mounted) return;
-    setState(() {
-      _steps = _steps.where(pending.contains).toList(growable: false);
-      if (_index >= _steps.length) _index = _steps.length;
-    });
-    if (_index >= _steps.length) await finishPermissionSetup(ref);
-  }
+  bool _isReady(PermissionItemStatus? status) =>
+      status == PermissionItemStatus.granted ||
+      status == PermissionItemStatus.reviewed;
 
-  bool _isSettingsOnly(PermissionStep step) =>
-      step == PermissionStep.autostart ||
-      step == PermissionStep.overlay ||
-      step == PermissionStep.callScreen;
-
-  Future<void> _onPrimary() async {
-    final step = _steps[_index];
-    // The user has already been sent to phone settings for this step. A second
-    // tap is the confirmation; the drawer keeps a single action button.
-    if (_isSettingsOnly(step) && _openedSettingsStep == step) {
-      _advance();
-      return;
+  Future<void> _handleStepTap(PermissionStep step) async {
+    if (_busyStep != null) return;
+    setState(() => _busyStep = step);
+    if (step == PermissionStep.autostart) {
+      _awaitingAutostartReturn = true;
     }
-    setState(() => _busy = true);
     await performPermissionStep(ref, step);
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (_isSettingsOnly(step)) _openedSettingsStep = step;
-    });
-    // A runtime dialog resolves on its own; an OEM page needs a second tap.
-    if (!_isSettingsOnly(step)) _advance();
+    setState(() => _busyStep = null);
+    // Native dialogs resolve right here; re-check immediately so the row turns
+    // green without waiting for a resume event.
+    if (isNativeDialogStep(step)) {
+      await _load(initial: false);
+    }
   }
 
-  void _advance() {
-    setState(() {
-      _index++;
-      _busy = false;
-      _openedSettingsStep = null;
-    });
-    if (_index >= _steps.length) unawaited(finishPermissionSetup(ref));
+  Future<void> _handlePrimaryAction() async {
+    final nextPending = _trackedSteps.cast<PermissionStep?>().firstWhere(
+          (s) => s != null && !_isReady(_statuses[s]),
+          orElse: () => null,
+        );
+    if (nextPending != null) {
+      await _handleStepTap(nextPending);
+      return;
+    }
+    _autoFinishTimer?.cancel();
+    await finishPermissionSetup(ref);
+  }
+
+  Future<void> _handleDismiss() async {
+    _autoFinishTimer?.cancel();
+    await finishPermissionSetup(ref);
   }
 
   IconData _iconFor(PermissionStep step) => switch (step) {
-        PermissionStep.notifications => LucideIcons.bell,
-        PermissionStep.callScreen => LucideIcons.lock,
-        PermissionStep.battery => LucideIcons.batteryCharging,
-        PermissionStep.autostart => LucideIcons.zap,
-        PermissionStep.overlay => LucideIcons.layers,
+        PermissionStep.notifications => LucideIcons.bellRing,
         PermissionStep.location => LucideIcons.mapPin,
+        PermissionStep.microphone => LucideIcons.mic,
+        PermissionStep.battery => LucideIcons.batteryCharging,
+        PermissionStep.callScreen => LucideIcons.phoneIncoming,
+        PermissionStep.overlay => LucideIcons.layers,
+        PermissionStep.autostart => LucideIcons.zap,
       };
 
   @override
   Widget build(BuildContext context) {
     final visible = ref.watch(permissionSetupVisibleProvider);
-    ref.listen(permissionSetupVisibleProvider, (_, next) {
-      if (next == true) _maybeLoad();
+    ref.listen(permissionSetupVisibleProvider, (prev, next) {
+      if (next == true && prev != true) {
+        _trackedSteps = const [];
+        _statuses = const {};
+        _maybeLoad();
+      }
     });
 
-    if (!visible || _steps.isEmpty || _index >= _steps.length) {
-      return widget.child;
-    }
+    if (!visible) return widget.child;
 
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final step = _steps[_index];
-    final ns = 'common.permissionSetup';
-    final title = t('$ns.${step.name}.title');
-    final body = t('$ns.${step.name}.body');
-    final settingsOnly = _isSettingsOnly(step);
-    final actionLabel = settingsOnly
-        ? _openedSettingsStep == step
-            ? t('common.actions.continue')
-            : t('$ns.openSettings')
-        : t('$ns.allow');
-    final isAutostart = step == PermissionStep.autostart;
+    const ns = 'common.permissionSetup';
+
+    final total = _trackedSteps.length;
+    final readyCount =
+        _trackedSteps.where((s) => _isReady(_statuses[s])).length;
+    final allReady = total > 0 && readyCount == total;
+    final progress = total == 0 ? 0.0 : readyCount / total;
+    final nextPending = _trackedSteps.cast<PermissionStep?>().firstWhere(
+          (s) => s != null && !_isReady(_statuses[s]),
+          orElse: () => null,
+        );
+
+    final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Stack(
@@ -175,114 +211,376 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
         Positioned.fill(
           child: PopScope(
             canPop: false,
-            child: ColoredBox(
-              color: c.scrim,
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 32, end: 0),
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, dy, sheet) => Transform.translate(
-                    offset: Offset(0, dy),
-                    child: sheet,
-                  ),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(24)),
-                    ),
+            child: Material(
+              color: c.bg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Header
+                  Padding(
                     padding: EdgeInsets.fromLTRB(
                       Space.xl,
-                      Space.lg,
+                      topInset + Space.lg,
                       Space.xl,
-                      Space.lg + bottomInset,
+                      Space.md,
                     ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: c.primarySoft,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(_iconFor(step),
-                                size: 22, color: c.brand(700)),
-                          ),
-                          const SizedBox(height: Space.md),
-                          AppText(title,
-                              variant: TypeVariant.lead,
-                              weight: AppFontWeight.extrabold),
-                          const SizedBox(height: Space.xs),
-                          AppText(
-                            t('$ns.step', {
-                              'current': '${_index + 1}',
-                              'total': '${_steps.length}',
-                            }),
-                            variant: TypeVariant.small,
-                            color: c.textMuted,
-                          ),
-                          const SizedBox(height: Space.md),
-                          AppText(body,
-                              variant: TypeVariant.body, color: c.textMuted),
-                          if (settingsOnly) ...[
-                            const SizedBox(height: Space.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
                             Container(
-                              padding: const EdgeInsets.all(Space.md),
+                              width: 48,
+                              height: 48,
+                              alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: c.surfaceMuted,
-                                borderRadius: BorderRadius.circular(12),
+                                color: allReady
+                                    ? c.feedback('success50')
+                                    : c.brand(50),
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(LucideIcons.info,
-                                      size: 16, color: c.textSubtle),
-                                  const SizedBox(width: Space.sm),
-                                  Expanded(
-                                    child: AppText(t('$ns.oemHint'),
-                                        variant: TypeVariant.small,
-                                        color: c.textSubtle),
+                              child: Icon(
+                                allReady
+                                    ? LucideIcons.shieldCheck
+                                    : LucideIcons.shieldAlert,
+                                size: 24,
+                                color: allReady
+                                    ? c.feedback('success600')
+                                    : c.brand(700),
+                              ),
+                            ),
+                            const Spacer(),
+                            if (total > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.md,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: allReady
+                                      ? c.feedback('success50')
+                                      : c.surface,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: allReady
+                                        ? c.feedback('success200')
+                                        : c.border,
                                   ),
+                                ),
+                                child: AppText(
+                                  t('$ns.readyProgress', {
+                                    'ready': '$readyCount',
+                                    'total': '$total',
+                                  }),
+                                  variant: TypeVariant.small,
+                                  weight: AppFontWeight.bold,
+                                  color: allReady
+                                      ? c.feedback('success700')
+                                      : c.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.md),
+                        AppText(
+                          allReady
+                              ? t('$ns.allSetTitle')
+                              : t('$ns.headerTitle'),
+                          variant: TypeVariant.title,
+                          weight: AppFontWeight.extrabold,
+                        ),
+                        const SizedBox(height: Space.xs),
+                        AppText(
+                          allReady
+                              ? t('$ns.allSetBody')
+                              : t('$ns.headerBody'),
+                          variant: TypeVariant.body,
+                          color: c.textMuted,
+                        ),
+                        if (total > 0) ...[
+                          const SizedBox(height: Space.md),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(end: progress),
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, value, _) =>
+                                  LinearProgressIndicator(
+                                value: value,
+                                minHeight: 6,
+                                backgroundColor: c.surfaceMuted,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  allReady
+                                      ? c.feedback('success600')
+                                      : c.brand(600),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+
+                  // Scrollable grouped checklist
+                  Expanded(
+                    child: _trackedSteps.isEmpty
+                        ? Center(
+                            child: CircularProgressIndicator(
+                              color: c.brand(600),
+                              strokeWidth: 2.5,
+                            ),
+                          )
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(
+                              Space.xl,
+                              Space.xs,
+                              Space.xl,
+                              Space.lg,
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius:
+                                    BorderRadius.circular(Radii.card),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var i = 0;
+                                      i < _trackedSteps.length;
+                                      i++) ...[
+                                    if (i > 0)
+                                      Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: c.border,
+                                        indent: Space.lg,
+                                        endIndent: Space.lg,
+                                      ),
+                                    _PermissionRow(
+                                      icon: _iconFor(_trackedSteps[i]),
+                                      title: t(
+                                          '$ns.${_trackedSteps[i].name}.title'),
+                                      body: t(
+                                          '$ns.${_trackedSteps[i].name}.body'),
+                                      status: _statuses[_trackedSteps[i]] ??
+                                          PermissionItemStatus.pending,
+                                      isSettingsOnly:
+                                          isSettingsStep(_trackedSteps[i]),
+                                      busy: _busyStep == _trackedSteps[i],
+                                      allowLabel: t('$ns.allow'),
+                                      enableLabel: t('$ns.enable'),
+                                      settingsLabel: t('$ns.openSettings'),
+                                      allowedLabel: t('$ns.allowed'),
+                                      reviewedLabel: t('$ns.reviewed'),
+                                      onTap: () =>
+                                          _handleStepTap(_trackedSteps[i]),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
-                          ],
-                          const SizedBox(height: Space.lg),
-                          AppButton(
-                            label: actionLabel,
-                            block: true,
-                            loading: _busy,
-                            onPressed: _busy ? null : _onPrimary,
                           ),
-                          // Auto-start cannot be skipped: without it MIUI will
-                          // not wake the app for a closed-app emergency call.
-                          if (!isAutostart) ...[
-                            const SizedBox(height: Space.xs),
-                            Center(
-                              child: TextButton(
-                                onPressed: _busy ? null : _advance,
-                                child: Text(t('$ns.skip'),
-                                    style: TextStyle(color: c.textMuted)),
+                  ),
+
+                  // Clean footer
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      Space.xl,
+                      Space.md,
+                      Space.xl,
+                      Space.lg + bottomInset,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      border: Border(top: BorderSide(color: c.border)),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppButton(
+                          label: allReady
+                              ? t('$ns.continueToApp')
+                              : nextPending != null &&
+                                      isSettingsStep(nextPending)
+                                  ? t('$ns.enableNext', {
+                                      'name': t('$ns.${nextPending.name}.title')
+                                    })
+                                  : t('$ns.allowNext'),
+                          block: true,
+                          loading: _busyStep != null,
+                          onPressed:
+                              _busyStep != null ? null : _handlePrimaryAction,
+                        ),
+                        if (!allReady) ...[
+                          const SizedBox(height: Space.xs),
+                          Center(
+                            child: TextButton(
+                              onPressed:
+                                  _busyStep != null ? null : _handleDismiss,
+                              child: Text(
+                                t('$ns.skip'),
+                                style: TextStyle(color: c.textMuted),
                               ),
                             ),
-                          ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PermissionRow extends StatelessWidget {
+  const _PermissionRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.status,
+    required this.isSettingsOnly,
+    required this.busy,
+    required this.allowLabel,
+    required this.enableLabel,
+    required this.settingsLabel,
+    required this.allowedLabel,
+    required this.reviewedLabel,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final PermissionItemStatus status;
+  final bool isSettingsOnly;
+  final bool busy;
+  final String allowLabel;
+  final String enableLabel;
+  final String settingsLabel;
+  final String allowedLabel;
+  final String reviewedLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final isGranted = status == PermissionItemStatus.granted;
+    final isReviewed = status == PermissionItemStatus.reviewed;
+    final isReady = isGranted || isReviewed;
+    final canTap = !busy && !isGranted;
+
+    final pillLabel = switch (status) {
+      PermissionItemStatus.granted => allowedLabel,
+      PermissionItemStatus.reviewed => reviewedLabel,
+      PermissionItemStatus.permanentlyDenied => settingsLabel,
+      PermissionItemStatus.pending => isSettingsOnly ? enableLabel : allowLabel,
+    };
+
+    return InkWell(
+      onTap: canTap ? onTap : null,
+      borderRadius: BorderRadius.circular(Radii.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.lg,
+          vertical: Space.md,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isReady ? c.feedback('success50') : c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(
+                isReady ? LucideIcons.check : icon,
+                size: 20,
+                color: isReady ? c.feedback('success600') : c.brand(700),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(
+                    title,
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.bold,
+                    color: isGranted ? c.textMuted : c.text,
+                  ),
+                  const SizedBox(height: 2),
+                  AppText(
+                    body,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            if (busy)
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: c.brand(600),
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: isReady ? c.feedback('success50') : c.brand(50),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isReady ? c.feedback('success200') : c.brand(200),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isReady) ...[
+                      Icon(
+                        LucideIcons.check,
+                        size: 13,
+                        color: c.feedback('success700'),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      pillLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            isReady ? c.feedback('success700') : c.brand(700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../features/auth/state/auth_controller.dart';
 import '../../shared/widgets/app_button.dart';
@@ -13,7 +14,7 @@ import 'location_service.dart';
 
 /// Banking-style gate: once signed in, the app cannot be used while the phone's
 /// location services are off. The overlay has no dismiss affordance and back is
-/// disabled; it re-checks every time the app resumes from location settings.
+/// disabled; it re-checks automatically every time the app resumes from settings.
 class LocationGate extends ConsumerStatefulWidget {
   const LocationGate({required this.child, super.key});
 
@@ -63,7 +64,6 @@ class _LocationGateState extends ConsumerState<LocationGate>
 
   Future<void> _openSettings() async {
     await Geolocator.openLocationSettings();
-    // iOS/Android return here without a lifecycle resume in some cases.
     await _check();
   }
 
@@ -85,35 +85,61 @@ class _LocationGateState extends ConsumerState<LocationGate>
         Positioned.fill(
           child: PopScope(
             canPop: false,
-            child: Container(
-              color: Colors.black.withValues(alpha: 0.72),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(Space.lg),
-              child: Card(
-                color: c.surface,
-                surfaceTintColor: Colors.transparent,
+            child: ColoredBox(
+              color: c.scrim,
+              child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(Space.lg),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Icon(Icons.location_off, size: 40, color: c.brand(700)),
-                      const SizedBox(height: Space.md),
-                      AppText(t('common.locationGate.title'),
-                          weight: AppFontWeight.bold,
-                          variant: TypeVariant.title,
-                          align: TextAlign.center),
-                      const SizedBox(height: Space.sm),
-                      AppText(t('common.locationGate.message'),
-                          color: c.textMuted, align: TextAlign.center),
-                      const SizedBox(height: Space.lg),
-                      AppButton(
-                        label: t('common.locationGate.openSettings'),
-                        block: true,
-                        onPressed: _openSettings,
-                      ),
-                    ],
+                  padding: const EdgeInsets.all(Space.xl),
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    padding: const EdgeInsets.all(Space.xl),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.brand(50),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(
+                              LucideIcons.mapPinOff,
+                              size: 26,
+                              color: c.brand(700),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: Space.md),
+                        AppText(
+                          t('common.locationGate.title'),
+                          weight: AppFontWeight.extrabold,
+                          variant: TypeVariant.lead,
+                          align: TextAlign.center,
+                        ),
+                        const SizedBox(height: Space.xs),
+                        AppText(
+                          t('common.locationGate.message'),
+                          variant: TypeVariant.body,
+                          color: c.textMuted,
+                          align: TextAlign.center,
+                        ),
+                        const SizedBox(height: Space.lg),
+                        AppButton(
+                          label: t('common.locationGate.openSettings'),
+                          block: true,
+                          onPressed: _openSettings,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
+import '../../../core/permissions/permission_setup.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -91,6 +92,69 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Entrance(
+            child: Material(
+              color: c.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Radii.card),
+                side: BorderSide(color: c.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () =>
+                    ref.read(permissionSetupVisibleProvider.notifier).show(),
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.lg),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.md),
+                        ),
+                        child: Icon(
+                          LucideIcons.shieldCheck,
+                          size: 20,
+                          color: c.brand(700),
+                        ),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppText(
+                              t('common.permissionSetup.settingsRowTitle'),
+                              variant: TypeVariant.body,
+                              weight: AppFontWeight.bold,
+                              maxLines: 1,
+                            ),
+                            const SizedBox(height: 1),
+                            AppText(
+                              t('common.permissionSetup.settingsRowHelper'),
+                              variant: TypeVariant.small,
+                              color: c.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Icon(
+                        LucideIcons.chevronRight,
+                        size: 18,
+                        color: c.textSubtle,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

@@ -13,6 +13,7 @@
     <!-- MIUI suppresses full-screen call intents unless "show over other apps"
          / "show on lock screen" is granted for the package. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Care Saath"

@@ -7,22 +7,21 @@ import '../../features/caregiver/data/caregiver_providers.dart';
 import '../../features/customer/data/customer_providers.dart';
 import '../push/push_providers.dart';
 import 'permission_setup.dart' show
+    checkAllPermissionItems,
     finishPermissionSetup,
+    isNativeDialogStep,
     isPermissionSetupDone,
-    needsCustomPrompt,
     performPermissionStep,
-    pendingPermissionSteps,
     permissionSetupVisibleProvider;
 
-/// One-time setup for the permissions a closed-app emergency call depends on.
+/// One-time post-login permission flow:
 ///
-/// Two entry points, both harmless to repeat:
-///  * a real sign-in/sign-up (`signInEpoch` only increments there), and
-///  * a restored session right after `boot()` finishes — a user who is already
-///    logged in still needs the MIUI/lock-screen grants and a fresh device
-///    registration, and must not be forced to log out to get them.
-///
-/// Splash/welcome/signed-out states never trigger it.
+/// 1. Triggers ONLY true native OS dialogs first (notifications, location,
+///    microphone, battery optimization) with zero custom modals in front of them.
+/// 2. Re-checks live OS flags. If everything is granted, finishes silently.
+/// 3. Only if something is still missing (a denied runtime permission, or
+///    Settings-only grants like lock-screen calls / overlay / OEM auto-start),
+///    shows the clean full-screen Permission Readiness Checklist.
 void wirePostLoginPermissions(WidgetRef ref) {
   ref.listen<int>(
     authControllerProvider.select((s) => s.signInEpoch),
@@ -46,29 +45,32 @@ Future<void> _maybeStartSetup(WidgetRef ref) async {
   final role = ref.read(authControllerProvider.select((s) => s.role));
   if (role == null) return;
 
-  // A returning user with an existing grant must stay reachable for calls even
-  // though they will never see an OS prompt again. This also refreshes a device
-  // token that a sign-out (or a stale backend row) may have dropped.
+  // Keep returning users reachable for incoming calls and refresh stale tokens.
   if (await ref.read(pushServiceProvider).hasPermission()) {
     await _registerDevice(ref, role);
   }
 
   if (await isPermissionSetupDone(ref)) return;
-  final pending = await pendingPermissionSteps(ref);
 
-  // Notifications, battery optimisation and location already have an Android
-  // dialog. Ask for them directly, one after another — no custom sheet, no
-  // arrows or underlines in front of the real OS prompt.
-  for (final step in pending) {
-    if (!needsCustomPrompt(step)) await performPermissionStep(ref, step);
+  final initial = await checkAllPermissionItems(ref);
+
+  // Step 1: Fire native OS dialogs cleanly, one after another — no fake modals.
+  for (final item in initial) {
+    if (!item.isReady && isNativeDialogStep(item.step)) {
+      await performPermissionStep(ref, item.step);
+    }
   }
 
-  final custom = pending.where(needsCustomPrompt).toList();
-  if (custom.isEmpty) {
+  // Step 2: Re-check real OS flags after native dialogs complete.
+  final remaining =
+      (await checkAllPermissionItems(ref)).where((i) => !i.isReady).toList();
+  if (remaining.isEmpty) {
     await finishPermissionSetup(ref);
     return;
   }
-  debugPrint('[permissions] setup needed for ${custom.length} OEM steps');
+
+  debugPrint(
+      '[permissions] showing checklist for ${remaining.length} remaining items');
   ref.read(permissionSetupVisibleProvider.notifier).show();
 }
 
