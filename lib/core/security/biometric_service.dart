@@ -60,12 +60,12 @@ class BiometricService {
     try {
       return await _auth.authenticate(
         localizedReason: localizedReason,
-        options: AuthenticationOptions(
-          stickyAuth: true,
-          biometricOnly: biometricOnly,
-          useErrorDialogs: true,
-        ),
+        biometricOnly: biometricOnly,
+        persistAcrossBackgrounding: true,
       );
+    } on LocalAuthException catch (e) {
+      debugPrint('[biometric] authenticate LocalAuthException: $e');
+      return false;
     } on PlatformException catch (e) {
       debugPrint('[biometric] authenticate error: $e');
       return false;
