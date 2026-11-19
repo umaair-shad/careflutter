@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
 import '../../../core/permissions/permission_setup.dart';
+import '../../../core/security/app_lock_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -24,6 +25,7 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
     final t = ref.watch(translateProvider);
+    final lockState = ref.watch(appLockProvider);
 
     return AppScreen(
       title: t('p4Misc.settings.title'),
@@ -154,6 +156,79 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          Entrance(
+            child: Material(
+              color: c.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Radii.card),
+                side: BorderSide(color: c.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.lg,
+                  vertical: Space.md,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.brand(50),
+                        borderRadius: BorderRadius.circular(Radii.md),
+                      ),
+                      child: Icon(
+                        lockState.hasFace
+                            ? LucideIcons.scanFace
+                            : LucideIcons.fingerprint,
+                        size: 20,
+                        color: c.brand(700),
+                      ),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppText(
+                            t('common.appLock.settingsTitle'),
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.bold,
+                            maxLines: 1,
+                          ),
+                          const SizedBox(height: 1),
+                          AppText(
+                            t('common.appLock.settingsHelper'),
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Switch.adaptive(
+                      value: lockState.isEnabled,
+                      activeColor: c.brand(600),
+                      onChanged: lockState.isAuthenticating
+                          ? null
+                          : (val) async {
+                              final reason = val
+                                  ? t('common.appLock.enableReason')
+                                  : t('common.appLock.disableReason');
+                              await ref
+                                  .read(appLockProvider.notifier)
+                                  .setEnabled(val, localizedReason: reason);
+                            },
+                    ),
+                  ],
                 ),
               ),
             ),

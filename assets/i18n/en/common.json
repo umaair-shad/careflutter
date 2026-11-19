@@ -185,5 +185,16 @@
     "noPreview": "Preview not available",
     "noInlinePreview": "This file can't be previewed here",
     "notFound": "Conversation not found"
+  },
+  "appLock": {
+    "title": "CareSaath is locked",
+    "message": "Use your fingerprint, face, or screen PIN to access your visits, messages, and profile.",
+    "unlockButton": "Unlock CareSaath",
+    "authReason": "Confirm your fingerprint or screen lock to open CareSaath",
+    "enableReason": "Confirm your fingerprint or screen lock to enable App Lock",
+    "disableReason": "Confirm your fingerprint or screen lock to disable App Lock",
+    "settingsTitle": "Biometric app lock",
+    "settingsHelper": "Require fingerprint, face, or device PIN to open CareSaath",
+    "notSupported": "Biometrics are not set up on this device"
   }
 }

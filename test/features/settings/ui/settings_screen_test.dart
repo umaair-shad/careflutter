@@ -57,6 +57,10 @@ void main() {
     expect(find.text('Small'), findsOneWidget);
     expect(find.text('Medium'), findsOneWidget);
     expect(find.text('Large'), findsOneWidget);
+
+    // Verify Permissions and App Lock controls
+    expect(find.text('App permissions'), findsOneWidget);
+    expect(find.text('Biometric app lock'), findsOneWidget);
   });
 
   testWidgets('SettingsScreen allows switching language to Urdu and back',

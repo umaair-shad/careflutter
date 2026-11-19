@@ -8,6 +8,7 @@ import '../core/permissions/post_login_permissions.dart';
 import '../core/push/push_providers.dart';
 import '../core/realtime/realtime_invalidation.dart';
 import '../core/realtime/realtime_service.dart';
+import '../core/security/app_lock_gate.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/state/auth_controller.dart';
 import '../features/calling/call_controller.dart';
@@ -65,7 +66,9 @@ class _CareSaathAppState extends ConsumerState<CareSaathApp> {
         textDirection:
             settings.isRTL ? TextDirection.rtl : TextDirection.ltr,
         child: _CallOverlayHost(
-          child: PermissionSetupScreen(child: LocationGate(child: child!)),
+          child: AppLockGate(
+            child: PermissionSetupScreen(child: LocationGate(child: child!)),
+          ),
         ),
       ),
     );
