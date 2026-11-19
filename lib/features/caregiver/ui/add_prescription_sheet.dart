@@ -36,6 +36,16 @@ const _medFrequencies = [
   'Three times daily (TDS)', 'Four times daily (QDS)', 'Every 8 hours',
   'Every 12 hours', 'As needed (SOS / PRN)',
 ];
+
+const _quickFrequencies = [
+  ('1-0-1 (Twice daily)', '1-0-1'),
+  ('1-1-1 (Thrice daily)', '1-1-1'),
+  ('1-0-0 (Morning)', '1-0-0'),
+  ('0-0-1 (Night)', '0-0-1'),
+  ('As needed (SOS)', 'SOS'),
+];
+
+const _quickDurations = ['3 days', '5 days', '7 days', '10 days', '14 days'];
 const _medDurations = [
   '3 days', '5 days', '7 days', '10 days', '14 days', '1 month',
   'Ongoing / As directed',
@@ -470,6 +480,62 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 6),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  Text('Frequency: ',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textSubtle)),
+                                  for (final (fullText, shortLabel)
+                                      in _quickFrequencies) ...[
+                                    InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          _meds[i].freqCtrl.text = fullText;
+                                        });
+                                      },
+                                      borderRadius:
+                                          BorderRadius.circular(Radii.pill),
+                                      child: Container(
+                                        margin:
+                                            const EdgeInsets.only(right: 6),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: _meds[i].freqCtrl.text ==
+                                                  fullText
+                                              ? c.brand(50)
+                                              : c.surfaceMuted,
+                                          borderRadius: BorderRadius.circular(
+                                              Radii.pill),
+                                          border: Border.all(
+                                            color: _meds[i].freqCtrl.text ==
+                                                    fullText
+                                                ? c.brand(300)
+                                                : c.border,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          shortLabel,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: _meds[i].freqCtrl.text ==
+                                                    fullText
+                                                ? c.brand(700)
+                                                : c.textMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                             const SizedBox(height: Space.sm),
                             Row(
                               children: [
@@ -497,6 +563,58 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                                   ),
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 6),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  Text('Duration: ',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textSubtle)),
+                                  for (final d in _quickDurations) ...[
+                                    InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          _meds[i].durCtrl.text = d;
+                                        });
+                                      },
+                                      borderRadius:
+                                          BorderRadius.circular(Radii.pill),
+                                      child: Container(
+                                        margin:
+                                            const EdgeInsets.only(right: 6),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: _meds[i].durCtrl.text == d
+                                              ? c.brand(50)
+                                              : c.surfaceMuted,
+                                          borderRadius: BorderRadius.circular(
+                                              Radii.pill),
+                                          border: Border.all(
+                                            color: _meds[i].durCtrl.text == d
+                                                ? c.brand(300)
+                                                : c.border,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          d,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: _meds[i].durCtrl.text == d
+                                                ? c.brand(700)
+                                                : c.textMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
