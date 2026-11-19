@@ -1044,7 +1044,7 @@ class _RequestDetailSheet extends StatelessWidget {
                                 onPressed: () => _openMaps(context, lat, lng),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: c.accent(700),
-                                  side: BorderSide(color: c.accent(300)),
+                                  side: BorderSide(color: c.accent(200)),
                                   backgroundColor: c.accent(50),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 8),

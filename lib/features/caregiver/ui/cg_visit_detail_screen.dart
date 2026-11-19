@@ -1056,7 +1056,7 @@ class _HeroHeader extends ConsumerWidget {
                               onPressed: onNavigate,
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: c.accent(700),
-                                side: BorderSide(color: c.accent(300)),
+                                side: BorderSide(color: c.accent(200)),
                                 backgroundColor: c.accent(50),
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 9),
