@@ -980,7 +980,7 @@ class _HeroHeader extends ConsumerWidget {
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(Radii.xs),
+                          borderRadius: BorderRadius.circular(Radii.sm),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1002,7 +1002,7 @@ class _HeroHeader extends ConsumerWidget {
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(Radii.xs),
+                          borderRadius: BorderRadius.circular(Radii.sm),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

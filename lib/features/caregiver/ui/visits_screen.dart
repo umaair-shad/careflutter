@@ -706,7 +706,7 @@ class _VisitCard extends ConsumerWidget {
                                 decoration: BoxDecoration(
                                   color: c.surfaceMuted,
                                   borderRadius:
-                                      BorderRadius.circular(Radii.xs),
+                                      BorderRadius.circular(Radii.sm),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -732,7 +732,7 @@ class _VisitCard extends ConsumerWidget {
                                   decoration: BoxDecoration(
                                     color: c.surfaceMuted,
                                     borderRadius:
-                                        BorderRadius.circular(Radii.xs),
+                                        BorderRadius.circular(Radii.sm),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
