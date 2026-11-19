@@ -9,7 +9,7 @@ import '../push/push_providers.dart';
 import 'permission_setup.dart' show
     checkAllPermissionItems,
     finishPermissionSetup,
-    isNativeDialogStep,
+    isAutoPromptStep,
     isPermissionSetupDone,
     performPermissionStep,
     permissionSetupVisibleProvider;
@@ -54,9 +54,11 @@ Future<void> _maybeStartSetup(WidgetRef ref) async {
 
   final initial = await checkAllPermissionItems(ref);
 
-  // Step 1: Fire native OS dialogs cleanly, one after another — no fake modals.
+  // Step 1: Prompt standard runtime permissions (notifications, location, mic).
+  // Sensitive system requests like battery optimization are intentionally kept
+  // on the readiness checklist so the user sees their full rationale first.
   for (final item in initial) {
-    if (!item.isReady && isNativeDialogStep(item.step)) {
+    if (!item.isReady && isAutoPromptStep(item.step)) {
       await performPermissionStep(ref, item.step);
     }
   }

@@ -101,6 +101,14 @@ bool isNativeDialogStep(PermissionStep step) =>
     step == PermissionStep.microphone ||
     step == PermissionStep.battery;
 
+/// True for standard runtime permissions that can be requested right after login.
+/// Battery optimization is intentionally excluded here so the user sees its full
+/// title and rationale on the readiness checklist before the OS prompt appears.
+bool isAutoPromptStep(PermissionStep step) =>
+    step == PermissionStep.notifications ||
+    step == PermissionStep.location ||
+    step == PermissionStep.microphone;
+
 /// True for Android special/OEM permissions that must open a Settings screen.
 bool isSettingsStep(PermissionStep step) => !isNativeDialogStep(step);
 
