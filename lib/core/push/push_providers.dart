@@ -50,6 +50,13 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
     debugPrint('[push] ignored call push: no signed-in role');
     return;
   }
+  // If the app was killed, the only thing that can clear our ringing
+  // notification is the server's missed/ended/rejected push.
+  final endedCallId = _callEndId(message.data);
+  if (endedCallId != null) {
+    await cancelIncomingCallNotification(endedCallId);
+    return;
+  }
   final call = _callPush(message.data);
   if (call == null) return;
   await _savePendingCall(call);
@@ -98,6 +105,11 @@ void wirePushLifecycle(WidgetRef ref) {
     // A push means something changed on the server (booking, chat, payment,
     // notification) — refresh every cached list, not just one unread badge.
     ref.read(dataRefreshProvider).all();
+    final endedCallId = _callEndId(message.data);
+    if (endedCallId != null) {
+      await cancelIncomingCallNotification(endedCallId);
+      return;
+    }
     await _onCallPush(ref, message.data);
   });
 
@@ -114,15 +126,19 @@ void wirePushLifecycle(WidgetRef ref) {
 
   // A locally posted full-screen call notification is not an FCM message, so a
   // cold-start tap only reaches us through its payload. Restore the ring UI.
-  final tapped = consumeLocalNotificationTap();
-  if (tapped != null) {
+  // Initialise first: the local-notification plugin is what records both the
+  // tap callback and the full-screen-intent launch payload. Reading the tap at
+  // build time (before init) silently lost the call screen on cold start.
+  unawaited(initLocalNotifications().then((_) async {
+    final tapped = consumeLocalNotificationTap();
+    if (tapped == null) return;
     try {
       final decoded = jsonDecode(tapped);
-      if (decoded is Map<String, dynamic>) _onCallPush(ref, decoded);
+      if (decoded is Map<String, dynamic>) await _onCallPush(ref, decoded);
     } on FormatException {
       // Not a call payload — nothing to restore.
     }
-  }
+  }));
 
   // A call push that arrived while the app was closed is replayed as soon as
   // the authenticated socket is ready — NOT at build time, when there is no
@@ -225,6 +241,30 @@ Map<String, dynamic>? _callPush(Map<String, dynamic> data) {
   };
 }
 
+/// The server also pushes call.missed / call.ended / call.rejected with the
+/// same `{ notificationId, event, payload }` envelope. When the app was killed,
+/// these are the only signal that can clear our ringing notification.
+String? _callEndId(Map<String, dynamic> data) {
+  final event = data['event']?.toString();
+  if (event != 'call.missed' && event != 'call.ended' && event != 'call.rejected') {
+    return null;
+  }
+  final raw = data['payload'] ?? data['call'];
+  Map<String, dynamic>? payload;
+  if (raw is String) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) payload = Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      // fall through to the flat data keys
+    }
+  } else if (raw is Map) {
+    payload = Map<String, dynamic>.from(raw);
+  }
+  return (payload?['callId'] ?? data['callId'] ?? data['notificationId'])
+      ?.toString();
+}
+
 Future<void> _savePendingCall(Map<String, dynamic> call) async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -238,6 +278,10 @@ Future<void> _onCallPush(WidgetRef ref, Map<String, dynamic> data) async {
   final call = _callPush(data);
   if (call == null) return;
   await _savePendingCall(call);
+  // Once the app is actually opening for this call, the heads-up has done its
+  // job. The live overlay and its native ringtone take over from here.
+  final callId = call['callId']?.toString();
+  if (callId != null) await cancelIncomingCallNotification(callId);
   // The socket may not be up yet; the controller repeats this on every connect.
   ref.read(callControllerProvider.notifier).requestCallSync();
 }
