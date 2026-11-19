@@ -6,6 +6,7 @@ import '../../features/auth/state/auth_controller.dart';
 import '../../features/caregiver/data/caregiver_providers.dart';
 import '../../features/customer/data/customer_providers.dart';
 import '../location/location_service.dart';
+import '../push/local_notifications.dart';
 import '../push/push_providers.dart';
 
 /// One-time permission setup that runs **only after a successful login**.
@@ -29,6 +30,8 @@ void wirePostLoginPermissions(WidgetRef ref) {
       // Notifications first: this is the Android 13 POST_NOTIFICATIONS prompt.
       final granted = await ref.read(pushServiceProvider).requestPermission();
       if (granted) {
+        // Emergency calls must be able to open over the lock screen (Android 14+).
+        await ensureCallScreenPermission();
         await _registerDevice(ref, role);
       } else {
         debugPrint('[permissions] notification permission denied');

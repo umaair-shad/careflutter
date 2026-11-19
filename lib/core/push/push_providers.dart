@@ -130,6 +130,21 @@ void wirePushLifecycle(WidgetRef ref) {
   // tap callback and the full-screen-intent launch payload. Reading the tap at
   // build time (before init) silently lost the call screen on cold start.
   unawaited(initLocalNotifications().then((_) async {
+    // The native receiver may have launched us directly from the FCM broadcast
+    // before the background isolate saved its pending-call flag.
+    final extras = await consumeIncomingCallExtras();
+    final extraCallId = extras?['callId'];
+    final extraVisitId = extras?['visitId'];
+    if (extraCallId != null && extraCallId.isNotEmpty) {
+      await _savePendingCall({
+        'callId': extraCallId,
+        'visitId':
+            ((extraVisitId?.isNotEmpty) ?? false) ? extraVisitId : null,
+        'expiresAt':
+            DateTime.now().add(_pendingCallTtl).millisecondsSinceEpoch,
+      });
+      ref.read(callControllerProvider.notifier).requestCallSync();
+    }
     final tapped = consumeLocalNotificationTap();
     if (tapped == null) return;
     try {

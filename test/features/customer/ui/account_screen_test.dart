@@ -91,12 +91,12 @@ void main() {
     expect(find.text('Language'), findsNothing);
     expect(find.text('App language'), findsNothing);
 
-    // Verify SUPPORT items: Help, Terms, Privacy, About, Contact, Sign out
+    // Verify SUPPORT items: Help, Terms, Privacy, Sign out (no About/Contact)
     expect(find.text('Help & support'), findsOneWidget);
     expect(find.text('Terms of Service'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
-    expect(find.text('About'), findsOneWidget);
-    expect(find.text('Contact'), findsOneWidget);
+    expect(find.text('About'), findsNothing);
+    expect(find.text('Contact'), findsNothing);
     expect(find.text('Sign out'), findsOneWidget);
   });
 }

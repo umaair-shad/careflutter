@@ -33,8 +33,6 @@ import '../features/caregiver/ui/cg_visit_detail_screen.dart';
 import '../features/caregiver/ui/earnings_screen.dart';
 import '../features/caregiver/ui/reports_screen.dart';
 import '../features/chat/ui/chat_thread_screen.dart';
-import '../features/legal/ui/about_screen.dart';
-import '../features/legal/ui/contact_screen.dart';
 import '../features/legal/ui/privacy_screen.dart';
 import '../features/legal/ui/terms_screen.dart';
 import '../features/settings/ui/notification_prefs_screen.dart';
@@ -207,9 +205,6 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(path: '/legal/terms', builder: (c, s) => const TermsScreen()),
       GoRoute(
           path: '/legal/privacy', builder: (c, s) => const PrivacyScreen()),
-      GoRoute(path: '/legal/about', builder: (c, s) => const AboutScreen()),
-      GoRoute(
-          path: '/legal/contact', builder: (c, s) => const ContactScreen()),
     ],
   );
 }

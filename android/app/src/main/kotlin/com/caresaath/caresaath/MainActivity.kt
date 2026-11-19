@@ -1,12 +1,13 @@
 package com.caresaath.caresaath
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.media.AudioAttributes
+import android.content.Intent
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -16,12 +17,11 @@ class MainActivity : FlutterActivity() {
     private val callAudioChannel = "com.caresaath/call_audio"
     private var ringPlayer: MediaPlayer? = null
     private var ringWakeLock: PowerManager.WakeLock? = null
+    private var previousRingVolume: Int? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        createPushChannels()
-        // A looping ringtone that behaves like a phone call. The notification
-        // plays the channel sound once; this keeps ringing until answer/reject.
+        PushChannels.create(applicationContext)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, callAudioChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -35,47 +35,44 @@ class MainActivity : FlutterActivity() {
                         stopRingtone()
                         result.success(null)
                     }
+                    // Android 14+ requires this permission for call-style
+                    // full-screen intents on non-dialer apps.
+                    "ensureFullScreenIntent" -> {
+                        ensureFullScreenIntent()
+                        result.success(null)
+                    }
+                    "consumeIncomingCallExtras" -> {
+                        val id = intent.getStringExtra("incomingCallId")
+                        if (id.isNullOrEmpty()) {
+                            result.success(null)
+                        } else {
+                            val extras = mapOf(
+                                "callId" to id,
+                                "visitId" to (intent.getStringExtra("incomingVisitId") ?: ""),
+                            )
+                            intent.removeExtra("incomingCallId")
+                            intent.removeExtra("incomingVisitId")
+                            result.success(extras)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
 
-    /**
-     * Android 8+ drops notifications whose channel does not exist, so create
-     * both channels eagerly at startup — before any push can arrive after login.
-     * The ids must match the backend (`caresaath-default`, `caresaath-calls`).
-     */
-    private fun createPushChannels() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    private fun ensureFullScreenIntent() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         val manager = getSystemService(NotificationManager::class.java)
-        val alerts = NotificationChannel(
-            "caresaath-default",
-            "CareSaath notifications",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Booking, payment, safety and chat updates"
-            enableVibration(true)
-        }
-        // Channel ids are immutable once created: use v2 so the new 30s wav
-        // actually replaces the old short tone on devices that already ran
-        // the app. Must match Dart's kCallChannelId.
-        val calls = NotificationChannel(
-            "caresaath-calls-v2",
-            "Incoming calls",
-            NotificationManager.IMPORTANCE_MAX,
-        ).apply {
-            description = "Ringing for incoming CareSaath calls"
-            enableVibration(true)
-            setSound(
-                Uri.parse("android.resource://${packageName}/${R.raw.ringtone}"),
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
+        if (manager.canUseFullScreenIntent()) return
+        try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                    .setData(Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
+        } catch (e: Exception) {
+            Log.w("CareSaathCall", "full-screen intent settings unavailable: ${e.message}")
         }
-        manager.createNotificationChannel(alerts)
-        manager.createNotificationChannel(calls)
     }
 
     /** Idempotent: repeated start calls never layer two players on top of each other. */
@@ -83,20 +80,27 @@ class MainActivity : FlutterActivity() {
         if (ringPlayer?.isPlaying == true) return
         stopRingtone()
         try {
+            val audio = getSystemService(AudioManager::class.java)
+            previousRingVolume = audio.getStreamVolume(AudioManager.STREAM_RING)
+            // Emergency calls must be audible even if the ringer was left low.
+            audio.setStreamVolume(
+                AudioManager.STREAM_RING,
+                audio.getStreamMaxVolume(AudioManager.STREAM_RING),
+                0,
+            )
             val power = getSystemService(PowerManager::class.java)
             ringWakeLock = power
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "caresaath:incoming_call")
                 .apply {
                     setReferenceCounted(false)
-                    acquire(60_000L)
+                    acquire(70_000L)
                 }
-            val uri = Uri.parse("android.resource://${packageName}/${R.raw.ringtone}")
             val player = MediaPlayer().apply {
-                setDataSource(applicationContext, uri)
+                setDataSource(applicationContext, PushChannels.ringtoneUri(applicationContext))
                 setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
                 isLooping = true
@@ -105,7 +109,7 @@ class MainActivity : FlutterActivity() {
                 start()
             }
             ringPlayer = player
-            Log.d("CareSaathCall", "ringtone playing")
+            Log.d("CareSaathCall", "ringtone playing (system default)")
         } catch (e: Exception) {
             Log.w("CareSaathCall", "ringtone failed: ${e.message}")
             stopRingtone()
@@ -127,6 +131,14 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
         }
         ringWakeLock = null
+        previousRingVolume?.let { volume ->
+            try {
+                getSystemService(AudioManager::class.java)
+                    .setStreamVolume(AudioManager.STREAM_RING, volume, 0)
+            } catch (_: Exception) {
+            }
+        }
+        previousRingVolume = null
     }
 
     override fun onDestroy() {

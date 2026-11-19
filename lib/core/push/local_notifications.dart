@@ -13,7 +13,7 @@ const kAlertChannelId = 'caresaath-default';
 // Android notification channels are IMMUTABLE after their sound is set. The
 // old channel kept the original short/silent tone even after the wav was
 // replaced, so calls need a fresh channel id for the new 30-second ringtone.
-const kCallChannelId = 'caresaath-calls-v2';
+const kCallChannelId = 'caresaath-calls-v3';
 
 /// Native hook for a looping ringtone (MainActivity.kt). Navigation sounds and
 /// other platforms simply ignore the missing method.
@@ -29,6 +29,29 @@ Future<void> startCallRingtone() async {
     // registered there. The notification's ringing channel keeps sounding;
     // logging the failure makes it distinguishable from a broken ringtone.
     debugPrint('[push] startRingtone unavailable: $e');
+  }
+}
+
+/// Android 14+ gates full-screen call intents behind a user grant. Ask for it
+/// once after login so the call screen can open over the lock screen.
+Future<void> ensureCallScreenPermission() async {
+  try {
+    await _callAudioChannel.invokeMethod<void>('ensureFullScreenIntent');
+  } catch (e) {
+    debugPrint('[push] ensureFullScreenIntent failed: $e');
+  }
+}
+
+/// Extras written by the native FCM wake receiver when it launches the app.
+/// Reading them lets Dart replay the call even if the background isolate has
+/// not written its pending-call flag yet.
+Future<Map<String, String>?> consumeIncomingCallExtras() async {
+  try {
+    return await _callAudioChannel
+        .invokeMapMethod<String, String>('consumeIncomingCallExtras');
+  } catch (e) {
+    debugPrint('[push] consumeIncomingCallExtras failed: $e');
+    return null;
   }
 }
 

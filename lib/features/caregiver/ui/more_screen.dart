@@ -160,16 +160,6 @@ class MoreScreen extends ConsumerWidget {
                       label: t('p4Legal.privacy.title'),
                       onTap: () => context.push('/legal/privacy')),
                   _MenuRow(
-                      icon: LucideIcons.info,
-                      iconTone: IconTone.slate,
-                      label: t('p4Legal.about.title'),
-                      onTap: () => context.push('/legal/about')),
-                  _MenuRow(
-                      icon: LucideIcons.mail,
-                      iconTone: IconTone.slate,
-                      label: t('p4Legal.contact.title'),
-                      onTap: () => context.push('/legal/contact')),
-                  _MenuRow(
                     icon: LucideIcons.logOut,
                     label: t('p4CaregiverB.more.signOut'),
                     tone: c.feedback('danger600'),
