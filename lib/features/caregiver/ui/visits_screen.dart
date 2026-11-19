@@ -139,20 +139,13 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
-    final res = await showAppListingFilterSheet<_Tab, String>(
+    final res = await showAppListingFilterSheet<void, String>(
       context: context,
       title: t('p4Caregiver.visits.title'),
       showSearch: false,
       showSingleDate: true,
       dateLabel: t('p4CgReq.filterDate'),
       initialDate: _date,
-      statusLabel: 'Category',
-      statusOptions: [
-        FilterOption(_Tab.all, t('p4CgReq.visitsAll')),
-        FilterOption(_Tab.upcoming, t('p4CgReq.visitsUpcoming')),
-        FilterOption(_Tab.past, t('p4CgReq.visitsPast')),
-      ],
-      initialStatus: _tab,
       sortLabel: 'Sort Order',
       sortOptions: const [
         FilterOption('newest', 'Newest first'),
@@ -163,14 +156,12 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     if (res != null && mounted) {
       setState(() {
         if (res.reset) {
-          _tab = _Tab.all;
           _date = null;
           _sort = 'default';
           _query = '';
           _searchCtrl.clear();
           return;
         }
-        _tab = res.status ?? _Tab.all;
         _date = res.date;
         _sort = res.sort ?? 'default';
       });
