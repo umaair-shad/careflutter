@@ -81,7 +81,7 @@
     },
     "overlay": {
       "title": "Display over other apps",
-      "body": "Allows emergency call alerts to appear over other apps and the lock screen."
+      "body": "Turn ON: 'Show on lock screen' and 'Display pop-up windows in background'. Both are needed for calls to ring on a locked phone."
     },
     "autostart": {
       "title": "Auto-start",

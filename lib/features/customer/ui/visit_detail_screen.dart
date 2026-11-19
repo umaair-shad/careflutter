@@ -852,6 +852,10 @@ class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
       if (!mounted) return;
       setState(() => _sending = false);
       AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.toString(), error: true);
     }
   }
 
@@ -1004,6 +1008,10 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
       if (!mounted) return;
       setState(() => _sending = false);
       AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.toString(), error: true);
     }
   }
 

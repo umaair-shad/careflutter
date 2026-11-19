@@ -2085,6 +2085,10 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
       if (!mounted) return;
       setState(() => _sending = false);
       AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.toString(), error: true);
     }
   }
 
@@ -2227,6 +2231,10 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
       if (!mounted) return;
       setState(() => _sending = false);
       AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.toString(), error: true);
     }
   }
 
@@ -2337,6 +2345,10 @@ class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
       if (!mounted) return;
       setState(() => _sending = false);
       AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      AppToast.show(context, e.toString(), error: true);
     }
   }
 
