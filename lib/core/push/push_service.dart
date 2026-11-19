@@ -64,16 +64,27 @@ class PushService {
   }
 
   /// Removes this device while the session still exists (call before sign-out).
+  /// Falls back to the live FCM token when this instance did not register it
+  /// (e.g. after a cold start), then deletes the token locally so even an
+  /// in-flight call push cannot ring a signed-out phone.
   Future<void> unregister(Dio dio) async {
-    final current = _registered;
+    final remembered = _registered?.token;
+    final fetched = remembered ?? await _token();
     _registered = null;
-    if (current == null) return;
+    if (fetched != null) {
+      try {
+        await dio
+            .post('/notifications/devices/remove', data: {'token': fetched})
+            .timeout(const Duration(seconds: 3));
+      } catch (e) {
+        debugPrint('[push] unregister failed: $e');
+      }
+    }
     try {
-      await dio
-          .post('/notifications/devices/remove', data: {'token': current.token})
-          .timeout(const Duration(seconds: 3));
-    } catch (_) {
-      // Best effort; the backend also prunes dead tokens.
+      // ignore: deprecated_member_use
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (e) {
+      debugPrint('[push] deleteToken failed: $e');
     }
   }
 }

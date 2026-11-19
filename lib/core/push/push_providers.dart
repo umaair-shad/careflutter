@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -41,6 +42,14 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
   await initFirebase();
   await initLocalNotifications();
+  // A push already in flight when the user signed out must not resurrect a
+  // ringing notification on a logged-out phone.
+  final signedInRole =
+      (await SharedPreferences.getInstance()).getString('caresaath.app.role');
+  if (signedInRole == null) {
+    debugPrint('[push] ignored call push: no signed-in role');
+    return;
+  }
   final call = _callPush(message.data);
   if (call == null) return;
   await _savePendingCall(call);
@@ -120,6 +129,10 @@ void wirePushLifecycle(WidgetRef ref) {
   // session/socket yet and an early replay would consume the only trigger.
   _wireCallReplayOnConnect(ref);
   _replayPendingCall(ref);
+  // Nothing from a previous session may sit in the tray while signed out.
+  if (ref.read(authControllerProvider).role == null) {
+    unawaited(cancelAllLocalNotifications());
+  }
 
   // Single source of truth for the phone-style ring: start it while a call is
   // ringing (live socket or replayed push), stop it and drop the heads-up when
@@ -143,14 +156,25 @@ void wirePushLifecycle(WidgetRef ref) {
     },
   );
 
+  // A hot restart (or a restored overlay) can attach this listener after the
+  // call is already ringing, so the transition above never fires. Ensure the
+  // ring is running for the phase we actually see now.
+  final initialPhase = ref.read(callControllerProvider).phase;
+  if (initialPhase == CallPhase.incoming || initialPhase == CallPhase.outgoing) {
+    unawaited(startCallRingtone());
+  }
+
   ref.listen<AppRole?>(
     authControllerProvider.select((s) => s.role),
     (prev, role) async {
       if (role == prev) return;
       if (role == null) {
-        // AuthController.signOut already unregistered the token while the
-        // session was still valid. By this point the stores are cleared, so a
-        // second call here would be unauthorised — only observe the change.
+        // Sign-out already removed the backend token. Also drop anything left
+        // on this device: a ringing overlay, its notification, and the replay
+        // flag that would otherwise re-open the call after the next login.
+        await stopCallRingtone();
+        await cancelAllLocalNotifications();
+        await _clearPendingCall();
         return;
       }
       // No prompt here. A fresh login is registered by the post-login hook;

@@ -51,9 +51,15 @@ Future<void> main() async {
     caregiverStore: caregiverStore,
   );
 
+  // Registration and sign-out must share ONE instance: two separate
+  // PushService objects each kept their own token cache, so unregister always
+  // saw null and the signed-out phone stayed registered for call pushes.
+  final pushService = PushService();
+
   runApp(
     ProviderScope(
       overrides: [
+        pushServiceProvider.overrideWithValue(pushService),
         sharedPreferencesProvider.overrideWithValue(prefs),
         messagesProvider.overrideWithValue(messages),
         authRepositoryProvider.overrideWithValue(repository),
@@ -63,7 +69,7 @@ Future<void> main() async {
         pushUnregisterProvider.overrideWithValue((role) async {
           final dio =
               role == AppRole.caregiver ? caregiverDio : customerDio;
-          await PushService().unregister(dio);
+          await pushService.unregister(dio);
         }),
         customerSessionStoreProvider.overrideWithValue(customerStore),
         caregiverSessionStoreProvider.overrideWithValue(caregiverStore),

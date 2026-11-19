@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,10 +26,12 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "startRingtone" -> {
+                        Log.d("CareSaathCall", "startRingtone requested")
                         startRingtone()
                         result.success(null)
                     }
                     "stopRingtone" -> {
+                        Log.d("CareSaathCall", "stopRingtone requested")
                         stopRingtone()
                         result.success(null)
                     }
@@ -53,8 +56,11 @@ class MainActivity : FlutterActivity() {
             description = "Booking, payment, safety and chat updates"
             enableVibration(true)
         }
+        // Channel ids are immutable once created: use v2 so the new 30s wav
+        // actually replaces the old short tone on devices that already ran
+        // the app. Must match Dart's kCallChannelId.
         val calls = NotificationChannel(
-            "caresaath-calls",
+            "caresaath-calls-v2",
             "Incoming calls",
             NotificationManager.IMPORTANCE_MAX,
         ).apply {
@@ -99,7 +105,9 @@ class MainActivity : FlutterActivity() {
                 start()
             }
             ringPlayer = player
+            Log.d("CareSaathCall", "ringtone playing")
         } catch (e: Exception) {
+            Log.w("CareSaathCall", "ringtone failed: ${e.message}")
             stopRingtone()
         }
     }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../core/push/local_notifications.dart';
 import '../../core/realtime/realtime_service.dart';
 import 'data/ice_api.dart';
 
@@ -389,6 +390,14 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
 
   // ---- Signaling ------------------------------------------------------------
 
+  /// A background isolate can post the ringing notification before this UI
+  /// knows about the call. Clear it by id on every end signal, even when the
+  /// call is not active here (answered/rejected on another device).
+  void _clearCallNotification(Map<String, dynamic> data) {
+    final id = data['callId']?.toString();
+    if (id != null) unawaited(cancelIncomingCallNotification(id));
+  }
+
   void _onEvent(RealtimeEvent e) {
     if (!e.event.startsWith('call:')) return;
     final data = e.data is Map
@@ -405,10 +414,13 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
       case 'call:ice-candidate':
         _onRemoteCandidate(data);
       case 'call:ended':
+        _clearCallNotification(data);
         if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.ended);
       case 'call:rejected':
+        _clearCallNotification(data);
         if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.declined);
       case 'call:missed':
+        _clearCallNotification(data);
         if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.missed);
       case 'call:error':
         _onError(data);

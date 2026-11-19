@@ -10,7 +10,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 /// push arriving before the first Flutter frame still has a channel), but
 /// creating them here too is harmless and keeps iOS/Android in one place.
 const kAlertChannelId = 'caresaath-default';
-const kCallChannelId = 'caresaath-calls';
+// Android notification channels are IMMUTABLE after their sound is set. The
+// old channel kept the original short/silent tone even after the wav was
+// replaced, so calls need a fresh channel id for the new 30-second ringtone.
+const kCallChannelId = 'caresaath-calls-v2';
 
 /// Native hook for a looping ringtone (MainActivity.kt). Navigation sounds and
 /// other platforms simply ignore the missing method.
@@ -64,8 +67,11 @@ Future<void> showIncomingCallNotification({
         priority: Priority.max,
         category: AndroidNotificationCategory.call,
         fullScreenIntent: true,
-        ongoing: true,
-        autoCancel: false,
+        // Dismissible safety net: if the end event is lost while the app is
+        // killed, the user can still swipe the ring away instead of being
+        // stuck with a permanent "Incoming call" notification.
+        ongoing: false,
+        autoCancel: true,
         sound: const RawResourceAndroidNotificationSound('ringtone'),
         audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
         tag: callId,
@@ -89,7 +95,20 @@ Future<void> showIncomingCallNotification({
 Future<void> cancelIncomingCallNotification(String callId) async {
   try {
     await _plugin.cancel(id: callId.hashCode);
-  } catch (_) {}
+  } catch (e) {
+    debugPrint('[push] cancel call notification failed: $e');
+  }
+}
+
+/// On sign-out nothing from the previous user may remain in the tray —
+/// including an incoming-call notification that never received its end event.
+Future<void> cancelAllLocalNotifications() async {
+  try {
+    await initLocalNotifications();
+    await _plugin.cancelAll();
+  } catch (e) {
+    debugPrint('[push] cancelAll failed: $e');
+  }
 }
 
 final FlutterLocalNotificationsPlugin _plugin =
@@ -114,6 +133,14 @@ Future<void> initLocalNotifications() async {
       _lastTap = response.payload;
     },
   );
+  // A full-screen intent launches MainActivity WITHOUT calling the tap
+  // callback. Read the launch payload explicitly so the incoming-call overlay
+  // is restored on cold start instead of just opening the home screen.
+  final launch = await _plugin.getNotificationAppLaunchDetails();
+  if (launch?.didNotificationLaunchApp == true &&
+      launch?.notificationResponse?.payload != null) {
+    _lastTap = launch!.notificationResponse!.payload;
+  }
   // Only mark ready after the plugin is actually initialised — a failed first
   // attempt must be retried instead of silently disabling all local pushes.
   _initialised = true;
