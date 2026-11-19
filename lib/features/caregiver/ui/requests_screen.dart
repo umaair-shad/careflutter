@@ -765,7 +765,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Icon(LucideIcons.checkCheck, size: 16),
+                                : const Icon(LucideIcons.check, size: 16),
                             label: Text(
                               _accepting
                                   ? 'Accepting...'
@@ -1127,7 +1127,7 @@ class _RequestDetailSheet extends StatelessWidget {
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white),
                               )
-                            : const Icon(LucideIcons.checkCheck, size: 16),
+                            : const Icon(LucideIcons.check, size: 16),
                         label: Text(
                             accepting ? 'Accepting...' : 'Accept Request',
                             style:

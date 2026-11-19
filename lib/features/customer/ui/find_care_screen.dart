@@ -69,19 +69,10 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
-    final res = await showAppListingFilterSheet<Specialty, _Sort>(
+    final res = await showAppListingFilterSheet<void, _Sort>(
       context: context,
       title: t('p4Lists.findCare.sortTitle'),
       showSearch: false,
-      statusLabel: 'Specialty',
-      statusOptions: [
-        FilterOption(Specialty.nursing, t('p4Customer.findCare.filters.nursing')),
-        FilterOption(Specialty.physiotherapy, t('p4Customer.findCare.filters.physiotherapy')),
-        FilterOption(Specialty.postSurgeryCare, t('p4Customer.findCare.filters.postSurgery')),
-        FilterOption(Specialty.elderlyCare, t('p4Customer.findCare.filters.elderly')),
-        FilterOption(Specialty.doctor, t('p4Lists.findCare.filterDoctor')),
-      ],
-      initialStatus: _specialty ?? ref.read(customerSpecialtyFilterProvider),
       sortLabel: 'Sort by',
       sortOptions: [
         FilterOption(_Sort.rating, t('p4Lists.findCare.sortRating')),
@@ -93,19 +84,19 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
     if (res != null && mounted) {
       setState(() {
         if (res.reset) {
-          _specialty = null;
           _sort = _Sort.rating;
-          _query = '';
-          _searchCtrl.clear();
-          ref
-              .read(customerSpecialtyFilterProvider.notifier)
-              .select(null);
           return;
         }
-        _specialty = res.status;
         _sort = res.sort ?? _Sort.rating;
       });
     }
+  }
+
+  void _selectSpecialty(Specialty? s) {
+    setState(() {
+      _specialty = s;
+      ref.read(customerSpecialtyFilterProvider.notifier).select(s);
+    });
   }
 
   @override
@@ -123,18 +114,45 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
       lng: origin?.lng,
     );
     final async = ref.watch(caregiverSearchProvider(searchKey));
-    final hasActiveFilters =
-        _specialty != null || _query.isNotEmpty || _sort != _Sort.rating;
+    final hasActiveSort = _sort != _Sort.rating;
+    final specialtyTabs = [
+      (spec: null, label: 'All', icon: LucideIcons.sparkles),
+      (
+        spec: Specialty.doctor,
+        label: t('p4Lists.findCare.filterDoctor'),
+        icon: LucideIcons.stethoscope
+      ),
+      (
+        spec: Specialty.nursing,
+        label: t('p4Customer.findCare.filters.nursing'),
+        icon: LucideIcons.heartPulse
+      ),
+      (
+        spec: Specialty.physiotherapy,
+        label: t('p4Customer.findCare.filters.physiotherapy'),
+        icon: LucideIcons.activity
+      ),
+      (
+        spec: Specialty.postSurgeryCare,
+        label: t('p4Customer.findCare.filters.postSurgery'),
+        icon: LucideIcons.shieldCheck
+      ),
+      (
+        spec: Specialty.elderlyCare,
+        label: t('p4Customer.findCare.filters.elderly'),
+        icon: LucideIcons.heartHandshake
+      ),
+    ];
 
     return AppScreen(
       title: t('p4Customer.findCare.title'),
       trailing: IconButton(
         icon: Icon(
           LucideIcons.slidersHorizontal,
-          color: hasActiveFilters ? c.brand(700) : c.text,
+          color: hasActiveSort ? c.brand(700) : c.text,
         ),
         onPressed: _openFilters,
-        tooltip: 'Filter',
+        tooltip: 'Sort',
       ),
       scroll: false,
       child: Column(
@@ -145,6 +163,105 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
             hint: t('p4Customer.findCare.searchHint'),
             onChanged: (v) => setState(() => _query = v),
           ),
+          const SizedBox(height: Space.sm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < specialtyTabs.length; i++) ...[
+                  if (i > 0) const SizedBox(width: Space.xs + 2),
+                  Builder(builder: (context) {
+                    final item = specialtyTabs[i];
+                    final isSelected = effectiveSpecialty == item.spec;
+                    return PressScale(
+                      onTap: () => _selectSpecialty(item.spec),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: isSelected ? c.brand(700) : c.surface,
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border: Border.all(
+                            color: isSelected ? c.brand(700) : c.border,
+                            width: 1,
+                          ),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color: c.brand(700).withValues(alpha: 0.22),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  )
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.icon,
+                              size: 13,
+                              color: isSelected ? Colors.white : c.textMuted,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              item.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected ? Colors.white : c.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+          if (hasActiveSort) ...[
+            const SizedBox(height: Space.xs + 2),
+            Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: c.surfaceMuted,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.arrowUpDown,
+                          size: 11, color: c.textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        _sort == _Sort.price
+                            ? t('p4Lists.findCare.sortPrice')
+                            : t('p4Lists.findCare.sortExperience'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      GestureDetector(
+                        onTap: () => setState(() => _sort = _Sort.rating),
+                        child:
+                            Icon(LucideIcons.x, size: 12, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: Space.md),
           Expanded(
             child: async.when(
@@ -235,6 +352,15 @@ class _CaregiverCard extends StatelessWidget {
         _ => s,
       };
 
+  IconData _specialtyIcon(String s) => switch (s) {
+        'DOCTOR' => LucideIcons.stethoscope,
+        'NURSING' => LucideIcons.heartPulse,
+        'PHYSIOTHERAPY' => LucideIcons.activity,
+        'POST_SURGERY_CARE' => LucideIcons.shieldCheck,
+        'ELDERLY_CARE' => LucideIcons.heartHandshake,
+        _ => LucideIcons.userCheck,
+      };
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -255,6 +381,14 @@ class _CaregiverCard extends StatelessWidget {
           color: c.surface,
           borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color:
+                  c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,12 +429,28 @@ class _CaregiverCard extends StatelessWidget {
                           ],
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      AppText(_specialtyLabel(item.specialty),
-                          variant: TypeVariant.small,
-                          weight: AppFontWeight.semibold,
-                          color: c.primaryText,
-                          maxLines: 1),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: c.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_specialtyIcon(item.specialty),
+                                size: 11, color: c.brand(700)),
+                            const SizedBox(width: 4),
+                            AppText(_specialtyLabel(item.specialty),
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.bold,
+                                color: c.brand(700),
+                                maxLines: 1),
+                          ],
+                        ),
+                      ),
                       if (city != null) ...[
                         const SizedBox(height: 4),
                         Row(

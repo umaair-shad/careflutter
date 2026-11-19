@@ -81,21 +81,13 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
 
   Future<void> _openFilters() async {
     final t = ref.read(translateProvider);
-    final res = await showAppListingFilterSheet<_Group, String>(
+    final res = await showAppListingFilterSheet<void, String>(
       context: context,
       title: t('p4Customer.bookings.title'),
       showSearch: false,
       showSingleDate: true,
       dateLabel: 'Date',
       initialDate: _date,
-      statusLabel: 'Status Group',
-      statusOptions: [
-        FilterOption(_Group.all, t('p4Lists.bookings.group.all')),
-        FilterOption(_Group.active, t('p4Lists.bookings.group.active')),
-        FilterOption(_Group.waiting, t('p4Lists.bookings.group.waiting')),
-        FilterOption(_Group.past, t('p4Lists.bookings.group.past')),
-      ],
-      initialStatus: _group,
       sortLabel: 'Sort Order',
       sortOptions: const [
         FilterOption('newest', 'Newest first'),
@@ -106,14 +98,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     if (res != null && mounted) {
       setState(() {
         if (res.reset) {
-          _group = _Group.all;
           _date = null;
           _sort = 'newest';
           _query = '';
           _searchCtrl.clear();
           return;
         }
-        _group = res.status ?? _Group.all;
         _date = res.date;
         _sort = res.sort ?? 'newest';
       });
@@ -149,7 +139,187 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
             hint: t('p4Lists.bookings.searchHint'),
             onChanged: (v) => setState(() => _query = v),
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.sm),
+          async.maybeWhen(
+            data: (items) {
+              final allCount = items.length;
+              final activeCount =
+                  items.where((it) => _groupOf(it.booking.status) == _Group.active).length;
+              final waitingCount =
+                  items.where((it) => _groupOf(it.booking.status) == _Group.waiting).length;
+              final pastCount =
+                  items.where((it) => _groupOf(it.booking.status) == _Group.past).length;
+
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (grp, label, count) in [
+                      (_Group.all, 'All Bookings', allCount),
+                      (_Group.active, 'Active', activeCount),
+                      (_Group.waiting, 'Waiting', waitingCount),
+                      (_Group.past, 'Past', pastCount),
+                    ]) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(right: Space.xs + 2),
+                        child: InkWell(
+                          onTap: () => setState(() => _group = grp),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: _group == grp
+                                  ? context.care.brand(700)
+                                  : context.care.surface,
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                              border: Border.all(
+                                color: _group == grp
+                                    ? context.care.brand(700)
+                                    : context.care.border,
+                                width: 1,
+                              ),
+                              boxShadow: _group == grp
+                                  ? [
+                                      BoxShadow(
+                                        color: context.care
+                                            .brand(700)
+                                            .withValues(alpha: 0.22),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      )
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: _group == grp
+                                        ? Colors.white
+                                        : context.care.text,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: _group == grp
+                                        ? Colors.white.withValues(alpha: 0.25)
+                                        : context.care.surfaceMuted,
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.pill),
+                                  ),
+                                  child: Text(
+                                    '$count',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: _group == grp
+                                          ? Colors.white
+                                          : context.care.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+            orElse: () => const SizedBox.shrink(),
+          ),
+          if (_date != null || _sort != 'newest') ...[
+            const SizedBox(height: Space.xs + 2),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (_date != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: context.care.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border: Border.all(color: context.care.brand(200)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.calendar,
+                                size: 12, color: context.care.brand(700)),
+                            const SizedBox(width: 4),
+                            Text(
+                              _ymd(_date!),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: context.care.brand(700),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            InkWell(
+                              onTap: () => setState(() => _date = null),
+                              child: Icon(LucideIcons.x,
+                                  size: 13, color: context.care.brand(700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_sort != 'newest')
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: context.care.brand(50),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border: Border.all(color: context.care.brand(200)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.arrowUpDown,
+                                size: 12, color: context.care.brand(700)),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Oldest first',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: context.care.brand(700),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            InkWell(
+                              onTap: () => setState(() => _sort = 'newest'),
+                              child: Icon(LucideIcons.x,
+                                  size: 13, color: context.care.brand(700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.sm),
           Expanded(
             child: async.when(
         loading: () => ListView(
@@ -233,105 +403,172 @@ class _BookingCard extends StatelessWidget {
     final b = item.booking;
     final st = _status(context, t, b.status);
     final due = _paymentDue(b.status);
+
+    final (serviceIcon, iconTone) = switch (b.serviceType) {
+      'DOCTOR' => (LucideIcons.heartPulse, IconTone.rose),
+      'PHYSIOTHERAPY' => (LucideIcons.activity, IconTone.blue),
+      'POST_SURGERY_CARE' => (LucideIcons.heartHandshake, IconTone.amber),
+      'ELDERLY_CARE' => (LucideIcons.accessibility, IconTone.emerald),
+      _ => (LucideIcons.stethoscope, IconTone.teal),
+    };
+
     return PressScale(
       onTap: () => context.push('/customer/booking/${b.id}'),
-      scale: 0.99,
       child: Container(
-        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
           borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // Caregiver avatar (identity line); the list item carries no
-                // name, so we show the service + a caregiver tag beside it.
-                const TintedIcon(
-                  icon: LucideIcons.userRound,
-                  tone: IconTone.teal,
-                  size: 44,
-                ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  TintedIcon(
+                    icon: serviceIcon,
+                    tone: iconTone,
+                    size: 44,
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppText(_service(t, b.serviceType),
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.bold,
+                            maxLines: 1),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.calendar,
+                                size: 12, color: c.textMuted),
+                            const SizedBox(width: 4),
+                            AppText(
+                              _date(b.startDate),
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.semibold,
+                              color: c.textMuted,
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 9, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      color: st.bg,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(
+                          color: st.fg.withValues(alpha: 0.2), width: 0.8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: st.fg,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        AppText(
+                          st.label,
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: st.fg,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: c.surfaceMuted,
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.clock, size: 12, color: c.textMuted),
+                        const SizedBox(width: 4),
+                        AppText(
+                          formatTimeRange12(b.timeWindowStart, b.timeWindowEnd),
+                          variant: TypeVariant.caption,
+                          color: c.textMuted,
+                          numeric: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(color: c.brand(200)),
+                    ),
+                    child: AppText(
+                      t('p4Customer.bookings.visits',
+                          {'n': item.visits.length}),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: c.brand(700),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
+                ],
+              ),
+              if (due) ...[
+                const SizedBox(height: Space.sm),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: c.accent(50),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    border: Border.all(color: c.accent(200)),
+                  ),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppText(_service(t, b.serviceType),
-                          weight: AppFontWeight.bold, maxLines: 1),
-                      const SizedBox(height: 1),
-                      Row(
-                        children: [
-                          Icon(LucideIcons.stethoscope,
-                              size: 12, color: c.textMuted),
-                          const SizedBox(width: 4),
-                          AppText(t('p4Lists.bookings.role'),
-                              variant: TypeVariant.caption,
-                              color: c.textMuted,
-                              maxLines: 1),
-                        ],
-                      ),
+                      Icon(LucideIcons.wallet, size: 13, color: c.accent(700)),
+                      const SizedBox(width: 5),
+                      AppText(t('p4Lists.bookings.paymentDue'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.accent(700)),
                     ],
                   ),
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: st.bg, borderRadius: BorderRadius.circular(999)),
-                  child: AppText(st.label,
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: st.fg),
-                ),
               ],
-            ),
-            const SizedBox(height: Space.md),
-            Row(
-              children: [
-                Icon(LucideIcons.calendar, size: 16, color: c.textMuted),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: AppText(
-                      '${_date(b.startDate)} · ${formatTimeRange12(b.timeWindowStart, b.timeWindowEnd)}',
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 1),
-                ),
-                AppText(
-                    t('p4Customer.bookings.visits', {'n': item.visits.length}),
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.semibold,
-                    color: c.brand(700)),
-              ],
-            ),
-            if (due) ...[
-              const SizedBox(height: Space.sm),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: c.accent(50),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(LucideIcons.wallet, size: 13, color: c.accent(700)),
-                    const SizedBox(width: 5),
-                    AppText(t('p4Lists.bookings.paymentDue'),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: c.accent(700)),
-                  ],
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -436,6 +436,13 @@ class _SummaryCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,6 +555,13 @@ class _InfoCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -671,6 +685,13 @@ class _AddressCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -760,6 +781,13 @@ class _CaregiverCard extends ConsumerWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -833,6 +861,13 @@ class _Tile extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -1106,6 +1141,13 @@ class _MutedCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: AppText(text, variant: TypeVariant.small, color: c.textMuted),
     );
