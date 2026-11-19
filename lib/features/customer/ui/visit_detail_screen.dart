@@ -798,6 +798,13 @@ class _PaymentPanelState extends ConsumerState<_PaymentPanel> {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: child,
     );
@@ -1210,6 +1217,13 @@ class _HeaderCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1368,6 +1382,13 @@ class _StepTracker extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -1539,6 +1560,13 @@ class _Tile extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -1588,6 +1616,13 @@ class _NoteCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1617,6 +1652,13 @@ class _ReviewCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1716,6 +1758,13 @@ class _OrderCard extends ConsumerWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
