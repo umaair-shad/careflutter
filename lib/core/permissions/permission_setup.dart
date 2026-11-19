@@ -25,7 +25,7 @@ enum PermissionStep {
 
 // Bump whenever a step is added, so already-set-up users are shown the new
 // grants (e.g. MIUI lock-screen/overlay) without having to log out.
-const _setupVersion = '4';
+const _setupVersion = '5';
 const _setupKey = 'caresaath.app.permissionSetupVersion';
 
 /// Flipped by the post-login hook; the overlay mounted in app.dart watches it.
@@ -72,6 +72,14 @@ Future<List<PermissionStep>> pendingPermissionSteps(WidgetRef ref) async {
   }
   return steps;
 }
+
+/// Runtime permissions have their own Android dialog, so they are requested
+/// directly after login with no custom UI in front of them. Only the OEM
+/// toggles — which have no OS prompt — need our own explanation dialog.
+bool needsCustomPrompt(PermissionStep step) =>
+    step == PermissionStep.callScreen ||
+    step == PermissionStep.autostart ||
+    step == PermissionStep.overlay;
 
 /// Performs the OS action for one step. Never throws: a failed prompt must not
 /// block the remaining steps or the login itself.

@@ -13,11 +13,11 @@ import 'permission_setup.dart';
 
 /// inDrive-style, one-thing-at-a-time setup shown right after a real sign-in.
 ///
-/// It is rendered as an inline bottom sheet rather than pushed through
-/// [Navigator]: the `MaterialApp.router` builder sits ABOVE the Navigator, so a
-/// sheet pushed from here would have no Navigator to show in. The styling is
-/// deliberately identical to `showAppSheet` (grab handle, 24px top corners,
-/// same padding and buttons) so it reads like every other CareSaath sheet.
+/// Runtime permissions are requested straight through Android's own dialog by
+/// the post-login hook — no custom UI in front of them. This widget only shows
+/// a plain dialog for the OEM toggles that have no OS prompt. It is rendered
+/// inline instead of pushed through [Navigator] because the
+/// `MaterialApp.router` builder sits ABOVE the Navigator here.
 ///
 /// Mounted ABOVE the location gate but BELOW the call overlay: a live call must
 /// always be able to take over the screen, even mid-setup.
@@ -69,7 +69,10 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
   Future<void> _load() async {
     if (_loading) return;
     _loading = true;
-    final steps = await pendingPermissionSteps(ref);
+    // Runtime permissions were already asked through Android's own dialog by
+    // the post-login hook. Only OEM toggles need this explanation dialog.
+    final steps =
+        (await pendingPermissionSteps(ref)).where(needsCustomPrompt).toList();
     if (!mounted) return;
     _loading = false;
     if (steps.isEmpty) {
@@ -87,7 +90,8 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
   /// the app being notified. Drop any step that is no longer pending.
   Future<void> _recheck() async {
     if (!mounted || _steps.isEmpty) return;
-    final pending = await pendingPermissionSteps(ref);
+    final pending =
+        (await pendingPermissionSteps(ref)).where(needsCustomPrompt).toList();
     if (!mounted) return;
     setState(() {
       _steps = _steps.where(pending.contains).toList(growable: false);
@@ -154,6 +158,9 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
         : t('$ns.allow');
     final isAutostart = step == PermissionStep.autostart;
 
+    // No handle, step bar or underlines: the real Android permission dialogs
+    // handle notifications/battery/location themselves. This plain dialog is
+    // only for OEM toggles, which have no OS prompt of their own.
     return Stack(
       children: [
         widget.child,
@@ -162,78 +169,53 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
             canPop: false,
             child: ColoredBox(
               color: c.scrim,
-              child: Align(
-                alignment: Alignment.bottomCenter,
+              child: Center(
                 child: SingleChildScrollView(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(24)),
+                  padding: const EdgeInsets.all(Space.xl),
+                  child: Dialog(
+                    backgroundColor: c.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: EdgeInsets.fromLTRB(
-                      Space.lg,
-                      Space.sm,
-                      Space.lg,
-                      Space.lg + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: c.borderStrong,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: Space.lg),
-                        AppText(title,
-                            variant: TypeVariant.lead,
-                            weight: AppFontWeight.extrabold),
-                        const SizedBox(height: 4),
-                        AppText(
-                          t('$ns.step', {
-                            'current': '${_index + 1}',
-                            'total': '${_steps.length}',
-                          }),
-                          variant: TypeVariant.small,
-                          color: c.textMuted,
-                        ),
-                        const SizedBox(height: Space.lg),
-                        AppText(body,
-                            variant: TypeVariant.body, color: c.textMuted),
-                        if (settingsOnly) ...[
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppText(title,
+                              variant: TypeVariant.title,
+                              weight: AppFontWeight.bold),
                           const SizedBox(height: Space.sm),
-                          AppText(t('$ns.oemHint'),
-                              variant: TypeVariant.small,
-                              color: c.textSubtle),
-                        ],
-                        const SizedBox(height: Space.lg),
-                        AppButton(
-                          label: actionLabel,
-                          block: true,
-                          loading: _busy,
-                          onPressed: _busy ? null : _onPrimary,
-                        ),
-                        // Auto-start cannot be skipped: without it MIUI will
-                        // not wake the app for a closed-app emergency call.
-                        if (!isAutostart) ...[
-                          const SizedBox(height: Space.xs),
-                          Center(
-                            child: TextButton(
-                              onPressed: _busy ? null : _advance,
-                              child: Text(t('$ns.skip'),
-                                  style: TextStyle(color: c.textMuted)),
-                            ),
+                          AppText(body,
+                              variant: TypeVariant.body, color: c.textMuted),
+                          if (settingsOnly) ...[
+                            const SizedBox(height: Space.sm),
+                            AppText(t('$ns.oemHint'),
+                                variant: TypeVariant.small,
+                                color: c.textSubtle),
+                          ],
+                          const SizedBox(height: Space.lg),
+                          AppButton(
+                            label: actionLabel,
+                            block: true,
+                            loading: _busy,
+                            onPressed: _busy ? null : _onPrimary,
                           ),
+                          // Auto-start cannot be skipped: without it MIUI will
+                          // not wake the app for a closed-app emergency call.
+                          if (!isAutostart) ...[
+                            const SizedBox(height: Space.xs),
+                            Center(
+                              child: TextButton(
+                                onPressed: _busy ? null : _advance,
+                                child: Text(t('$ns.skip'),
+                                    style: TextStyle(color: c.textMuted)),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

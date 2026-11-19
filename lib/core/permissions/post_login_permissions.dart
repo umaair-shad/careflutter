@@ -6,7 +6,13 @@ import '../../features/auth/state/auth_controller.dart';
 import '../../features/caregiver/data/caregiver_providers.dart';
 import '../../features/customer/data/customer_providers.dart';
 import '../push/push_providers.dart';
-import 'permission_setup.dart';
+import 'permission_setup.dart' show
+    finishPermissionSetup,
+    isPermissionSetupDone,
+    needsCustomPrompt,
+    performPermissionStep,
+    pendingPermissionSteps,
+    permissionSetupVisibleProvider;
 
 /// One-time setup for the permissions a closed-app emergency call depends on.
 ///
@@ -49,11 +55,20 @@ Future<void> _maybeStartSetup(WidgetRef ref) async {
 
   if (await isPermissionSetupDone(ref)) return;
   final pending = await pendingPermissionSteps(ref);
-  if (pending.isEmpty) {
+
+  // Notifications, battery optimisation and location already have an Android
+  // dialog. Ask for them directly, one after another — no custom sheet, no
+  // arrows or underlines in front of the real OS prompt.
+  for (final step in pending) {
+    if (!needsCustomPrompt(step)) await performPermissionStep(ref, step);
+  }
+
+  final custom = pending.where(needsCustomPrompt).toList();
+  if (custom.isEmpty) {
     await finishPermissionSetup(ref);
     return;
   }
-  debugPrint('[permissions] setup needed for ${pending.length} steps');
+  debugPrint('[permissions] setup needed for ${custom.length} OEM steps');
   ref.read(permissionSetupVisibleProvider.notifier).show();
 }
 
