@@ -398,13 +398,35 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                                       color: c.brand(700)),
                                 ),
                                 const Spacer(),
-                                TextButton.icon(
-                                  onPressed: () => _removeMed(i),
-                                  icon: Icon(LucideIcons.trash2,
-                                      size: 15, color: c.dangerSoft),
-                                  label: AppText('Remove',
-                                      variant: TypeVariant.caption,
-                                      color: c.dangerSoft),
+                                InkWell(
+                                  onTap: () => _removeMed(i),
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.pill),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: c.dangerSoft,
+                                      borderRadius:
+                                          BorderRadius.circular(Radii.pill),
+                                      border: Border.all(
+                                          color: c.feedback('danger200')),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(LucideIcons.trash2,
+                                            size: 13, color: c.danger),
+                                        const SizedBox(width: 4),
+                                        AppText(
+                                          'Remove',
+                                          variant: TypeVariant.caption,
+                                          weight: AppFontWeight.bold,
+                                          color: c.danger,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -542,13 +564,35 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                                       color: c.brand(700)),
                                 ),
                                 const Spacer(),
-                                TextButton.icon(
-                                  onPressed: () => _removeLab(i),
-                                  icon: Icon(LucideIcons.trash2,
-                                      size: 15, color: c.dangerSoft),
-                                  label: AppText('Remove',
-                                      variant: TypeVariant.caption,
-                                      color: c.dangerSoft),
+                                InkWell(
+                                  onTap: () => _removeLab(i),
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.pill),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: c.dangerSoft,
+                                      borderRadius:
+                                          BorderRadius.circular(Radii.pill),
+                                      border: Border.all(
+                                          color: c.feedback('danger200')),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(LucideIcons.trash2,
+                                            size: 13, color: c.danger),
+                                        const SizedBox(width: 4),
+                                        AppText(
+                                          'Remove',
+                                          variant: TypeVariant.caption,
+                                          weight: AppFontWeight.bold,
+                                          color: c.danger,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
