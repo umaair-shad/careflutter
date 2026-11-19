@@ -1568,8 +1568,8 @@ class _MedicalOrders extends ConsumerWidget {
                           children: [
                             AppText(
                               canAdd
-                                  ? 'No prescriptions or lab tests issued yet.'
-                                  : 'Doctor-Only Medical Orders',
+                                  ? 'No prescriptions issued yet.'
+                                  : 'Doctor-Only Prescriptions',
                               variant: TypeVariant.small,
                               weight: AppFontWeight.bold,
                               color: canAdd ? c.text : c.textMuted,
@@ -1577,8 +1577,8 @@ class _MedicalOrders extends ConsumerWidget {
                             const SizedBox(height: 2),
                             AppText(
                               canAdd
-                                  ? 'Tap "Issue Now" to write a digital prescription.'
-                                  : 'Only verified Doctors can issue clinical notes, medicines, and lab tests. Other caregivers record visit notes.',
+                                  ? 'Write a digital prescription for this visit.'
+                                  : 'Only verified Doctors can issue digital prescriptions.',
                               variant: TypeVariant.caption,
                               color: c.textMuted,
                             ),
@@ -1595,7 +1595,7 @@ class _MedicalOrders extends ConsumerWidget {
                                   cgVisitMedicalOrdersProvider(visitId)),
                             );
                           },
-                          child: const AppText('Issue Now',
+                          child: const AppText('Add Rx',
                               weight: AppFontWeight.bold),
                         ),
                     ],

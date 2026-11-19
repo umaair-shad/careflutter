@@ -168,7 +168,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
     if (profile != null && profile.profile.specialty != Specialty.doctor) {
       AppToast.show(
         context,
-        'Only verified Doctors can issue prescriptions and medical orders',
+        'Only verified Doctors can issue prescriptions',
         error: true,
       );
       return;
@@ -201,7 +201,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
     }
 
     if (diagnosis.isEmpty && medicines.isEmpty && labTests.isEmpty) {
-      AppToast.show(context, 'Please add a diagnosis, medicine, or lab test');
+      AppToast.show(context, 'Please add a diagnosis, medicine, or test');
       return;
     }
 
@@ -216,7 +216,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
       await ref.read(caregiverApiProvider).createMedicalOrder(widget.visitId, dto);
 
       if (mounted) {
-        AppToast.show(context, 'Prescription and lab order issued successfully');
+        AppToast.show(context, 'Prescription issued successfully');
         widget.onCreated?.call();
         Navigator.of(context).pop();
       }
@@ -281,12 +281,12 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AppText(
-                        'Issue Prescription & Labs',
+                        'Add Prescription',
                         variant: TypeVariant.title,
                         weight: AppFontWeight.bold,
                       ),
                       AppText(
-                        'Doctor Consultation Clinical Order',
+                        'Clinical Rx & Lab tests',
                         variant: TypeVariant.caption,
                         color: c.textMuted,
                       ),
@@ -320,7 +320,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                         size: 28,
                       ),
                       const SizedBox(width: Space.xs + 2),
-                      AppText('DIAGNOSIS / CLINICAL IMPRESSION',
+                      AppText('DIAGNOSIS',
                           variant: TypeVariant.caption,
                           weight: AppFontWeight.extrabold,
                           color: c.brand(700)),
@@ -329,16 +329,16 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                   const SizedBox(height: Space.xs),
                   AppTextField(
                     controller: _diagnosisCtrl,
-                    hint: 'e.g. Acute bronchitis, Type 2 diabetes...',
-                    maxLines: 4,
-                    minLines: 3,
+                    hint: 'e.g. Flu, Infection, Hypertension...',
+                    maxLines: 3,
+                    minLines: 2,
                     textInputAction: TextInputAction.newline,
                     keyboardType: TextInputType.multiline,
                     inputFormatters: [
                       LengthLimitingTextInputFormatter(1000),
                     ],
                   ),
-                  const SizedBox(height: Space.xl),
+                  const SizedBox(height: Space.lg),
 
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -352,7 +352,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                           ),
                           const SizedBox(width: Space.xs + 2),
                           AppText(
-                            'PRESCRIBED MEDICINES (${_meds.length})',
+                            'MEDICINES (${_meds.length})',
                             variant: TypeVariant.caption,
                             weight: AppFontWeight.extrabold,
                             color: c.brand(700),
@@ -372,7 +372,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                     ],
                   ),
                   if (_meds.isEmpty)
-                    AppText('No medicines added yet — tap “Add Medicine”.',
+                    AppText('No medicines added yet.',
                         variant: TypeVariant.small, color: c.textMuted),
                   for (var i = 0; i < _meds.length; i++) ...[
                     Padding(
@@ -410,7 +410,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                             ),
                             const SizedBox(height: Space.sm),
                             AppAutocompleteField(
-                              label: 'Medicine name & strength',
+                              label: 'Medicine',
                               hint: 'e.g. Panadol 500mg',
                               controller: _meds[i].nameCtrl,
                               suggestions: _medNames,
@@ -496,7 +496,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                           ),
                           const SizedBox(width: Space.xs + 2),
                           AppText(
-                            'LAB TESTS & INVESTIGATIONS (${_labs.length})',
+                            'LAB TESTS (${_labs.length})',
                             variant: TypeVariant.caption,
                             weight: AppFontWeight.extrabold,
                             color: c.brand(700),
@@ -507,7 +507,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                         onPressed: _addLab,
                         icon: const Icon(LucideIcons.plus, size: 16),
                         label: AppText(
-                          'Add Lab Test',
+                          'Add Test',
                           variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
                           color: c.brand(700),
@@ -516,11 +516,11 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                     ],
                   ),
                   if (_labs.isEmpty)
-                    AppText('No lab tests added yet — tap “Add Lab Test”.',
+                    AppText('No lab tests added yet.',
                         variant: TypeVariant.small, color: c.textMuted),
                   for (var i = 0; i < _labs.length; i++) ...[
                     Padding(
-                      padding: const EdgeInsets.only(bottom: Space.md),
+                       padding: const EdgeInsets.only(bottom: Space.md),
                       child: PremiumCard(
                         padding: const EdgeInsets.all(Space.md),
                         child: Column(
@@ -536,7 +536,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                                     borderRadius:
                                         BorderRadius.circular(Radii.pill),
                                   ),
-                                  child: AppText('Lab test ${i + 1}',
+                                  child: AppText('Test ${i + 1}',
                                       variant: TypeVariant.caption,
                                       weight: AppFontWeight.bold,
                                       color: c.brand(700)),
@@ -555,7 +555,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                             const SizedBox(height: Space.sm),
                             AppAutocompleteField(
                               label: 'Test name',
-                              hint: 'e.g. Complete Blood Count (CBC)',
+                              hint: 'e.g. CBC, Blood Sugar, LFT',
                               controller: _labs[i].nameCtrl,
                               suggestions: _labNames,
                               prefix: Icon(LucideIcons.flaskConical,
@@ -566,8 +566,8 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                             ),
                             const SizedBox(height: Space.sm),
                             AppAutocompleteField(
-                              label: 'Instructions',
-                              hint: 'e.g. 10-12 hours fasting required',
+                              label: 'Instructions (optional)',
+                              hint: 'e.g. 10h fasting required',
                               controller: _labs[i].notesCtrl,
                               suggestions: _labInstructions,
                               inputFormatters: [
@@ -598,9 +598,8 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               children: [
                 Expanded(
                   child: AppButton(
-                    label: _submitting
-                        ? 'Issuing Prescription...'
-                        : 'Issue Prescription & Orders',
+                    label:
+                        _submitting ? 'Issuing...' : 'Issue Prescription',
                     icon: LucideIcons.send,
                     loading: _submitting,
                     onPressed: _submit,
