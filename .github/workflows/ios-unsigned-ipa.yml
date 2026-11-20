@@ -107,7 +107,7 @@ jobs:
       - name: Package unsigned IPA
         id: package
         run: |
-          RAW_VERSION=$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}')
+          RAW_VERSION=$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}' | tr -d '\r')
           VERSION_NAME="${RAW_VERSION%%+*}"
           BUILD_NUM="${RAW_VERSION##*+}"
           if [ "$VERSION_NAME" = "$BUILD_NUM" ]; then
