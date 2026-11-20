@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -13,6 +17,10 @@ class LatLng {
   final double accuracy;
 }
 
+/// Outcome of trying to turn on the device's location service via Android's
+/// native Play Services resolution dialog.
+enum LocationEnableOutcome { enabled, dismissed, unavailable }
+
 /// Why a location request could not complete — surfaced so the UI can show a
 /// precise, actionable message instead of a generic failure.
 enum LocationFailure { serviceOff, denied, deniedForever, error }
@@ -22,6 +30,28 @@ enum LocationFailure { serviceOff, denied, deniedForever, error }
 /// caller behaves the same.
 class LocationService {
   const LocationService();
+
+  static const _channel = MethodChannel('com.caresaath/location');
+
+  /// Triggers Android's native in-app "Turn on device location" dialog via
+  /// Google Play Services SettingsClient. Returns [LocationEnableOutcome.unavailable]
+  /// on iOS/web or devices without Play Services so callers can fall back to
+  /// opening system location settings.
+  Future<LocationEnableOutcome> requestEnableService() async {
+    if (kIsWeb || !Platform.isAndroid) {
+      return LocationEnableOutcome.unavailable;
+    }
+    try {
+      final res = await _channel.invokeMethod<String>('requestLocationService');
+      return switch (res) {
+        'enabled' => LocationEnableOutcome.enabled,
+        'dismissed' => LocationEnableOutcome.dismissed,
+        _ => LocationEnableOutcome.unavailable,
+      };
+    } catch (_) {
+      return LocationEnableOutcome.unavailable;
+    }
+  }
 
   /// Requests live-location access once, right after a successful login. This
   /// never takes a GPS fix and is never called from splash/welcome — the OS

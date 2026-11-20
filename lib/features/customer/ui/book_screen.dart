@@ -434,7 +434,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         if (widget.onBooked != null) {
           widget.onBooked!(booking.booking.id);
         } else {
-          context.go('/customer/booking/${booking.booking.id}');
+          context.go('/customer');
+          context.push('/customer/booking/${booking.booking.id}');
         }
       }
     } on ApiError catch (e) {

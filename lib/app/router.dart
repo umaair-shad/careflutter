@@ -112,7 +112,10 @@ GoRouter buildRouter(Ref ref) {
           ratePerVisit: s.extra as int?,
           onAddPatient: () => c.push<String>('/customer/patient-form'),
           onAddAddress: () => c.push<String>('/customer/address-form'),
-          onBooked: (id) => c.go('/customer/booking/$id'),
+          onBooked: (id) {
+            c.go('/customer');
+            c.push('/customer/booking/$id');
+          },
         ),
       ),
       GoRoute(

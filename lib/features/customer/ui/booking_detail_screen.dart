@@ -225,23 +225,39 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     );
   }
 
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/customer');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(bookingDetailProvider(widget.bookingId));
-    return AppScreen(
-      title: t('p4Customer.bookingDetail.title'),
-      showBack: true,
-      scroll: false,
-      padding: EdgeInsets.zero,
-      child: async.when(
-        loading: () => const _DetailSkeleton(),
-        error: (e, _) => ErrorView(
-          error: e,
-          onRetry: () =>
-              ref.invalidate(bookingDetailProvider(widget.bookingId)),
+    final canPop = context.canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go('/customer');
+      },
+      child: AppScreen(
+        title: t('p4Customer.bookingDetail.title'),
+        showBack: true,
+        onBack: _goBack,
+        scroll: false,
+        padding: EdgeInsets.zero,
+        child: async.when(
+          loading: () => const _DetailSkeleton(),
+          error: (e, _) => ErrorView(
+            error: e,
+            onRetry: () =>
+                ref.invalidate(bookingDetailProvider(widget.bookingId)),
+          ),
+          data: (detail) => _content(context, detail),
         ),
-        data: (detail) => _content(context, detail),
       ),
     );
   }

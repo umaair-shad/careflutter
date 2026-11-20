@@ -13,6 +13,7 @@ class AppScreen extends StatelessWidget {
     required this.child,
     this.title,
     this.showBack = false,
+    this.onBack,
     this.trailing,
     this.scroll = true,
     this.padding = const EdgeInsets.all(Space.lg),
@@ -21,6 +22,7 @@ class AppScreen extends StatelessWidget {
   final Widget child;
   final String? title;
   final bool showBack;
+  final VoidCallback? onBack;
   final Widget? trailing;
   final bool scroll;
   final EdgeInsets padding;
@@ -39,6 +41,9 @@ class AppScreen extends StatelessWidget {
         appBar: hasHeader
             ? AppBar(
                 automaticallyImplyLeading: showBack,
+                leading: showBack && onBack != null
+                    ? BackButton(onPressed: onBack)
+                    : null,
                 systemOverlayStyle: c.isDark ? kLightStatusBar : kDarkStatusBar,
                 title: title != null
                     ? AppText(title!,
