@@ -1,6 +1,9 @@
 name: Build iOS Unsigned IPA
 
 on:
+  push:
+    tags:
+      - 'ios-v*'
   workflow_dispatch:
     inputs:
       api_base_url:
