@@ -85,6 +85,9 @@ class CareColors extends ThemeExtension<CareColors> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  /// Subtle card elevation shadow color for light/dark surfaces.
+  Color get cardShadow => shadow.withValues(alpha: isDark ? 0.30 : 0.06);
+
   /// Raw scale accessor for the active scheme.
   Color brand(int shade) =>
       (isDark ? _darkBrand : _lightBrand)[shade] ?? (throw _badShade('brand', shade));

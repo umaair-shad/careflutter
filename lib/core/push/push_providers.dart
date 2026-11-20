@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,42 +107,45 @@ void wirePushLifecycle(WidgetRef ref) {
   final push = ref.read(pushServiceProvider);
 
   // FCM can rotate a device token at any time; re-register so pushes keep
-  // reaching this phone.
-  FirebaseMessaging.instance.onRegistered.listen((token) async {
-    final role = ref.read(authControllerProvider).role;
-    if (role == null) return;
-    final dio = role == AppRole.caregiver
-        ? ref.read(caregiverDioProvider)
-        : ref.read(customerDioProvider);
-    await push.register(role.name, dio);
-  });
+  // reaching this phone. Skip cleanly if Firebase was not initialized (e.g.
+  // unsigned CI builds without Firebase secrets).
+  if (Firebase.apps.isNotEmpty) {
+    FirebaseMessaging.instance.onRegistered.listen((token) async {
+      final role = ref.read(authControllerProvider).role;
+      if (role == null) return;
+      final dio = role == AppRole.caregiver
+          ? ref.read(caregiverDioProvider)
+          : ref.read(customerDioProvider);
+      await push.register(role.name, dio);
+    });
 
-  // Foreground pushes → show a tray notification AND refresh cached lists.
-  // (FCM only displays the tray itself while the app is backgrounded/killed.)
-  FirebaseMessaging.onMessage.listen((message) async {
-    await showForegroundPush(message);
-    // A push means something changed on the server (booking, chat, payment,
-    // notification) — refresh every cached list, not just one unread badge.
-    ref.read(dataRefreshProvider).all();
-    final endedCallId = _callEndId(message.data);
-    if (endedCallId != null) {
-      await stopCallRingtone();
-      await cancelIncomingCallNotification(endedCallId);
-      return;
-    }
-    await _onCallPush(ref, message.data);
-  });
+    // Foreground pushes → show a tray notification AND refresh cached lists.
+    // (FCM only displays the tray itself while the app is backgrounded/killed.)
+    FirebaseMessaging.onMessage.listen((message) async {
+      await showForegroundPush(message);
+      // A push means something changed on the server (booking, chat, payment,
+      // notification) — refresh every cached list, not just one unread badge.
+      ref.read(dataRefreshProvider).all();
+      final endedCallId = _callEndId(message.data);
+      if (endedCallId != null) {
+        await stopCallRingtone();
+        await cancelIncomingCallNotification(endedCallId);
+        return;
+      }
+      await _onCallPush(ref, message.data);
+    });
 
-  // Tapping the "Incoming call" notification (cold start or background) should
-  // restore the ring UI via the gateway, which still holds the pending call.
-  FirebaseMessaging.onMessageOpenedApp.listen((message) {
-    _onCallPush(ref, message.data);
-  });
-  FirebaseMessaging.instance.getInitialMessage().then((message) {
-    if (message != null) _onCallPush(ref, message.data);
-  }).catchError((Object e) {
-    debugPrint('[push] initial message error: $e');
-  });
+    // Tapping the "Incoming call" notification (cold start or background) should
+    // restore the ring UI via the gateway, which still holds the pending call.
+    FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      _onCallPush(ref, message.data);
+    });
+    FirebaseMessaging.instance.getInitialMessage().then((message) {
+      if (message != null) _onCallPush(ref, message.data);
+    }).catchError((Object e) {
+      debugPrint('[push] initial message error: $e');
+    });
+  }
 
   // A locally posted full-screen call notification is not an FCM message, so a
   // cold-start tap only reaches us through its payload. Restore the ring UI.

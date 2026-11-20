@@ -26,6 +26,23 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Care Saath uses the camera to capture verification documents and chat photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Care Saath accesses your photo library to upload verification documents and share media in chat.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Care Saath saves shared chat photos and videos to your photo library.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Care Saath uses the microphone for in-app voice calls and chat voice notes.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Care Saath uses your location to pin visit addresses and share live caregiver arrival ETA.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Care Saath uses Face ID to unlock the app when app lock is enabled.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

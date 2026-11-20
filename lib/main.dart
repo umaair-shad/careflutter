@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,7 +36,9 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
   ]);
   await initFirebase();
-  FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
+  if (Firebase.apps.isNotEmpty) {
+    FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
+  }
 
   final prefs = await SharedPreferences.getInstance();
   final messages = await loadMessages();
