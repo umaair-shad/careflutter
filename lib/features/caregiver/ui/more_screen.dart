@@ -150,6 +150,11 @@ class MoreScreen extends ConsumerWidget {
                       label: t('p4CaregiverB.more.helpSupport'),
                       onTap: () => context.push('/help')),
                   _MenuRow(
+                      icon: LucideIcons.info,
+                      iconTone: IconTone.slate,
+                      label: 'About CareSaath',
+                      onTap: () => context.push('/legal/about')),
+                  _MenuRow(
                       icon: LucideIcons.fileText,
                       iconTone: IconTone.slate,
                       label: t('p4Legal.terms.title'),

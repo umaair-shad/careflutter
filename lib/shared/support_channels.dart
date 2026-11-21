@@ -1,10 +1,7 @@
-/// Public CareSaath support channels.
+/// Public CareSaath support channel defaults.
 ///
-/// Single source of truth for the Help and Contact screens *and* the SOS
-/// helpline. The dedicated helpline is not live yet, so it currently uses the
-/// temporary default `i12324556` until a verified number is published. The
-/// support inbox is info@caresaath.com. There is no verified WhatsApp support
-/// number, so no `wa.me` link is fabricated.
-const String supportPhoneDisplay = 'i12324556';
-const String supportPhoneDial = 'i12324556';
+/// Used as fallback when `GET /api/v1/editorial/contact-info` is unreachable.
+const String supportPhoneDisplay = '+92 42 111 227 372';
+const String supportPhoneDial = '+9242111227372';
 const String supportEmail = 'info@caresaath.com';
+const String supportWhatsapp = '+92 300 2273728';

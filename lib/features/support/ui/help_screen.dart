@@ -11,12 +11,8 @@ import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../../shared/support_channels.dart';
+import '../../legal/data/editorial_api.dart';
 
-// Verified public channels: 24/7 helpline + support inbox (no placeholders).
-const _supportPhone = supportPhoneDisplay;
-const _supportPhoneDigits = supportPhoneDial;
-const _supportEmail = supportEmail;
 const _appVersion = '1.0.0';
 
 // FAQ entries live under `p4Misc.help.faq.<key>.{q,a}`; the UI renders one tile
@@ -46,6 +42,8 @@ class HelpScreen extends ConsumerWidget {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final cantOpen = t('p4Misc.help.cantOpen');
+    final info = ref.watch(editorialContactInfoProvider).asData?.value ??
+        EditorialContactInfo.defaults;
     return AppScreen(
       title: t('p4Misc.help.title'),
       showBack: true,
@@ -108,16 +106,32 @@ class HelpScreen extends ConsumerWidget {
                 _ContactRow(
                   icon: LucideIcons.phone,
                   label: t('p4Misc.help.callUs'),
-                  value: _supportPhone,
+                  value: info.phone,
                   onTap: () => _launch(
-                      context, Uri.parse('tel:$_supportPhoneDigits'), cantOpen),
+                      context, Uri.parse('tel:${info.phoneDial}'), cantOpen),
+                ),
+                _ContactRow(
+                  icon: LucideIcons.messageCircle,
+                  label: 'WhatsApp',
+                  value: info.whatsapp,
+                  onTap: () => _launch(
+                    context,
+                    Uri.parse('https://wa.me/${info.whatsappDigits}'),
+                    cantOpen,
+                  ),
                 ),
                 _ContactRow(
                   icon: LucideIcons.mail,
                   label: t('p4Misc.help.email'),
-                  value: _supportEmail,
+                  value: info.email,
                   onTap: () => _launch(
-                      context, Uri.parse('mailto:$_supportEmail'), cantOpen),
+                      context, Uri.parse('mailto:${info.email}'), cantOpen),
+                ),
+                _ContactRow(
+                  icon: LucideIcons.mapPin,
+                  label: 'Head Office',
+                  value: '${info.address}\n${info.hours}',
+                  onTap: () {},
                 ),
               ],
             ),
