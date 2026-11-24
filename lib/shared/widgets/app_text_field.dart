@@ -59,6 +59,7 @@ class AppTextField extends StatelessWidget {
           autofocus: autofocus,
           maxLines: maxLines,
           minLines: minLines,
+          scrollPadding: const EdgeInsets.only(bottom: 80, top: 20),
           style: TextStyle(
               fontFamily: kFontFamily, fontSize: 16, color: c.text),
           decoration: InputDecoration(

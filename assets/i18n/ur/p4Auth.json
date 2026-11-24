@@ -19,7 +19,7 @@
   "signup": {
     "fullName": "پورا نام",
     "fullNameHint": "مثلاً سارہ خان",
-    "emailOptional": "ای میل (اختیاری)",
+    "emailOptional": "ای میل",
     "emailHint": "you@example.com",
     "securityBadge": "سیکیورٹی تصدیق",
     "createBadge": "اپنا اکاؤنٹ بنائیں",

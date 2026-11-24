@@ -138,10 +138,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         subtitle: _otpStep
             ? t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164 ?? '')})
             : null,
-        badge: _otpStep
-            ? t('p4Auth.signup.securityBadge')
-            : t('p4Auth.signup.createBadge'),
-        badgeIcon: _otpStep ? LucideIcons.shieldCheck : LucideIcons.userPlus,
         onBack: () => _otpStep
             ? setState(() => _otpStep = false)
             : (context.canPop() ? context.pop() : context.go('/welcome')),
@@ -184,6 +180,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               hint: '03xx xxxxxxx',
               controller: _phone,
               keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(11),
@@ -191,6 +189,21 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               onChanged: (_) => setState(() => _phoneError = null),
               errorText: _phoneError,
               prefix: const _FlagPrefix(),
+            ),
+            const SizedBox(height: Space.lg),
+            _TermsCheck(
+              agreePrefix: t('p4Auth.signup.agreePrefix'),
+              termsWord: t('p4Legal.terms.word'),
+              andWord: t('p4Legal.common.and'),
+              privacyWord: t('p4Legal.privacy.word'),
+              subtitleNote: t('p4Auth.terms.note'),
+              value: _agreed,
+              onChanged: (v) => setState(() {
+                _agreed = v;
+                if (v) _error = null;
+              }),
+              onTapTerms: () => context.push('/legal/terms'),
+              onTapPrivacy: () => context.push('/legal/privacy'),
             ),
           ],
         ),
@@ -202,20 +215,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _TermsCheck(
-          agreePrefix: t('p4Auth.signup.agreePrefix'),
-          termsWord: t('p4Legal.terms.word'),
-          andWord: t('p4Legal.common.and'),
-          privacyWord: t('p4Legal.privacy.word'),
-          value: _agreed,
-          onChanged: (v) => setState(() {
-            _agreed = v;
-            if (v) _error = null;
-          }),
-          onTapTerms: () => context.push('/legal/terms'),
-          onTapPrivacy: () => context.push('/legal/privacy'),
-        ),
-        const SizedBox(height: Space.md),
         AppButton(
           label: t('shared.login.sendCode'),
           block: true,
@@ -230,7 +229,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               weight: AppFontWeight.semibold,
               color: c.primaryText),
         ),
-        const TermsNote(),
       ],
     );
   }
@@ -381,6 +379,7 @@ class _TermsCheck extends StatefulWidget {
     required this.onChanged,
     required this.onTapTerms,
     required this.onTapPrivacy,
+    this.subtitleNote,
   });
   final String agreePrefix;
   final String termsWord;
@@ -390,6 +389,7 @@ class _TermsCheck extends StatefulWidget {
   final ValueChanged<bool> onChanged;
   final VoidCallback onTapTerms;
   final VoidCallback onTapPrivacy;
+  final String? subtitleNote;
 
   @override
   State<_TermsCheck> createState() => _TermsCheckState();
@@ -443,18 +443,34 @@ class _TermsCheckState extends State<_TermsCheck> {
           ),
           const SizedBox(width: Space.sm),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Text.rich(TextSpan(children: [
-                TextSpan(text: widget.agreePrefix, style: base),
-                TextSpan(
-                    text: widget.termsWord, style: link, recognizer: _terms),
-                TextSpan(text: ' ${widget.andWord} ', style: base),
-                TextSpan(
-                    text: widget.privacyWord,
-                    style: link,
-                    recognizer: _privacy),
-              ])),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(text: widget.agreePrefix, style: base),
+                    TextSpan(
+                        text: widget.termsWord,
+                        style: link,
+                        recognizer: _terms),
+                    TextSpan(text: ' ${widget.andWord} ', style: base),
+                    TextSpan(
+                        text: widget.privacyWord,
+                        style: link,
+                        recognizer: _privacy),
+                  ])),
+                ),
+                if (widget.subtitleNote != null) ...[
+                  const SizedBox(height: 3),
+                  AppText(
+                    widget.subtitleNote!,
+                    variant: TypeVariant.caption,
+                    color: c.textSubtle,
+                  ),
+                ],
+              ],
             ),
           ),
         ],

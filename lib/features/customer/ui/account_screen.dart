@@ -13,6 +13,7 @@ import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/profile_identity_card.dart';
 import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../../shared/widgets/tinted_icon.dart';
+import '../../auth/domain/app_role.dart';
 import '../../auth/state/auth_controller.dart';
 
 /// The customer's account menu: who you are, then the canonical settings
@@ -43,6 +44,8 @@ class AccountScreen extends ConsumerWidget {
               photoUrl: me?.photoUrl,
               phone: me?.phone,
               email: me?.email,
+              role: AppRole.customer,
+              roleLabel: t('mobile.welcome.customerTitle'),
               editLabel: t('p4CustomerB.account.editProfile'),
               onEdit: () => context.push('/customer/edit-profile'),
             ),

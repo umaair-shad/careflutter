@@ -88,7 +88,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     ref.listen(authControllerProvider.select((s) => s.role), (prev, next) {
       if (next == null) {
         ref.read(appLockProvider.notifier).resetOnSignOut();
-      } else if (prev == null && next != null) {
+      } else if (prev == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _hasAutoPrompted = false;
           _maybeAutoPrompt();

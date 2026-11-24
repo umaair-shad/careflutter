@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/i18n/settings_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/care_colors.dart';
@@ -32,6 +33,7 @@ class AppButton extends ConsumerWidget {
     this.onPressed,
     this.variant = ButtonVariant.primary,
     this.icon,
+    this.trailingIcon,
     this.loading = false,
     this.block = false,
   });
@@ -40,6 +42,7 @@ class AppButton extends ConsumerWidget {
   final VoidCallback? onPressed;
   final ButtonVariant variant;
   final IconData? icon;
+  final IconData? trailingIcon;
   final bool loading;
   final bool block;
 
@@ -77,6 +80,13 @@ class AppButton extends ConsumerWidget {
     final disabled = onPressed == null || loading;
     final height = kButtonHeight + (largeText ? 8 : 0);
 
+    final isArrow = icon == LucideIcons.arrowRight ||
+        icon == LucideIcons.arrowUpRight ||
+        icon == LucideIcons.chevronRight;
+    final effectiveLeading =
+        trailingIcon != null ? icon : (isArrow ? null : icon);
+    final effectiveTrailing = trailingIcon ?? (isArrow ? icon : null);
+
     // Every button is exactly one row tall. Labels stay short by design; a
     // stray long string is ellipsised instead of stretching the button.
     final content = loading
@@ -89,8 +99,8 @@ class AppButton extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18, color: v.fg),
+              if (effectiveLeading != null) ...[
+                Icon(effectiveLeading, size: 18, color: v.fg),
                 const SizedBox(width: Space.sm),
               ],
               Flexible(
@@ -104,6 +114,10 @@ class AppButton extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (effectiveTrailing != null) ...[
+                const SizedBox(width: Space.sm),
+                Icon(effectiveTrailing, size: 18, color: v.fg),
+              ],
             ],
           );
 

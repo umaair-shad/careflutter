@@ -228,7 +228,7 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(width: Space.sm),
                       Switch.adaptive(
                         value: lockState.isEnabled,
-                        activeColor: c.brand(600),
+                        activeTrackColor: c.brand(600),
                         onChanged: lockState.isAuthenticating
                             ? null
                             : (val) async {

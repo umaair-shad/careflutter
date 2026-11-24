@@ -59,17 +59,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     children: [
                       const LogoMark(size: 40, variant: LogoVariant.onDark),
                       const SizedBox(width: Space.sm + 2),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Wordmark(size: 22, light: true),
-                          AppText(t('p4Auth.welcome.homeHealth'),
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.bold,
-                              color: CareColors.brandFixed(200)),
-                        ],
-                      ),
+                      const Wordmark(size: 22, light: true),
                       const Spacer(),
                       _ThemeToggle(
                         dark: Theme.of(context).brightness == Brightness.dark,
@@ -93,43 +83,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   ),
                   const SizedBox(height: Space.xl),
                   _Headline(t('mobile.welcome.tagline')),
-                  const SizedBox(height: Space.lg),
-                  Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.sm,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      PressScale(
-                        onTap: () => context.push('/onboarding'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: Space.md, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.22)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.sparkles,
-                                  size: 14, color: CareColors.accentFixed(400)),
-                              const SizedBox(width: 5),
-                              AppText(
-                                locale == AppLocale.ur
-                                    ? 'تعارف دیکھیں'
-                                    : 'How it works',
-                                variant: TypeVariant.small,
-                                weight: AppFontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -183,32 +136,28 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           onPressed: () =>
                               context.push('/signup', extra: _selected),
                         ),
+                        const SizedBox(height: Space.sm),
+                        Center(
+                          child: TextButton(
+                            onPressed: () => context.push('/login'),
+                            child: Text.rich(TextSpan(children: [
+                              TextSpan(
+                                  text: '${t('p4Auth.welcome.haveAccount')} ',
+                                  style: TextStyle(
+                                      color: c.textMuted,
+                                      fontFamily: kFontFamily)),
+                              TextSpan(
+                                  text: t('p4Auth.welcome.signIn'),
+                                  style: TextStyle(
+                                      color: c.brand(700),
+                                      fontWeight: FontWeight.w700,
+                                      fontFamily: kFontFamily)),
+                            ])),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: ContentWidth(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: Space.xs),
-                child: TextButton(
-                  onPressed: () => context.push('/login'),
-                  child: Text.rich(TextSpan(children: [
-                    TextSpan(
-                        text: '${t('p4Auth.welcome.haveAccount')} ',
-                        style: TextStyle(
-                            color: c.textMuted, fontFamily: kFontFamily)),
-                    TextSpan(
-                        text: t('p4Auth.welcome.signIn'),
-                        style: TextStyle(
-                            color: c.brand(700),
-                            fontWeight: FontWeight.w700,
-                            fontFamily: kFontFamily)),
-                  ])),
                 ),
               ),
             ),

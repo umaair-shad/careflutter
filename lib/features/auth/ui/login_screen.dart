@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,11 +128,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       hero: AuthHero(
         title: title,
         subtitle: subtitle,
-        badge: _otpStep
-            ? t('p4Auth.login.verifyBadge')
-            : t('p4Auth.login.doorstepBadge'),
-        badgeIcon:
-            _otpStep ? LucideIcons.shieldCheck : LucideIcons.heartHandshake,
         onBack: () {
           if (_otpStep) {
             setState(() => _otpStep = false);
@@ -168,6 +162,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               hint: '03xx xxxxxxx',
               controller: _phone,
               keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.done,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(11),
@@ -180,9 +175,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ],
         ),
-        const SizedBox(height: Space.md),
-        _SoftNote(
-            icon: LucideIcons.lock, text: t('customerA.login.footerNote')),
       ]),
     );
   }
@@ -305,35 +297,6 @@ class _FormCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: children,
-      ),
-    );
-  }
-}
-
-/// A soft mint reassurance panel (icon chip + one line of copy).
-class _SoftNote extends StatelessWidget {
-  const _SoftNote({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: c.brand(700)),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: AppText(text,
-                variant: TypeVariant.small, color: c.brand(800)),
-          ),
-        ],
       ),
     );
   }

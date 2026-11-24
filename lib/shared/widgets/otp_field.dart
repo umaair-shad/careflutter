@@ -163,6 +163,7 @@ class _OtpFieldState extends State<OtpField>
           autofocus: false,
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
+          scrollPadding: const EdgeInsets.only(bottom: 80, top: 20),
           enableInteractiveSelection: false,
           showCursor: false,
           cursorWidth: 0,

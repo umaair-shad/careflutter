@@ -271,6 +271,45 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: Space.md),
+
+                // Account Role Badge (Read-Only)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText(
+                      'Account role',
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.semibold,
+                      color: c.textMuted,
+                    ),
+                    const SizedBox(height: Space.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: c.isDark
+                            ? c.surfaceMuted
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(LucideIcons.stethoscope,
+                              size: 16, color: c.brand(700)),
+                          const SizedBox(width: Space.sm),
+                          AppText(
+                            'Care Seeker / Patient',
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.bold,
+                            color: c.text,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
               ],
             ),
           ),

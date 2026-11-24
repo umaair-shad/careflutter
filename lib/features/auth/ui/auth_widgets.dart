@@ -33,7 +33,7 @@ class AuthHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           height: 48,
@@ -46,29 +46,27 @@ class AuthHero extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: Space.lg),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            child: Column(
-              key: ValueKey(title),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (badge != null) ...[
-                  _HeroBadge(text: badge!, icon: badgeIcon),
-                  const SizedBox(height: Space.md),
-                ],
-                AppText(title,
-                    variant: TypeVariant.h1,
-                    weight: AppFontWeight.extrabold,
-                    color: Colors.white),
-                if (subtitle != null) ...[
-                  const SizedBox(height: Space.sm),
-                  AppText(subtitle!, color: CareColors.brandFixed(100)),
-                ],
+        const SizedBox(height: Space.md),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: Column(
+            key: ValueKey(title),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (badge != null) ...[
+                _HeroBadge(text: badge!, icon: badgeIcon),
+                const SizedBox(height: Space.sm),
               ],
-            ),
+              AppText(title,
+                  variant: TypeVariant.h1,
+                  weight: AppFontWeight.extrabold,
+                  color: Colors.white),
+              if (subtitle != null) ...[
+                const SizedBox(height: Space.xs),
+                AppText(subtitle!, color: CareColors.brandFixed(100)),
+              ],
+            ],
           ),
         ),
       ],

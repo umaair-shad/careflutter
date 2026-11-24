@@ -19,7 +19,7 @@
   "signup": {
     "fullName": "Full name",
     "fullNameHint": "e.g. Sara Khan",
-    "emailOptional": "Email (optional)",
+    "emailOptional": "Email",
     "emailHint": "you@example.com",
     "securityBadge": "Security verification",
     "createBadge": "Create your account",

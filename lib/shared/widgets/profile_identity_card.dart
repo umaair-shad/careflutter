@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/spacing.dart';
 import '../../core/theme/typography.dart';
+import '../../features/auth/domain/app_role.dart';
 import '../../shared/motion/press_scale.dart';
 import 'app_text.dart';
 import 'premium.dart';
@@ -21,6 +22,8 @@ class ProfileIdentityCard extends StatelessWidget {
     this.phone,
     this.email,
     this.subtitle,
+    this.role,
+    this.roleLabel,
   });
 
   final String name;
@@ -32,6 +35,10 @@ class ProfileIdentityCard extends StatelessWidget {
 
   /// Role-specific one-liner (e.g. "My profile") shown above contact details.
   final String? subtitle;
+
+  /// User's logged-in role & optional custom display label.
+  final AppRole? role;
+  final String? roleLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +107,50 @@ class ProfileIdentityCard extends StatelessWidget {
                         variant: TypeVariant.small,
                         color: c.textMuted,
                         maxLines: 1),
+                  ],
+                  if (roleLabel != null || role != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: role == AppRole.caregiver
+                            ? c.brand(50)
+                            : c.surfaceMuted,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(
+                          color: role == AppRole.caregiver
+                              ? c.brand(200)
+                              : c.borderStrong,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            role == AppRole.caregiver
+                                ? LucideIcons.heartHandshake
+                                : LucideIcons.stethoscope,
+                            size: 11,
+                            color: role == AppRole.caregiver
+                                ? c.brand(700)
+                                : c.primaryText,
+                          ),
+                          const SizedBox(width: 4),
+                          AppText(
+                            roleLabel ??
+                                (role == AppRole.caregiver
+                                    ? 'Caregiver'
+                                    : 'Care Seeker'),
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color: role == AppRole.caregiver
+                                ? c.brand(700)
+                                : c.primaryText,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ],
               ),

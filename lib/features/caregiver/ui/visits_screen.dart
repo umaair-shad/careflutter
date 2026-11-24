@@ -15,7 +15,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
-import '../../../shared/widgets/tinted_icon.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/enums.dart';
 import '../domain/visit.dart';

@@ -22,7 +22,6 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../chat/ui/chat_format.dart';
 import '../../../shared/widgets/tinted_icon.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
@@ -1193,29 +1192,6 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-/// Small state pill — "New Request" (blue) or "Urgent" (red).
-class _StateChip extends StatelessWidget {
-  const _StateChip(
-      {required this.label, required this.fg, required this.bg});
-  final String label;
-  final Color fg;
-  final Color bg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: AppText(label,
-          variant: TypeVariant.caption,
-          weight: AppFontWeight.bold,
-          color: fg),
-    );
-  }
-}
 
 /// A live chip that counts down to the request's respond-by deadline.
 class _CountdownChip extends ConsumerStatefulWidget {

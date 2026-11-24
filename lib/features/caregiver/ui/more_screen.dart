@@ -16,6 +16,7 @@ import '../../../shared/widgets/profile_identity_card.dart';
 import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../../shared/widgets/tinted_icon.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../auth/domain/app_role.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 
@@ -56,6 +57,8 @@ class MoreScreen extends ConsumerWidget {
               photoUrl: me?.photoUrl,
               phone: me?.phone,
               email: me?.email,
+              role: AppRole.caregiver,
+              roleLabel: t('mobile.welcome.caregiverTitle'),
               editLabel: t('common.actions.edit'),
               onEdit: () => context.push('/caregiver/profile'),
             ),
