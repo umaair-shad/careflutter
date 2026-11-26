@@ -170,6 +170,13 @@
       "declined": "Declined",
       "requested": "Requested"
     },
+    "tabs": {
+      "overview": "Overview",
+      "details": "Details",
+      "records": "Records"
+    },
+    "recordsEmptyTitle": "No medical records yet",
+    "recordsEmptyText": "Clinical visit notes, medical orders, and prescriptions will appear here once added.",
     "visitStatus": {
       "completed": "Completed",
       "inProgress": "In progress",

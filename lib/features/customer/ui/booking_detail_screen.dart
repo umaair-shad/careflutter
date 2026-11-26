@@ -20,6 +20,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../../shared/widgets/document_viewer_sheet.dart';
@@ -35,6 +36,7 @@ import 'payments_screen.dart' show customerPaymentsProvider;
 import 'visit_detail_screen.dart'
     show
         visitDetailProvider,
+        visitMedicalOrdersProvider,
         VisitOnTheWaySection,
         VisitStepTracker,
         VisitPaymentPanel,
@@ -180,10 +182,13 @@ class BookingDetailScreen extends ConsumerStatefulWidget {
       _BookingDetailScreenState();
 }
 
+enum _BookingTab { overview, details, records }
+
 class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   bool _cancelling = false;
   bool _rating = false;
   String? _selectedVisitId;
+  _BookingTab _tab = _BookingTab.overview;
 
   Visit? _pickVisit(List<Visit> visits) {
     if (visits.isEmpty) return null;
@@ -398,182 +403,199 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
     final dueCount = detail.visits.where((v) => payStatus(v) == 'DUE').length;
 
-    return RefreshIndicator(
-      color: context.care.brand(700),
-      onRefresh: () async {
-        ref.invalidate(bookingDetailProvider(widget.bookingId));
-        if (activeVisit != null) {
-          ref.invalidate(visitDetailProvider(activeVisit.id));
-        }
-        await ref
-            .read(bookingDetailProvider(widget.bookingId).future)
-            .catchError((_) => detail);
-      },
-      child: ListView(
-        padding:
-            const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
-        children: [
-          _SummaryCard(t: t, booking: b, displayStatus: shownStatus),
-          const SizedBox(height: Space.lg),
-          if (b.status == 'REQUESTED') ...[
-            _WaitingBanner(t: t, respondBy: b.respondBy),
-            const SizedBox(height: Space.lg),
-          ],
-          if (b.status == 'DECLINED') ...[
-            _NoticeCard(text: t('p4Pay.bookingDetail.declined')),
-            const SizedBox(height: Space.lg),
-          ],
-          if (dueCount > 0) ...[
-            _DueBanner(t: t, count: dueCount),
-            const SizedBox(height: Space.lg),
-          ],
-          if (b.status == 'CANCELLED' && (b.cancelReason ?? '').isNotEmpty) ...[
-            _NoticeCard(
-                text: t('p4Customer.bookingDetail.reason',
-                    {'reason': b.cancelReason ?? ''})),
-            const SizedBox(height: Space.lg),
-          ],
-          // Recurring bookings: let the user switch visits right in place.
-          if (detail.visits.length > 1) ...[
-            _Section(
-              title: t('p4Customer.bookingDetail.visits',
-                  {'n': detail.visits.length}),
-              child: _VisitPickerStrip(
-                t: t,
-                visits: detail.visits,
-                selectedId: activeVisit?.id,
-                payStatus: payStatus,
-                onSelect: (id) => setState(() => _selectedVisitId = id),
-              ),
-            ),
-            const SizedBox(height: Space.lg),
-          ],
-          // Unified live visit details (map, ETA, status tracker, payment,
-          // visit notes, medical orders, review) right inside Booking Detail.
-          if (activeVisit != null) ...[
-            _InlineVisitDetails(
-              t: t,
-              bookingDetail: detail,
-              visit: activeVisit,
-              ratingBusy: _rating,
-              onRate: () => _rateVisit(activeVisit.id),
-            ),
-            const SizedBox(height: Space.lg),
-          ],
-          _Section(
-            title: t('p4Customer.bookingDetail.caregiver'),
-            child: _CaregiverCard(
-              t: t,
-              caregiver: detail.caregiver,
-              onMessage: () => _message(detail.caregiver),
-              onCall: canInteractVisit
-                  ? () => _call(activeVisit.id, detail.caregiver)
-                  : null,
-            ),
-          ),
-          const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Customer.bookingDetail.schedule'),
-            child: _InfoCard(rows: [
-              _InfoRow(
-                icon: LucideIcons.calendar,
-                label: t('p4Customer.bookingDetail.dates'),
-                value: b.startDate == b.endDate
-                    ? _fmtDate(b.startDate)
-                    : '${_fmtDate(b.startDate)} – ${_fmtDate(b.endDate)}',
-              ),
-              _InfoRow(
-                icon: LucideIcons.clock,
-                label: t('p4Customer.bookingDetail.timeWindow'),
-                value:
-                    '${_fmtTime(b.timeWindowStart)} – ${_fmtTime(b.timeWindowEnd)}',
-              ),
-              _InfoRow(
-                icon: LucideIcons.repeat,
-                label: t('p4Customer.bookingDetail.type'),
-                value: b.type == 'RECURRING'
-                    ? t('p4Customer.bookingDetail.recurring')
-                    : t('p4Customer.bookingDetail.singleVisit'),
-              ),
-              if (b.recurrenceRule != null)
-                _InfoRow(
-                  icon: LucideIcons.calendarDays,
-                  label: t('p4Customer.bookingDetail.days'),
-                  value: b.recurrenceRule!.weekdays
-                      .map((d) => _weekdayNames[(d - 1).clamp(0, 6)])
-                      .join(', '),
-                ),
-            ]),
-          ),
-          const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Customer.bookingDetail.patient'),
-            child: _PatientCard(t: t, patient: detail.patient),
-          ),
-          const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Customer.bookingDetail.address'),
-            child: _AddressCard(
-              t: t,
-              label: detail.address.label,
-              line: detail.address.addressLine,
-              city: detail.address.city,
-              lat: detail.address.latitude,
-              lng: detail.address.longitude,
-            ),
-          ),
-          if (detail.prescriptions.isNotEmpty) ...[
-            const SizedBox(height: Space.lg),
-            _Section(
-              title: t('p4Customer.bookingDetail.prescriptions',
-                  {'n': detail.prescriptions.length}),
-              child: Column(
-                children: [
-                  for (var i = 0; i < detail.prescriptions.length; i++) ...[
-                    if (i > 0) const SizedBox(height: Space.sm),
-                    _PrescriptionTile(
-                      t: t,
-                      doc: detail.prescriptions[i],
-                      bookingId: detail.booking.id,
-                    ),
-                  ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.lg, Space.md, Space.lg, Space.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SummaryCard(t: t, booking: b, displayStatus: shownStatus),
+              const SizedBox(height: Space.md),
+              Segmented<_BookingTab>(
+                value: _tab,
+                onChanged: (v) => setState(() => _tab = v),
+                options: [
+                  SegmentOption(
+                      _BookingTab.overview, t('p4Customer.bookingDetail.tabs.overview')),
+                  SegmentOption(
+                      _BookingTab.details, t('p4Customer.bookingDetail.tabs.details')),
+                  SegmentOption(
+                      _BookingTab.records, t('p4Customer.bookingDetail.tabs.records')),
                 ],
               ),
-            ),
-          ],
-          if (canCancel || canInteractVisit) ...[
-            const SizedBox(height: Space.xl),
-            if (canCancel) ...[
-              AppButton(
-                label: t('p4Customer.bookingDetail.reschedule'),
-                variant: ButtonVariant.secondary,
-                icon: LucideIcons.calendar,
-                block: true,
-                onPressed: _cancelling ? null : () => _reschedule(detail),
-              ),
-              const SizedBox(height: Space.md),
-              AppButton(
-                label: t('p4Customer.bookingDetail.cancelBooking'),
-                variant: ButtonVariant.dangerOutline,
-                icon: LucideIcons.x,
-                block: true,
-                loading: _cancelling,
-                onPressed: _cancelling ? null : _cancel,
-              ),
-              if (canInteractVisit) const SizedBox(height: Space.md),
             ],
-            if (canInteractVisit)
-              AppButton(
-                label: t('p4Pay.concern.report'),
-                variant: ButtonVariant.secondary,
-                icon: LucideIcons.flag,
-                block: true,
-                onPressed: () => showVisitConcernSheet(context, activeVisit.id),
-              ),
-          ],
-          SizedBox(height: MediaQuery.of(context).padding.bottom),
-        ],
-      ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            color: context.care.brand(700),
+            onRefresh: () async {
+              ref.invalidate(bookingDetailProvider(widget.bookingId));
+              if (activeVisit != null) {
+                ref.invalidate(visitDetailProvider(activeVisit.id));
+              }
+              await ref
+                  .read(bookingDetailProvider(widget.bookingId).future)
+                  .catchError((_) => detail);
+            },
+            child: ListView(
+              key: ValueKey(_tab),
+              padding: const EdgeInsets.fromLTRB(
+                  Space.lg, Space.sm, Space.lg, Space.xxl),
+              children: [
+                if (_tab == _BookingTab.overview) ...[
+                  if (b.status == 'REQUESTED') ...[
+                    _WaitingBanner(t: t, respondBy: b.respondBy),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  if (b.status == 'DECLINED') ...[
+                    _NoticeCard(text: t('p4Pay.bookingDetail.declined')),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  if (dueCount > 0) ...[
+                    _DueBanner(t: t, count: dueCount),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  if (b.status == 'CANCELLED' &&
+                      (b.cancelReason ?? '').isNotEmpty) ...[
+                    _NoticeCard(
+                        text: t('p4Customer.bookingDetail.reason',
+                            {'reason': b.cancelReason ?? ''})),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  if (detail.visits.length > 1) ...[
+                    _Section(
+                      title: t('p4Customer.bookingDetail.visits',
+                          {'n': detail.visits.length}),
+                      child: _VisitPickerStrip(
+                        t: t,
+                        visits: detail.visits,
+                        selectedId: activeVisit?.id,
+                        payStatus: payStatus,
+                        onSelect: (id) =>
+                            setState(() => _selectedVisitId = id),
+                      ),
+                    ),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  if (activeVisit != null) ...[
+                    _OverviewVisitSection(
+                      t: t,
+                      bookingDetail: detail,
+                      visit: activeVisit,
+                      ratingBusy: _rating,
+                      onRate: () => _rateVisit(activeVisit.id),
+                    ),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  _Section(
+                    title: t('p4Customer.bookingDetail.caregiver'),
+                    child: _CaregiverCard(
+                      t: t,
+                      caregiver: detail.caregiver,
+                      onMessage: () => _message(detail.caregiver),
+                      onCall: canInteractVisit
+                          ? () => _call(activeVisit.id, detail.caregiver)
+                          : null,
+                    ),
+                  ),
+                  if (canCancel) ...[
+                    const SizedBox(height: Space.xl),
+                    AppButton(
+                      label: t('p4Customer.bookingDetail.reschedule'),
+                      variant: ButtonVariant.secondary,
+                      icon: LucideIcons.calendar,
+                      block: true,
+                      onPressed: _cancelling ? null : () => _reschedule(detail),
+                    ),
+                    const SizedBox(height: Space.md),
+                    AppButton(
+                      label: t('p4Customer.bookingDetail.cancelBooking'),
+                      variant: ButtonVariant.dangerOutline,
+                      icon: LucideIcons.x,
+                      block: true,
+                      loading: _cancelling,
+                      onPressed: _cancelling ? null : _cancel,
+                    ),
+                  ],
+                ] else if (_tab == _BookingTab.details) ...[
+                  _Section(
+                    title: t('p4Customer.bookingDetail.schedule'),
+                    child: _InfoCard(rows: [
+                      _InfoRow(
+                        icon: LucideIcons.calendar,
+                        label: t('p4Customer.bookingDetail.dates'),
+                        value: b.startDate == b.endDate
+                            ? _fmtDate(b.startDate)
+                            : '${_fmtDate(b.startDate)} – ${_fmtDate(b.endDate)}',
+                      ),
+                      _InfoRow(
+                        icon: LucideIcons.clock,
+                        label: t('p4Customer.bookingDetail.timeWindow'),
+                        value:
+                            '${_fmtTime(b.timeWindowStart)} – ${_fmtTime(b.timeWindowEnd)}',
+                      ),
+                      _InfoRow(
+                        icon: LucideIcons.repeat,
+                        label: t('p4Customer.bookingDetail.type'),
+                        value: b.type == 'RECURRING'
+                            ? t('p4Customer.bookingDetail.recurring')
+                            : t('p4Customer.bookingDetail.singleVisit'),
+                      ),
+                      if (b.recurrenceRule != null)
+                        _InfoRow(
+                          icon: LucideIcons.calendarDays,
+                          label: t('p4Customer.bookingDetail.days'),
+                          value: b.recurrenceRule!.weekdays
+                              .map((d) => _weekdayNames[(d - 1).clamp(0, 6)])
+                              .join(', '),
+                        ),
+                    ]),
+                  ),
+                  const SizedBox(height: Space.lg),
+                  _Section(
+                    title: t('p4Customer.bookingDetail.patient'),
+                    child: _PatientCard(t: t, patient: detail.patient),
+                  ),
+                  const SizedBox(height: Space.lg),
+                  _Section(
+                    title: t('p4Customer.bookingDetail.address'),
+                    child: _AddressCard(
+                      t: t,
+                      label: detail.address.label,
+                      line: detail.address.addressLine,
+                      city: detail.address.city,
+                      lat: detail.address.latitude,
+                      lng: detail.address.longitude,
+                    ),
+                  ),
+                  if (canInteractVisit) ...[
+                    const SizedBox(height: Space.xl),
+                    AppButton(
+                      label: t('p4Pay.concern.report'),
+                      variant: ButtonVariant.secondary,
+                      icon: LucideIcons.flag,
+                      block: true,
+                      onPressed: () =>
+                          showVisitConcernSheet(context, activeVisit.id),
+                    ),
+                  ],
+                ] else ...[
+                  _RecordsTabSection(
+                    t: t,
+                    bookingDetail: detail,
+                    visit: activeVisit,
+                  ),
+                ],
+                SizedBox(height: MediaQuery.of(context).padding.bottom),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1167,10 +1189,10 @@ class _VisitPickerStrip extends StatelessWidget {
   }
 }
 
-/// Renders the selected visit's live map/ETA, status tracker, payment panel,
-/// clinical visit notes, medical orders and review right inside BookingDetail.
-class _InlineVisitDetails extends ConsumerWidget {
-  const _InlineVisitDetails({
+/// Renders the Overview tab's live visit experience: map/ETA, status tracker,
+/// payment panel, and review prompt/card.
+class _OverviewVisitSection extends ConsumerWidget {
+  const _OverviewVisitSection({
     required this.t,
     required this.bookingDetail,
     required this.visit,
@@ -1187,8 +1209,6 @@ class _InlineVisitDetails extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visitAsync = ref.watch(visitDetailProvider(visit.id));
-    final publicCg =
-        ref.watch(caregiverProfileProvider(bookingDetail.booking.caregiverId)).value;
     final addr = bookingDetail.address;
     final lat = double.tryParse(addr.latitude);
     final lng = double.tryParse(addr.longitude);
@@ -1239,24 +1259,6 @@ class _InlineVisitDetails extends ConsumerWidget {
                 child: VisitPaymentPanel(visitId: v.id, detail: vd),
               ),
             ],
-            if (vd.note != null) ...[
-              const SizedBox(height: Space.lg),
-              _Section(
-                title: t('p4Customer.visitDetail.visitNotes'),
-                child: VisitNoteCard(
-                  summary: vd.note!.summary,
-                  submittedAt: vd.note!.submittedAt,
-                ),
-              ),
-            ],
-            const SizedBox(height: Space.lg),
-            VisitMedicalOrders(
-              t: t,
-              visitId: v.id,
-              doctorName: bookingDetail.caregiver.fullName ?? '',
-              doctorLicense: publicCg?.licenseNumber ?? '',
-              patientName: bookingDetail.patient.name,
-            ),
             if (completed) ...[
               const SizedBox(height: Space.lg),
               _Section(
@@ -1284,6 +1286,86 @@ class _InlineVisitDetails extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Renders the Records tab: clinical visit notes, doctor's medical orders,
+/// and uploaded prescriptions (with an empty state when none exist yet).
+class _RecordsTabSection extends ConsumerWidget {
+  const _RecordsTabSection({
+    required this.t,
+    required this.bookingDetail,
+    required this.visit,
+  });
+
+  final Translate t;
+  final BookingDetail bookingDetail;
+  final Visit? visit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final visitDetail =
+        visit == null ? null : ref.watch(visitDetailProvider(visit!.id)).value;
+    final publicCg = ref
+        .watch(caregiverProfileProvider(bookingDetail.booking.caregiverId))
+        .value;
+    final hasNote = visitDetail?.note != null;
+    final hasOrders = visit != null &&
+        (ref.watch(visitMedicalOrdersProvider(visit!.id)).value?.isNotEmpty ??
+            false);
+    final hasPrescriptions = bookingDetail.prescriptions.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasNote) ...[
+          _Section(
+            title: t('p4Customer.visitDetail.visitNotes'),
+            child: VisitNoteCard(
+              summary: visitDetail!.note!.summary,
+              submittedAt: visitDetail.note!.submittedAt,
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+        ],
+        if (visit != null)
+          VisitMedicalOrders(
+            t: t,
+            visitId: visit!.id,
+            doctorName: bookingDetail.caregiver.fullName ?? '',
+            doctorLicense: publicCg?.licenseNumber ?? '',
+            patientName: bookingDetail.patient.name,
+          ),
+        if (hasPrescriptions) ...[
+          const SizedBox(height: Space.lg),
+          _Section(
+            title: t('p4Customer.bookingDetail.prescriptions',
+                {'n': bookingDetail.prescriptions.length}),
+            child: Column(
+              children: [
+                for (var i = 0; i < bookingDetail.prescriptions.length; i++) ...[
+                  if (i > 0) const SizedBox(height: Space.sm),
+                  _PrescriptionTile(
+                    t: t,
+                    doc: bookingDetail.prescriptions[i],
+                    bookingId: bookingDetail.booking.id,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (!hasNote && !hasOrders && !hasPrescriptions)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.lg),
+            child: EmptyView(
+              icon: LucideIcons.fileText,
+              title: t('p4Customer.bookingDetail.recordsEmptyTitle'),
+              text: t('p4Customer.bookingDetail.recordsEmptyText'),
+            ),
+          ),
+      ],
     );
   }
 }

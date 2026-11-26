@@ -170,6 +170,13 @@
       "declined": "مسترد",
       "requested": "درخواست کی گئی"
     },
+    "tabs": {
+      "overview": "جائزہ",
+      "details": "تفصیلات",
+      "records": "ریکارڈز"
+    },
+    "recordsEmptyTitle": "ابھی کوئی طبی ریکارڈ نہیں",
+    "recordsEmptyText": "وزٹ نوٹس، طبی ہدایات اور نسخے شامل ہونے کے بعد یہاں نظر آئیں گے۔",
     "visitStatus": {
       "completed": "مکمل",
       "inProgress": "جاری",

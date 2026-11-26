@@ -354,6 +354,24 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
     }
   }
 
+  Future<void> _cancelPendingCard() async {
+    final t = ref.read(translateProvider);
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(customerApiProvider)
+          .cancelPayment(widget.entry.payment.id);
+      if (!mounted) return;
+      ref.invalidate(customerPaymentsProvider);
+      AppToast.show(context, t('p4Pay.pay.paymentCancelled'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _openReceipt() {
     final t = ref.read(translateProvider);
     showAppSheet<void>(
@@ -447,48 +465,81 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
                 ),
               ],
             ),
-            // Compact inline action instead of a full-width 48px button: a
-            // pending row used to be ~2x taller than the paid rows beside it.
+            // Compact inline actions instead of full-width 48px buttons.
             if (canConfirmCash || canConfirmCard) ...[
               const SizedBox(height: Space.sm + 2),
-              Align(
-                alignment: Alignment.centerRight,
-                child: PressScale(
-                  onTap: _busy ? null : () => _confirm(canConfirmCash),
-                  child: Container(
-                    height: 34,
-                    padding: const EdgeInsets.symmetric(horizontal: Space.md),
-                    decoration: BoxDecoration(
-                      color: c.feedback('success600'),
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_busy)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        else
-                          const Icon(LucideIcons.circleCheck,
-                              size: 15, color: Colors.white),
-                        const SizedBox(width: 6),
-                        AppText(
-                          canConfirmCash
-                              ? t('p4CustomerB.payments.confirmCashBtn')
-                              : t('p4CustomerB.payments.confirmBtn'),
-                          variant: TypeVariant.small,
-                          weight: AppFontWeight.bold,
-                          color: Colors.white,
-                          maxLines: 1,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (canConfirmCard) ...[
+                    PressScale(
+                      onTap: _busy ? null : _cancelPendingCard,
+                      child: Container(
+                        height: 34,
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: Space.md),
+                        decoration: BoxDecoration(
+                          color: c.dangerSoft,
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          border:
+                              Border.all(color: c.feedback('danger200')),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.x,
+                                size: 14, color: c.feedback('danger700')),
+                            const SizedBox(width: 4),
+                            AppText(
+                              t('p4CustomerB.payments.cancelBtn'),
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.bold,
+                              color: c.feedback('danger700'),
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                  ],
+                  PressScale(
+                    onTap: _busy ? null : () => _confirm(canConfirmCash),
+                    child: Container(
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                      decoration: BoxDecoration(
+                        color: c.feedback('success600'),
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_busy)
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          else
+                            const Icon(LucideIcons.circleCheck,
+                                size: 15, color: Colors.white),
+                          const SizedBox(width: 6),
+                          AppText(
+                            canConfirmCash
+                                ? t('p4CustomerB.payments.confirmCashBtn')
+                                : t('p4CustomerB.payments.confirmBtn'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: Colors.white,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ],
           ],

@@ -87,7 +87,8 @@
     "confirm": "Confirm",
     "confirmed": "Payment confirmed",
     "confirmCashBtn": "Confirm cash payment",
-    "confirmBtn": "Confirm payment"
+    "confirmBtn": "Confirm payment",
+    "cancelBtn": "Cancel"
   },
   "notifications": {
     "title": "Notifications",

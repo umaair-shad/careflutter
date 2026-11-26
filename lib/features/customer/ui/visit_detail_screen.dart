@@ -26,6 +26,7 @@ import '../../../shared/widgets/toast.dart';
 import '../../../shared/widgets/prescription_pdf_builder.dart';
 import '../../calling/call_controller.dart';
 import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
+import 'payments_screen.dart' show customerPaymentsProvider;
 import '../data/customer_providers.dart';
 import '../domain/customer_enums.dart';
 import '../domain/medical_order.dart';
@@ -426,16 +427,60 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
             const SizedBox(height: Space.md),
           ],
           if (hasFix)
-            MapEmbed(
-              lat: fix.lat,
-              lng: fix.lng,
-              destLat: widget.addrLat,
-              destLng: widget.addrLng,
-              height: 224,
+            GestureDetector(
+              onTap: () => _openFullMap(
+                context,
+                lat: fix.lat,
+                lng: fix.lng,
+                destLat: widget.addrLat,
+                destLng: widget.addrLng,
+              ),
+              child: MapEmbed(
+                lat: fix.lat,
+                lng: fix.lng,
+                destLat: widget.addrLat,
+                destLng: widget.addrLng,
+                height: 210,
+                interactive: false,
+              ),
             )
           else
-            MapEmbed(lat: widget.addrLat, lng: widget.addrLng, height: 224),
+            GestureDetector(
+              onTap: () => _openFullMap(
+                context,
+                lat: widget.addrLat,
+                lng: widget.addrLng,
+              ),
+              child: MapEmbed(
+                lat: widget.addrLat,
+                lng: widget.addrLng,
+                height: 210,
+                interactive: false,
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  void _openFullMap(
+    BuildContext context, {
+    required double lat,
+    required double lng,
+    double? destLat,
+    double? destLng,
+  }) {
+    final t = ref.read(translateProvider);
+    showAppSheet<void>(
+      context: context,
+      title: t('p4Customer.visitDetail.onTheWay'),
+      body: (_) => MapEmbed(
+        lat: lat,
+        lng: lng,
+        destLat: destLat,
+        destLng: destLng,
+        height: 360,
+        interactive: true,
       ),
     );
   }
@@ -592,9 +637,32 @@ class VisitPaymentPanel extends ConsumerStatefulWidget {
   ConsumerState<VisitPaymentPanel> createState() => _VisitPaymentPanelState();
 }
 
-class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
+class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
+    with WidgetsBindingObserver {
   PaymentMethod _method = PaymentMethod.cash;
   bool _busy = false;
+  String? _launchedPaymentId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _launchedPaymentId != null) {
+      final id = _launchedPaymentId!;
+      _launchedPaymentId = null;
+      _verifyStripe(id, silent: true);
+    }
+  }
 
   String _rupees(int paisa) {
     final r = paisa / 100;
@@ -627,7 +695,53 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
       await ref.read(customerApiProvider).confirmCash(id);
       if (!mounted) return;
       ref.invalidate(visitDetailProvider(widget.visitId));
+      ref.invalidate(customerPaymentsProvider);
       AppToast.show(context, t('p4Pay.pay.cashConfirmed'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyStripe(String id, {bool silent = false}) async {
+    final t = ref.read(translateProvider);
+    if (!silent) setState(() => _busy = true);
+    try {
+      final res = await ref.read(customerApiProvider).confirmStripe(id);
+      if (!mounted) return;
+      ref.invalidate(visitDetailProvider(widget.visitId));
+      ref.invalidate(customerPaymentsProvider);
+      if (res.payment.status == 'PAID') {
+        AppToast.show(context, t('p4Pay.pay.paymentVerified'));
+      } else if (!silent) {
+        AppToast.show(
+          context,
+          res.payment.status == 'FAILED'
+              ? t('p4Pay.pay.paymentCancelled')
+              : t('p4Pay.pay.notPaidYet'),
+          error: res.payment.status == 'PENDING',
+        );
+      }
+    } on ApiError catch (e) {
+      if (!mounted || silent) return;
+      AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted && !silent) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancelGateway(String id) async {
+    final t = ref.read(translateProvider);
+    setState(() => _busy = true);
+    try {
+      await ref.read(customerApiProvider).cancelPayment(id);
+      if (!mounted) return;
+      _launchedPaymentId = null;
+      ref.invalidate(visitDetailProvider(widget.visitId));
+      ref.invalidate(customerPaymentsProvider);
+      AppToast.show(context, t('p4Pay.pay.paymentCancelled'));
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);
@@ -645,6 +759,7 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
           .initiatePayment(visitId: widget.visitId, method: _method);
       if (!mounted) return;
       if (res.checkoutUrl != null) {
+        _launchedPaymentId = res.payment.id;
         final uri = Uri.parse(res.checkoutUrl!);
         await launchUrl(uri, mode: LaunchMode.externalApplication);
         if (mounted) AppToast.show(context, t('p4Pay.pay.checkoutOpened'));
@@ -652,6 +767,7 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
         AppToast.show(context, t('p4Pay.pay.cashStarted'));
       }
       ref.invalidate(visitDetailProvider(widget.visitId));
+      ref.invalidate(customerPaymentsProvider);
     } on ApiError catch (e) {
       if (!mounted) return;
       AppToast.show(context, e.message, error: true);
@@ -729,12 +845,28 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
             _amountRow(c, t, p.amount),
             const SizedBox(height: Space.md),
             _note(c, t('p4Pay.pay.cardProcessing')),
+            const SizedBox(height: Space.md),
+            AppButton(
+              label: t('p4Pay.pay.verifyPayment'),
+              icon: LucideIcons.circleCheck,
+              block: true,
+              loading: _busy,
+              onPressed: _busy ? null : () => _verifyStripe(p.id),
+            ),
+            const SizedBox(height: Space.sm),
+            AppButton(
+              label: t('p4Pay.pay.cancelPayment'),
+              variant: ButtonVariant.dangerOutline,
+              icon: LucideIcons.x,
+              block: true,
+              onPressed: _busy ? null : () => _cancelGateway(p.id),
+            ),
           ],
         ),
       );
     }
 
-    // No payment yet — choose a method and pay.
+    // No payment yet — choose Cash or Card; show JazzCash & Easypaisa as coming soon.
     return _wrap(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -760,6 +892,16 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
             block: true,
             loading: _busy,
             onPressed: _busy ? null : _pay,
+          ),
+          const SizedBox(height: Space.sm),
+          Wrap(
+            spacing: Space.xs,
+            runSpacing: Space.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _WalletSoonChip(label: '${t('p4Pay.pay.jazzcash')} · ${t('p4Pay.pay.comingSoon')}'),
+              _WalletSoonChip(label: '${t('p4Pay.pay.easypaisa')} · ${t('p4Pay.pay.comingSoon')}'),
+            ],
           ),
         ],
       ),
@@ -816,6 +958,35 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+class _WalletSoonChip extends StatelessWidget {
+  const _WalletSoonChip({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.surfaceMuted,
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.smartphone, size: 12, color: c.textMuted),
+          const SizedBox(width: 5),
+          AppText(label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.semibold,
+              color: c.textMuted),
+        ],
+      ),
     );
   }
 }
@@ -1382,11 +1553,15 @@ class VisitStepTracker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     final times = <String, String>{};
+    if (visit.createdAt.isNotEmpty) {
+      times['REQUESTED'] = visit.createdAt;
+    }
     for (final h in history) {
       times[h.toStatus] = h.at;
     }
     final currentIndex =
         _trackerSteps.indexWhere((s) => s.$1 == visit.status);
+    final completedAll = visit.status == 'COMPLETED';
 
     return Container(
       padding: const EdgeInsets.all(Space.lg),
@@ -1410,10 +1585,12 @@ class VisitStepTracker extends StatelessWidget {
               at: times[_trackerSteps[i].$1],
               isFirst: i == 0,
               isLast: i == _trackerSteps.length - 1,
-              done: currentIndex >= 0 && i < currentIndex ||
-                  times.containsKey(_trackerSteps[i].$1),
-              active: i == currentIndex,
-              nextDone: currentIndex >= 0 && i < currentIndex ||
+              done: completedAll ||
+                  (currentIndex >= 0 && i < currentIndex) ||
+                  (i != currentIndex && times.containsKey(_trackerSteps[i].$1)),
+              active: !completedAll && i == currentIndex,
+              nextDone: completedAll ||
+                  (currentIndex >= 0 && i < currentIndex) ||
                   (i + 1 < _trackerSteps.length &&
                       times.containsKey(_trackerSteps[i + 1].$1)),
             ),
@@ -1444,19 +1621,19 @@ class _StepRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    // green = finished, teal = happening now, grey = still ahead.
+    // green = finished, teal halo + inner dot = happening now, muted ring = ahead.
     final doneColor = c.feedback('success700');
     final activeColor = c.brand(700);
-    final dotColor = done
-        ? doneColor
-        : active
-            ? activeColor
-            : c.surface;
-    final ringColor = done
-        ? doneColor
-        : active
-            ? activeColor
-            : c.borderStrong;
+    final lineAbove = isFirst
+        ? Colors.transparent
+        : (done
+            ? doneColor
+            : active
+                ? doneColor
+                : c.border);
+    final lineBelow = isLast
+        ? Colors.transparent
+        : (nextDone ? doneColor : c.border);
 
     return IntrinsicHeight(
       child: Row(
@@ -1466,39 +1643,48 @@ class _StepRow extends StatelessWidget {
             width: 26,
             child: Column(
               children: [
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    color: isFirst
-                        ? Colors.transparent
-                        : (done
-                            ? doneColor
-                            : active
-                                ? activeColor
-                                : c.border),
+                Expanded(child: Container(width: 2, color: lineAbove)),
+                if (done)
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: doneColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(LucideIcons.check,
+                        size: 12, color: Colors.white),
+                  )
+                else if (active)
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: c.brand(100),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.borderStrong, width: 2),
+                    ),
                   ),
-                ),
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ringColor, width: 2),
-                  ),
-                  child: done
-                      ? Icon(LucideIcons.check,
-                          size: 11, color: Colors.white)
-                      : null,
-                ),
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    color: isLast
-                        ? Colors.transparent
-                        : (nextDone ? doneColor : c.border),
-                  ),
-                ),
+                Expanded(child: Container(width: 2, color: lineBelow)),
               ],
             ),
           ),
@@ -1506,23 +1692,25 @@ class _StepRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Row(
                 children: [
-                  AppText(label,
-                      weight: active || done
-                          ? AppFontWeight.bold
-                          : AppFontWeight.medium,
-                      color: active
-                          ? activeColor
-                          : (done ? doneColor : c.textMuted)),
-                  if (at != null)
+                  Expanded(
+                    child: AppText(label,
+                        weight: active || done
+                            ? AppFontWeight.bold
+                            : AppFontWeight.medium,
+                        color: active
+                            ? activeColor
+                            : (done ? doneColor : c.textMuted)),
+                  ),
+                  if (at != null) ...[
+                    const SizedBox(width: Space.sm),
                     AppText(_fmtDateTime(at!),
                         variant: TypeVariant.caption,
                         color: active
                             ? activeColor
                             : (done ? doneColor : c.textMuted)),
+                  ],
                 ],
               ),
             ),

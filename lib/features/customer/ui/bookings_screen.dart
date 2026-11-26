@@ -31,6 +31,8 @@ String _service(Translate t, String s) => switch (s) {
     BuildContext ctx, Translate t, String s) {
   final c = ctx.care;
   switch (s) {
+    case 'CONFIRMED':
+      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
     case 'IN_PROGRESS':
       return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookings.status.active'));
     case 'COMPLETED':

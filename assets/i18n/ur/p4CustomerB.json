@@ -87,7 +87,8 @@
     "confirm": "تصدیق کریں",
     "confirmed": "ادائیگی کی تصدیق ہو گئی",
     "confirmCashBtn": "نقد ادائیگی کی تصدیق کریں",
-    "confirmBtn": "ادائیگی کی تصدیق کریں"
+    "confirmBtn": "ادائیگی کی تصدیق کریں",
+    "cancelBtn": "منسوخ"
   },
   "notifications": {
     "title": "اطلاعات",
