@@ -1,3 +1,5 @@
+import '../../../core/util/text_format.dart';
+
 /// PATCH `/customer/me` response: the updated subset of the profile
 /// (`Pick<Me, 'id' | 'phone' | 'fullName' | 'preferredLanguage'>`). The full
 /// profile (GET `/customer/me`) is the auth feature's `Me`.
@@ -19,7 +21,7 @@ class UpdatedProfile {
   factory UpdatedProfile.fromJson(Map<String, dynamic> j) => UpdatedProfile(
         id: j['id'] as String,
         phone: j['phone'] as String? ?? '',
-        fullName: j['fullName'] as String? ?? '',
+        fullName: capitalizeName(j['fullName'] as String? ?? ''),
         email: j['email'] as String?,
         preferredLanguage: j['preferredLanguage'] as String?,
       );

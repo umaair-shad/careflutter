@@ -20,37 +20,37 @@ import '../domain/customer_enums.dart';
 import '../domain/visit.dart';
 
 /// Distinct but all drawn from the Care theme scales: soft surfaces with a
-/// semantic icon so the tiles stay readable in light and dark mode.
+/// semantic icon so the chips stay readable in light and dark mode.
 const _services = [
   (
-    specialty: 'NURSING',
+    specialty: Specialty.doctor,
+    labelKey: 'mobileCustomer.home.serviceDoctor',
+    icon: LucideIcons.heartPulse,
+    tone: 'brand',
+  ),
+  (
+    specialty: Specialty.nursing,
     labelKey: 'mobileCustomer.home.serviceNursing',
     icon: LucideIcons.stethoscope,
     tone: 'primary',
   ),
   (
-    specialty: 'PHYSIOTHERAPY',
+    specialty: Specialty.physiotherapy,
     labelKey: 'mobileCustomer.home.servicePhysio',
     icon: LucideIcons.activity,
     tone: 'info',
   ),
   (
-    specialty: 'POST_SURGERY_CARE',
+    specialty: Specialty.postSurgeryCare,
     labelKey: 'mobileCustomer.home.servicePostOp',
     icon: LucideIcons.heartHandshake,
     tone: 'warning',
   ),
   (
-    specialty: 'ELDERLY_CARE',
+    specialty: Specialty.elderlyCare,
     labelKey: 'mobileCustomer.home.serviceElderly',
     icon: LucideIcons.accessibility,
     tone: 'success',
-  ),
-  (
-    specialty: 'DOCTOR',
-    labelKey: 'mobileCustomer.home.serviceDoctor',
-    icon: LucideIcons.heartPulse,
-    tone: 'brand',
   ),
 ];
 
@@ -113,34 +113,19 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _ActiveVisitBanner(t: t),
-                  const SizedBox(height: Space.md),
-                  _EmergencyCard(
-                    title: t('mobileCustomer.emergency.title'),
-                    hint: t('mobileCustomer.emergency.homeHint'),
-                  ),
-                  _OnboardPatientCard(t: t),
-                  const SizedBox(height: Space.lg),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: AppText(
-                      t('mobileCustomer.home.servicesTitle'),
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.bold,
-                    ),
-                  ),
-                  _ServiceGrid(
+                  _QuickCareCard(
                     t: t,
-                    onTap: (spWire) {
-                      final sp = Specialty.from(spWire);
+                    onRightNow: (sp) =>
+                        context.push('/customer/emergency', extra: sp),
+                    onSchedule: (sp) {
                       ref
                           .read(customerSpecialtyFilterProvider.notifier)
                           .select(sp);
                       ref.read(customerTabProvider.notifier).select(1);
                     },
                   ),
-                  // Tight rhythm: service tiles flow straight into the
-                  // upcoming-visit cards without a large dead zone between.
-                  const SizedBox(height: Space.sm),
+                  _OnboardPatientCard(t: t),
+                  const SizedBox(height: Space.lg),
                   SectionHeader(
                     title: t('p4Customer.home.upcomingTitle'),
                     bottomPadding: 4,
@@ -166,52 +151,228 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _EmergencyCard extends StatelessWidget {
-  const _EmergencyCard({required this.title, required this.hint});
-  final String title;
-  final String hint;
+/// Top-of-home action card asking what service the customer needs and whether
+/// they want urgent care right now or a scheduled visit.
+class _QuickCareCard extends StatefulWidget {
+  const _QuickCareCard({
+    required this.t,
+    required this.onRightNow,
+    required this.onSchedule,
+  });
+
+  final Translate t;
+  final ValueChanged<Specialty?> onRightNow;
+  final ValueChanged<Specialty?> onSchedule;
+
+  @override
+  State<_QuickCareCard> createState() => _QuickCareCardState();
+}
+
+class _QuickCareCardState extends State<_QuickCareCard> {
+  Specialty? _selected;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final t = widget.t;
+
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppText(
+            t('p4Customer.home.quickCare.title'),
+            variant: TypeVariant.h2,
+            weight: AppFontWeight.extrabold,
+          ),
+          const SizedBox(height: 4),
+          AppText(
+            t('p4Customer.home.quickCare.subtitle'),
+            variant: TypeVariant.small,
+            color: c.textMuted,
+          ),
+          const SizedBox(height: Space.md),
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              for (final s in _services)
+                _QuickServiceChip(
+                  icon: s.icon,
+                  label: t(s.labelKey),
+                  bg: _serviceTileBg(c, s.tone),
+                  fg: _serviceTileFg(c, s.tone),
+                  selected: _selected == s.specialty,
+                  onTap: () => setState(() {
+                    _selected = _selected == s.specialty ? null : s.specialty;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          AppText(
+            t('p4Customer.home.quickCare.whenLabel'),
+            variant: TypeVariant.caption,
+            weight: AppFontWeight.bold,
+            color: c.textMuted,
+          ),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _QuickActionTile(
+                  icon: LucideIcons.siren,
+                  title: t('p4Customer.home.quickCare.rightNow'),
+                  subtitle: t('p4Customer.home.quickCare.rightNowSub'),
+                  backgroundColor: c.danger,
+                  onTap: () => widget.onRightNow(_selected),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: LucideIcons.calendarClock,
+                  title: t('p4Customer.home.quickCare.schedule'),
+                  subtitle: t('p4Customer.home.quickCare.scheduleSub'),
+                  backgroundColor: CareColors.brandFixed(700),
+                  onTap: () => widget.onSchedule(_selected),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickServiceChip extends StatelessWidget {
+  const _QuickServiceChip({
+    required this.icon,
+    required this.label,
+    required this.bg,
+    required this.fg,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color bg;
+  final Color fg;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final selectedFg = c.isDark ? c.brand(950) : Colors.white;
     return PressScale(
-      onTap: () => context.push('/customer/emergency'),
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
+      onTap: onTap,
+      scale: 0.96,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: c.dangerSoft,
+          color: selected ? c.brand(700) : bg,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(
+            color: selected ? c.brand(700) : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: selected ? selectedFg : fg),
+            const SizedBox(width: 6),
+            AppText(
+              label,
+              variant: TypeVariant.small,
+              weight: AppFontWeight.bold,
+              color: selected ? selectedFg : c.text,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.backgroundColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color backgroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(
+      onTap: onTap,
+      scale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 14),
+        decoration: BoxDecoration(
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.feedback('danger200')),
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                  color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
-              child: const Icon(LucideIcons.siren,
-                  color: Colors.white, size: 22),
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(icon, color: Colors.white, size: 19),
             ),
-            const SizedBox(width: Space.md),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(title,
-                      weight: AppFontWeight.bold,
-                      color: c.feedback('danger700'),
-                      maxLines: 1),
-                  AppText(hint,
-                      variant: TypeVariant.small,
-                      color: c.danger,
-                      maxLines: 1),
+                  AppText(
+                    title,
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.extrabold,
+                    color: Colors.white,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  AppText(
+                    subtitle,
+                    variant: TypeVariant.caption,
+                    color: Colors.white.withValues(alpha: 0.88),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
-            Icon(LucideIcons.chevronRight, color: c.danger),
           ],
         ),
       ),
@@ -234,16 +395,18 @@ class _ActiveVisitBanner extends ConsumerWidget {
     final bookings = ref.watch(customerBookingsProvider).value;
     if (bookings == null) return const SizedBox.shrink();
     Visit? live;
+    String? liveBookingId;
     for (final item in bookings) {
       for (final v in item.visits) {
         if (_active.contains(v.status)) {
           live = v;
+          liveBookingId = item.booking.id;
           break;
         }
       }
       if (live != null) break;
     }
-    if (live == null) return const SizedBox.shrink();
+    if (live == null || liveBookingId == null) return const SizedBox.shrink();
     final v = live;
     final enRoute = v.status == 'EN_ROUTE';
     final c = context.care;
@@ -251,7 +414,7 @@ class _ActiveVisitBanner extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.md),
       child: PressScale(
-        onTap: () => context.push('/customer/visit/${v.id}'),
+        onTap: () => context.push('/customer/booking/$liveBookingId'),
         scale: 0.99,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Radii.lg),
@@ -412,62 +575,7 @@ class _OnboardPatientCard extends ConsumerWidget {
   }
 }
 
-class _ServiceGrid extends StatelessWidget {
-  const _ServiceGrid({required this.t, required this.onTap});
-  final Translate t;
-  final ValueChanged<String> onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    // Soft Care-theme surfaces with semantic icons: compact quick actions that
-    // stay readable in both light and dark mode, not a hardcoded rainbow.
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      // Flutter otherwise injects MediaQuery.padding (status bar height) here,
-      // which leaves a large dead gap under the section heading.
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: Space.sm,
-      crossAxisSpacing: Space.sm,
-      childAspectRatio: 1.7,
-      children: [
-        for (final service in _services)
-          PressScale(
-            onTap: () => onTap(service.specialty),
-            scale: 0.97,
-            child: Container(
-              decoration: BoxDecoration(
-                color: _serviceTileBg(c, service.tone),
-                borderRadius: BorderRadius.circular(Radii.card),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(service.icon,
-                      color: _serviceTileFg(c, service.tone), size: 21),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: AppText(
-                      t(service.labelKey),
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.text,
-                      align: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 class _UpcomingVisits extends ConsumerWidget {
   const _UpcomingVisits({required this.t});
@@ -570,7 +678,7 @@ class _VisitRow extends StatelessWidget {
     final c = context.care;
     final confirmed = v.status == 'CONFIRMED';
     return PressScale(
-      onTap: () => context.push('/customer/visit/${v.id}'),
+      onTap: () => context.push('/customer/booking/${b.id}'),
       scale: 0.99,
       child: Padding(
         padding: const EdgeInsets.all(Space.lg),

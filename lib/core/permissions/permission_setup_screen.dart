@@ -524,11 +524,7 @@ class _PermissionRow extends StatelessWidget {
                     color: isGranted ? c.textMuted : c.text,
                   ),
                   const SizedBox(height: 2),
-                  AppText(
-                    body,
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                  ),
+                  _PermissionBodyText(text: body),
                 ],
               ),
             ),
@@ -582,5 +578,55 @@ class _PermissionRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Renders a permission row's body copy, automatically bolding single-quoted
+/// OS setting names (e.g. 'Show on lock screen', 'Display pop-up windows in
+/// background') so users immediately spot which toggles to turn ON.
+class _PermissionBodyText extends StatelessWidget {
+  const _PermissionBodyText({required this.text});
+
+  final String text;
+
+  static final _quoted = RegExp(r"'([^']+)'");
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final matches = _quoted.allMatches(text).toList();
+    if (matches.isEmpty) {
+      return AppText(
+        text,
+        variant: TypeVariant.small,
+        color: c.textMuted,
+      );
+    }
+
+    final baseStyle = TextStyle(
+      fontFamily: kFontFamily,
+      fontSize: 13,
+      height: 1.38,
+      color: c.textMuted,
+    );
+    final boldStyle = baseStyle.copyWith(
+      fontWeight: FontWeight.w700,
+      color: c.text,
+    );
+
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    for (final m in matches) {
+      if (m.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, m.start)));
+      }
+      spans.add(TextSpan(text: m.group(1), style: boldStyle));
+      cursor = m.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+
+    return Text.rich(TextSpan(style: baseStyle, children: spans));
   }
 }

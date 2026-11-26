@@ -46,6 +46,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   String? _phoneError;
   bool _agreed = false;
   bool _loading = false;
+  int _otpGeneration = 0;
 
   AppRole get _role {
     final extra = GoRouterState.of(context).extra;
@@ -98,13 +99,23 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         _e164 = e164;
         _otpStep = true;
         _code = '';
+        _otpGeneration++;
         _loading = false;
       });
     } on ApiError catch (e) {
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = kNetworkErrorMessage;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -205,6 +216,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               onTapTerms: () => context.push('/legal/terms'),
               onTapPrivacy: () => context.push('/legal/privacy'),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: Space.sm),
+              AppText(
+                _error!,
+                variant: TypeVariant.small,
+                color: c.feedback('danger700'),
+              ),
+            ],
           ],
         ),
       ]),
@@ -245,6 +264,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 color: c.textMuted),
             const SizedBox(height: Space.md),
             OtpField(
+              key: ValueKey(_otpGeneration),
               length: 6,
               hasError: _error != null,
               onChanged: (v) => setState(() {

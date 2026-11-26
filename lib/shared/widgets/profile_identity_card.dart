@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/spacing.dart';
 import '../../core/theme/typography.dart';
+import '../../core/util/text_format.dart';
 import '../../features/auth/domain/app_role.dart';
 import '../../shared/motion/press_scale.dart';
 import 'app_text.dart';
@@ -43,6 +44,14 @@ class ProfileIdentityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    final displayName = capitalizeName(name);
+    final resolvedRole = (roleLabel != null && roleLabel!.trim().isNotEmpty)
+        ? roleLabel!.trim()
+        : (role == null
+            ? null
+            : role == AppRole.caregiver
+                ? 'Caregiver'
+                : 'Care Seeker');
     return PressScale(
       onTap: onEdit,
       scale: 0.99,
@@ -72,7 +81,7 @@ class ProfileIdentityCard extends StatelessWidget {
                 border: Border.all(color: c.brand(200), width: 1.5),
               ),
               child: ClipOval(
-                child: Avatar(name: name, photoUrl: photoUrl, size: 60),
+                child: Avatar(name: displayName, photoUrl: photoUrl, size: 60),
               ),
             ),
             const SizedBox(width: Space.md),
@@ -81,10 +90,33 @@ class ProfileIdentityCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(name,
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                      maxLines: 1),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: displayName,
+                          style: TextStyle(
+                            fontFamily: kFontFamily,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: c.text,
+                          ),
+                        ),
+                        if (resolvedRole != null)
+                          TextSpan(
+                            text: ' ($resolvedRole)',
+                            style: TextStyle(
+                              fontFamily: kFontFamily,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: c.brand(700),
+                            ),
+                          ),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   if (subtitle != null && subtitle!.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     AppText(subtitle!,
@@ -107,50 +139,6 @@ class ProfileIdentityCard extends StatelessWidget {
                         variant: TypeVariant.small,
                         color: c.textMuted,
                         maxLines: 1),
-                  ],
-                  if (roleLabel != null || role != null) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: role == AppRole.caregiver
-                            ? c.brand(50)
-                            : c.surfaceMuted,
-                        borderRadius: BorderRadius.circular(Radii.pill),
-                        border: Border.all(
-                          color: role == AppRole.caregiver
-                              ? c.brand(200)
-                              : c.borderStrong,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            role == AppRole.caregiver
-                                ? LucideIcons.heartHandshake
-                                : LucideIcons.stethoscope,
-                            size: 11,
-                            color: role == AppRole.caregiver
-                                ? c.brand(700)
-                                : c.primaryText,
-                          ),
-                          const SizedBox(width: 4),
-                          AppText(
-                            roleLabel ??
-                                (role == AppRole.caregiver
-                                    ? 'Caregiver'
-                                    : 'Care Seeker'),
-                            variant: TypeVariant.caption,
-                            weight: AppFontWeight.bold,
-                            color: role == AppRole.caregiver
-                                ? c.brand(700)
-                                : c.primaryText,
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ],
               ),

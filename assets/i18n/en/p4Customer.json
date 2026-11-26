@@ -2,6 +2,15 @@
   "home": {
     "upcomingTitle": "Upcoming visits",
     "seeAll": "See all",
+    "quickCare": {
+      "title": "What care do you need?",
+      "subtitle": "Choose a service, then request care right now or schedule a visit.",
+      "whenLabel": "When do you need care?",
+      "rightNow": "Right now",
+      "rightNowSub": "Urgent nearby",
+      "schedule": "Schedule",
+      "scheduleSub": "Book a visit"
+    },
     "services": {
       "nursing": "Nursing",
       "physiotherapy": "Physiotherapy",
@@ -28,6 +37,7 @@
     "years": "{n, plural, one {# year} other {# years}}",
     "filters": {
       "all": "All",
+      "doctor": "Doctor",
       "nursing": "Nursing",
       "physiotherapy": "Physiotherapy",
       "postSurgery": "Post-surgery",
@@ -279,6 +289,7 @@
     "availableNow": "Available now",
     "filters": {
       "all": "All",
+      "doctor": "Doctor",
       "nursing": "Nursing",
       "physiotherapy": "Physiotherapy",
       "postSurgery": "Post-surgery",

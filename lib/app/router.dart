@@ -10,6 +10,7 @@ import '../features/auth/ui/signup_screen.dart';
 import '../features/auth/ui/splash_screen.dart';
 import '../features/auth/ui/welcome_screen.dart';
 import '../features/customer/domain/address.dart';
+import '../features/customer/domain/customer_enums.dart';
 import '../features/customer/domain/patient.dart';
 import '../features/customer/ui/address_form_screen.dart';
 import '../features/customer/ui/addresses_screen.dart';
@@ -166,6 +167,7 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/customer/emergency',
         builder: (c, s) => EmergencyScreen(
+          initialSpecialty: s.extra as Specialty?,
           onBook: (nc) => c.push('/customer/book/${nc.caregiver.id}',
               extra: nc.caregiver.ratePerVisit),
           onAddAddress: () => c.push('/customer/address-form'),

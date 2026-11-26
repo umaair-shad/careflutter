@@ -1,3 +1,4 @@
+import '../../../core/util/text_format.dart';
 import 'booking.dart';
 import 'enums.dart';
 
@@ -211,7 +212,7 @@ class CustomerRef {
   factory CustomerRef.fromJson(Map<String, dynamic> j) => CustomerRef(
         id: j['id'] as String,
         phone: j['phone'] as String? ?? '',
-        fullName: j['fullName'] as String,
+        fullName: capitalizeName(j['fullName'] as String? ?? ''),
       );
 }
 

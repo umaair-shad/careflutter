@@ -34,71 +34,6 @@ class SettingsScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Entrance(
-            child: Container(
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(Radii.card),
-                border: Border.all(color: c.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _PrefRow(
-                    icon: LucideIcons.sunMoon,
-                    label: t('p4Misc.settings.appearance'),
-                    helper: t('p4Misc.settings.appearanceHelper'),
-                    control: Segmented<ThemePref>(
-                      value: settings.themePref,
-                      onChanged: controller.setThemePref,
-                      options: [
-                        SegmentOption(
-                            ThemePref.system, t('p4Misc.settings.system')),
-                        SegmentOption(
-                            ThemePref.light, t('p4Misc.settings.light')),
-                        SegmentOption(
-                            ThemePref.dark, t('p4Misc.settings.dark')),
-                      ],
-                    ),
-                  ),
-                  const _RowDivider(),
-                  _PrefRow(
-                    icon: LucideIcons.languages,
-                    label: t('p4Misc.settings.language'),
-                    helper: t('p4Misc.settings.languageHelper'),
-                    control: Segmented<AppLocale>(
-                      value: settings.locale,
-                      onChanged: controller.setLocale,
-                      options: [
-                        SegmentOption(
-                            AppLocale.en, t('p4Misc.settings.english')),
-                        const SegmentOption(AppLocale.ur, 'اردو'),
-                      ],
-                    ),
-                  ),
-                  const _RowDivider(),
-                  _PrefRow(
-                    icon: LucideIcons.aLargeSmall,
-                    label: t('p4Misc.settings.textSize'),
-                    helper: t('p4Misc.settings.textSizeHelper'),
-                    control: Segmented<TextSize>(
-                      value: settings.textSize,
-                      onChanged: controller.setTextSize,
-                      options: [
-                        SegmentOption(
-                            TextSize.small, t('p4Misc.settings.small')),
-                        SegmentOption(
-                            TextSize.medium, t('p4Misc.settings.medium')),
-                        SegmentOption(
-                            TextSize.large, t('p4Misc.settings.large')),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: Space.lg),
-          Entrance(
             child: Material(
               color: c.surface,
               shape: RoundedRectangleBorder(
@@ -243,6 +178,71 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Entrance(
+            child: Container(
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(Radii.card),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _PrefRow(
+                    icon: LucideIcons.sunMoon,
+                    label: t('p4Misc.settings.appearance'),
+                    helper: t('p4Misc.settings.appearanceHelper'),
+                    control: Segmented<ThemePref>(
+                      value: settings.themePref,
+                      onChanged: controller.setThemePref,
+                      options: [
+                        SegmentOption(
+                            ThemePref.system, t('p4Misc.settings.system')),
+                        SegmentOption(
+                            ThemePref.light, t('p4Misc.settings.light')),
+                        SegmentOption(
+                            ThemePref.dark, t('p4Misc.settings.dark')),
+                      ],
+                    ),
+                  ),
+                  const _RowDivider(),
+                  _PrefRow(
+                    icon: LucideIcons.languages,
+                    label: t('p4Misc.settings.language'),
+                    helper: t('p4Misc.settings.languageHelper'),
+                    control: Segmented<AppLocale>(
+                      value: settings.locale,
+                      onChanged: controller.setLocale,
+                      options: [
+                        SegmentOption(
+                            AppLocale.en, t('p4Misc.settings.english')),
+                        const SegmentOption(AppLocale.ur, 'اردو'),
+                      ],
+                    ),
+                  ),
+                  const _RowDivider(),
+                  _PrefRow(
+                    icon: LucideIcons.aLargeSmall,
+                    label: t('p4Misc.settings.textSize'),
+                    helper: t('p4Misc.settings.textSizeHelper'),
+                    control: Segmented<TextSize>(
+                      value: settings.textSize,
+                      onChanged: controller.setTextSize,
+                      options: [
+                        SegmentOption(
+                            TextSize.small, t('p4Misc.settings.small')),
+                        SegmentOption(
+                            TextSize.medium, t('p4Misc.settings.medium')),
+                        SegmentOption(
+                            TextSize.large, t('p4Misc.settings.large')),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

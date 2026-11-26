@@ -1,13 +1,13 @@
 {
   "login": {
     "progress": "Sign-in progress",
-    "stepPhone": "Mobile number",
+    "stepPhone": "WhatsApp number",
     "stepVerify": "Verify code",
     "sendCode": "Send verification code",
     "couldNotSend": "Could not send code",
     "differentNumber": "Use a different number",
-    "checkPhone": "Check your phone",
-    "enterCode": "Enter the 6-digit code sent by SMS to <phone></phone>",
+    "checkPhone": "Check your WhatsApp",
+    "enterCode": "Enter the 6-digit code sent on WhatsApp to <phone></phone>",
     "verify": "Verify and sign in",
     "verificationFailed": "Verification failed",
     "didntGet": "Didn't get it?",
@@ -17,15 +17,15 @@
     "signedIn": "Signed in — opening your dashboard"
   },
   "phone": {
-    "label": "Mobile number",
-    "empty": "Enter your mobile number",
+    "label": "WhatsApp number",
+    "empty": "Enter your WhatsApp number",
     "digitsOnly": "Use digits only",
     "notPakistan": "Only Pakistani (+92) numbers are supported",
     "length92": "With 92, the number must be 12 digits (92 300 1234567)",
     "length0": "With a leading 0, the number must be 11 digits (0300 1234567)",
     "length10": "The number must be 10 digits (300 1234567)",
     "lengthAfter92": "The number after +92 must be 10 digits",
-    "notMobile": "Enter a mobile number (starts with 03)",
+    "notMobile": "Enter a WhatsApp number (starts with 03)",
     "operator": "Not a valid Pakistani mobile operator code (030–035)",
     "valid": "Valid number"
   },

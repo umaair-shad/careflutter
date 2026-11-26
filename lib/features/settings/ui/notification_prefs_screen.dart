@@ -37,11 +37,11 @@ final notificationPrefsProvider =
   return _prefsApiFor(role, dio).getNotificationPreferences();
 });
 
-/// Fixed display order for the channel rows (push first, chat transports last).
+/// Active delivery channels shown in preferences (SMS is omitted until an SMS
+/// gateway is implemented; WhatsApp is used instead).
 const _channelOrder = [
   NotificationChannelPref.push,
   NotificationChannelPref.email,
-  NotificationChannelPref.sms,
   NotificationChannelPref.whatsapp,
 ];
 
@@ -98,17 +98,13 @@ class _PrefsForm extends ConsumerStatefulWidget {
 
 class _PrefsFormState extends ConsumerState<_PrefsForm> {
   late final Map<NotificationChannelPref, bool> _values = {
-    for (final p in widget.initial) p.channel: p.enabled,
+    for (final c in _channelOrder) c: true,
+    for (final p in widget.initial)
+      if (_channelOrder.contains(p.channel)) p.channel: p.enabled,
   };
   final _saving = <NotificationChannelPref>{};
 
-  List<NotificationChannelPref> get _channels {
-    final present = _values.keys.toList()
-      ..sort((a, b) => _channelOrder.indexOf(a).compareTo(
-            _channelOrder.indexOf(b),
-          ));
-    return present;
-  }
+  List<NotificationChannelPref> get _channels => _channelOrder;
 
   Future<void> _toggle(NotificationChannelPref channel, bool value) async {
     final previous = _values[channel] ?? true;
@@ -129,7 +125,9 @@ class _PrefsFormState extends ConsumerState<_PrefsForm> {
       if (!mounted) return;
       setState(() {
         for (final p in updated) {
-          _values[p.channel] = p.enabled;
+          if (_channelOrder.contains(p.channel)) {
+            _values[p.channel] = p.enabled;
+          }
         }
       });
       AppToast.show(context, t('p4Prefs.saved'));

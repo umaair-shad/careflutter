@@ -19,6 +19,8 @@ import '../../../shared/widgets/toast.dart';
 import '../../auth/domain/app_role.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
+import '../domain/enums.dart';
+import 'cg_profile_screen.dart' show caregiverProfileProvider;
 
 /// GET /caregiver/profile — the single source of truth for the emergency
 /// availability switch (`acceptingImmediate`). Live location is not a setting:
@@ -42,6 +44,14 @@ class MoreScreen extends ConsumerWidget {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
+    final specialty =
+        ref.watch(caregiverProfileProvider).asData?.value.profile.specialty;
+    final roleLabel = switch (specialty) {
+      Specialty.doctor => 'Doctor',
+      Specialty.nursing => 'Nurse',
+      Specialty.physiotherapy => 'Physiotherapist',
+      Specialty.postSurgeryCare || Specialty.elderlyCare || null => 'Caregiver',
+    };
     final name = me?.fullName.trim().isNotEmpty == true
         ? me!.fullName
         : 'Caregiver';
@@ -58,7 +68,7 @@ class MoreScreen extends ConsumerWidget {
               phone: me?.phone,
               email: me?.email,
               role: AppRole.caregiver,
-              roleLabel: t('mobile.welcome.caregiverTitle'),
+              roleLabel: roleLabel,
               editLabel: t('common.actions.edit'),
               onEdit: () => context.push('/caregiver/profile'),
             ),

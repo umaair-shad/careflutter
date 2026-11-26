@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -38,6 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _error;
   bool _loading = false;
   int _resendIn = 0;
+  int _otpGeneration = 0;
   Timer? _timer;
 
   AppRole? get _intent {
@@ -73,6 +75,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _error = null;
       _loading = true;
+      if (_otpStep) {
+        _code = '';
+        _otpGeneration++;
+      }
     });
     try {
       await ref.read(authRepositoryProvider).authApi.otpRequest(e164);
@@ -80,14 +86,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _e164 = e164;
         _otpStep = true;
         _code = '';
+        _otpGeneration++;
         _loading = false;
       });
       _startResend();
     } on ApiError catch (e) {
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = kNetworkErrorMessage;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -102,12 +118,82 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final msg = await ref
           .read(authControllerProvider.notifier)
           .signIn(_e164!, value, intent: _intent);
-      if (msg != null && mounted) setState(() => _error = msg);
+      if (msg != null && mounted) {
+        // Admin account: OTP itself was valid — show a calm info dialog
+        // instead of shaking the OTP boxes red like an invalid code.
+        setState(() => _loading = false);
+        await _showAdminAccountDialog();
+        return;
+      }
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _showAdminAccountDialog() async {
+    final c = context.care;
+    final t = ref.read(translateProvider);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.brand(200)),
+                ),
+                child: Icon(
+                  LucideIcons.monitor,
+                  size: 26,
+                  color: c.brand(700),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              AppText(
+                t('p4Auth.login.adminDialogTitle'),
+                variant: TypeVariant.title,
+                weight: AppFontWeight.extrabold,
+                align: TextAlign.center,
+              ),
+              const SizedBox(height: Space.sm),
+              AppText(
+                t('p4Auth.login.adminDialogBody'),
+                variant: TypeVariant.small,
+                color: c.textMuted,
+                align: TextAlign.center,
+              ),
+              const SizedBox(height: Space.xl),
+              AppButton(
+                label: t('p4Auth.login.adminDialogAction'),
+                block: true,
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _otpStep = false;
+      _code = '';
+      _error = null;
+    });
   }
 
   @override
@@ -227,6 +313,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 color: c.textMuted),
             const SizedBox(height: Space.md),
             OtpField(
+              key: ValueKey(_otpGeneration),
               length: 6,
               hasError: _error != null,
               onChanged: (v) => setState(() {

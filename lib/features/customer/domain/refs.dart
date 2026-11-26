@@ -1,5 +1,6 @@
 // Small nested value types shared across the customer entities (lightweight
 // relation objects the backend embeds in larger responses).
+import '../../../core/util/text_format.dart';
 
 /// Prisma Decimal values arrive as JSON strings ("4.80"), while some older
 /// endpoints send numbers. Accept both so a real response never breaks parsing.
@@ -27,7 +28,7 @@ class UserNameRef {
   final String fullName;
 
   factory UserNameRef.fromJson(Map<String, dynamic> j) =>
-      UserNameRef(fullName: j['fullName'] as String? ?? '');
+      UserNameRef(fullName: capitalizeName(j['fullName'] as String? ?? ''));
 }
 
 /// The customer on a visit/booking (`customer: { id, phone, fullName }`).
@@ -44,7 +45,7 @@ class CustomerRef {
   factory CustomerRef.fromJson(Map<String, dynamic> j) => CustomerRef(
         id: j['id'] as String,
         phone: j['phone'] as String? ?? '',
-        fullName: j['fullName'] as String? ?? '',
+        fullName: capitalizeName(j['fullName'] as String? ?? ''),
       );
 }
 
@@ -59,7 +60,7 @@ class PatientRef {
 
   factory PatientRef.fromJson(Map<String, dynamic> j) => PatientRef(
         id: j['id'] as String,
-        name: j['name'] as String? ?? '',
+        name: capitalizeName(j['name'] as String? ?? ''),
         relationship: j['relationship'] as String?,
       );
 }
@@ -99,7 +100,7 @@ class CaregiverRef {
       id: j['id'] as String,
       specialty: j['specialty'] as String,
       userId: j['userId'] as String,
-      fullName: user is Map ? user['fullName'] as String? : null,
+      fullName: user is Map ? capitalizeNameOrNull(user['fullName'] as String?) : null,
       photoUrl: j['photoUrl'] as String?,
       ratingAverage: _doubleOrNull(j['ratingAverage']),
       ratingCount: _intOrNull(j['ratingCount']),

@@ -11,7 +11,6 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/content_width.dart';
 import '../../../shared/widgets/hero_band.dart';
-import '../../../shared/widgets/logo.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../../shared/widgets/states.dart';
@@ -194,10 +193,6 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                         onPressed: () => context.push('/help'),
                       ),
                     ],
-                    const SizedBox(height: Space.lg),
-                    const Center(
-                        child:
-                            LogoMark(size: 28, variant: LogoVariant.onLight)),
                   ],
                 ),
               ),

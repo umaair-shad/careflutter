@@ -175,68 +175,156 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private fun isOemDevice(): Boolean {
         val maker = Build.MANUFACTURER.lowercase()
-        return listOf(
+        val brand = Build.BRAND.lowercase()
+        val oems = listOf(
             "xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "iqoo",
             "huawei", "honor", "oneplus", "meizu", "asus",
-        ).any { maker.contains(it) }
+            "infinix", "tecno", "itel",
+        )
+        return oems.any { maker.contains(it) || brand.contains(it) }
     }
 
     /**
-     * OEM skins (MIUI, ColorOS, Funtouch, EMUI, OnePlus) each hide their
-     * auto-start list behind a different component. Resolve the first one that
-     * exists, then fall back to the standard app-details page.
+     * OEM skins (MIUI/HyperOS, ColorOS/Oplus, Funtouch/iQOO, EMUI, OnePlus,
+     * Transsion XOS/HiOS) each hide their auto-start list behind different
+     * components — and newer Android versions sometimes make older activities
+     * non-exported (throwing SecurityException). We keep the full ordered list
+     * so [openAutostartSettings] can try every resolvable candidate and always
+     * fall back to the standard App Info page.
      */
+    private fun autostartCandidates(): List<Intent> = listOf(
+        // Xiaomi / Redmi / Poco (MIUI & HyperOS)
+        Intent("miui.intent.action.AUTOSTART"),
+        Intent().setComponent(
+            ComponentName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.autostart.AutoStartManagementActivity",
+            ),
+        ),
+        // Oppo / Realme / OnePlus (ColorOS 12+ / OxygenOS 12+)
+        Intent().setComponent(
+            ComponentName(
+                "com.oplus.battery",
+                "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity",
+            ),
+        ),
+        Intent("oppo.intent.action.AUTOSTART"),
+        Intent().setComponent(
+            ComponentName(
+                "com.coloros.safecenter",
+                "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.coloros.safecenter",
+                "com.coloros.safecenter.startupapp.StartupAppListActivity",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.oppo.safe",
+                "com.oppo.safe.permission.startup.StartupAppListActivity",
+            ),
+        ),
+        // OnePlus legacy OxygenOS
+        Intent().setComponent(
+            ComponentName(
+                "com.oneplus.security",
+                "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity",
+            ),
+        ),
+        // Vivo / iQOO (Funtouch / OriginOS)
+        Intent().setComponent(
+            ComponentName(
+                "com.vivo.permissionmanager",
+                "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.iqoo.secure",
+                "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.iqoo.secure",
+                "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity",
+            ),
+        ),
+        // Infinix / Tecno / Itel (Transsion XOS / HiOS)
+        Intent().setComponent(
+            ComponentName(
+                "com.transsion.phonemaster",
+                "com.cyin.himgr.autostart.AutoStartActivity",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.transsion.phoenix",
+                "com.cyin.himgr.autostart.AutoStartActivity",
+            ),
+        ),
+        // Huawei / Honor (EMUI / MagicOS)
+        Intent("com.huawei.systemmanager.action.STARTUP_MANAGER"),
+        Intent().setComponent(
+            ComponentName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.optimize.process.ProtectActivity",
+            ),
+        ),
+        // Asus / Meizu
+        Intent().setComponent(
+            ComponentName(
+                "com.asus.mobilemanager",
+                "com.asus.mobilemanager.autostart.AutoStartActivity",
+            ),
+        ),
+        Intent().setComponent(
+            ComponentName(
+                "com.meizu.safe",
+                "com.meizu.safe.security.SHOW_APPSEC",
+            ),
+        ),
+    )
+
     private fun autostartIntent(): Intent? {
-        val candidates = listOf(
-            Intent("miui.intent.action.AUTOSTART"),
-            Intent().setComponent(
-                ComponentName(
-                    "com.miui.securitycenter",
-                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
-                ),
-            ),
-            Intent("oppo.intent.action.AUTOSTART"),
-            Intent().setComponent(
-                ComponentName(
-                    "com.coloros.safecenter",
-                    "com.coloros.safecenter.permission.startup.StartupAppListActivity",
-                ),
-            ),
-            Intent().setComponent(
-                ComponentName(
-                    "com.vivo.permissionmanager",
-                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
-                ),
-            ),
-            Intent("com.huawei.systemmanager.action.STARTUP_MANAGER"),
-            Intent().setComponent(
-                ComponentName(
-                    "com.huawei.systemmanager",
-                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
-                ),
-            ),
-            Intent().setComponent(
-                ComponentName(
-                    "com.oneplus.security",
-                    "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity",
-                ),
-            ),
-        )
-        for (intent in candidates) {
-            if (intent.resolveActivity(packageManager) != null) return intent
+        for (intent in autostartCandidates()) {
+            val info = intent.resolveActivityInfo(packageManager, 0)
+            if (info != null && info.exported) return intent
         }
         return null
     }
 
     private fun openAutostartSettings(): Boolean {
-        val intent = autostartIntent()
-            ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                .setData(Uri.parse("package:$packageName"))
+        for (candidate in autostartCandidates()) {
+            val info = candidate.resolveActivityInfo(packageManager, 0) ?: continue
+            if (!info.exported) continue
+            try {
+                startActivity(candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) {
+                Log.w("CareSaathCall", "autostart candidate failed (${candidate.component ?: candidate.action}): ${e.message}")
+            }
+        }
+        // Fallback: always open the standard App Info page so the user can
+        // toggle Auto-start / Battery -> Unrestricted manually.
         return try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
             true
         } catch (e: Exception) {
-            Log.w("CareSaathCall", "autostart settings unavailable: ${e.message}")
+            Log.w("CareSaathCall", "app details fallback unavailable: ${e.message}")
             false
         }
     }

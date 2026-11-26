@@ -45,7 +45,7 @@ class AccountScreen extends ConsumerWidget {
               phone: me?.phone,
               email: me?.email,
               role: AppRole.customer,
-              roleLabel: t('mobile.welcome.customerTitle'),
+              roleLabel: 'Care Seeker',
               editLabel: t('p4CustomerB.account.editProfile'),
               onEdit: () => context.push('/customer/edit-profile'),
             ),

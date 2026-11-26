@@ -1,3 +1,4 @@
+import '../../../core/util/text_format.dart';
 import 'caregiver_stage.dart';
 
 /// Reference to a caregiver's profile carried on [Me].
@@ -42,7 +43,7 @@ class Me {
         id: j['id'] as String,
         phone: j['phone'] as String? ?? '',
         role: j['role'] as String,
-        fullName: j['fullName'] as String? ?? '',
+        fullName: capitalizeName(j['fullName'] as String? ?? ''),
         email: j['email'] as String?,
         photoUrl: j['photoUrl'] as String?,
         preferredLanguage: j['preferredLanguage'] as String?,

@@ -21,6 +21,7 @@ import '../domain/patient.dart';
 
 const _specialtyLabels = <Specialty?, String>{
   null: 'all',
+  Specialty.doctor: 'doctor',
   Specialty.nursing: 'nursing',
   Specialty.physiotherapy: 'physiotherapy',
   Specialty.postSurgeryCare: 'postSurgery',
@@ -48,11 +49,13 @@ final _nearbyProvider = FutureProvider.autoDispose
 class EmergencyScreen extends ConsumerStatefulWidget {
   const EmergencyScreen({
     super.key,
+    this.initialSpecialty,
     this.onBook,
     this.onAddAddress,
     this.onAddPatient,
   });
 
+  final Specialty? initialSpecialty;
   final void Function(NearbyCaregiver caregiver)? onBook;
   final VoidCallback? onAddAddress;
   final VoidCallback? onAddPatient;
@@ -65,6 +68,12 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
   String? _patientId;
   String? _addressId;
   Specialty? _specialty;
+
+  @override
+  void initState() {
+    super.initState();
+    _specialty = widget.initialSpecialty;
+  }
 
   /// A live GPS fix. When captured it becomes the origin for the nearby search
   /// (an SOS "find care at my exact spot"), overriding the saved address coords.

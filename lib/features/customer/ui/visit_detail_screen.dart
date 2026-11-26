@@ -112,7 +112,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
 
   Future<void> _rate() async {
     final t = ref.read(translateProvider);
-    final result = await _showStarPicker(context, t);
+    final result = await showVisitStarPicker(context, t);
     if (result == null) return;
     setState(() => _submitting = true);
     try {
@@ -133,31 +133,9 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     }
   }
 
-  void _concern() {
-    final c = context.care;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => _ConcernSheet(visitId: widget.visitId),
-    );
-  }
+  void _concern() => showVisitConcernSheet(context, widget.visitId);
 
-  void _safety() {
-    final c = context.care;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      builder: (_) => _SafetySheet(visitId: widget.visitId),
-    );
-  }
+  void _safety() => showVisitSafetySheet(context, widget.visitId);
 
   void _call() {
     // Audio call to the caregiver; the server resolves the callee from the
@@ -235,7 +213,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         ),
         const SizedBox(height: Space.xl),
         if (onTheWay && lat != null && lng != null && lat != 0 && lng != 0) ...[
-          _OnTheWaySection(
+          VisitOnTheWaySection(
             visitId: widget.visitId,
             status: v.status,
             addrLat: lat,
@@ -251,7 +229,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
         else
           _Section(
             title: t('p4Customer.visitDetail.statusTitle'),
-            child: _StepTracker(t: t, visit: v, history: detail.statusHistory),
+            child: VisitStepTracker(t: t, visit: v, history: detail.statusHistory),
           ),
         const SizedBox(height: Space.lg),
         _Section(
@@ -277,21 +255,21 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           const SizedBox(height: Space.lg),
           _Section(
             title: t('p4Pay.pay.title'),
-            child: _PaymentPanel(visitId: widget.visitId, detail: detail),
+            child: VisitPaymentPanel(visitId: widget.visitId, detail: detail),
           ),
         ],
         if (detail.note != null) ...[
           const SizedBox(height: Space.lg),
           _Section(
             title: t('p4Customer.visitDetail.visitNotes'),
-            child: _NoteCard(
+            child: VisitNoteCard(
               summary: detail.note!.summary,
               submittedAt: detail.note!.submittedAt,
             ),
           ),
         ],
         const SizedBox(height: Space.lg),
-        _MedicalOrders(
+        VisitMedicalOrders(
           t: t,
           visitId: widget.visitId,
           doctorName: cg?.user.fullName ?? '',
@@ -303,10 +281,10 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
           _Section(
             title: t('p4Customer.visitDetail.yourReview'),
             child: detail.review != null
-                ? _ReviewCard(review: detail.review!)
+                ? VisitReviewCard(review: detail.review!)
                 : Column(
                     children: [
-                      _MutedCard(
+                      VisitMutedCard(
                         icon: LucideIcons.star,
                         text: t('p4Customer.visitDetail.reviewPrompt'),
                       ),
@@ -338,12 +316,41 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
   }
 }
 
+/// Opens the Report a Concern bottom sheet for [visitId].
+void showVisitConcernSheet(BuildContext context, String visitId) {
+  final c = context.care;
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: c.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+    ),
+    builder: (_) => _ConcernSheet(visitId: visitId),
+  );
+}
+
+/// Opens the Safety & SOS bottom sheet for [visitId].
+void showVisitSafetySheet(BuildContext context, String visitId) {
+  final c = context.care;
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: c.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+    ),
+    builder: (_) => _SafetySheet(visitId: visitId),
+  );
+}
+
 /// The live "on the way" panel: a map that tracks the caregiver's position and,
 /// while EN_ROUTE, a prominent ETA banner. Seeds the latest fix from
 /// `GET /customer/visits/:id/location`, then live-updates from the
 /// `visit.location` socket event scoped to this visit.
-class _OnTheWaySection extends ConsumerStatefulWidget {
-  const _OnTheWaySection({
+class VisitOnTheWaySection extends ConsumerStatefulWidget {
+  const VisitOnTheWaySection({
+    super.key,
     required this.visitId,
     required this.status,
     required this.addrLat,
@@ -356,10 +363,11 @@ class _OnTheWaySection extends ConsumerStatefulWidget {
   final double addrLng;
 
   @override
-  ConsumerState<_OnTheWaySection> createState() => _OnTheWaySectionState();
+  ConsumerState<VisitOnTheWaySection> createState() =>
+      _VisitOnTheWaySectionState();
 }
 
-class _OnTheWaySectionState extends ConsumerState<_OnTheWaySection> {
+class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
   VisitLocationFix? _fix;
   StreamSubscription<RealtimeEvent>? _sub;
 
@@ -499,7 +507,7 @@ class _EtaBanner extends StatelessWidget {
   }
 }
 
-Future<({int rating, String comment})?> _showStarPicker(
+Future<({int rating, String comment})?> showVisitStarPicker(
     BuildContext context, Translate t) async {
   final c = context.care;
   final controller = TextEditingController();
@@ -574,16 +582,17 @@ Future<({int rating, String comment})?> _showStarPicker(
 /// pending cash payment, or — when nothing is paid yet — choose Cash or Card and
 /// start a payment (Card opens the hosted checkout URL). Mirrors the web
 /// PaymentPanel.
-class _PaymentPanel extends ConsumerStatefulWidget {
-  const _PaymentPanel({required this.visitId, required this.detail});
+class VisitPaymentPanel extends ConsumerStatefulWidget {
+  const VisitPaymentPanel(
+      {super.key, required this.visitId, required this.detail});
   final String visitId;
   final CustomerVisitDetail detail;
 
   @override
-  ConsumerState<_PaymentPanel> createState() => _PaymentPanelState();
+  ConsumerState<VisitPaymentPanel> createState() => _VisitPaymentPanelState();
 }
 
-class _PaymentPanelState extends ConsumerState<_PaymentPanel> {
+class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel> {
   PaymentMethod _method = PaymentMethod.cash;
   bool _busy = false;
 
@@ -1359,9 +1368,12 @@ class _HeaderCard extends StatelessWidget {
   }
 }
 
-class _StepTracker extends StatelessWidget {
-  const _StepTracker(
-      {required this.t, required this.visit, required this.history});
+class VisitStepTracker extends StatelessWidget {
+  const VisitStepTracker(
+      {super.key,
+      required this.t,
+      required this.visit,
+      required this.history});
   final Translate t;
   final Visit visit;
   final List<VisitStatusHistory> history;
@@ -1602,8 +1614,9 @@ class _Tile extends StatelessWidget {
   }
 }
 
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({required this.summary, required this.submittedAt});
+class VisitNoteCard extends StatelessWidget {
+  const VisitNoteCard(
+      {super.key, required this.summary, required this.submittedAt});
   final String summary;
   final String submittedAt;
 
@@ -1639,8 +1652,8 @@ class _NoteCard extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
+class VisitReviewCard extends StatelessWidget {
+  const VisitReviewCard({super.key, required this.review});
   final Review review;
 
   @override
@@ -1685,8 +1698,9 @@ class _ReviewCard extends StatelessWidget {
   }
 }
 
-class _MedicalOrders extends ConsumerWidget {
-  const _MedicalOrders({
+class VisitMedicalOrders extends ConsumerWidget {
+  const VisitMedicalOrders({
+    super.key,
     required this.t,
     required this.visitId,
     required this.doctorName,
@@ -1956,8 +1970,8 @@ class _NoticeCard extends StatelessWidget {
   }
 }
 
-class _MutedCard extends StatelessWidget {
-  const _MutedCard({required this.icon, required this.text});
+class VisitMutedCard extends StatelessWidget {
+  const VisitMutedCard({super.key, required this.icon, required this.text});
   final IconData icon;
   final String text;
 
