@@ -22,8 +22,8 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/emergency_services.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/otp_field.dart';
+import '../../../shared/widgets/pdf_share.dart';
 import '../../../shared/widgets/premium.dart';
-import '../../../shared/widgets/prescription_pdf_builder.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
@@ -807,18 +807,90 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
                   '',
               doctorLicense: profile?.profile.licenseNumber ?? '',
             ),
-            if (detail.note != null) ...[
-              const SizedBox(height: Space.lg),
-              _Section(
-                icon: LucideIcons.filePen,
-                tint: c.feedback('success600'),
-                title: t('p4Caregiver.detail.visitNote'),
-                child: _NoteCard(
-                  summary: detail.note!.summary,
-                  submittedAt: detail.note!.submittedAt,
-                ),
-              ),
-            ],
+            const SizedBox(height: Space.lg),
+            _Section(
+              icon: LucideIcons.filePen,
+              tint: c.feedback('success600'),
+              title: t('p4Caregiver.detail.visitNote'),
+              trailing: (detail.note == null &&
+                      (v.status == VisitStatus.checkedIn ||
+                          v.status == VisitStatus.inProgress ||
+                          v.status == VisitStatus.checkedOut))
+                  ? InkWell(
+                      onTap: _busy ? null : _addNote,
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.xs,
+                          vertical: Space.xs,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.plusCircle,
+                              size: 15,
+                              color: c.brand(700),
+                            ),
+                            const SizedBox(width: 4),
+                            AppText(
+                              'Add note',
+                              variant: TypeVariant.small,
+                              weight: AppFontWeight.bold,
+                              color: c.brand(700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : null,
+              child: detail.note != null
+                  ? _NoteCard(
+                      summary: detail.note!.summary,
+                      submittedAt: detail.note!.submittedAt,
+                    )
+                  : PremiumCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.surfaceMuted,
+                              borderRadius: BorderRadius.circular(Radii.md),
+                            ),
+                            child: Icon(
+                              LucideIcons.filePen,
+                              size: 19,
+                              color: c.textMuted,
+                            ),
+                          ),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppText(
+                                  'Visit note not submitted',
+                                  variant: TypeVariant.small,
+                                  weight: AppFontWeight.bold,
+                                  color: c.text,
+                                ),
+                                const SizedBox(height: 2),
+                                AppText(
+                                  'Submit a clinical visit note after check-out to complete this visit.',
+                                  variant: TypeVariant.caption,
+                                  color: c.textMuted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
           ] else ...[
             _Section(
               icon: LucideIcons.user,
@@ -1887,10 +1959,8 @@ class _MedicalOrders extends ConsumerWidget {
                   for (var i = 0; i < orders.length; i++) ...[
                     if (i > 0) const SizedBox(height: Space.sm),
                     _OrderCard(
+                      visitId: visitId,
                       order: orders[i],
-                      patientName: patientName,
-                      doctorName: doctorName,
-                      doctorLicense: doctorLicense,
                     ),
                   ],
                 ],
@@ -1903,22 +1973,46 @@ class _MedicalOrders extends ConsumerWidget {
   }
 }
 
-class _OrderCard extends ConsumerWidget {
+class _OrderCard extends ConsumerStatefulWidget {
   const _OrderCard({
+    required this.visitId,
     required this.order,
-    this.patientName = '',
-    this.doctorName = '',
-    this.doctorLicense = '',
   });
+  final String visitId;
   final MedicalOrder order;
-  final String patientName;
-  final String doctorName;
-  final String doctorLicense;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends ConsumerState<_OrderCard> {
+  bool _downloading = false;
+
+  Future<void> _downloadPdf() async {
+    if (_downloading) return;
+    setState(() => _downloading = true);
+    try {
+      final bytes = await ref
+          .read(caregiverApiProvider)
+          .medicalOrderPdf(widget.visitId, widget.order.id);
+      if (!mounted) return;
+      await saveAndSharePdfBytes(
+        context,
+        bytes,
+        fileName: 'caresaath-prescription-${widget.order.id.substring(0, 8)}.pdf',
+      );
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final c = context.care;
+    final order = widget.order;
     return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2024,34 +2118,8 @@ class _OrderCard extends ConsumerWidget {
                   icon: LucideIcons.download,
                   variant: ButtonVariant.secondary,
                   block: true,
-                  onPressed: () {
-                    PrescriptionPdfBuilder.saveAndOpenPdf(
-                      context: context,
-                      orderId: order.id,
-                      doctorName: doctorName,
-                      doctorLicense: doctorLicense,
-                      patientName: patientName,
-                      visitDate: _fmtDate(order.createdAt),
-                      diagnosis: order.diagnosis,
-                      medicines: [
-                        for (final m in order.medicines)
-                          PrescriptionMedicineItem(
-                            name: m.name,
-                            dosage: m.dosage,
-                            frequency: m.frequency,
-                            duration: m.duration,
-                            instructions: m.instructions,
-                          ),
-                      ],
-                      labTests: [
-                        for (final t in order.labTests)
-                          PrescriptionLabItem(
-                            name: t.name,
-                            instructions: t.instructions,
-                          ),
-                      ],
-                    );
-                  },
+                  loading: _downloading,
+                  onPressed: _downloading ? null : _downloadPdf,
                 ),
               ),
             ],

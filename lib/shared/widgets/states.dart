@@ -123,7 +123,7 @@ class EmptyView extends StatelessWidget {
   }
 }
 
-/// Error state with retry.
+/// Clean, human-friendly error state for offline, server-down, and API errors.
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.error, this.onRetry});
   final Object error;
@@ -132,26 +132,108 @@ class ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final msg = error is ApiError
-        ? (error as ApiError).message
-        : 'Something went wrong. Please try again.';
-    return Padding(
-      padding: const EdgeInsets.all(Space.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.cloudOff, color: c.textMuted, size: 40),
-          const SizedBox(height: Space.md),
-          AppText(msg, color: c.textMuted, align: TextAlign.center),
-          if (onRetry != null) ...[
-            const SizedBox(height: Space.lg),
-            AppButton(
-                label: 'Try again',
-                variant: ButtonVariant.secondary,
-                icon: LucideIcons.refreshCw,
-                onPressed: onRetry),
-          ],
-        ],
+    final apiErr = error is ApiError ? error as ApiError : null;
+    final raw = error.toString().toLowerCase();
+    final isOffline = (apiErr != null && apiErr.status == 0) ||
+        raw.contains('socketexception') ||
+        raw.contains('failed host lookup') ||
+        raw.contains('connection errored') ||
+        raw.contains('cannot reach the server');
+    final isServerDown = (apiErr != null && apiErr.status >= 500) ||
+        raw.contains('timeout') ||
+        raw.contains('502') ||
+        raw.contains('503') ||
+        raw.contains('504');
+
+    final IconData icon;
+    final String title;
+    final String subtitle;
+    final Color iconBg;
+    final Color iconFg;
+
+    if (isOffline) {
+      icon = LucideIcons.wifiOff;
+      title = 'No internet connection';
+      subtitle = 'Check your Wi-Fi or mobile data and try again.';
+      iconBg = c.accent(50);
+      iconFg = c.accent(700);
+    } else if (isServerDown) {
+      icon = LucideIcons.serverOff;
+      title = 'Server unavailable';
+      subtitle =
+          'We couldn\'t reach CareSaath right now. Please try again in a moment.';
+      iconBg = c.dangerSoft;
+      iconFg = c.feedback('danger700');
+    } else {
+      icon = LucideIcons.circleAlert;
+      title = 'Something went wrong';
+      subtitle = (apiErr != null && apiErr.message.trim().isNotEmpty)
+          ? apiErr.message
+          : 'Unable to load this right now. Please try again.';
+      iconBg = c.surfaceMuted;
+      iconFg = c.textMuted;
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.lg,
+            vertical: Space.xl,
+          ),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Radii.xl),
+            border: Border.all(color: c.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: iconFg, size: 28),
+              ),
+              const SizedBox(height: Space.md),
+              AppText(
+                title,
+                variant: TypeVariant.lead,
+                weight: AppFontWeight.extrabold,
+                align: TextAlign.center,
+              ),
+              const SizedBox(height: Space.xs),
+              AppText(
+                subtitle,
+                variant: TypeVariant.small,
+                color: c.textMuted,
+                align: TextAlign.center,
+              ),
+              if (onRetry != null) ...[
+                const SizedBox(height: Space.lg),
+                AppButton(
+                  label: 'Retry',
+                  icon: LucideIcons.refreshCw,
+                  variant: ButtonVariant.primary,
+                  onPressed: onRetry,
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

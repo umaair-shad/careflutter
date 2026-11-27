@@ -24,7 +24,7 @@ import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../../shared/widgets/prescription_pdf_builder.dart';
+import '../../../shared/widgets/pdf_share.dart';
 import '../../calling/call_controller.dart';
 import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
 import 'payments_screen.dart' show customerPaymentsProvider;
@@ -2311,6 +2311,7 @@ class VisitMedicalOrders extends ConsumerWidget {
                 if (i > 0) const SizedBox(height: Space.sm),
                 _OrderCard(
                   t: t,
+                  visitId: visitId,
                   order: orders[i],
                   doctorName: doctorName,
                   doctorLicense: doctorLicense,
@@ -2325,22 +2326,53 @@ class VisitMedicalOrders extends ConsumerWidget {
   }
 }
 
-class _OrderCard extends ConsumerWidget {
+class _OrderCard extends ConsumerStatefulWidget {
   const _OrderCard({
     required this.t,
+    required this.visitId,
     required this.order,
     required this.doctorName,
     required this.doctorLicense,
     required this.patientName,
   });
   final Translate t;
+  final String visitId;
   final MedicalOrder order;
   final String doctorName;
   final String doctorLicense;
   final String patientName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends ConsumerState<_OrderCard> {
+  bool _downloading = false;
+
+  Future<void> _downloadPdf() async {
+    if (_downloading) return;
+    setState(() => _downloading = true);
+    try {
+      final bytes = await ref
+          .read(customerApiProvider)
+          .medicalOrderPdf(widget.visitId, widget.order.id);
+      if (!mounted) return;
+      await saveAndSharePdfBytes(
+        context,
+        bytes,
+        fileName: 'caresaath-prescription-${widget.order.id.substring(0, 8)}.pdf',
+      );
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final order = widget.order;
     final c = context.care;
     return Container(
       padding: const EdgeInsets.all(Space.md + 2),
@@ -2483,34 +2515,8 @@ class _OrderCard extends ConsumerWidget {
                   icon: LucideIcons.download,
                   variant: ButtonVariant.secondary,
                   block: true,
-                  onPressed: () {
-                    PrescriptionPdfBuilder.saveAndOpenPdf(
-                      context: context,
-                      orderId: order.id,
-                      doctorName: doctorName,
-                      doctorLicense: doctorLicense,
-                      patientName: patientName,
-                      visitDate: _fmtDate(order.createdAt),
-                      diagnosis: order.diagnosis,
-                      medicines: [
-                        for (final m in order.medicines)
-                          PrescriptionMedicineItem(
-                            name: m.name,
-                            dosage: m.dosage,
-                            frequency: m.frequency,
-                            duration: m.duration,
-                            instructions: m.instructions,
-                          ),
-                      ],
-                      labTests: [
-                        for (final t in order.labTests)
-                          PrescriptionLabItem(
-                            name: t.name,
-                            instructions: t.instructions,
-                          ),
-                      ],
-                    );
-                  },
+                  loading: _downloading,
+                  onPressed: _downloading ? null : _downloadPdf,
                 ),
               ),
             ],
