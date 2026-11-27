@@ -61,6 +61,15 @@ class CustomerQuickDraftNotifier extends Notifier<CustomerQuickDraft> {
     );
   }
 
+  void setAddress(String? addressId) {
+    state = CustomerQuickDraft(
+      addressId: addressId,
+      date: state.date,
+      timeFrom: state.timeFrom,
+      timeTo: state.timeTo,
+    );
+  }
+
   void clearTime() {
     state = CustomerQuickDraft(addressId: state.addressId);
   }

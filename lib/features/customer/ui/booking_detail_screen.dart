@@ -426,9 +426,9 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                   SegmentOption(
                       _BookingTab.overview, t('p4Customer.bookingDetail.tabs.overview')),
                   SegmentOption(
-                      _BookingTab.details, t('p4Customer.bookingDetail.tabs.details')),
-                  SegmentOption(
                       _BookingTab.records, t('p4Customer.bookingDetail.tabs.records')),
+                  SegmentOption(
+                      _BookingTab.details, t('p4Customer.bookingDetail.tabs.details')),
                 ],
               ),
             ],

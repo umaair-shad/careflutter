@@ -167,61 +167,26 @@ class _ServiceAreasReadOnly extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider).scope('caregiverA.serviceAreas');
-    final c = context.care;
     final labels = areas
         .map((a) => a.label ?? '')
         .where((l) => l.isNotEmpty)
         .toList();
-    final radiusMeters =
-        areas.isNotEmpty ? areas.first.radiusMeters : _defaultRadius;
-    final radiusLabel = t('radiusKm', {'n': (radiusMeters / 1000).round()});
 
     if (labels.isEmpty) {
       return _SummaryHint(text: t('wholeCity'), icon: LucideIcons.globe);
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: Space.sm,
+      runSpacing: Space.sm,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: AppText(
-                t('areasLabel'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.text,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.pill),
-              ),
-              child: AppText(
-                '${labels.length} · $radiusLabel',
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.brand(700),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          children: [
-            for (final label in labels)
-              _ZoneChip(
-                label: label,
-                removeLabel: '',
-                onRemove: null,
-              ),
-          ],
-        ),
+        for (final area in areas.where((a) => (a.label ?? '').isNotEmpty))
+          _ZoneChip(
+            label:
+                '${area.label} · ${t('radiusKm', {'n': (area.radiusMeters / 1000).round()})}',
+            removeLabel: '',
+            onRemove: null,
+          ),
       ],
     );
   }
@@ -312,34 +277,6 @@ class _ServiceAreasFormState extends ConsumerState<_ServiceAreasForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: AppText(
-                t('areasLabel'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.bold,
-                color: c.text,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: _labels.isEmpty ? c.surfaceMuted : c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.pill),
-              ),
-              child: AppText(
-                _labels.isEmpty
-                    ? 'Whole city'
-                    : '${_labels.length} · $_radiusLabel',
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: _labels.isEmpty ? c.textMuted : c.brand(700),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.sm),
         if (_labels.isEmpty)
           _SummaryHint(text: t('wholeCity'), icon: LucideIcons.globe)
         else ...[
@@ -349,7 +286,7 @@ class _ServiceAreasFormState extends ConsumerState<_ServiceAreasForm> {
             children: [
               for (final label in _labels)
                 _ZoneChip(
-                  label: label,
+                  label: '$label · $_radiusLabel',
                   removeLabel: t('removeArea'),
                   onRemove: _saving
                       ? null
@@ -380,14 +317,6 @@ class _ServiceAreasFormState extends ConsumerState<_ServiceAreasForm> {
                 ),
               ],
             ],
-          ),
-          const SizedBox(height: Space.md),
-          _SummaryHint(
-            text: t('summary', {
-              'radius': _radiusLabel,
-              'areas': _labels.join(', '),
-            }),
-            icon: LucideIcons.mapPin,
           ),
         ],
         const SizedBox(height: Space.md),

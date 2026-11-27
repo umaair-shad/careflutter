@@ -10,6 +10,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/premium.dart';
@@ -159,63 +160,41 @@ class _TodayBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Entrance(
-          child: _AvailableTodayCard(
-            count: ordered.length,
-            onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
-          ),
-        ),
-        const SizedBox(height: Space.md),
-        Entrance(
-          delay: const Duration(milliseconds: 40),
-          child: Row(
-            children: [
-              Expanded(
-                child: _HomeStatCard(
-                  icon: LucideIcons.inbox,
-                  label: 'Requests',
-                  value: '${data.requestCount}',
-                  tint: context.care.accent(600),
-                  bg: context.care.accent(50),
-                  onTap: () =>
-                      ref.read(caregiverTabProvider.notifier).select(1),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: _HomeStatCard(
-                  icon: LucideIcons.wallet,
-                  label: 'Earnings',
-                  value: _rupeesShort(data.earnings.availableAmount),
-                  tint: context.care.brand(700),
-                  bg: context.care.brand(50),
-                  onTap: () => context.push('/caregiver/earnings'),
-                ),
-              ),
-            ],
+          child: _TodayOverviewCard(
+            requestCount: data.requestCount,
+            todayVisitsCount: ordered.length,
+            earnings: data.earnings,
+            onOpenRequests: () =>
+                ref.read(caregiverTabProvider.notifier).select(1),
+            onOpenVisits: () =>
+                ref.read(caregiverTabProvider.notifier).select(2),
+            onOpenEarnings: () => context.push('/caregiver/earnings'),
           ),
         ),
         const SizedBox(height: Space.xl),
         Entrance(
           delay: const Duration(milliseconds: 60),
           child: _SectionHead(
-            title: t('p4Caregiver.today.upcomingVisit'),
-            action: rest.isEmpty ? null : t('p4Caregiver.today.seeAll'),
+            title: 'Up next',
+            action: ordered.isEmpty ? null : t('p4Caregiver.today.seeAll'),
             onAction: () => ref.read(caregiverTabProvider.notifier).select(2),
           ),
         ),
         const SizedBox(height: Space.md),
         if (focus != null)
           Entrance(
-            delay: const Duration(milliseconds: 100),
+            delay: const Duration(milliseconds: 90),
             child: _UpcomingVisit(item: focus, live: active.isNotEmpty),
           )
         else
           Entrance(
-              delay: const Duration(milliseconds: 100), child: _NoVisits(t: t)),
+            delay: const Duration(milliseconds: 90),
+            child: _NoVisits(t: t),
+          ),
         if (rest.isNotEmpty) ...[
           const SizedBox(height: Space.md),
           Entrance(
-            delay: const Duration(milliseconds: 140),
+            delay: const Duration(milliseconds: 120),
             child: _ScheduleList(items: rest),
           ),
         ],
@@ -236,8 +215,145 @@ String _rupeesShort(int paisa) {
   return 'Rs ${buf.toString()}';
 }
 
-class _HomeStatCard extends StatelessWidget {
-  const _HomeStatCard({
+String _todayShortDate() {
+  final now = DateTime.now();
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
+}
+
+/// Healthcare-service overview card matching the Customer Home card language:
+/// today's date + tiny earnings pill, pending requests & today's visits summary,
+/// and a single primary CTA.
+class _TodayOverviewCard extends StatelessWidget {
+  const _TodayOverviewCard({
+    required this.requestCount,
+    required this.todayVisitsCount,
+    required this.earnings,
+    required this.onOpenRequests,
+    required this.onOpenVisits,
+    required this.onOpenEarnings,
+  });
+
+  final int requestCount;
+  final int todayVisitsCount;
+  final Earnings earnings;
+  final VoidCallback onOpenRequests;
+  final VoidCallback onOpenVisits;
+  final VoidCallback onOpenEarnings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final hasRequests = requestCount > 0;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.calendarDays, size: 16, color: c.brand(700)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: AppText(
+                  _todayShortDate(),
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  color: c.text,
+                  maxLines: 1,
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              PressScale(
+                onTap: onOpenEarnings,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: c.brand(50),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    border: Border.all(color: c.brand(200)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.wallet, size: 13, color: c.brand(700)),
+                      const SizedBox(width: 5),
+                      AppText(
+                        _rupeesShort(earnings.availableAmount),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: c.brand(700),
+                        numeric: true,
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(LucideIcons.chevronRight,
+                          size: 13, color: c.brand(700)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              Expanded(
+                child: _OverviewMetricTile(
+                  icon: LucideIcons.inbox,
+                  label: 'Requests',
+                  value: '$requestCount',
+                  tint: c.accent(600),
+                  bg: c.accent(50),
+                  onTap: onOpenRequests,
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: _OverviewMetricTile(
+                  icon: LucideIcons.stethoscope,
+                  label: 'Today\'s visits',
+                  value: '$todayVisitsCount',
+                  tint: c.brand(700),
+                  bg: c.brand(50),
+                  onTap: onOpenVisits,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: hasRequests
+                ? 'Review requests ($requestCount)'
+                : 'View schedule',
+            icon: hasRequests ? LucideIcons.inbox : LucideIcons.calendarDays,
+            block: true,
+            onPressed: hasRequests ? onOpenRequests : onOpenVisits,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverviewMetricTile extends StatelessWidget {
+  const _OverviewMetricTile({
     required this.icon,
     required this.label,
     required this.value,
@@ -261,30 +377,23 @@ class _HomeStatCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.xl),
+          color: c.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.lg),
           border: Border.all(color: c.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 36,
+              height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              child: Icon(icon, size: 18, color: tint),
+              child: Icon(icon, size: 17, color: tint),
             ),
-            const SizedBox(width: Space.sm + 2),
+            const SizedBox(width: Space.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,7 +401,7 @@ class _HomeStatCard extends StatelessWidget {
                 children: [
                   AppText(
                     value,
-                    variant: TypeVariant.body,
+                    variant: TypeVariant.lead,
                     weight: AppFontWeight.extrabold,
                     numeric: true,
                     maxLines: 1,
@@ -303,108 +412,6 @@ class _HomeStatCard extends StatelessWidget {
                     color: c.textMuted,
                     maxLines: 1,
                   ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The single deep-teal hero: how much care is on today, with a white CTA.
-class _AvailableTodayCard extends ConsumerWidget {
-  const _AvailableTodayCard({required this.count, required this.onTap});
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    return PressScale(
-      onTap: onTap,
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md + 2),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              c.isDark ? const Color(0xFF134E48) : const Color(0xFF0C4D45),
-              c.isDark ? const Color(0xFF0F3D38) : const Color(0xFF14685E),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(Radii.xl),
-          boxShadow: [
-            BoxShadow(
-              color: (c.isDark ? const Color(0xFF0C4D45) : c.brand(900))
-                  .withValues(alpha: 0.28),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: const Icon(LucideIcons.calendarDays,
-                  color: Colors.white, size: 25),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(t('p4Caregiver.today.availableToday'),
-                      variant: TypeVariant.small,
-                      color: Colors.white.withValues(alpha: 0.82),
-                      maxLines: 1),
-                  const SizedBox(height: 1),
-                  AppText(
-                      t('p4Caregiver.today.visitsCount', {'n': count}),
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                      color: Colors.white,
-                      maxLines: 1),
-                ],
-              ),
-            ),
-            const SizedBox(width: Space.sm),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(Radii.pill),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(t('p4Caregiver.today.viewSchedule'),
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.extrabold,
-                      color: const Color(0xFF0C4D45)),
-                  const SizedBox(width: 3),
-                  const Icon(LucideIcons.chevronRight,
-                      size: 14, color: Color(0xFF0C4D45)),
                 ],
               ),
             ),

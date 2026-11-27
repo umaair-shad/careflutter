@@ -124,6 +124,17 @@ bool _hasCashCard(VisitStatus status, List<VisitPaymentSummary> payments) =>
           (p.status == PaymentStatus.pending || p.status == PaymentStatus.paid),
     );
 
+String _rupees(int paisa) {
+  final r = (paisa / 100).round();
+  final s = r.abs().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+    buf.write(s[i]);
+  }
+  return 'Rs ${buf.toString()}';
+}
+
 String _fmtDate(String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
@@ -671,6 +682,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
               meta: heroMeta,
               date: _fmtDate(v.scheduledDate),
               time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
+              fee: _rupees(b.rateSnapshot),
               status: v.status,
               onCall: terminal ? null : _call,
               onMessage: () => _message(detail.customer),
@@ -680,8 +692,8 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           Segmented<int>(
             value: _tab,
             options: const [
-              SegmentOption(0, 'Visit'),
-              SegmentOption(1, 'Medical'),
+              SegmentOption(0, 'Overview'),
+              SegmentOption(1, 'Records'),
               SegmentOption(2, 'Details'),
             ],
             onChanged: (next) => setState(() => _tab = next),
@@ -892,6 +904,20 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
                     ),
             ),
           ] else ...[
+            _Section(
+              icon: LucideIcons.calendarDays,
+              tint: c.brand(600),
+              title: 'Schedule',
+              child: _ScheduleInfoCard(
+                date: _fmtDate(v.scheduledDate),
+                time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
+                type: b.type == BookingType.recurring
+                    ? 'Recurring'
+                    : 'Single visit',
+                fee: _rupees(b.rateSnapshot),
+              ),
+            ),
+            const SizedBox(height: Space.lg),
             _Section(
               icon: LucideIcons.user,
               tint: c.brand(600),
@@ -1115,6 +1141,7 @@ class _HeroHeader extends ConsumerWidget {
     required this.meta,
     required this.date,
     required this.time,
+    required this.fee,
     required this.status,
     required this.onMessage,
     this.onCall,
@@ -1125,6 +1152,7 @@ class _HeroHeader extends ConsumerWidget {
   final String meta;
   final String date;
   final String time;
+  final String fee;
   final VisitStatus status;
   final VoidCallback onMessage;
   final VoidCallback? onCall;
@@ -1213,6 +1241,14 @@ class _HeroHeader extends ConsumerWidget {
                   maxLines: 2,
                 ),
               ),
+              const SizedBox(width: Space.sm),
+              AppText(
+                fee,
+                variant: TypeVariant.body,
+                weight: AppFontWeight.extrabold,
+                color: c.brand(700),
+                numeric: true,
+              ),
             ],
           ),
           const SizedBox(height: Space.md),
@@ -1239,6 +1275,77 @@ class _HeroHeader extends ConsumerWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleInfoCard extends StatelessWidget {
+  const _ScheduleInfoCard({
+    required this.date,
+    required this.time,
+    required this.type,
+    required this.fee,
+  });
+
+  final String date;
+  final String time;
+  final String type;
+  final String fee;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final rows = [
+      (icon: LucideIcons.calendarDays, label: 'Date', value: date),
+      (icon: LucideIcons.clock, label: 'Time window', value: time),
+      (icon: LucideIcons.repeat, label: 'Type', value: type),
+      (icon: LucideIcons.banknote, label: 'Visit fee', value: fee),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: Space.md),
+            Row(
+              children: [
+                _IconChip(icon: rows[i].icon, tint: c.brand(600), size: 38),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        rows[i].label,
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                      ),
+                      const SizedBox(height: 1),
+                      AppText(
+                        rows[i].value,
+                        weight: AppFontWeight.bold,
+                        numeric: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

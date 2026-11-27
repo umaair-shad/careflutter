@@ -11,6 +11,7 @@ import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/premium.dart';
@@ -43,27 +44,19 @@ final caregiverSearchProvider = FutureProvider.autoDispose
       );
 });
 
-/// Uses the customer's selected saved address (from Home) when available, or
-/// falls back to the first saved address with real coordinates so the backend
-/// applies service-area radius filtering.
+/// Uses the customer's explicitly selected saved address (from Home or the
+/// Find Care address pill). Returns null when "All areas" is selected so adding
+/// new addresses never silently hides caregivers.
 ({double lat, double lng})? _savedOrigin(
     List<Address> addresses, String? preferredId) {
-  if (preferredId != null) {
-    for (final a in addresses) {
-      if (a.id == preferredId) {
-        final lat = double.tryParse(a.latitude.trim());
-        final lng = double.tryParse(a.longitude.trim());
-        if (lat != null && lng != null && lat.isFinite && lng.isFinite) {
-          return (lat: lat, lng: lng);
-        }
-      }
-    }
-  }
+  if (preferredId == null) return null;
   for (final a in addresses) {
-    final lat = double.tryParse(a.latitude.trim());
-    final lng = double.tryParse(a.longitude.trim());
-    if (lat != null && lng != null && lat.isFinite && lng.isFinite) {
-      return (lat: lat, lng: lng);
+    if (a.id == preferredId) {
+      final lat = double.tryParse(a.latitude.trim());
+      final lng = double.tryParse(a.longitude.trim());
+      if (lat != null && lng != null && lat.isFinite && lng.isFinite) {
+        return (lat: lat, lng: lng);
+      }
     }
   }
   return null;
@@ -116,6 +109,55 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
 
   void _selectSpecialty(Specialty? s) {
     ref.read(customerSpecialtyFilterProvider.notifier).select(s);
+  }
+
+  Future<void> _pickAddress(List<Address> addresses, String? currentId) async {
+    final c = context.care;
+    const clearSentinel = '__all__';
+    final picked = await showAppSheet<String>(
+      context: context,
+      title: 'Filter by location',
+      subtitle: 'Show all Lahore caregivers or narrow to a saved address.',
+      body: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _AddressFilterTile(
+            icon: LucideIcons.globe,
+            title: 'All areas',
+            subtitle: 'Show all caregivers in Lahore',
+            selected: currentId == null,
+            onTap: () => Navigator.of(ctx).pop(clearSentinel),
+          ),
+          for (final a in addresses) ...[
+            const SizedBox(height: Space.xs),
+            _AddressFilterTile(
+              icon: LucideIcons.mapPin,
+              title: (a.label != null && a.label!.trim().isNotEmpty)
+                  ? a.label!.trim()
+                  : a.city,
+              subtitle: a.addressLine,
+              selected: currentId == a.id,
+              onTap: () => Navigator.of(ctx).pop(a.id),
+            ),
+          ],
+          if (addresses.isEmpty) ...[
+            const SizedBox(height: Space.sm),
+            AppText(
+              'No saved addresses yet.',
+              variant: TypeVariant.small,
+              color: c.textMuted,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final notifier = ref.read(customerQuickDraftProvider.notifier);
+    if (picked == clearSentinel) {
+      notifier.setAddress(null);
+    } else {
+      notifier.setAddress(picked);
+    }
   }
 
   @override
@@ -250,13 +292,77 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
               ],
             ),
           ),
-          if (hasActiveSort || hasTimeFilter) ...[
-            const SizedBox(height: Space.xs + 2),
-            Wrap(
-              spacing: Space.xs + 2,
-              runSpacing: Space.xs,
-              children: [
-                if (hasTimeFilter)
+          const SizedBox(height: Space.xs + 2),
+          Wrap(
+            spacing: Space.xs + 2,
+            runSpacing: Space.xs,
+            children: [
+              if (addresses.isNotEmpty)
+                Builder(builder: (context) {
+                  final selectedAddr = draft.addressId == null
+                      ? null
+                      : addresses
+                          .where((a) => a.id == draft.addressId)
+                          .firstOrNull;
+                  final active = selectedAddr != null;
+                  final label = active
+                      ? ((selectedAddr.label != null &&
+                              selectedAddr.label!.trim().isNotEmpty)
+                          ? selectedAddr.label!.trim()
+                          : selectedAddr.addressLine)
+                      : 'All areas';
+                  return InkWell(
+                    onTap: () => _pickAddress(addresses, draft.addressId),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: active ? c.brand(50) : c.surface,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(
+                            color: active ? c.brand(200) : c.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            active ? LucideIcons.mapPin : LucideIcons.globe,
+                            size: 12,
+                            color: active ? c.brand(700) : c.textMuted,
+                          ),
+                          const SizedBox(width: 5),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: active ? c.brand(700) : c.text,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          if (active)
+                            InkWell(
+                              onTap: () => ref
+                                  .read(customerQuickDraftProvider.notifier)
+                                  .setAddress(null),
+                              child: Icon(LucideIcons.x,
+                                  size: 13, color: c.brand(700)),
+                            )
+                          else
+                            Icon(LucideIcons.chevronDown,
+                                size: 13, color: c.textMuted),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              if (hasTimeFilter)
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -323,9 +429,8 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
                       ],
                     ),
                   ),
-              ],
-            ),
-          ],
+            ],
+          ),
           const SizedBox(height: Space.md),
           Expanded(
             child: async.when(
@@ -587,6 +692,69 @@ class _TierBadge extends StatelessWidget {
               weight: AppFontWeight.bold,
               color: fg),
         ],
+      ),
+    );
+  }
+}
+
+class _AddressFilterTile extends StatelessWidget {
+  const _AddressFilterTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: selected ? c.brand(50) : c.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: selected ? c.brand(600) : c.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: selected ? c.brand(700) : c.textMuted),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    title,
+                    weight: AppFontWeight.bold,
+                    color: selected ? c.brand(800) : c.text,
+                    maxLines: 1,
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    AppText(
+                      subtitle,
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                      maxLines: 1,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (selected)
+              Icon(LucideIcons.check, size: 18, color: c.brand(700)),
+          ],
+        ),
       ),
     );
   }

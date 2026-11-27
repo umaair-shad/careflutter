@@ -174,9 +174,15 @@ class ErrorView extends StatelessWidget {
       iconFg = c.textMuted;
     }
 
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: Padding(
-        padding: const EdgeInsets.all(Space.lg),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.xl,
+          Space.lg,
+          Space.lg,
+        ),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(

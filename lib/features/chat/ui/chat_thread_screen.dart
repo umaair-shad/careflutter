@@ -960,54 +960,60 @@ class _Bubble extends StatelessWidget {
             variant: TypeVariant.small, color: fg);
 
       case MessageType.image:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PressScale(
-              onTap: onImageTap,
-              scale: 0.99,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(Radii.md),
-                child: SizedBox(
-                  width: kChatMediaThumbWidth,
-                  height: kChatMediaThumbHeight,
-                  child: message.url == null
-                      ? _mediaFallback(context, LucideIcons.image)
-                      : Image.network(
-                          message.url!,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          cacheWidth: kChatMediaThumbWidth.toInt() * 2,
-                          loadingBuilder: (ctx, child, progress) =>
-                              progress == null
-                                  ? child
-                                  : _mediaFallback(ctx, LucideIcons.image),
-                          errorBuilder: (ctx, _, _) =>
-                              _mediaFallback(ctx, LucideIcons.imageOff),
-                        ),
+        return SizedBox(
+          width: kChatMediaThumbWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PressScale(
+                onTap: onImageTap,
+                scale: 0.99,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  child: SizedBox(
+                    width: kChatMediaThumbWidth,
+                    height: kChatMediaThumbHeight,
+                    child: message.url == null
+                        ? _mediaFallback(context, LucideIcons.image)
+                        : Image.network(
+                            message.url!,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            cacheWidth: kChatMediaThumbWidth.toInt() * 2,
+                            loadingBuilder: (ctx, child, progress) =>
+                                progress == null
+                                    ? child
+                                    : _mediaFallback(ctx, LucideIcons.image),
+                            errorBuilder: (ctx, _, _) =>
+                                _mediaFallback(ctx, LucideIcons.imageOff),
+                          ),
+                  ),
                 ),
               ),
-            ),
-            _caption(fg),
-          ],
+              _caption(fg),
+            ],
+          ),
         );
 
       case MessageType.file:
         // `video/*` arrives as FILE (see `messageTypeForMime`), so a video is a
         // file message that gets a poster instead of a document row.
         if (isVideoMessage(message) && message.url != null) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              VideoThumb(
-                key: ValueKey('video-${message.id}'),
-                url: message.url!,
-                onTap: onVideoTap ?? () {},
-              ),
-              _caption(fg),
-            ],
+          return SizedBox(
+            width: kChatMediaThumbWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VideoThumb(
+                  key: ValueKey('video-${message.id}'),
+                  url: message.url!,
+                  onTap: onVideoTap ?? () {},
+                ),
+                _caption(fg),
+              ],
+            ),
           );
         }
         return _FileRow(

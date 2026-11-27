@@ -402,7 +402,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       constraints: const BoxConstraints(maxHeight: 128),
       decoration: BoxDecoration(
         color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(Radii.pill),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: c.border),
       ),
       padding: const EdgeInsets.fromLTRB(2, 2, 2, 2),
