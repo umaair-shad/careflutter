@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +13,8 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_search_field.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/map_embed.dart';
@@ -40,35 +45,17 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   late final TextEditingController _line;
   late final TextEditingController _lat;
   late final TextEditingController _lng;
-  String? _city;
+  String? _city = 'Lahore';
 
   static const _cities = [
     'Lahore',
-    'Karachi',
-    'Islamabad',
-    'Rawalpindi',
-    'Faisalabad',
-    'Multan',
-    'Peshawar',
-    'Quetta',
-    'Hyderabad',
-    'Gujranwala',
   ];
 
   /// Backend requires decimal coordinates. When the user does not drop a GPS
-  /// pin, fall back to the selected city's centre (same approach as web) so a
-  /// normal address save never turns into a 400.
+  /// pin, fall back to Lahore's centre (same approach as web) so a normal
+  /// address save never turns into a 400.
   static const _cityCenters = <String, ({double lat, double lng})>{
     'Lahore': (lat: 31.5204, lng: 74.3587),
-    'Karachi': (lat: 24.8607, lng: 67.0011),
-    'Islamabad': (lat: 33.6844, lng: 73.0479),
-    'Rawalpindi': (lat: 33.6844, lng: 73.0479),
-    'Faisalabad': (lat: 31.4187, lng: 73.0791),
-    'Multan': (lat: 30.1575, lng: 71.5249),
-    'Peshawar': (lat: 34.0151, lng: 71.5800),
-    'Quetta': (lat: 30.3753, lng: 69.3451),
-    'Hyderabad': (lat: 25.3960, lng: 68.3578),
-    'Gujranwala': (lat: 32.1877, lng: 74.1945),
   };
 
   String? _lineError;
@@ -114,13 +101,41 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     });
   }
 
+  /// Opens the interactive map drawer with Lahore place search + tap-to-pin.
+  Future<void> _openMapPicker() async {
+    final initLat = _coordLat ?? _cityCenters['Lahore']!.lat;
+    final initLng = _coordLng ?? _cityCenters['Lahore']!.lng;
+    final picked =
+        await showAppSheet<({double lat, double lng, String? placeName})>(
+      context: context,
+      title: 'Pin location on map',
+      subtitle: 'Search an area in Lahore or tap anywhere on the map',
+      body: (sheetCtx) => _MapLocationPickerSheet(
+        initialLat: initLat,
+        initialLng: initLng,
+        onConfirm: (res) => Navigator.of(sheetCtx).pop(res),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _lat.text = picked.lat.toStringAsFixed(6);
+      _lng.text = picked.lng.toStringAsFixed(6);
+      if (_line.text.trim().isEmpty &&
+          (picked.placeName ?? '').trim().isNotEmpty) {
+        _line.text = picked.placeName!.trim();
+        _lineError = null;
+      }
+      _coordsError = null;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
     _label = TextEditingController(text: e?.label ?? '');
     _line = TextEditingController(text: e?.addressLine ?? '');
-    _city = (e?.city == null || e!.city.isEmpty) ? null : e.city;
+    _city = (e?.city == null || e!.city.isEmpty) ? 'Lahore' : e.city;
     _lat = TextEditingController(text: e?.latitude ?? '');
     _lng = TextEditingController(text: e?.longitude ?? '');
   }
@@ -194,6 +209,28 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       _line.text.trim().isNotEmpty &&
       (_city?.trim().isNotEmpty ?? false) &&
       _coordsForSave() != null;
+
+  /// Compact link-style action: text only, no button chrome, so the map
+  /// picker + live location + final Save never look like competing buttons.
+  Widget _textAction({required String label, required VoidCallback? onTap}) {
+    final c = context.care;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+        child: AppText(
+          label,
+          variant: TypeVariant.small,
+          weight: AppFontWeight.semibold,
+          color: onTap == null ? c.textMuted : c.brand(700),
+          align: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +306,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             padding: const EdgeInsets.all(Space.md),
             decoration: BoxDecoration(
               color: c.surface,
-              borderRadius: BorderRadius.circular(Radii.card),
+              borderRadius: BorderRadius.circular(Radii.xl),
               border: Border.all(color: c.border),
             ),
             child: Column(
@@ -277,10 +314,14 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
               children: [
                 if (hasCoords) ...[
                   MapEmbed(
-                      lat: _coordLat!,
-                      lng: _coordLng!,
-                      height: 224,
-                      radius: Radii.md),
+                    lat: _coordLat!,
+                    lng: _coordLng!,
+                    zoom: 15,
+                    height: 170,
+                    radius: Radii.lg,
+                    interactive: false,
+                    onExpand: _openMapPicker,
+                  ),
                   const SizedBox(height: Space.sm),
                   Row(
                     children: [
@@ -288,10 +329,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       const SizedBox(width: Space.xs),
                       Expanded(
                         child: AppText(
-                          t('p4CustomerB.addressForm.pinnedAt', {
-                            'lat': _coordLat!.toStringAsFixed(5),
-                            'lng': _coordLng!.toStringAsFixed(5),
-                          }),
+                          'Pinned (${_coordLat!.toStringAsFixed(5)}, ${_coordLng!.toStringAsFixed(5)})',
                           variant: TypeVariant.caption,
                           color: c.textMuted,
                           maxLines: 1,
@@ -301,15 +339,22 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                   ),
                   const SizedBox(height: Space.md),
                 ],
-                AppButton(
-                  label: hasCoords
-                      ? t('p4CustomerB.addressForm.updateLocation')
-                      : t('p4CustomerB.addressForm.useLocation'),
-                  icon: LucideIcons.locateFixed,
-                  variant: ButtonVariant.secondary,
-                  block: true,
-                  loading: _locating,
-                  onPressed: _locating ? null : _useCurrentLocation,
+                Row(
+                  children: [
+                    Expanded(
+                      child: _textAction(
+                        label: hasCoords ? 'Edit pin' : 'Pin on map',
+                        onTap: _openMapPicker,
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: _textAction(
+                        label: _locating ? 'Locating…' : 'Use live location',
+                        onTap: _locating ? null : _useCurrentLocation,
+                      ),
+                    ),
+                  ],
                 ),
                 if (_coordsError != null) ...[
                   const SizedBox(height: Space.sm),
@@ -324,9 +369,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
           ),
           const SizedBox(height: Space.xl),
           AppButton(
-            label: editing
-                ? t('p4CustomerB.addressForm.saveChanges')
-                : t('p4CustomerB.addressForm.addTitle'),
+            label: 'Save',
             icon: LucideIcons.check,
             block: true,
             loading: _saving,
@@ -334,6 +377,221 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+typedef _SearchPlace = ({String name, double lat, double lng});
+
+/// Interactive map drawer with Lahore place search (OpenStreetMap Nominatim) +
+/// tap-anywhere pin drop.
+class _MapLocationPickerSheet extends StatefulWidget {
+  const _MapLocationPickerSheet({
+    required this.initialLat,
+    required this.initialLng,
+    required this.onConfirm,
+  });
+
+  final double initialLat;
+  final double initialLng;
+  final ValueChanged<({double lat, double lng, String? placeName})> onConfirm;
+
+  @override
+  State<_MapLocationPickerSheet> createState() =>
+      _MapLocationPickerSheetState();
+}
+
+class _MapLocationPickerSheetState extends State<_MapLocationPickerSheet> {
+  final _searchCtrl = TextEditingController();
+  final _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 8),
+      headers: const {'User-Agent': 'CareSaathMobile/1.0 (Lahore)'},
+    ),
+  );
+  Timer? _debounce;
+  late double _lat = widget.initialLat;
+  late double _lng = widget.initialLng;
+  String? _selectedPlaceName;
+  bool _searching = false;
+  List<_SearchPlace> _results = const [];
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    _dio.close();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String q) {
+    _debounce?.cancel();
+    final trimmed = q.trim();
+    if (trimmed.length < 2) {
+      setState(() {
+        _results = const [];
+        _searching = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 450), () => _search(trimmed));
+  }
+
+  Future<void> _search(String query) async {
+    setState(() => _searching = true);
+    try {
+      final res = await _dio.get<List<dynamic>>(
+        'https://nominatim.openstreetmap.org/search',
+        queryParameters: {
+          'q': '$query, Lahore, Pakistan',
+          'format': 'json',
+          'limit': 5,
+          'addressdetails': 0,
+        },
+      );
+      if (!mounted) return;
+      final list = <_SearchPlace>[];
+      for (final raw in (res.data ?? const [])) {
+        if (raw is! Map) continue;
+        final lat = double.tryParse('${raw['lat']}');
+        final lng = double.tryParse('${raw['lon']}');
+        final name = '${raw['display_name'] ?? ''}'.trim();
+        if (lat != null && lng != null && name.isNotEmpty) {
+          list.add((name: name, lat: lat, lng: lng));
+        }
+      }
+      setState(() {
+        _results = list;
+        _searching = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _results = const [];
+          _searching = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final mapHeight =
+        (MediaQuery.of(context).size.height * 0.42).clamp(260.0, 380.0);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSearchField(
+          controller: _searchCtrl,
+          hint: 'Search DHA, Johar Town, Model Town, Gulberg…',
+          onChanged: _onQueryChanged,
+        ),
+        if (_searching) ...[
+          const SizedBox(height: Space.xs),
+          LinearProgressIndicator(
+            minHeight: 2,
+            color: c.brand(700),
+            backgroundColor: c.brand(50),
+          ),
+        ],
+        if (_results.isNotEmpty) ...[
+          const SizedBox(height: Space.xs),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 170),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.lg),
+              border: Border.all(color: c.border),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: _results.length,
+              separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
+              itemBuilder: (_, i) {
+                final place = _results[i];
+                final shortName = place.name.split(',').take(2).join(',').trim();
+                return InkWell(
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    setState(() {
+                      _lat = place.lat;
+                      _lng = place.lng;
+                      _selectedPlaceName = shortName;
+                      _searchCtrl.text = shortName;
+                      _results = const [];
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Space.md, vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.mapPin, size: 15, color: c.brand(700)),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: AppText(
+                            place.name,
+                            variant: TypeVariant.caption,
+                            color: c.text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+        const SizedBox(height: Space.md),
+        MapEmbed(
+          lat: _lat,
+          lng: _lng,
+          zoom: 15,
+          height: mapHeight,
+          radius: Radii.xl,
+          interactive: true,
+          onPick: (lat, lng) => setState(() {
+            _lat = lat;
+            _lng = lng;
+          }),
+        ),
+        const SizedBox(height: Space.sm),
+        Row(
+          children: [
+            Icon(LucideIcons.mapPin, size: 14, color: c.brand(700)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: AppText(
+                _selectedPlaceName != null
+                    ? '$_selectedPlaceName (${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)})'
+                    : 'Tap anywhere on map to move pin (${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)})',
+                variant: TypeVariant.caption,
+                color: c.textMuted,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.md),
+        AppButton(
+          label: 'Confirm location',
+          icon: LucideIcons.check,
+          block: true,
+          onPressed: () => widget.onConfirm((
+            lat: _lat,
+            lng: _lng,
+            placeName: _selectedPlaceName,
+          )),
+        ),
+      ],
     );
   }
 }

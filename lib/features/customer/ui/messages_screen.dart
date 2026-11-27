@@ -135,57 +135,61 @@ String _formatTimestamp(DateTime at, Translate t) {
 }
 
 /// Distinct, individual conversation card with clean elevated surface styling.
-class _ConversationCard extends StatelessWidget {
+class _ConversationCard extends ConsumerWidget {
   const _ConversationCard({required this.convo, required this.t});
   final Conversation convo;
   final Translate t;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final unread = convo.unreadCount > 0;
     final name = convo.counterpartName.isEmpty
         ? t('p4Chat.list.conversation')
         : convo.counterpartName;
+    // If the backend summary had no text message yet, inspect the thread's
+    // latest item so recent voice call logs surface in the inbox preview too.
+    final fallbackLatest = convo.lastMessage == null
+        ? ref
+            .watch(conversationMessagesProvider(convo.counterpartUserId))
+            .value
+            ?.items
+            .firstOrNull
+        : null;
+    final latest = convo.lastMessage ?? fallbackLatest;
+    final isCallPreview = latest?.isCall ?? false;
+    final activityAt = latest?.createdAt ?? convo.lastActivityAt;
 
     return PressScale(
       onTap: () => context.push(
         '/chat/thread/${convo.counterpartUserId}',
         extra: convo.counterpartName,
       ),
-      scale: 0.992,
+      scale: 0.985,
       child: Container(
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(
             color: unread ? c.brand(300) : c.border,
             width: unread ? 1.5 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: c.shadow.withValues(alpha: c.isDark ? 0.25 : 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: unread ? c.brand(100) : c.brand(50),
-                shape: BoxShape.circle,
-              ),
-              child: Avatar(
-                name: name,
-                photoUrl: convo.counterpartPhotoUrl,
-                size: 48,
-              ),
+            Avatar(
+              name: name,
+              photoUrl: convo.counterpartPhotoUrl,
+              size: 48,
+              colorful: true,
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -199,17 +203,36 @@ class _ConversationCard extends StatelessWidget {
                     weight: unread
                         ? AppFontWeight.extrabold
                         : AppFontWeight.bold,
-                    maxLines: 2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  AppText(
-                    conversationPreview(convo.lastMessage, t),
-                    variant: TypeVariant.small,
-                    color: unread ? c.text : c.textMuted,
-                    weight: unread
-                        ? AppFontWeight.bold
-                        : AppFontWeight.regular,
-                    maxLines: 2,
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      if (isCallPreview) ...[
+                        Icon(
+                          LucideIcons.phone,
+                          size: 13,
+                          color: (latest?.callStatus == 'MISSED' ||
+                                  latest?.callStatus == 'DECLINED')
+                              ? c.feedback('danger600')
+                              : c.brand(700),
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Expanded(
+                        child: AppText(
+                          conversationPreview(latest, t),
+                          variant: TypeVariant.small,
+                          color: unread ? c.text : c.textMuted,
+                          weight: unread
+                              ? AppFontWeight.bold
+                              : AppFontWeight.regular,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -219,9 +242,9 @@ class _ConversationCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (convo.lastActivityAt != null)
+                if (activityAt != null)
                   AppText(
-                    _formatTimestamp(convo.lastActivityAt!, t),
+                    _formatTimestamp(activityAt, t),
                     variant: TypeVariant.caption,
                     weight: unread
                         ? AppFontWeight.bold

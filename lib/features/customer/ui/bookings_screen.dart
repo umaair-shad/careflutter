@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
@@ -13,35 +14,68 @@ import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
-import '../../../shared/widgets/tinted_icon.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
+import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
 
 String _service(Translate t, String s) => switch (s) {
-      'NURSING' => t('p4Customer.bookings.service.nursing'),
-      'PHYSIOTHERAPY' => t('p4Customer.bookings.service.physiotherapy'),
-      'POST_SURGERY_CARE' => t('p4Customer.bookings.service.postSurgery'),
-      'ELDERLY_CARE' => t('p4Customer.bookings.service.elderly'),
-      'DOCTOR' => t('p4Lists.bookings.serviceDoctor'),
-      _ => s,
-    };
+  'NURSING' => t('p4Customer.bookings.service.nursing'),
+  'PHYSIOTHERAPY' => t('p4Customer.bookings.service.physiotherapy'),
+  'POST_SURGERY_CARE' => t('p4Customer.bookings.service.postSurgery'),
+  'ELDERLY_CARE' => t('p4Customer.bookings.service.elderly'),
+  'DOCTOR' => t('p4Lists.bookings.serviceDoctor'),
+  _ => s,
+};
 
 ({Color bg, Color fg, String label}) _status(
-    BuildContext ctx, Translate t, String s) {
+  BuildContext ctx,
+  Translate t,
+  String s,
+) {
   final c = ctx.care;
   switch (s) {
     case 'CONFIRMED':
-      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
+      return (
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Customer.bookings.status.confirmed'),
+      );
     case 'IN_PROGRESS':
-      return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.bookings.status.active'));
+    case 'EN_ROUTE':
+    case 'CHECKED_IN':
+    case 'CHECKED_OUT':
+      return (
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Customer.bookings.status.inProgress'),
+      );
     case 'COMPLETED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookings.status.completed'));
+      return (
+        bg: c.feedback('success50'),
+        fg: c.feedback('success700'),
+        label: t('p4Customer.bookings.status.completed'),
+      );
     case 'CANCELLED':
+      return (
+        bg: c.dangerSoft,
+        fg: c.feedback('danger700'),
+        label: t('p4Customer.bookings.status.cancelled'),
+      );
     case 'DECLINED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookings.status.cancelled'));
+      return (
+        bg: c.dangerSoft,
+        fg: c.feedback('danger700'),
+        label: t('p4Customer.bookings.status.declined'),
+      );
+    case 'REQUESTED':
     default:
-      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookings.status.requested'));
+      return (
+        bg: c.surfaceMuted,
+        fg: c.textMuted,
+        label: t('p4Customer.bookings.status.requested'),
+      );
   }
 }
 
@@ -49,17 +83,29 @@ String _service(Translate t, String s) => switch (s) {
 enum _Group { all, active, waiting, past }
 
 _Group _groupOf(String status) => switch (status) {
-      'CONFIRMED' || 'IN_PROGRESS' => _Group.active,
-      'REQUESTED' => _Group.waiting,
-      _ => _Group.past, // COMPLETED / CANCELLED / DECLINED
-    };
-
-/// A completed booking is where a cash payment is typically confirmed, so we
-/// surface a "payment due" hint on it (the list item carries no payment record).
-bool _paymentDue(String status) => status == 'COMPLETED';
+  // A booking is active as soon as it is confirmed, and stays active while
+  // the visit is happening — matching the labels shown on the cards.
+  'CONFIRMED' ||
+  'IN_PROGRESS' ||
+  'EN_ROUTE' ||
+  'CHECKED_IN' ||
+  'CHECKED_OUT' => _Group.active,
+  'REQUESTED' => _Group.waiting,
+  _ => _Group.past, // COMPLETED / CANCELLED / DECLINED
+};
 
 String _ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+String _grouped(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
 
 class BookingsScreen extends ConsumerStatefulWidget {
   const BookingsScreen({super.key});
@@ -71,7 +117,7 @@ class BookingsScreen extends ConsumerStatefulWidget {
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
-  _Group _group = _Group.all;
+  _Group _group = _Group.active;
   String _sort = 'newest';
   DateTime? _date;
 
@@ -88,12 +134,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
       title: t('p4Customer.bookings.title'),
       showSearch: false,
       showSingleDate: true,
-      dateLabel: 'Date',
+      dateLabel: t('p4CgReq.filterDate'),
       initialDate: _date,
-      sortLabel: 'Sort Order',
-      sortOptions: const [
-        FilterOption('newest', 'Newest first'),
-        FilterOption('oldest', 'Oldest first'),
+      sortLabel: t('p4CgReq.sortTitle'),
+      sortOptions: [
+        FilterOption('newest', t('p4CgReq.newestFirst')),
+        FilterOption('oldest', t('p4CgReq.oldestFirst')),
       ],
       initialSort: _sort,
     );
@@ -116,21 +162,18 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final async = ref.watch(customerBookingsProvider);
-    final hasActiveFilters = _group != _Group.all ||
-        _query.isNotEmpty ||
-        _date != null ||
-        _sort != 'newest';
+    final hasActiveFilters =
+        _query.isNotEmpty || _date != null || _sort != 'newest';
 
     return AppScreen(
       title: t('p4Customer.bookings.title'),
       trailing: IconButton(
         icon: Icon(
           LucideIcons.slidersHorizontal,
-          color:
-              hasActiveFilters ? context.care.brand(700) : context.care.text,
+          color: hasActiveFilters ? context.care.brand(700) : context.care.text,
         ),
         onPressed: _openFilters,
-        tooltip: 'Filter',
+        tooltip: t('p4CgReq.filter'),
       ),
       scroll: false,
       child: Column(
@@ -145,22 +188,37 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
           async.maybeWhen(
             data: (items) {
               final allCount = items.length;
-              final activeCount =
-                  items.where((it) => _groupOf(it.booking.status) == _Group.active).length;
-              final waitingCount =
-                  items.where((it) => _groupOf(it.booking.status) == _Group.waiting).length;
-              final pastCount =
-                  items.where((it) => _groupOf(it.booking.status) == _Group.past).length;
+              final activeCount = items
+                  .where((it) => _groupOf(it.booking.status) == _Group.active)
+                  .length;
+              final waitingCount = items
+                  .where((it) => _groupOf(it.booking.status) == _Group.waiting)
+                  .length;
+              final pastCount = items
+                  .where((it) => _groupOf(it.booking.status) == _Group.past)
+                  .length;
 
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
                     for (final (grp, label, count) in [
-                      (_Group.all, 'All Bookings', allCount),
-                      (_Group.active, 'Active', activeCount),
-                      (_Group.waiting, 'Waiting', waitingCount),
-                      (_Group.past, 'Past', pastCount),
+                      (_Group.all, t('p4Lists.bookings.group.all'), allCount),
+                      (
+                        _Group.active,
+                        t('p4Lists.bookings.group.active'),
+                        activeCount,
+                      ),
+                      (
+                        _Group.waiting,
+                        t('p4Lists.bookings.group.waiting'),
+                        waitingCount,
+                      ),
+                      (
+                        _Group.past,
+                        t('p4Lists.bookings.group.past'),
+                        pastCount,
+                      ),
                     ]) ...[
                       Padding(
                         padding: const EdgeInsets.only(right: Space.xs + 2),
@@ -170,7 +228,9 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 7),
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
                             decoration: BoxDecoration(
                               color: _group == grp
                                   ? context.care.brand(700)
@@ -190,7 +250,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                                             .withValues(alpha: 0.22),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
-                                      )
+                                      ),
                                     ]
                                   : null,
                             ),
@@ -210,13 +270,16 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                                 const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 1.5),
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: _group == grp
                                         ? Colors.white.withValues(alpha: 0.25)
                                         : context.care.surfaceMuted,
-                                    borderRadius:
-                                        BorderRadius.circular(Radii.pill),
+                                    borderRadius: BorderRadius.circular(
+                                      Radii.pill,
+                                    ),
                                   ),
                                   child: Text(
                                     '$count',
@@ -252,7 +315,9 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                       padding: const EdgeInsets.only(right: 6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: context.care.brand(50),
                           borderRadius: BorderRadius.circular(Radii.pill),
@@ -261,8 +326,11 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.calendar,
-                                size: 12, color: context.care.brand(700)),
+                            Icon(
+                              LucideIcons.calendar,
+                              size: 12,
+                              color: context.care.brand(700),
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               _ymd(_date!),
@@ -275,8 +343,11 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                             const SizedBox(width: 4),
                             InkWell(
                               onTap: () => setState(() => _date = null),
-                              child: Icon(LucideIcons.x,
-                                  size: 13, color: context.care.brand(700)),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: 13,
+                                color: context.care.brand(700),
+                              ),
                             ),
                           ],
                         ),
@@ -287,7 +358,9 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                       padding: const EdgeInsets.only(right: 6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: context.care.brand(50),
                           borderRadius: BorderRadius.circular(Radii.pill),
@@ -296,11 +369,14 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.arrowUpDown,
-                                size: 12, color: context.care.brand(700)),
+                            Icon(
+                              LucideIcons.arrowUpDown,
+                              size: 12,
+                              color: context.care.brand(700),
+                            ),
                             const SizedBox(width: 4),
                             Text(
-                              'Oldest first',
+                              t('p4CgReq.oldestFirst'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -310,8 +386,11 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                             const SizedBox(width: 4),
                             InkWell(
                               onTap: () => setState(() => _sort = 'newest'),
-                              child: Icon(LucideIcons.x,
-                                  size: 13, color: context.care.brand(700)),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: 13,
+                                color: context.care.brand(700),
+                              ),
                             ),
                           ],
                         ),
@@ -324,253 +403,263 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
           const SizedBox(height: Space.sm),
           Expanded(
             child: async.when(
-        loading: () => ListView(
-          children: List.generate(
-              4,
-              (_) => const Padding(
+              loading: () => ListView(
+                children: List.generate(
+                  4,
+                  (_) => const Padding(
                     padding: EdgeInsets.only(bottom: Space.md),
                     child: Skeleton(height: 92),
-                  )),
-        ),
-        error: (e, _) =>
-            ErrorView(error: e, onRetry: () => ref.invalidate(customerBookingsProvider)),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: EmptyView(
-                icon: LucideIcons.calendarClock,
-                title: t('p4Customer.bookings.emptyTitle'),
-                text: t('p4Customer.bookings.emptyText'),
+                  ),
+                ),
               ),
-            );
-          }
-          final q = _query.trim().toLowerCase();
-          final dateKey = _date == null ? null : _ymd(_date!);
-          final filtered = items.where((it) {
-            final b = it.booking;
-            final groupOk = _group == _Group.all || _groupOf(b.status) == _group;
-            final qOk = q.isEmpty ||
-                _service(t, b.serviceType).toLowerCase().contains(q) ||
-                b.serviceType.toLowerCase().contains(q);
-            final dateOk = dateKey == null || b.startDate.startsWith(dateKey);
-            return groupOk && qOk && dateOk;
-          }).toList();
-          if (_sort == 'oldest') {
-            filtered.sort(
-                (a, b) => a.booking.createdAt.compareTo(b.booking.createdAt));
-          } else {
-            filtered.sort(
-                (a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
-          }
-
-          if (filtered.isEmpty) {
-            return Center(
-              child: EmptyView(
-                icon: LucideIcons.searchX,
-                title: t('p4Lists.bookings.noMatch'),
-                text: t('p4Lists.bookings.noMatchText'),
+              error: (e, _) => ErrorView(
+                error: e,
+                onRetry: () => ref.invalidate(customerBookingsProvider),
               ),
-            );
-          }
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: EmptyView(
+                      icon: LucideIcons.calendarClock,
+                      title: t('p4Customer.bookings.emptyTitle'),
+                      text: t('p4Customer.bookings.emptyText'),
+                    ),
+                  );
+                }
+                final q = _query.trim().toLowerCase();
+                final dateKey = _date == null ? null : _ymd(_date!);
+                final filtered = items.where((it) {
+                  final b = it.booking;
+                  final groupOk =
+                      _group == _Group.all || _groupOf(b.status) == _group;
+                  final qOk =
+                      q.isEmpty ||
+                      _service(t, b.serviceType).toLowerCase().contains(q) ||
+                      b.serviceType.toLowerCase().contains(q);
+                  final dateOk =
+                      dateKey == null || b.startDate.startsWith(dateKey);
+                  return groupOk && qOk && dateOk;
+                }).toList();
+                if (_sort == 'oldest') {
+                  filtered.sort(
+                    (a, b) =>
+                        a.booking.createdAt.compareTo(b.booking.createdAt),
+                  );
+                } else {
+                  filtered.sort(
+                    (a, b) =>
+                        b.booking.createdAt.compareTo(a.booking.createdAt),
+                  );
+                }
 
-          return RefreshIndicator(
-            color: context.care.brand(700),
-            onRefresh: () async =>
-                ref.invalidate(customerBookingsProvider),
-            child: ListView.separated(
-              itemCount: filtered.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: Space.md),
-              itemBuilder: (_, i) =>
-                  _BookingCard(t: t, item: filtered[i]),
+                if (filtered.isEmpty) {
+                  return Center(
+                    child: EmptyView(
+                      icon: LucideIcons.searchX,
+                      title: t('p4Lists.bookings.noMatch'),
+                      text: t('p4Lists.bookings.noMatchText'),
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  color: context.care.brand(700),
+                  onRefresh: () async {
+                    ref.invalidate(customerBookingsProvider);
+                    await ref
+                        .read(customerBookingsProvider.future)
+                        .catchError((_) => items);
+                  },
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: Space.xxl),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: Space.sm + 2),
+                    itemBuilder: (_, i) =>
+                        _BookingCard(t: t, item: filtered[i]),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
-    ),
-  ],
-),
     );
   }
 }
 
-class _BookingCard extends StatelessWidget {
+class _BookingCard extends ConsumerWidget {
   const _BookingCard({required this.t, required this.item});
   final Translate t;
   final CustomerBookingListItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final b = item.booking;
     final st = _status(context, t, b.status);
-    final due = _paymentDue(b.status);
+    final visitCount = item.visits.isEmpty ? 1 : item.visits.length;
+    final perVisit = (b.rateSnapshot - b.discountAmount).clamp(
+      0,
+      b.rateSnapshot,
+    );
+    final totalRs = ((perVisit / 100) * visitCount).round();
 
-    final (serviceIcon, iconTone) = switch (b.serviceType) {
-      'DOCTOR' => (LucideIcons.heartPulse, IconTone.rose),
-      'PHYSIOTHERAPY' => (LucideIcons.activity, IconTone.blue),
-      'POST_SURGERY_CARE' => (LucideIcons.heartHandshake, IconTone.amber),
-      'ELDERLY_CARE' => (LucideIcons.accessibility, IconTone.emerald),
-      _ => (LucideIcons.stethoscope, IconTone.teal),
-    };
+    final cg = ref
+        .watch(caregiverProfileProvider(b.caregiverId))
+        .value
+        ?.caregiver;
+    final serviceTitle = _service(t, b.serviceType);
+    final cgName = (cg?.user.fullName ?? '').trim();
+    final headline = cgName.isNotEmpty ? cgName : serviceTitle;
 
     return PressScale(
       onTap: () => context.push('/customer/booking/${b.id}'),
+      scale: 0.985,
       child: Container(
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
           borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+              color: c.isDark
+                  ? Colors.black.withValues(alpha: 0.28)
+                  : c.cardShadow,
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  TintedIcon(
-                    icon: serviceIcon,
-                    tone: iconTone,
-                    size: 44,
-                  ),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppText(_service(t, b.serviceType),
-                            variant: TypeVariant.body,
-                            weight: AppFontWeight.bold,
-                            maxLines: 1),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Icon(LucideIcons.calendar,
-                                size: 12, color: c.textMuted),
-                            const SizedBox(width: 4),
-                            AppText(
-                              _date(b.startDate),
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.semibold,
-                              color: c.textMuted,
-                              maxLines: 1,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: st.bg,
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                      border: Border.all(
-                          color: st.fg.withValues(alpha: 0.2), width: 0.8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: st.fg,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        AppText(
-                          st.label,
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: st.fg,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.md),
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: c.surfaceMuted,
-                      borderRadius: BorderRadius.circular(Radii.sm),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.clock, size: 12, color: c.textMuted),
-                        const SizedBox(width: 4),
-                        AppText(
-                          formatTimeRange12(b.timeWindowStart, b.timeWindowEnd),
-                          variant: TypeVariant.caption,
-                          color: c.textMuted,
-                          numeric: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                      border: Border.all(color: c.brand(200)),
-                    ),
-                    child: AppText(
-                      t('p4Customer.bookings.visits',
-                          {'n': item.visits.length}),
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.brand(700),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
-                ],
-              ),
-              if (due) ...[
-                const SizedBox(height: Space.sm),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: c.accent(50),
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.accent(200)),
-                  ),
-                  child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Avatar(
+                  name: headline,
+                  photoUrl: cg?.photoUrl,
+                  size: 46,
+                  colorful: true,
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.wallet, size: 13, color: c.accent(700)),
-                      const SizedBox(width: 5),
-                      AppText(t('p4Lists.bookings.paymentDue'),
+                      AppText(
+                        headline,
+                        variant: TypeVariant.body,
+                        weight: AppFontWeight.extrabold,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (cgName.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        AppText(
+                          serviceTitle,
                           variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: c.accent(700)),
+                          color: c.textMuted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ],
                   ),
                 ),
+                const SizedBox(width: Space.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: st.bg,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: AppText(
+                    st.label,
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: st.fg,
+                  ),
+                ),
               ],
-            ],
-          ),
+            ),
+            const SizedBox(height: Space.sm + 2),
+            // Full-width date & 12-hour time row so nothing ever truncates with "..."
+            Wrap(
+              spacing: Space.md,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.calendar, size: 13, color: c.brand(700)),
+                    const SizedBox(width: 5),
+                    AppText(
+                      _date(b.startDate),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.semibold,
+                      color: c.text,
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.clock, size: 13, color: c.brand(700)),
+                    const SizedBox(width: 5),
+                    AppText(
+                      formatTimeRange12(b.timeWindowStart, b.timeWindowEnd),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.semibold,
+                      color: c.text,
+                      numeric: true,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.sm + 2),
+            Divider(height: 1, color: c.border),
+            const SizedBox(height: Space.sm + 2),
+            Row(
+              children: [
+                Icon(
+                  b.type == 'RECURRING'
+                      ? LucideIcons.repeat
+                      : LucideIcons.calendarCheck,
+                  size: 13,
+                  color: c.textMuted,
+                ),
+                const SizedBox(width: 5),
+                AppText(
+                  t('p4Customer.bookings.visits', {'n': visitCount}),
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.semibold,
+                  color: c.textMuted,
+                ),
+                const Spacer(),
+                if (totalRs > 0) ...[
+                  AppText(
+                    'Rs ${_grouped(totalRs)}',
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.extrabold,
+                    color: c.brand(700),
+                    numeric: true,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -579,7 +668,20 @@ class _BookingCard extends StatelessWidget {
   String _date(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return iso;
-    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const m = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${d.day} ${m[d.month - 1]}';
   }
 }

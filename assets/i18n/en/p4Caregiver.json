@@ -55,7 +55,7 @@
     "qaPatients": "My Patients",
     "qaEarnings": "My Earnings",
     "qaSupport": "Support",
-    "upcomingVisit": "Upcoming Visit",
+    "upcomingVisit": "Today Visits",
     "viewDetails": "View Details",
     "live": "Live",
     "encourageTitle": "Your care makes a difference",
@@ -79,6 +79,11 @@
     "title": "Visits",
     "emptyTitle": "No visits yet",
     "emptyText": "Your scheduled visits will appear here.",
+    "all": "All Visits",
+    "active": "Active",
+    "activeEmptyTitle": "No active visits",
+    "activeEmptyText": "Your live visits will show up here. Check Upcoming for what is scheduled next.",
+    "requested": "Requested",
     "upcoming": "Upcoming",
     "past": "Past",
     "patientFallback": "Patient"
@@ -125,7 +130,14 @@
     "save": "Save",
     "noteTitle": "Add visit note",
     "notePrompt": "Summarise what you did on this visit. This completes the visit.",
-    "noteHint": "Observations, care given, follow-ups…"
+    "noteHint": "Observations, care given, follow-ups…",
+    "addPrescription": "Add prescription",
+    "addRx": "Add Rx",
+    "noPrescriptions": "No prescriptions issued yet.",
+    "noPrescriptionsText": "Write a digital prescription for this visit.",
+    "doctorOnly": "Doctor-only prescriptions",
+    "doctorOnlyText": "Only verified doctors can issue digital prescriptions.",
+    "downloadPdf": "Download prescription (PDF)"
   },
   "onboarding": {
     "title": "Get verified",
@@ -211,7 +223,7 @@
     "docOther": "Document"
   },
   "nav": {
-    "today": "Today",
+    "today": "Home",
     "requests": "Requests",
     "visits": "Visits",
     "messages": "Messages",

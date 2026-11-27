@@ -211,6 +211,11 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
         Positioned.fill(
           child: PopScope(
             canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) {
+                unawaited(finishPermissionSetup(ref));
+              }
+            },
             child: Material(
               color: c.bg,
               child: Column(
@@ -220,7 +225,7 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       Space.xl,
-                      topInset + Space.lg,
+                      topInset + Space.md,
                       Space.xl,
                       Space.md,
                     ),
@@ -229,9 +234,26 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
                       children: [
                         Row(
                           children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                              onTap: () => unawaited(finishPermissionSetup(ref)),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: c.surface,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Icon(LucideIcons.arrowLeft,
+                                    size: 18, color: c.text),
+                              ),
+                            ),
+                            const SizedBox(width: Space.sm),
                             Container(
-                              width: 48,
-                              height: 48,
+                              width: 44,
+                              height: 44,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: allReady
@@ -243,7 +265,7 @@ class _PermissionSetupScreenState extends ConsumerState<PermissionSetupScreen>
                                 allReady
                                     ? LucideIcons.shieldCheck
                                     : LucideIcons.shieldAlert,
-                                size: 24,
+                                size: 22,
                                 color: allReady
                                     ? c.feedback('success600')
                                     : c.brand(700),

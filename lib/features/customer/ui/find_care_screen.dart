@@ -7,6 +7,7 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
@@ -20,7 +21,14 @@ import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/pagination.dart';
 
-typedef _SearchKey = ({Specialty? specialty, double? lat, double? lng});
+typedef _SearchKey = ({
+  Specialty? specialty,
+  double? lat,
+  double? lng,
+  String? date,
+  String? timeWindowStart,
+  String? timeWindowEnd,
+});
 
 final caregiverSearchProvider = FutureProvider.autoDispose
     .family<Paginated<CaregiverSearchItem>, _SearchKey>((ref, key) {
@@ -28,14 +36,29 @@ final caregiverSearchProvider = FutureProvider.autoDispose
         specialty: key.specialty,
         lat: key.lat,
         lng: key.lng,
+        date: key.date,
+        timeWindowStart: key.timeWindowStart,
+        timeWindowEnd: key.timeWindowEnd,
         limit: 30,
       );
 });
 
-/// The first saved address with real coordinates acts as the search origin, so
-/// the backend can apply service-area radius filtering. Find Care has no
-/// address picker, so no coordinates are ever invented here.
-({double lat, double lng})? _savedOrigin(List<Address> addresses) {
+/// Uses the customer's selected saved address (from Home) when available, or
+/// falls back to the first saved address with real coordinates so the backend
+/// applies service-area radius filtering.
+({double lat, double lng})? _savedOrigin(
+    List<Address> addresses, String? preferredId) {
+  if (preferredId != null) {
+    for (final a in addresses) {
+      if (a.id == preferredId) {
+        final lat = double.tryParse(a.latitude.trim());
+        final lng = double.tryParse(a.longitude.trim());
+        if (lat != null && lng != null && lat.isFinite && lng.isFinite) {
+          return (lat: lat, lng: lng);
+        }
+      }
+    }
+  }
   for (final a in addresses) {
     final lat = double.tryParse(a.latitude.trim());
     final lng = double.tryParse(a.longitude.trim());
@@ -57,7 +80,6 @@ enum _Sort { rating, price, experience }
 
 class _FindCareScreenState extends ConsumerState<FindCareScreen> {
   final _searchCtrl = TextEditingController();
-  Specialty? _specialty;
   String _query = '';
   _Sort _sort = _Sort.rating;
 
@@ -93,25 +115,31 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
   }
 
   void _selectSpecialty(Specialty? s) {
-    setState(() {
-      _specialty = s;
-      ref.read(customerSpecialtyFilterProvider.notifier).select(s);
-    });
+    ref.read(customerSpecialtyFilterProvider.notifier).select(s);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final globalSpecialty = ref.watch(customerSpecialtyFilterProvider);
-    final effectiveSpecialty = _specialty ?? globalSpecialty;
+    final effectiveSpecialty = ref.watch(customerSpecialtyFilterProvider);
+    final draft = ref.watch(customerQuickDraftProvider);
     final addresses =
         ref.watch(customerAddressesProvider).asData?.value ?? const <Address>[];
-    final origin = _savedOrigin(addresses);
+    final origin = _savedOrigin(addresses, draft.addressId);
+    final hasTimeFilter = draft.date != null &&
+        (draft.timeFrom ?? '').isNotEmpty &&
+        (draft.timeTo ?? '').isNotEmpty;
+    final draftYmd = hasTimeFilter
+        ? '${draft.date!.year.toString().padLeft(4, '0')}-${draft.date!.month.toString().padLeft(2, '0')}-${draft.date!.day.toString().padLeft(2, '0')}'
+        : null;
     final searchKey = (
       specialty: effectiveSpecialty,
       lat: origin?.lat,
       lng: origin?.lng,
+      date: draftYmd,
+      timeWindowStart: hasTimeFilter ? draft.timeFrom : null,
+      timeWindowEnd: hasTimeFilter ? draft.timeTo : null,
     );
     final async = ref.watch(caregiverSearchProvider(searchKey));
     final hasActiveSort = _sort != _Sort.rating;
@@ -222,43 +250,79 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
               ],
             ),
           ),
-          if (hasActiveSort) ...[
+          if (hasActiveSort || hasTimeFilter) ...[
             const SizedBox(height: Space.xs + 2),
-            Row(
+            Wrap(
+              spacing: Space.xs + 2,
+              runSpacing: Space.xs,
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: c.surfaceMuted,
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.arrowUpDown,
-                          size: 11, color: c.textMuted),
-                      const SizedBox(width: 4),
-                      Text(
-                        _sort == _Sort.price
-                            ? t('p4Lists.findCare.sortPrice')
-                            : t('p4Lists.findCare.sortExperience'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: c.text,
+                if (hasTimeFilter)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: c.brand(50),
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(color: c.brand(200)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.clock, size: 11, color: c.brand(700)),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${draft.date!.day}/${draft.date!.month} · ${formatTimeRange12(draft.timeFrom!, draft.timeTo!)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: c.brand(700),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 5),
-                      GestureDetector(
-                        onTap: () => setState(() => _sort = _Sort.rating),
-                        child:
-                            Icon(LucideIcons.x, size: 12, color: c.textMuted),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        GestureDetector(
+                          onTap: () => ref
+                              .read(customerQuickDraftProvider.notifier)
+                              .clearTime(),
+                          child: Icon(LucideIcons.x,
+                              size: 12, color: c.brand(700)),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                if (hasActiveSort)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: c.surfaceMuted,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.arrowUpDown,
+                            size: 11, color: c.textMuted),
+                        const SizedBox(width: 4),
+                        Text(
+                          _sort == _Sort.price
+                              ? t('p4Lists.findCare.sortPrice')
+                              : t('p4Lists.findCare.sortExperience'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: c.text,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        GestureDetector(
+                          onTap: () => setState(() => _sort = _Sort.rating),
+                          child:
+                              Icon(LucideIcons.x, size: 12, color: c.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ],
@@ -318,13 +382,18 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
           }
           return RefreshIndicator(
             color: c.brand(700),
-            onRefresh: () async =>
-                ref.invalidate(caregiverSearchProvider(searchKey)),
+            onRefresh: () async {
+              ref.invalidate(caregiverSearchProvider(searchKey));
+              await ref
+                  .read(caregiverSearchProvider(searchKey).future)
+                  .catchError((_) => page);
+            },
             child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: Space.xxl),
               itemCount: list.length,
               separatorBuilder: (_, _) =>
-                  const SizedBox(height: Space.md),
+                  const SizedBox(height: Space.sm + 2),
               itemBuilder: (_, i) =>
                   _CaregiverCard(t: t, item: list[i]),
             ),
@@ -352,15 +421,6 @@ class _CaregiverCard extends StatelessWidget {
         _ => s,
       };
 
-  IconData _specialtyIcon(String s) => switch (s) {
-        'DOCTOR' => LucideIcons.stethoscope,
-        'NURSING' => LucideIcons.heartPulse,
-        'PHYSIOTHERAPY' => LucideIcons.activity,
-        'POST_SURGERY_CARE' => LucideIcons.shieldCheck,
-        'ELDERLY_CARE' => LucideIcons.heartHandshake,
-        _ => LucideIcons.userCheck,
-      };
-
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -372,147 +432,113 @@ class _CaregiverCard extends StatelessWidget {
     final city = item.serviceArea.cities.isNotEmpty
         ? item.serviceArea.cities.first
         : null;
+
     return PressScale(
       onTap: () => context.push('/customer/caregiver/${item.id}'),
       scale: 0.985,
       child: Container(
-        padding: const EdgeInsets.all(Space.md),
+        padding:
+            const EdgeInsets.symmetric(horizontal: Space.md, vertical: 14),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
-              color:
-                  c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Avatar with a soft brand ring.
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: c.primarySoft,
+            Avatar(
+              name: name,
+              photoUrl: item.photoUrl,
+              size: 52,
+              colorful: true,
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(
+                    name,
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.extrabold,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  child: Avatar(
-                      name: name,
-                      photoUrl: item.photoUrl,
-                      size: 44,
-                      colorful: true),
-                ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                  const SizedBox(height: 2),
+                  AppText(
+                    '${_specialtyLabel(item.specialty)} · ${t('p4Customer.findCare.years', {'n': exp})}',
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Flexible(
-                            child: AppText(name,
-                                variant: TypeVariant.body,
-                                weight: AppFontWeight.bold,
-                                maxLines: 1),
+                          Icon(Icons.star_rounded,
+                              size: 14, color: c.accent(500)),
+                          const SizedBox(width: 2),
+                          AppText(
+                            item.ratingAverage,
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
                           ),
-                          if (item.badge != null) ...[
-                            const SizedBox(width: Space.sm),
-                            _TierBadge(t: t, badge: item.badge!),
-                          ],
+                          const SizedBox(width: 2),
+                          AppText(
+                            '(${item.ratingCount})',
+                            variant: TypeVariant.caption,
+                            color: c.textMuted,
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: c.brand(50),
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                        ),
-                        child: Row(
+                      if (city != null)
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(_specialtyIcon(item.specialty),
-                                size: 11, color: c.brand(700)),
-                            const SizedBox(width: 4),
-                            AppText(_specialtyLabel(item.specialty),
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.bold,
-                                color: c.brand(700),
-                                maxLines: 1),
-                          ],
-                        ),
-                      ),
-                      if (city != null) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
                             Icon(LucideIcons.mapPin,
-                                size: 13, color: c.textSubtle),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: AppText(city,
-                                  variant: TypeVariant.caption,
-                                  color: c.textMuted,
-                                  maxLines: 1),
+                                size: 12, color: c.brand(700)),
+                            const SizedBox(width: 2),
+                            AppText(
+                              city,
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.semibold,
+                              color: c.textMuted,
+                              maxLines: 1,
                             ),
                           ],
                         ),
-                      ],
+                      if (item.badge != null)
+                        _TierBadge(t: t, badge: item.badge!),
                     ],
                   ),
-                ),
-                const SizedBox(width: Space.sm),
-                // Rate, right-aligned and prominent.
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    AppText('Rs $rate',
-                        variant: TypeVariant.body,
-                        weight: AppFontWeight.bold,
-                        color: c.primaryText,
-                        maxLines: 1),
-                    AppText(t('p4Lists.findCare.perVisit'),
-                        variant: TypeVariant.caption,
-                        color: c.textMuted,
-                        maxLines: 1),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
-            // No divider here — the row is its own visual separator, matching
-            // the other list cards instead of adding a second stacked block.
-            const SizedBox(height: Space.sm + 2),
-            Row(
-              children: [
-                Icon(LucideIcons.star, size: 15, color: c.accent(500)),
-                const SizedBox(width: 4),
-                AppText(item.ratingAverage,
-                    variant: TypeVariant.small, weight: AppFontWeight.bold),
-                const SizedBox(width: 3),
-                AppText('(${item.ratingCount})',
-                    variant: TypeVariant.caption, color: c.textMuted),
-                _Dot(color: c.border),
-                Icon(LucideIcons.briefcase, size: 14, color: c.textMuted),
-                const SizedBox(width: 5),
-                AppText(t('p4Customer.findCare.years', {'n': exp}),
-                    variant: TypeVariant.small, color: c.textMuted),
-                const Spacer(),
-                AppText(t('p4Lists.findCare.viewProfile'),
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: c.primaryText),
-                Icon(LucideIcons.chevronRight, size: 15, color: c.primaryText),
-              ],
+            const SizedBox(width: Space.sm),
+            AppText(
+              'Rs $rate',
+              variant: TypeVariant.body,
+              weight: AppFontWeight.extrabold,
+              color: c.brand(700),
+              numeric: true,
+              maxLines: 1,
             ),
+            const SizedBox(width: 4),
+            Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
           ],
         ),
       ),
@@ -529,24 +555,6 @@ String _grouped(int n) {
     b.write(s[i]);
   }
   return b.toString();
-}
-
-/// A small middot separator used between meta items.
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-        child: Container(
-          width: 3,
-          height: 3,
-          decoration: BoxDecoration(
-            color: context.care.textSubtle,
-            shape: BoxShape.circle,
-          ),
-        ),
-      );
 }
 
 /// A small tier pill (Bronze…Platinum) tinted to its rank, with a medal icon.
@@ -566,14 +574,14 @@ class _TierBadge extends StatelessWidget {
       _ => (c.brand(50), c.brand(700)),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration:
           BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.medal, size: 12, color: fg),
-          const SizedBox(width: 4),
+          Icon(LucideIcons.medal, size: 11, color: fg),
+          const SizedBox(width: 3),
           AppText(t('labels.caregiverBadge.$badge'),
               variant: TypeVariant.caption,
               weight: AppFontWeight.bold,

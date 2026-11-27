@@ -202,9 +202,13 @@ void wirePushLifecycle(WidgetRef ref) {
       final ringing =
           phase == CallPhase.incoming || phase == CallPhase.outgoing;
       if (ringing && !wasRinging) {
-        // Start the looping native ring FIRST, then drop the notification. Its
-        // one-shot channel sound hands over without a silent gap.
-        await startCallRingtone();
+        // Incoming calls play the phone ringtone; outgoing calls play a soft
+        // telephone ringback ("tuuu... tuuu...") instead of the caller's own ringtone.
+        if (phase == CallPhase.incoming) {
+          await startCallRingtone();
+        } else {
+          await startCallRingback();
+        }
         final callId = ref.read(callControllerProvider).callId;
         if (callId != null) await cancelIncomingCallNotification(callId);
       } else if (!ringing && wasRinging) {
@@ -225,7 +229,11 @@ void wirePushLifecycle(WidgetRef ref) {
   final initialPhase = ref.read(callControllerProvider).phase;
   if (initialPhase == CallPhase.incoming || initialPhase == CallPhase.outgoing) {
     unawaited(() async {
-      await startCallRingtone();
+      if (initialPhase == CallPhase.incoming) {
+        await startCallRingtone();
+      } else {
+        await startCallRingback();
+      }
       final callId = ref.read(callControllerProvider).callId;
       if (callId != null) await cancelIncomingCallNotification(callId);
     }());

@@ -140,13 +140,6 @@ class ReportsScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppButton(
-            label: t('p4CaregiverB.reports.reportAnIssue'),
-            icon: LucideIcons.flag,
-            block: true,
-            onPressed: () => _report(context, ref),
-          ),
-          const SizedBox(height: Space.xl),
           Expanded(
             child: async.when(
               loading: () => ListView(
@@ -154,7 +147,7 @@ class ReportsScreen extends ConsumerWidget {
                   4,
                   (_) => const Padding(
                     padding: EdgeInsets.only(bottom: Space.md),
-                    child: Skeleton(height: 104, radius: Radii.card),
+                    child: Skeleton(height: 104, radius: Radii.xl),
                   ),
                 ),
               ),
@@ -163,22 +156,40 @@ class ReportsScreen extends ConsumerWidget {
                 onRetry: () => ref.invalidate(caregiverSafetyReportsProvider),
               ),
               data: (items) {
-                if (items.isEmpty) return _EmptyReports(t: t);
                 return RefreshIndicator(
                   color: context.care.brand(700),
-                  onRefresh: () async =>
-                      ref.invalidate(caregiverSafetyReportsProvider),
-                  child: ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-                    itemBuilder: (_, i) => Entrance(
-                      delay: Duration(milliseconds: 60 * (i.clamp(0, 6))),
-                      child: _ReportCard(t: t, report: items[i]),
-                    ),
-                  ),
+                  onRefresh: () async {
+                    ref.invalidate(caregiverSafetyReportsProvider);
+                    await ref.read(caregiverSafetyReportsProvider.future);
+                  },
+                  child: items.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            const SizedBox(height: Space.xxl),
+                            _EmptyReports(t: t),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.only(bottom: Space.lg),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: Space.md),
+                          itemBuilder: (_, i) => Entrance(
+                            delay: Duration(milliseconds: 50 * (i.clamp(0, 6))),
+                            child: _ReportCard(t: t, report: items[i]),
+                          ),
+                        ),
                 );
               },
             ),
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: 'Report issue',
+            icon: LucideIcons.flag,
+            block: true,
+            onPressed: () => _report(context, ref),
           ),
         ],
       ),
@@ -201,8 +212,15 @@ class _ReportCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,7 +240,7 @@ class _ReportCard extends StatelessWidget {
               const SizedBox(width: Space.md),
               Expanded(
                 child: AppText(report.description,
-                    weight: AppFontWeight.bold, maxLines: 2),
+                    weight: AppFontWeight.bold, maxLines: 3),
               ),
               const SizedBox(width: Space.sm),
               Container(
@@ -238,29 +256,40 @@ class _ReportCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: Space.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm + 2),
+            child: Divider(height: 1, thickness: 1, color: c.border),
+          ),
           Row(
             children: [
-              Icon(LucideIcons.triangleAlert, size: 14, color: pt.fg),
-              const SizedBox(width: 5),
-              Flexible(
-                child: AppText(
-                    t('p4CaregiverB.reports.priorityWithLabel',
-                        {'priority': _priorityLabel(t, report.priority)}),
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: pt.fg,
-                    maxLines: 1),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: pt.bg,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.triangleAlert, size: 12, color: pt.fg),
+                    const SizedBox(width: 4),
+                    AppText(
+                      _priorityLabel(t, report.priority),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: pt.fg,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: Space.md),
-              Icon(LucideIcons.calendar, size: 14, color: c.textMuted),
+              const Spacer(),
+              Icon(LucideIcons.calendar, size: 13, color: c.textMuted),
               const SizedBox(width: 5),
-              Flexible(
-                child: AppText(_fmtDate(report.createdAt),
-                    variant: TypeVariant.caption,
-                    color: c.textMuted,
-                    maxLines: 1),
-              ),
+              AppText(_fmtDate(report.createdAt),
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                  maxLines: 1),
             ],
           ),
         ],

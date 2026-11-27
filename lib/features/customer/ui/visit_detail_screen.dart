@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
@@ -35,20 +36,30 @@ import '../domain/visit.dart';
 import '../domain/visit_location.dart';
 
 /// GET /customer/visits/:id, keyed by visit id.
-final visitDetailProvider =
-    FutureProvider.autoDispose.family<CustomerVisitDetail, String>((ref, id) {
-  return ref.watch(customerApiProvider).getVisit(id);
-});
+final visitDetailProvider = FutureProvider.autoDispose
+    .family<CustomerVisitDetail, String>((ref, id) {
+      return ref.watch(customerApiProvider).getVisit(id);
+    });
 
 /// GET /customer/visits/:id/medical-orders, keyed by visit id.
-final visitMedicalOrdersProvider =
-    FutureProvider.autoDispose.family<List<MedicalOrder>, String>((ref, id) {
-  return ref.watch(customerApiProvider).visitMedicalOrders(id);
-});
+final visitMedicalOrdersProvider = FutureProvider.autoDispose
+    .family<List<MedicalOrder>, String>((ref, id) {
+      return ref.watch(customerApiProvider).visitMedicalOrders(id);
+    });
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// The ordered visit lifecycle used by the step tracker.
@@ -63,22 +74,22 @@ const List<(String, String)> _trackerSteps = [
 ];
 
 String _serviceLabel(Translate t, String s) => switch (s) {
-      'NURSING' => t('p4Customer.visitDetail.service.nursing'),
-      'PHYSIOTHERAPY' => t('p4Customer.visitDetail.service.physiotherapy'),
-      'POST_SURGERY_CARE' => t('p4Customer.visitDetail.service.postSurgery'),
-      'ELDERLY_CARE' => t('p4Customer.visitDetail.service.elderly'),
-      'DOCTOR' => t('p4Customer.visitDetail.service.doctor'),
-      _ => s,
-    };
+  'NURSING' => t('p4Customer.visitDetail.service.nursing'),
+  'PHYSIOTHERAPY' => t('p4Customer.visitDetail.service.physiotherapy'),
+  'POST_SURGERY_CARE' => t('p4Customer.visitDetail.service.postSurgery'),
+  'ELDERLY_CARE' => t('p4Customer.visitDetail.service.elderly'),
+  'DOCTOR' => t('p4Customer.visitDetail.service.doctor'),
+  _ => s,
+};
 
 String _specialtyLabel(Translate t, String s) => switch (s) {
-      'NURSING' => t('p4Customer.visitDetail.role.nurse'),
-      'PHYSIOTHERAPY' => t('p4Customer.visitDetail.role.physiotherapist'),
-      'POST_SURGERY_CARE' => t('p4Customer.visitDetail.role.postSurgery'),
-      'ELDERLY_CARE' => t('p4Customer.visitDetail.role.elderly'),
-      'DOCTOR' => t('p4Customer.visitDetail.role.doctor'),
-      _ => s,
-    };
+  'NURSING' => t('p4Customer.visitDetail.role.nurse'),
+  'PHYSIOTHERAPY' => t('p4Customer.visitDetail.role.physiotherapist'),
+  'POST_SURGERY_CARE' => t('p4Customer.visitDetail.role.postSurgery'),
+  'ELDERLY_CARE' => t('p4Customer.visitDetail.role.elderly'),
+  'DOCTOR' => t('p4Customer.visitDetail.role.doctor'),
+  _ => s,
+};
 
 String _fmtDate(String iso) {
   final d = DateTime.tryParse(iso);
@@ -117,12 +128,15 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     if (result == null) return;
     setState(() => _submitting = true);
     try {
-      await ref.read(customerApiProvider).reviewVisit(
-          widget.visitId,
-          ReviewInput(
+      await ref
+          .read(customerApiProvider)
+          .reviewVisit(
+            widget.visitId,
+            ReviewInput(
               rating: result.rating,
-              comment:
-                  result.comment.isEmpty ? null : result.comment));
+              comment: result.comment.isEmpty ? null : result.comment,
+            ),
+          );
       if (!mounted) return;
       ref.invalidate(visitDetailProvider(widget.visitId));
       AppToast.show(context, t('p4Customer.visitDetail.thanksReview'));
@@ -141,8 +155,14 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
   void _call() {
     // Audio call to the caregiver; the server resolves the callee from the
     // visit's other participant, so only the visitId is needed.
-    ref.read(callControllerProvider.notifier).startCall(widget.visitId,
-        peerName: ref.read(translateProvider)('p4Customer.visitDetail.caregiverPeer'));
+    ref
+        .read(callControllerProvider.notifier)
+        .startCall(
+          widget.visitId,
+          peerName: ref.read(translateProvider)(
+            'p4Customer.visitDetail.caregiverPeer',
+          ),
+        );
   }
 
   @override
@@ -194,125 +214,151 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     final publicCg = ref.watch(caregiverProfileProvider(b.caregiverId)).value;
     final cg = publicCg?.caregiver;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
-      children: [
-        _HeaderCard(
-          t: t,
-          service: _serviceLabel(t, b.serviceType),
-          date: _fmtDate(v.scheduledDate),
-          time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
-          status: v.status,
-          // The visit endpoint carries no caregiver, so the public profile
-          // supplies the name and rating; the card degrades to the service
-          // label until it loads.
-          caregiverName: cg?.user.fullName,
-          caregiverPhotoUrl: publicCg?.caregiver.photoUrl,
-          ratingAverage: cg == null ? null : double.tryParse(cg.ratingAverage),
-          ratingCount: cg?.ratingCount,
-          onCall: _call,
+    return RefreshIndicator(
+      color: context.care.brand(700),
+      onRefresh: () async {
+        ref.invalidate(visitDetailProvider(widget.visitId));
+        ref.invalidate(visitMedicalOrdersProvider(widget.visitId));
+        await ref
+            .read(visitDetailProvider(widget.visitId).future)
+            .catchError((_) => detail);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.lg,
+          Space.lg,
+          Space.xxl,
         ),
-        const SizedBox(height: Space.xl),
-        if (onTheWay && lat != null && lng != null && lat != 0 && lng != 0) ...[
-          VisitOnTheWaySection(
-            visitId: widget.visitId,
+        children: [
+          _HeaderCard(
+            t: t,
+            service: _serviceLabel(t, b.serviceType),
+            date: _fmtDate(v.scheduledDate),
+            time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
             status: v.status,
-            addrLat: lat,
-            addrLng: lng,
+            // The visit endpoint carries no caregiver, so the public profile
+            // supplies the name and rating; the card degrades to the service
+            // label until it loads.
+            caregiverName: cg?.user.fullName,
+            caregiverPhotoUrl: publicCg?.caregiver.photoUrl,
+            ratingAverage: cg == null
+                ? null
+                : double.tryParse(cg.ratingAverage),
+            ratingCount: cg?.ratingCount,
+            onCall: _call,
           ),
-          const SizedBox(height: Space.lg),
-        ],
-        if (cancelled)
-          _NoticeCard(
-            icon: LucideIcons.circleX,
-            text: t('p4Customer.visitDetail.cancelledNotice'),
-          )
-        else
-          _Section(
-            title: t('p4Customer.visitDetail.statusTitle'),
-            child: VisitStepTracker(t: t, visit: v, history: detail.statusHistory),
-          ),
-        const SizedBox(height: Space.lg),
-        _Section(
-          title: t('p4Customer.visitDetail.caregiver'),
-          child: _Tile(
-            icon: LucideIcons.shieldPlus,
-            title: _specialtyLabel(t, b.serviceType),
-            subtitle: t('p4Customer.visitDetail.yourCaregiver'),
-          ),
-        ),
-        const SizedBox(height: Space.lg),
-        _Section(
-          title: t('p4Customer.visitDetail.patient'),
-          child: _Tile(
-            icon: LucideIcons.user,
-            title: detail.booking.patient.name.isEmpty
-                ? t('p4Customer.visitDetail.patientFallback')
-                : detail.booking.patient.name,
-            subtitle: detail.booking.address.city,
-          ),
-        ),
-        if (!cancelled) ...[
-          const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Pay.pay.title'),
-            child: VisitPaymentPanel(visitId: widget.visitId, detail: detail),
-          ),
-        ],
-        if (detail.note != null) ...[
+          const SizedBox(height: Space.xl),
+          if (onTheWay &&
+              lat != null &&
+              lng != null &&
+              lat != 0 &&
+              lng != 0) ...[
+            VisitOnTheWaySection(
+              visitId: widget.visitId,
+              status: v.status,
+              addrLat: lat,
+              addrLng: lng,
+            ),
+            const SizedBox(height: Space.lg),
+          ],
+          if (cancelled)
+            _NoticeCard(
+              icon: LucideIcons.circleX,
+              text: t('p4Customer.visitDetail.cancelledNotice'),
+            )
+          else
+            _Section(
+              title: t('p4Customer.visitDetail.statusTitle'),
+              child: VisitStepTracker(
+                t: t,
+                visit: v,
+                history: detail.statusHistory,
+              ),
+            ),
           const SizedBox(height: Space.lg),
           _Section(
-            title: t('p4Customer.visitDetail.visitNotes'),
-            child: VisitNoteCard(
-              summary: detail.note!.summary,
-              submittedAt: detail.note!.submittedAt,
+            title: t('p4Customer.visitDetail.caregiver'),
+            child: _Tile(
+              icon: LucideIcons.shieldPlus,
+              title: _specialtyLabel(t, b.serviceType),
+              subtitle: t('p4Customer.visitDetail.yourCaregiver'),
             ),
           ),
-        ],
-        const SizedBox(height: Space.lg),
-        VisitMedicalOrders(
-          t: t,
-          visitId: widget.visitId,
-          doctorName: cg?.user.fullName ?? '',
-          doctorLicense: publicCg?.licenseNumber ?? '',
-          patientName: detail.booking.patient.name,
-        ),
-        if (completed) ...[
           const SizedBox(height: Space.lg),
           _Section(
-            title: t('p4Customer.visitDetail.yourReview'),
-            child: detail.review != null
-                ? VisitReviewCard(review: detail.review!)
-                : Column(
-                    children: [
-                      VisitMutedCard(
-                        icon: LucideIcons.star,
-                        text: t('p4Customer.visitDetail.reviewPrompt'),
-                      ),
-                      const SizedBox(height: Space.md),
-                      AppButton(
-                        label: t('p4Customer.visitDetail.rateVisit'),
-                        icon: LucideIcons.star,
-                        block: true,
-                        loading: _submitting,
-                        onPressed: _submitting ? null : _rate,
-                      ),
-                    ],
-                  ),
+            title: t('p4Customer.visitDetail.patient'),
+            child: _Tile(
+              icon: LucideIcons.user,
+              title: detail.booking.patient.name.isEmpty
+                  ? t('p4Customer.visitDetail.patientFallback')
+                  : detail.booking.patient.name,
+              subtitle: detail.booking.address.city,
+            ),
           ),
-        ],
-        if (!cancelled) ...[
-          const SizedBox(height: Space.xl),
-          AppButton(
-            label: t('p4Pay.concern.report'),
-            variant: ButtonVariant.secondary,
-            icon: LucideIcons.flag,
-            block: true,
-            onPressed: _concern,
+          if (!cancelled) ...[
+            const SizedBox(height: Space.lg),
+            _Section(
+              title: t('p4Pay.pay.title'),
+              child: VisitPaymentPanel(visitId: widget.visitId, detail: detail),
+            ),
+          ],
+          if (detail.note != null) ...[
+            const SizedBox(height: Space.lg),
+            _Section(
+              title: t('p4Customer.visitDetail.visitNotes'),
+              child: VisitNoteCard(
+                summary: detail.note!.summary,
+                submittedAt: detail.note!.submittedAt,
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.lg),
+          VisitMedicalOrders(
+            t: t,
+            visitId: widget.visitId,
+            doctorName: cg?.user.fullName ?? '',
+            doctorLicense: publicCg?.licenseNumber ?? '',
+            patientName: detail.booking.patient.name,
           ),
+          if (completed) ...[
+            const SizedBox(height: Space.lg),
+            _Section(
+              title: t('p4Customer.visitDetail.yourReview'),
+              child: detail.review != null
+                  ? VisitReviewCard(review: detail.review!)
+                  : Column(
+                      children: [
+                        VisitMutedCard(
+                          icon: LucideIcons.star,
+                          text: t('p4Customer.visitDetail.reviewPrompt'),
+                        ),
+                        const SizedBox(height: Space.md),
+                        AppButton(
+                          label: t('p4Customer.visitDetail.rateVisit'),
+                          icon: LucideIcons.star,
+                          block: true,
+                          loading: _submitting,
+                          onPressed: _submitting ? null : _rate,
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+          if (!cancelled) ...[
+            const SizedBox(height: Space.xl),
+            AppButton(
+              label: t('p4Pay.concern.report'),
+              variant: ButtonVariant.secondary,
+              icon: LucideIcons.flag,
+              block: true,
+              onPressed: _concern,
+            ),
+          ],
+          SizedBox(height: MediaQuery.of(context).padding.bottom),
         ],
-        SizedBox(height: MediaQuery.of(context).padding.bottom),
-      ],
+      ),
     );
   }
 }
@@ -371,6 +417,7 @@ class VisitOnTheWaySection extends ConsumerStatefulWidget {
 class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
   VisitLocationFix? _fix;
   StreamSubscription<RealtimeEvent>? _sub;
+  Timer? _poll;
 
   bool get _enRoute => widget.status == 'EN_ROUTE';
 
@@ -379,16 +426,26 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
     super.initState();
     _seed();
     _sub = ref.read(realtimeServiceProvider).events.listen(_onEvent);
+    if (_enRoute) {
+      _poll = Timer.periodic(const Duration(seconds: 10), (_) => _seed());
+    }
   }
 
   /// One pull on open so the map/ETA show immediately (REST fallback), without
   /// clobbering any newer live fix that may have arrived meanwhile.
   Future<void> _seed() async {
     try {
-      final fix =
-          await ref.read(customerApiProvider).getVisitLocation(widget.visitId);
+      final fix = await ref
+          .read(customerApiProvider)
+          .getVisitLocation(widget.visitId);
       if (!mounted || fix == null) return;
-      if (_fix == null || fix.at.isAfter(_fix!.at)) {
+      final changed =
+          _fix == null ||
+          fix.at.isAfter(_fix!.at) ||
+          fix.lat != _fix!.lat ||
+          fix.lng != _fix!.lng ||
+          fix.etaMinutes != _fix!.etaMinutes;
+      if (changed) {
         setState(() => _fix = fix);
       }
     } catch (_) {
@@ -407,6 +464,7 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
 
   @override
   void dispose() {
+    _poll?.cancel();
     _sub?.cancel();
     super.dispose();
   }
@@ -416,6 +474,12 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
     final t = ref.watch(translateProvider);
     final fix = _fix;
     final hasFix = fix != null && fix.lat != 0 && fix.lng != 0;
+    final isFallbackSameSpot =
+        hasFix &&
+        fix.estimate &&
+        (fix.lat - widget.addrLat).abs() < 0.0001 &&
+        (fix.lng - widget.addrLng).abs() < 0.0001;
+    final hasRealRoute = hasFix && !isFallbackSameSpot;
     return _Section(
       title: t('p4Customer.visitDetail.onTheWay'),
       child: Column(
@@ -423,39 +487,40 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
         children: [
           if (_enRoute) ...[
             _EtaBanner(
-                t: t, eta: fix?.etaMinutes, estimate: fix?.estimate ?? false),
+              t: t,
+              eta: fix?.etaMinutes,
+              estimate: fix?.estimate ?? false,
+            ),
             const SizedBox(height: Space.md),
           ],
-          if (hasFix)
-            GestureDetector(
-              onTap: () => _openFullMap(
+          if (hasRealRoute)
+            MapEmbed(
+              lat: fix.lat,
+              lng: fix.lng,
+              destLat: widget.addrLat,
+              destLng: widget.addrLng,
+              originLabel: t('p4Customer.visitDetail.mapOrigin'),
+              destLabel: t('p4Customer.visitDetail.mapDestination'),
+              height: 240,
+              interactive: true,
+              onExpand: () => _openFullMap(
                 context,
                 lat: fix.lat,
                 lng: fix.lng,
                 destLat: widget.addrLat,
                 destLng: widget.addrLng,
-              ),
-              child: MapEmbed(
-                lat: fix.lat,
-                lng: fix.lng,
-                destLat: widget.addrLat,
-                destLng: widget.addrLng,
-                height: 210,
-                interactive: false,
               ),
             )
           else
-            GestureDetector(
-              onTap: () => _openFullMap(
+            MapEmbed(
+              lat: widget.addrLat,
+              lng: widget.addrLng,
+              height: 220,
+              interactive: true,
+              onExpand: () => _openFullMap(
                 context,
                 lat: widget.addrLat,
                 lng: widget.addrLng,
-              ),
-              child: MapEmbed(
-                lat: widget.addrLat,
-                lng: widget.addrLng,
-                height: 210,
-                interactive: false,
               ),
             ),
         ],
@@ -471,6 +536,10 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
     double? destLng,
   }) {
     final t = ref.read(translateProvider);
+    final sheetMapHeight = (MediaQuery.of(context).size.height * 0.65).clamp(
+      380.0,
+      620.0,
+    );
     showAppSheet<void>(
       context: context,
       title: t('p4Customer.visitDetail.onTheWay'),
@@ -479,7 +548,9 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
         lng: lng,
         destLat: destLat,
         destLng: destLng,
-        height: 360,
+        originLabel: t('p4Customer.visitDetail.mapOrigin'),
+        destLabel: t('p4Customer.visitDetail.mapDestination'),
+        height: sheetMapHeight,
         interactive: true,
       ),
     );
@@ -489,8 +560,11 @@ class _VisitOnTheWaySectionState extends ConsumerState<VisitOnTheWaySection> {
 /// A prominent "Arrives in ~X min" banner. Falls back to a plain "On the way"
 /// line when no ETA is available yet; phrases a fallback estimate as "about".
 class _EtaBanner extends StatelessWidget {
-  const _EtaBanner(
-      {required this.t, required this.eta, required this.estimate});
+  const _EtaBanner({
+    required this.t,
+    required this.eta,
+    required this.estimate,
+  });
   final Translate t;
   final int? eta;
   final bool estimate;
@@ -501,14 +575,19 @@ class _EtaBanner extends StatelessWidget {
     final String label;
     if (eta == null) {
       label = t('p4Customer.visitDetail.eta.onTheWay');
-    } else if (estimate) {
-      label = t('p4Customer.visitDetail.eta.about', {'n': eta});
+    } else if (eta! <= 0) {
+      label = t('p4Customer.visitDetail.eta.arrivingNow');
     } else {
-      label = t('p4Customer.visitDetail.eta.exact', {'n': eta});
+      final dur = formatEtaDuration(eta!);
+      label = estimate
+          ? t('p4Customer.visitDetail.eta.exact', {'n': dur})
+          : t('p4Customer.visitDetail.eta.about', {'n': dur});
     }
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.lg,
+        vertical: Space.md,
+      ),
       decoration: BoxDecoration(
         color: c.accent(50),
         borderRadius: BorderRadius.circular(Radii.lg),
@@ -532,10 +611,12 @@ class _EtaBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText(label,
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.bold,
-                    color: c.accent(700)),
+                AppText(
+                  label,
+                  variant: TypeVariant.lead,
+                  weight: AppFontWeight.bold,
+                  color: c.accent(700),
+                ),
                 AppText(
                   eta == null
                       ? t('p4Customer.visitDetail.eta.headingToYou')
@@ -553,74 +634,109 @@ class _EtaBanner extends StatelessWidget {
 }
 
 Future<({int rating, String comment})?> showVisitStarPicker(
-    BuildContext context, Translate t) async {
-  final c = context.care;
-  final controller = TextEditingController();
-  var selectedRating = 5;
-
-  final confirmed = await showAppSheet<bool>(
+  BuildContext context,
+  Translate t,
+) async {
+  return showAppSheet<({int rating, String comment})>(
     context: context,
     title: t('p4Customer.visitDetail.ratePicker.title'),
     subtitle: t('p4Customer.visitDetail.ratePicker.hint'),
-    body: (sheetCtx) => StatefulBuilder(
-      builder: (ctx, setLocal) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 1; i <= 5; i++)
-                GestureDetector(
-                  onTap: () => setLocal(() => selectedRating = i),
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(
-                      i <= selectedRating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: i <= selectedRating ? c.accent(500) : c.borderStrong,
-                      size: 42,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: Space.lg),
-          AppTextField(
-            hint: t('p4Pay.review.commentHint'),
-            controller: controller,
-            keyboardType: TextInputType.multiline,
-          ),
-        ],
-      ),
-    ),
-    actions: (sheetCtx) => Row(
-      children: [
-        Expanded(
-          child: OutlinedButton(
-            onPressed: () => Navigator.of(sheetCtx).pop(false),
-            child: AppText(t('p4Customer.visitDetail.ratePicker.cancel'),
-                weight: AppFontWeight.semibold, color: c.textMuted),
-          ),
-        ),
-        const SizedBox(width: Space.md),
-        Expanded(
-          child: FilledButton(
-            onPressed: () => Navigator.of(sheetCtx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: c.brand(700)),
-            child: AppText(t('p4Customer.visitDetail.ratePicker.submit'),
-                weight: AppFontWeight.bold, color: Colors.white),
-          ),
-        ),
-      ],
+    body: (sheetCtx) => _StarPickerBody(
+      t: t,
+      onCancel: () => Navigator.of(sheetCtx).pop(),
+      onSubmit: (rating, comment) =>
+          Navigator.of(sheetCtx).pop((rating: rating, comment: comment)),
     ),
   );
+}
 
-  final comment = controller.text.trim();
-  controller.dispose();
-  if (confirmed != true) return null;
-  return (rating: selectedRating, comment: comment);
+class _StarPickerBody extends StatefulWidget {
+  const _StarPickerBody({
+    required this.t,
+    required this.onCancel,
+    required this.onSubmit,
+  });
+
+  final Translate t;
+  final VoidCallback onCancel;
+  final void Function(int rating, String comment) onSubmit;
+
+  @override
+  State<_StarPickerBody> createState() => _StarPickerBodyState();
+}
+
+class _StarPickerBodyState extends State<_StarPickerBody> {
+  final _controller = TextEditingController();
+  int _selectedRating = 5;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final t = widget.t;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 1; i <= 5; i++)
+              GestureDetector(
+                onTap: () => setState(() => _selectedRating = i),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    i <= _selectedRating
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: i <= _selectedRating
+                        ? c.accent(500)
+                        : c.borderStrong,
+                    size: 42,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        AppTextField(
+          hint: t('p4Pay.review.commentHint'),
+          controller: _controller,
+          keyboardType: TextInputType.multiline,
+        ),
+        const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('p4Customer.visitDetail.ratePicker.cancel'),
+                variant: ButtonVariant.secondary,
+                onPressed: widget.onCancel,
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: AppButton(
+                label: t('p4Customer.visitDetail.ratePicker.submit'),
+                icon: LucideIcons.check,
+                onPressed: () {
+                  FocusScope.of(context).unfocus();
+                  widget.onSubmit(_selectedRating, _controller.text.trim());
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// The payment panel: shows a settled payment, lets the customer confirm a
@@ -628,8 +744,11 @@ Future<({int rating, String comment})?> showVisitStarPicker(
 /// start a payment (Card opens the hosted checkout URL). Mirrors the web
 /// PaymentPanel.
 class VisitPaymentPanel extends ConsumerStatefulWidget {
-  const VisitPaymentPanel(
-      {super.key, required this.visitId, required this.detail});
+  const VisitPaymentPanel({
+    super.key,
+    required this.visitId,
+    required this.detail,
+  });
   final String visitId;
   final CustomerVisitDetail detail;
 
@@ -666,9 +785,16 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
 
   String _rupees(int paisa) {
     final r = paisa / 100;
-    final s =
-        r == r.roundToDouble() ? r.round().toString() : r.toStringAsFixed(2);
-    return 'Rs $s';
+    if (r == r.roundToDouble()) {
+      final s = r.round().toString();
+      final b = StringBuffer();
+      for (var i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+        b.write(s[i]);
+      }
+      return 'Rs $b';
+    }
+    return 'Rs ${r.toStringAsFixed(2)}';
   }
 
   VisitPaymentSummary? get _active {
@@ -783,18 +909,28 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
     final p = _active;
 
     if (p != null && p.status == 'PAID') {
-      return _wrap(
+      return Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.feedback('success50'),
+          borderRadius: BorderRadius.circular(Radii.xl),
+          border: Border.all(color: c.feedback('success200')),
+        ),
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 42,
+              height: 42,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: c.feedback('success50'),
-                  borderRadius: BorderRadius.circular(Radii.md)),
-              child: Icon(LucideIcons.badgeCheck,
-                  color: c.feedback('success700'), size: 22),
+                color: c.feedback('success600'),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                LucideIcons.check,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -802,10 +938,19 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(t('p4Pay.pay.paid'), weight: AppFontWeight.bold),
                   AppText(
-                      '${_rupees(p.amount)} · ${_methodName(t, p.method)}',
-                      variant: TypeVariant.small, color: c.textMuted),
+                    t('p4Pay.pay.paid'),
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.extrabold,
+                    color: c.feedback('success700'),
+                  ),
+                  const SizedBox(height: 2),
+                  AppText(
+                    '${_rupees(p.amount)} · ${_methodName(t, p.method)}',
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.semibold,
+                    color: c.feedback('success700'),
+                  ),
                 ],
               ),
             ),
@@ -866,19 +1011,34 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
       );
     }
 
-    // No payment yet — choose Cash or Card; show JazzCash & Easypaisa as coming soon.
+    // No payment yet — clean 2-card method selector (Cash / Card) matching our theme.
     return _wrap(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _amountRow(c, t, _amount),
           const SizedBox(height: Space.md),
-          Segmented<PaymentMethod>(
-            value: _method,
-            onChanged: (v) => setState(() => _method = v),
-            options: [
-              SegmentOption(PaymentMethod.cash, t('p4Pay.pay.cash')),
-              SegmentOption(PaymentMethod.card, t('p4Pay.pay.card')),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              Expanded(
+                child: _PayMethodCard(
+                  icon: LucideIcons.banknote,
+                  label: t('p4Pay.pay.cash'),
+                  selected: _method == PaymentMethod.cash,
+                  onTap: () => setState(() => _method = PaymentMethod.cash),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: _PayMethodCard(
+                  icon: LucideIcons.creditCard,
+                  label: t('p4Pay.pay.card'),
+                  selected: _method == PaymentMethod.card,
+                  onTap: () => setState(() => _method = PaymentMethod.card),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: Space.md),
@@ -894,13 +1054,16 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
             onPressed: _busy ? null : _pay,
           ),
           const SizedBox(height: Space.sm),
-          Wrap(
-            spacing: Space.xs,
-            runSpacing: Space.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _WalletSoonChip(label: '${t('p4Pay.pay.jazzcash')} · ${t('p4Pay.pay.comingSoon')}'),
-              _WalletSoonChip(label: '${t('p4Pay.pay.easypaisa')} · ${t('p4Pay.pay.comingSoon')}'),
+              Icon(LucideIcons.smartphone, size: 12, color: c.textSubtle),
+              const SizedBox(width: 5),
+              AppText(
+                '${t('p4Pay.pay.jazzcash')} & ${t('p4Pay.pay.easypaisa')} · ${t('p4Pay.pay.comingSoon')}',
+                variant: TypeVariant.caption,
+                color: c.textMuted,
+              ),
             ],
           ),
         ],
@@ -909,37 +1072,57 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
   }
 
   Widget _amountRow(dynamic c, Translate t, int amount) => Row(
-        children: [
-          Expanded(
-            child: AppText(t('p4Pay.pay.amountDue'),
-                variant: TypeVariant.small, color: c.textMuted),
-          ),
-          AppText(_rupees(amount),
-              variant: TypeVariant.title,
-              weight: AppFontWeight.extrabold,
-              color: c.brand(700),
-              numeric: true),
-        ],
-      );
+    children: [
+      Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: c.brand(50),
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+        alignment: Alignment.center,
+        child: Icon(LucideIcons.wallet, size: 17, color: c.brand(700)),
+      ),
+      const SizedBox(width: Space.md),
+      Expanded(
+        child: AppText(
+          t('p4Pay.pay.amountDue'),
+          variant: TypeVariant.small,
+          weight: AppFontWeight.semibold,
+          color: c.textMuted,
+        ),
+      ),
+      AppText(
+        _rupees(amount),
+        variant: TypeVariant.lead,
+        weight: AppFontWeight.extrabold,
+        color: c.brand(700),
+        numeric: true,
+      ),
+    ],
+  );
 
   Widget _note(dynamic c, String text) => Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.accent(50),
-          borderRadius: BorderRadius.circular(Radii.md),
-          border: Border.all(color: c.accent(200)),
+    padding: const EdgeInsets.all(Space.md),
+    decoration: BoxDecoration(
+      color: c.accent(50),
+      borderRadius: BorderRadius.circular(Radii.lg),
+      border: Border.all(color: c.accent(200)),
+    ),
+    child: Row(
+      children: [
+        Icon(LucideIcons.info, size: 18, color: c.accent(700)),
+        const SizedBox(width: Space.sm),
+        Expanded(
+          child: AppText(
+            text,
+            variant: TypeVariant.small,
+            color: c.accent(700),
+          ),
         ),
-        child: Row(
-          children: [
-            Icon(LucideIcons.info, size: 18, color: c.accent(700)),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: AppText(text,
-                  variant: TypeVariant.small, color: c.accent(700)),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 
   Widget _wrap({required Widget child}) {
     final c = context.care;
@@ -947,13 +1130,15 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : c.cardShadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -962,42 +1147,63 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
   }
 }
 
-class _WalletSoonChip extends StatelessWidget {
-  const _WalletSoonChip({required this.label});
+class _PayMethodCard extends StatelessWidget {
+  const _PayMethodCard({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
   final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: c.surfaceMuted,
-        borderRadius: BorderRadius.circular(Radii.pill),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.smartphone, size: 12, color: c.textMuted),
-          const SizedBox(width: 5),
-          AppText(label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.semibold,
-              color: c.textMuted),
-        ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.lg),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? c.brand(50) : c.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          border: Border.all(
+            color: selected ? c.brand(700) : c.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 17, color: selected ? c.brand(700) : c.textMuted),
+            const SizedBox(width: 7),
+            AppText(
+              label,
+              variant: TypeVariant.small,
+              weight: selected
+                  ? AppFontWeight.extrabold
+                  : AppFontWeight.semibold,
+              color: selected ? c.brand(800) : c.text,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 String _methodName(Translate t, String m) => switch (m) {
-      'CASH' => t('p4Pay.pay.cash'),
-      'CARD' => t('p4Pay.pay.card'),
-      'JAZZCASH' => 'JazzCash',
-      'EASYPAISA' => 'Easypaisa',
-      _ => m,
-    };
+  'CASH' => t('p4Pay.pay.cash'),
+  'CARD' => t('p4Pay.pay.card'),
+  'JAZZCASH' => 'JazzCash',
+  'EASYPAISA' => 'Easypaisa',
+  _ => m,
+};
 
 /// Report-a-concern sheet: a priority and a description posted as a visit safety
 /// report (distinct from the emergency SOS).
@@ -1027,7 +1233,9 @@ class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
     if (_desc.text.trim().isEmpty) return;
     setState(() => _sending = true);
     try {
-      await ref.read(customerApiProvider).reportVisitSafety(
+      await ref
+          .read(customerApiProvider)
+          .reportVisitSafety(
             widget.visitId,
             description: _desc.text.trim(),
             priority: _priority,
@@ -1056,7 +1264,11 @@ class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
+            Space.lg,
+            Space.md,
+            Space.lg,
+            Space.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1066,21 +1278,30 @@ class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: c.borderStrong,
-                      borderRadius: BorderRadius.circular(2)),
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               const SizedBox(height: Space.lg),
-              AppText(t('p4Pay.concern.title'),
-                  variant: TypeVariant.title, weight: AppFontWeight.bold),
+              AppText(
+                t('p4Pay.concern.title'),
+                variant: TypeVariant.title,
+                weight: AppFontWeight.bold,
+              ),
               const SizedBox(height: Space.xs),
-              AppText(t('p4Pay.concern.subtitle'),
-                  variant: TypeVariant.small, color: c.textMuted),
+              AppText(
+                t('p4Pay.concern.subtitle'),
+                variant: TypeVariant.small,
+                color: c.textMuted,
+              ),
               const SizedBox(height: Space.lg),
-              AppText(t('p4Pay.concern.priority'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: c.textMuted),
+              AppText(
+                t('p4Pay.concern.priority'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted,
+              ),
               const SizedBox(height: Space.sm),
               Segmented<IncidentPriority>(
                 value: _priority,
@@ -1088,10 +1309,14 @@ class _ConcernSheetState extends ConsumerState<_ConcernSheet> {
                 options: [
                   SegmentOption(IncidentPriority.low, t('p4Pay.concern.low')),
                   SegmentOption(
-                      IncidentPriority.medium, t('p4Pay.concern.medium')),
+                    IncidentPriority.medium,
+                    t('p4Pay.concern.medium'),
+                  ),
                   SegmentOption(IncidentPriority.high, t('p4Pay.concern.high')),
                   SegmentOption(
-                      IncidentPriority.critical, t('p4Pay.concern.critical')),
+                    IncidentPriority.critical,
+                    t('p4Pay.concern.critical'),
+                  ),
                 ],
               ),
               const SizedBox(height: Space.lg),
@@ -1158,8 +1383,11 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
           Expanded(
             child: OutlinedButton(
               onPressed: () => Navigator.of(sheetCtx).pop(false),
-              child: AppText(t('p4Customer.visitDetail.sos.cancel'),
-                  weight: AppFontWeight.semibold, color: c.textMuted),
+              child: AppText(
+                t('p4Customer.visitDetail.sos.cancel'),
+                weight: AppFontWeight.semibold,
+                color: c.textMuted,
+              ),
             ),
           ),
           const SizedBox(width: Space.md),
@@ -1167,9 +1395,13 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
             child: FilledButton(
               onPressed: () => Navigator.of(sheetCtx).pop(true),
               style: FilledButton.styleFrom(
-                  backgroundColor: c.feedback('danger600')),
-              child: AppText(t('p4Customer.visitDetail.sos.send'),
-                  weight: AppFontWeight.bold, color: Colors.white),
+                backgroundColor: c.feedback('danger600'),
+              ),
+              child: AppText(
+                t('p4Customer.visitDetail.sos.send'),
+                weight: AppFontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
@@ -1180,10 +1412,9 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
     setState(() => _sending = true);
     final note = _note.text.trim();
     try {
-      await ref.read(customerApiProvider).sos(
-            visitId: widget.visitId,
-            note: note.isEmpty ? null : note,
-          );
+      await ref
+          .read(customerApiProvider)
+          .sos(visitId: widget.visitId, note: note.isEmpty ? null : note);
       if (!mounted) return;
       setState(() {
         _sending = false;
@@ -1213,7 +1444,11 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
+            Space.lg,
+            Space.md,
+            Space.lg,
+            Space.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1223,8 +1458,9 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: c.borderStrong,
-                      borderRadius: BorderRadius.circular(2)),
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               const SizedBox(height: Space.lg),
@@ -1241,8 +1477,11 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                         color: c.dangerSoft,
                         borderRadius: BorderRadius.circular(Radii.md),
                       ),
-                      child: Icon(LucideIcons.siren,
-                          color: c.feedback('danger700'), size: 24),
+                      child: Icon(
+                        LucideIcons.siren,
+                        color: c.feedback('danger700'),
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: Space.md),
                     Expanded(
@@ -1250,13 +1489,17 @@ class _SafetySheetState extends ConsumerState<_SafetySheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppText(t('p4Customer.visitDetail.sos.title'),
-                              variant: TypeVariant.title,
-                              weight: AppFontWeight.bold),
+                          AppText(
+                            t('p4Customer.visitDetail.sos.title'),
+                            variant: TypeVariant.title,
+                            weight: AppFontWeight.bold,
+                          ),
                           const SizedBox(height: 2),
                           AppText(
-                              t('p4Customer.visitDetail.sos.subtitle'),
-                              variant: TypeVariant.small, color: c.textMuted),
+                            t('p4Customer.visitDetail.sos.subtitle'),
+                            variant: TypeVariant.small,
+                            color: c.textMuted,
+                          ),
                         ],
                       ),
                     ),
@@ -1312,18 +1555,28 @@ class _SosSuccess extends StatelessWidget {
           height: 56,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              color: c.feedback('success50'), shape: BoxShape.circle),
-          child: Icon(LucideIcons.shieldCheck,
-              color: c.feedback('success700'), size: 28),
+            color: c.feedback('success50'),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            LucideIcons.shieldCheck,
+            color: c.feedback('success700'),
+            size: 28,
+          ),
         ),
         const SizedBox(height: Space.md),
-        AppText(t('p4Customer.visitDetail.sos.successTitle'),
-            variant: TypeVariant.title,
-            weight: AppFontWeight.bold,
-            align: TextAlign.center),
+        AppText(
+          t('p4Customer.visitDetail.sos.successTitle'),
+          variant: TypeVariant.title,
+          weight: AppFontWeight.bold,
+          align: TextAlign.center,
+        ),
         const SizedBox(height: Space.xs),
-        AppText(t('common.emergency.alerted'),
-            color: c.textMuted, align: TextAlign.center),
+        AppText(
+          t('common.emergency.alerted'),
+          color: c.textMuted,
+          align: TextAlign.center,
+        ),
         const SizedBox(height: Space.lg),
         EmergencyServicesList(t: t),
         const SizedBox(height: Space.lg),
@@ -1368,20 +1621,48 @@ class _HeaderCard extends StatelessWidget {
       // muted = still ahead, red = ended badly.
       case 'COMPLETED':
       case 'CHECKED_OUT':
-        return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.visitDetail.status.completed'));
+        return (
+          bg: c.feedback('success50'),
+          fg: c.feedback('success700'),
+          label: t('p4Customer.visitDetail.status.completed'),
+        );
       case 'IN_PROGRESS':
-        return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.visitDetail.status.inProgress'));
+        return (
+          bg: c.brand(50),
+          fg: c.brand(700),
+          label: t('p4Customer.visitDetail.status.inProgress'),
+        );
       case 'CHECKED_IN':
-        return (bg: c.brand(50), fg: c.brand(700), label: t('p4Customer.visitDetail.status.checkedIn'));
+        return (
+          bg: c.brand(50),
+          fg: c.brand(700),
+          label: t('p4Customer.visitDetail.status.checkedIn'),
+        );
       case 'EN_ROUTE':
-        return (bg: c.accent(50), fg: c.accent(700), label: t('p4Customer.visitDetail.status.enRoute'));
+        return (
+          bg: c.accent(50),
+          fg: c.accent(700),
+          label: t('p4Customer.visitDetail.status.enRoute'),
+        );
       case 'CONFIRMED':
-        return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.visitDetail.status.confirmed'));
+        return (
+          bg: c.surfaceMuted,
+          fg: c.textMuted,
+          label: t('p4Customer.visitDetail.status.confirmed'),
+        );
       case 'CANCELLED':
       case 'DECLINED':
-        return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.visitDetail.status.cancelled'));
+        return (
+          bg: c.dangerSoft,
+          fg: c.feedback('danger700'),
+          label: t('p4Customer.visitDetail.status.cancelled'),
+        );
       default:
-        return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.visitDetail.status.requested'));
+        return (
+          bg: c.surfaceMuted,
+          fg: c.textMuted,
+          label: t('p4Customer.visitDetail.status.requested'),
+        );
     }
   }
 
@@ -1399,7 +1680,9 @@ class _HeaderCard extends StatelessWidget {
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.3)
+                : c.cardShadow,
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -1413,25 +1696,32 @@ class _HeaderCard extends StatelessWidget {
             children: [
               const Spacer(),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                    color: st.bg,
-                    borderRadius: BorderRadius.circular(Radii.pill)),
+                  color: st.bg,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
                       width: 6,
                       height: 6,
-                      decoration:
-                          BoxDecoration(color: st.fg, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: st.fg,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 5),
-                    AppText(st.label,
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: st.fg),
+                    AppText(
+                      st.label,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: st.fg,
+                    ),
                   ],
                 ),
               ),
@@ -1446,8 +1736,10 @@ class _HeaderCard extends StatelessWidget {
                 width: 56,
                 height: 56,
                 alignment: Alignment.center,
-                decoration:
-                    BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  shape: BoxShape.circle,
+                ),
                 child: Avatar(
                   name: name.isEmpty ? service : name,
                   photoUrl: caregiverPhotoUrl,
@@ -1460,35 +1752,46 @@ class _HeaderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(name.isEmpty ? service : name,
-                        variant: TypeVariant.title,
-                        weight: AppFontWeight.extrabold,
-                        maxLines: 2),
+                    AppText(
+                      name.isEmpty ? service : name,
+                      variant: TypeVariant.title,
+                      weight: AppFontWeight.extrabold,
+                      maxLines: 2,
+                    ),
                     const SizedBox(height: 3),
                     Row(
                       children: [
                         Flexible(
-                          child: AppText(service,
-                              variant: TypeVariant.small,
-                              weight: AppFontWeight.semibold,
-                              color: c.primaryText,
-                              maxLines: 1),
+                          child: AppText(
+                            service,
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.semibold,
+                            color: c.primaryText,
+                            maxLines: 1,
+                          ),
                         ),
                         if (rating != null && rating > 0) ...[
                           const SizedBox(width: Space.sm),
-                          Icon(LucideIcons.star,
-                              size: 14, color: c.accent(500)),
+                          Icon(
+                            LucideIcons.star,
+                            size: 14,
+                            color: c.accent(500),
+                          ),
                           const SizedBox(width: 3),
-                          AppText(rating.toStringAsFixed(1),
-                              variant: TypeVariant.small,
-                              weight: AppFontWeight.bold,
-                              numeric: true),
+                          AppText(
+                            rating.toStringAsFixed(1),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            numeric: true,
+                          ),
                           if (ratingCount != null && ratingCount! > 0) ...[
                             const SizedBox(width: 3),
-                            AppText('($ratingCount)',
-                                variant: TypeVariant.caption,
-                                color: c.textMuted,
-                                numeric: true),
+                            AppText(
+                              '($ratingCount)',
+                              variant: TypeVariant.caption,
+                              color: c.textMuted,
+                              numeric: true,
+                            ),
                           ],
                         ],
                       ],
@@ -1506,20 +1809,24 @@ class _HeaderCard extends StatelessWidget {
               Icon(LucideIcons.calendarDays, size: 15, color: c.textMuted),
               const SizedBox(width: 6),
               Flexible(
-                child: AppText(date,
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 1),
+                child: AppText(
+                  date,
+                  variant: TypeVariant.small,
+                  color: c.textMuted,
+                  maxLines: 1,
+                ),
               ),
               const SizedBox(width: Space.lg),
               Icon(LucideIcons.clock, size: 15, color: c.textMuted),
               const SizedBox(width: 6),
               Flexible(
-                child: AppText(time,
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    numeric: true,
-                    maxLines: 1),
+                child: AppText(
+                  time,
+                  variant: TypeVariant.small,
+                  color: c.textMuted,
+                  numeric: true,
+                  maxLines: 1,
+                ),
               ),
             ],
           ),
@@ -1540,11 +1847,12 @@ class _HeaderCard extends StatelessWidget {
 }
 
 class VisitStepTracker extends StatelessWidget {
-  const VisitStepTracker(
-      {super.key,
-      required this.t,
-      required this.visit,
-      required this.history});
+  const VisitStepTracker({
+    super.key,
+    required this.t,
+    required this.visit,
+    required this.history,
+  });
   final Translate t;
   final Visit visit;
   final List<VisitStatusHistory> history;
@@ -1559,21 +1867,37 @@ class VisitStepTracker extends StatelessWidget {
     for (final h in history) {
       times[h.toStatus] = h.at;
     }
-    final currentIndex =
-        _trackerSteps.indexWhere((s) => s.$1 == visit.status);
+    // Map CHECKED_OUT to the IN_PROGRESS step so progress stays strictly
+    // sequential and never leaves an earlier step (like Confirmed) unchecked.
+    final normalizedStatus = visit.status == 'CHECKED_OUT'
+        ? 'IN_PROGRESS'
+        : visit.status;
+    var currentIndex = _trackerSteps.indexWhere(
+      (s) => s.$1 == normalizedStatus,
+    );
+    if (currentIndex < 0) {
+      for (var i = _trackerSteps.length - 1; i >= 0; i--) {
+        if (times.containsKey(_trackerSteps[i].$1)) {
+          currentIndex = i;
+          break;
+        }
+      }
+    }
     final completedAll = visit.status == 'COMPLETED';
 
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : c.cardShadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1585,14 +1909,9 @@ class VisitStepTracker extends StatelessWidget {
               at: times[_trackerSteps[i].$1],
               isFirst: i == 0,
               isLast: i == _trackerSteps.length - 1,
-              done: completedAll ||
-                  (currentIndex >= 0 && i < currentIndex) ||
-                  (i != currentIndex && times.containsKey(_trackerSteps[i].$1)),
+              done: completedAll || (currentIndex >= 0 && i < currentIndex),
               active: !completedAll && i == currentIndex,
-              nextDone: completedAll ||
-                  (currentIndex >= 0 && i < currentIndex) ||
-                  (i + 1 < _trackerSteps.length &&
-                      times.containsKey(_trackerSteps[i + 1].$1)),
+              nextDone: completedAll || (currentIndex >= 0 && i < currentIndex),
             ),
         ],
       ),
@@ -1627,10 +1946,10 @@ class _StepRow extends StatelessWidget {
     final lineAbove = isFirst
         ? Colors.transparent
         : (done
-            ? doneColor
-            : active
-                ? doneColor
-                : c.border);
+              ? doneColor
+              : active
+              ? doneColor
+              : c.border);
     final lineBelow = isLast
         ? Colors.transparent
         : (nextDone ? doneColor : c.border);
@@ -1652,8 +1971,11 @@ class _StepRow extends StatelessWidget {
                       color: doneColor,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(LucideIcons.check,
-                        size: 12, color: Colors.white),
+                    child: const Icon(
+                      LucideIcons.check,
+                      size: 12,
+                      color: Colors.white,
+                    ),
                   )
                 else if (active)
                   Container(
@@ -1695,21 +2017,25 @@ class _StepRow extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: AppText(label,
-                        weight: active || done
-                            ? AppFontWeight.bold
-                            : AppFontWeight.medium,
-                        color: active
-                            ? activeColor
-                            : (done ? doneColor : c.textMuted)),
+                    child: AppText(
+                      label,
+                      weight: active || done
+                          ? AppFontWeight.bold
+                          : AppFontWeight.medium,
+                      color: active
+                          ? activeColor
+                          : (done ? doneColor : c.textMuted),
+                    ),
                   ),
                   if (at != null) ...[
                     const SizedBox(width: Space.sm),
-                    AppText(_fmtDateTime(at!),
-                        variant: TypeVariant.caption,
-                        color: active
-                            ? activeColor
-                            : (done ? doneColor : c.textMuted)),
+                    AppText(
+                      _fmtDateTime(at!),
+                      variant: TypeVariant.caption,
+                      color: active
+                          ? activeColor
+                          : (done ? doneColor : c.textMuted),
+                    ),
                   ],
                 ],
               ),
@@ -1733,11 +2059,13 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: Space.sm),
-          child: AppText(title,
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted),
+          padding: const EdgeInsets.only(bottom: Space.md),
+          child: AppText(
+            title,
+            variant: TypeVariant.body,
+            weight: AppFontWeight.extrabold,
+            color: c.text,
+          ),
         ),
         child,
       ],
@@ -1755,14 +2083,16 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md + 2),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : c.cardShadow,
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -1775,8 +2105,9 @@ class _Tile extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md)),
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
             child: Icon(icon, color: c.brand(700), size: 22),
           ),
           const SizedBox(width: Space.md),
@@ -1788,10 +2119,12 @@ class _Tile extends StatelessWidget {
                 AppText(title, weight: AppFontWeight.bold, maxLines: 1),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  AppText(subtitle!,
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 2),
+                  AppText(
+                    subtitle!,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 2,
+                  ),
                 ],
               ],
             ),
@@ -1802,38 +2135,79 @@ class _Tile extends StatelessWidget {
   }
 }
 
-class VisitNoteCard extends StatelessWidget {
-  const VisitNoteCard(
-      {super.key, required this.summary, required this.submittedAt});
+class VisitNoteCard extends ConsumerWidget {
+  const VisitNoteCard({
+    super.key,
+    required this.summary,
+    required this.submittedAt,
+  });
   final String summary;
   final String submittedAt;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
+    final t = ref.watch(translateProvider);
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : c.cardShadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppText(summary, color: c.text),
-          if (submittedAt.isNotEmpty) ...[
-            const SizedBox(height: Space.sm),
-            AppText(_fmtDateTime(submittedAt),
-                variant: TypeVariant.caption, color: c.textMuted),
-          ],
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  LucideIcons.clipboardList,
+                  size: 16,
+                  color: c.brand(700),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText(
+                      t('p4Customer.visitDetail.noteTitle'),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.extrabold,
+                    ),
+                    if (submittedAt.isNotEmpty)
+                      AppText(
+                        _fmtDateTime(submittedAt),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.md),
+          AppText(summary, variant: TypeVariant.body, color: c.text),
         ],
       ),
     );
@@ -1851,13 +2225,15 @@ class VisitReviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : c.cardShadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1872,13 +2248,24 @@ class VisitReviewCard extends StatelessWidget {
                       ? Icons.star_rounded
                       : Icons.star_outline_rounded,
                   color: i <= review.rating ? c.accent(500) : c.borderStrong,
-                  size: 20,
+                  size: 22,
                 ),
+              const SizedBox(width: Space.sm),
+              AppText(
+                '${review.rating}.0 / 5',
+                variant: TypeVariant.small,
+                weight: AppFontWeight.extrabold,
+                color: c.text,
+              ),
             ],
           ),
           if ((review.comment ?? '').isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            AppText(review.comment!, color: c.textMuted),
+            AppText(
+              review.comment!,
+              variant: TypeVariant.body,
+              color: c.textMuted,
+            ),
           ],
         ],
       ),
@@ -1915,8 +2302,9 @@ class VisitMedicalOrders extends ConsumerWidget {
       data: (orders) {
         if (orders.isEmpty) return const SizedBox.shrink();
         return _Section(
-          title: t('p4Customer.visitDetail.orders.titleCount',
-              {'n': orders.length}),
+          title: t('p4Customer.visitDetail.orders.titleCount', {
+            'n': orders.length,
+          }),
           child: Column(
             children: [
               for (var i = 0; i < orders.length; i++) ...[
@@ -1955,14 +2343,16 @@ class _OrderCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.md + 2),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : c.cardShadow,
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -1972,20 +2362,24 @@ class _OrderCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if ((order.diagnosis ?? '').isNotEmpty) ...[
-            AppText(t('p4Customer.visitDetail.orders.diagnosis'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.textMuted),
+            AppText(
+              t('p4Customer.visitDetail.orders.diagnosis'),
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: c.textMuted,
+            ),
             const SizedBox(height: 2),
             AppText(order.diagnosis!, weight: AppFontWeight.semibold),
           ],
           if (order.medicines.isNotEmpty) ...[
             if ((order.diagnosis ?? '').isNotEmpty)
               const SizedBox(height: Space.md),
-            AppText(t('p4Customer.visitDetail.orders.medicines'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.textMuted),
+            AppText(
+              t('p4Customer.visitDetail.orders.medicines'),
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: c.textMuted,
+            ),
             const SizedBox(height: Space.xs),
             for (final m in order.medicines)
               Padding(
@@ -1995,19 +2389,28 @@ class _OrderCard extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
-                      child: Icon(LucideIcons.pill,
-                          size: 15, color: c.brand(600)),
+                      child: Icon(
+                        LucideIcons.pill,
+                        size: 15,
+                        color: c.brand(600),
+                      ),
                     ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AppText(m.name, weight: AppFontWeight.semibold, maxLines: 2),
+                          AppText(
+                            m.name,
+                            weight: AppFontWeight.semibold,
+                            maxLines: 2,
+                          ),
                           if (_medSub(m).isNotEmpty)
-                            AppText(_medSub(m),
-                                variant: TypeVariant.caption,
-                                color: c.textMuted,
-                                maxLines: 2),
+                            AppText(
+                              _medSub(m),
+                              variant: TypeVariant.caption,
+                              color: c.textMuted,
+                              maxLines: 2,
+                            ),
                         ],
                       ),
                     ),
@@ -2017,10 +2420,12 @@ class _OrderCard extends ConsumerWidget {
           ],
           if (order.labTests.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            AppText(t('p4Customer.visitDetail.orders.labTests'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                color: c.textMuted),
+            AppText(
+              t('p4Customer.visitDetail.orders.labTests'),
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: c.textMuted,
+            ),
             const SizedBox(height: Space.xs),
             for (final t in order.labTests)
               Padding(
@@ -2030,8 +2435,11 @@ class _OrderCard extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
-                      child: Icon(LucideIcons.flaskConical,
-                          size: 15, color: c.accent(600)),
+                      child: Icon(
+                        LucideIcons.flaskConical,
+                        size: 15,
+                        color: c.accent(600),
+                      ),
                     ),
                     Expanded(
                       child: AppText(
@@ -2048,23 +2456,20 @@ class _OrderCard extends ConsumerWidget {
           ],
           if (order.labTests.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            OutlinedButton.icon(
+            AppButton(
+              label: t('p4Customer.visitDetail.orders.bookSampleCollection', {
+                'n': order.labTests.length,
+              }),
+              icon: LucideIcons.truck,
+              variant: ButtonVariant.secondary,
               onPressed: () {
                 AppToast.show(
                   context,
-                  t('p4Customer.visitDetail.orders.sampleCollectionQueued',
-                      {'n': order.labTests.length}),
+                  t('p4Customer.visitDetail.orders.sampleCollectionQueued', {
+                    'n': order.labTests.length,
+                  }),
                 );
               },
-              icon: Icon(LucideIcons.truck, size: 14, color: c.brand(700)),
-              label: Text(t(
-                  'p4Customer.visitDetail.orders.bookSampleCollection',
-                  {'n': order.labTests.length})),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.brand(700),
-                side: BorderSide(color: c.brand(200)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
             ),
           ],
           const SizedBox(height: Space.md),
@@ -2073,7 +2478,11 @@ class _OrderCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
+                child: AppButton(
+                  label: t('p4Customer.visitDetail.downloadPdf'),
+                  icon: LucideIcons.download,
+                  variant: ButtonVariant.secondary,
+                  block: true,
                   onPressed: () {
                     PrescriptionPdfBuilder.saveAndOpenPdf(
                       context: context,
@@ -2102,14 +2511,6 @@ class _OrderCard extends ConsumerWidget {
                       ],
                     );
                   },
-                  icon: const Icon(LucideIcons.download, size: 16),
-                  label: const Text('Download Prescription (PDF)'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.brand(700),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                  ),
                 ),
               ),
             ],
@@ -2149,8 +2550,11 @@ class _NoticeCard extends StatelessWidget {
           Icon(icon, color: c.feedback('danger700'), size: 20),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(text,
-                variant: TypeVariant.small, color: c.feedback('danger700')),
+            child: AppText(
+              text,
+              variant: TypeVariant.small,
+              color: c.feedback('danger700'),
+            ),
           ),
         ],
       ),
@@ -2177,7 +2581,11 @@ class VisitMutedCard extends StatelessWidget {
           Icon(icon, color: c.brand(600), size: 20),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(text, variant: TypeVariant.small, color: c.brand(800)),
+            child: AppText(
+              text,
+              variant: TypeVariant.small,
+              color: c.brand(800),
+            ),
           ),
         ],
       ),

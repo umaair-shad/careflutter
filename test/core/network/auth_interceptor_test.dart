@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:caresaath/core/network/api_error.dart';
@@ -11,7 +12,8 @@ import 'package:caresaath/core/session/session_store.dart';
 
 String _seg(Map<String, dynamic> m) =>
     base64Url.encode(utf8.encode(json.encode(m))).replaceAll('=', '');
-String jwt(int expEpoch) => 'h.${_seg({'sub': 'u', 'role': 'CUSTOMER', 'exp': expEpoch})}.s';
+String jwt(int expEpoch) =>
+    'h.${_seg({'sub': 'u', 'role': 'CUSTOMER', 'exp': expEpoch})}.s';
 int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 String get expiredJwt => jwt(_now - 100);
 String get freshJwt => jwt(_now + 3600);
@@ -33,15 +35,18 @@ class FakeAdapter implements HttpClientAdapter {
   final List<String> hits = [];
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? rs,
-      Future<void>? cancel) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? rs,
+    Future<void>? cancel,
+  ) async {
     hits.add(options.path);
     final (status, body) = handler(options);
     return ResponseBody.fromString(
       body == null ? '' : jsonEncode(body),
       status,
       headers: {
-        Headers.contentTypeHeader: ['application/json']
+        Headers.contentTypeHeader: ['application/json'],
       },
     );
   }
@@ -53,21 +58,29 @@ class FakeAdapter implements HttpClientAdapter {
 Future<SessionStore> storeWith(String access, String refresh) async {
   final kv = _Kv();
   final s = await SessionStore.create('k', kv: kv);
-  await s.set(Session(accessToken: access, refreshToken: refresh, phone: '+92'));
+  await s.set(
+    Session(accessToken: access, refreshToken: refresh, phone: '+92'),
+  );
   return s;
 }
 
-
-Matcher throwsApiError(int status) => throwsA(isA<DioException>().having(
-    (e) => e.error, 'error', isA<ApiError>().having((a) => a.status, 'status', status)));
+Matcher throwsApiError(int status) => throwsA(
+  isA<DioException>().having(
+    (e) => e.error,
+    'error',
+    isA<ApiError>().having((a) => a.status, 'status', status),
+  ),
+);
 
 void main() {
-  test('preemptively refreshes an expired access token before the request',
-      () async {
+  test('preemptively refreshes an expired access token before the request', () async {
     final store = await storeWith(expiredJwt, 'r1');
+    // Freeze the token once: `freshJwt` derives `exp` from wall-clock seconds,
+    // so re-evaluating it after the request can flake at a second boundary.
+    final fresh = freshJwt;
     final fake = FakeAdapter((o) {
       if (o.path == '/auth/refresh') {
-        return (200, {'accessToken': freshJwt, 'refreshToken': 'r2'});
+        return (200, {'accessToken': fresh, 'refreshToken': 'r2'});
       }
       return (200, {'ok': true});
     });
@@ -76,7 +89,7 @@ void main() {
     final res = await dio.get<Map>('/customer/me');
     expect(res.data!['ok'], true);
     expect(fake.hits.first, '/auth/refresh'); // refresh happened first
-    expect(store.get()!.accessToken, freshJwt);
+    expect(store.get()!.accessToken, fresh);
     expect(store.get()!.refreshToken, 'r2');
   });
 
@@ -122,11 +135,13 @@ void main() {
 
     await expectLater(
       dio.get('/customer/me'),
-      throwsA(isA<DioException>().having(
-        (e) => (e.error as ApiError).message,
-        'message',
-        'Daily free limit reached. Please try again later.',
-      )),
+      throwsA(
+        isA<DioException>().having(
+          (e) => (e.error as ApiError).message,
+          'message',
+          'Daily free limit reached. Please try again later.',
+        ),
+      ),
     );
   });
 
@@ -150,10 +165,7 @@ void main() {
     });
     final dio = createDio(store, adapter: fake);
 
-    await expectLater(
-      dio.get('/customer/me'),
-      throwsApiError(0),
-    );
+    await expectLater(dio.get('/customer/me'), throwsApiError(0));
     expect(store.get(), isNotNull); // session preserved
   });
 
@@ -165,8 +177,7 @@ void main() {
     });
     final dio = createDio(store, adapter: fake);
 
-    await expectLater(dio.get('/customer/me'),
-        throwsA(isA<DioException>()));
+    await expectLater(dio.get('/customer/me'), throwsA(isA<DioException>()));
     expect(store.get(), isNull); // session cleared
   });
 

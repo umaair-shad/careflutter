@@ -39,13 +39,29 @@ String conversationPreview(ChatMessage? m, Translate t) {
     MessageType.image => t('p4Chat.media.photo'),
     MessageType.file => t('p4Chat.media.file'),
     MessageType.voice => t('p4Chat.media.voice'),
-    // `conversationPreview` has no sender context — a neutral label avoids
-    // showing the wrong side's wording in the inbox row.
-    MessageType.call => t('p4Chat.call.incoming'),
+    MessageType.call => _callPreview(m, t),
     MessageType.text => (m.body == null || m.body!.trim().isEmpty)
         ? t('p4Chat.preview.message')
         : m.body!.trim(),
   };
+}
+
+String _callPreview(ChatMessage m, Translate t) {
+  final status = (m.callStatus ?? '').toUpperCase();
+  final sec = m.durationSec ?? 0;
+  if (status == 'MISSED' || status == 'NO_ANSWER') {
+    return 'Missed voice call';
+  }
+  if (status == 'DECLINED' || status == 'REJECTED') {
+    return 'Declined voice call';
+  }
+  if (sec > 0) {
+    final mins = sec ~/ 60;
+    final rem = sec % 60;
+    final dur = mins > 0 ? '${mins}m ${rem}s' : '${rem}s';
+    return 'Voice call · $dur';
+  }
+  return 'Voice call';
 }
 
 /// Human-readable byte size for a file chip.

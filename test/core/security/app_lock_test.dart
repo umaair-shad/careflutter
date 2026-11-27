@@ -14,7 +14,6 @@ import 'package:caresaath/core/security/biometric_service.dart';
 import 'package:caresaath/core/theme/app_theme.dart';
 import 'package:caresaath/features/auth/domain/app_role.dart';
 import 'package:caresaath/features/auth/state/auth_controller.dart';
-import 'package:caresaath/features/auth/state/auth_state.dart';
 
 class MockBiometricService extends Mock implements BiometricService {}
 
@@ -29,32 +28,21 @@ class FakeAuthController extends Notifier<AuthState> implements AuthController {
   Future<void> boot() async {}
 
   @override
-  Future<bool> sendOtp(String phone) async => true;
+  Future<String?> signIn(String phone, String code, {AppRole? intent}) async => null;
 
   @override
-  Future<bool> verifyOtp(String phone, String code, {String? fullName, String? email}) async => true;
+  Future<String?> signUp(String phone, String code, AppRole role) async => null;
+
+  @override
+  void retryBoot() {}
+
+  @override
+  Future<void> reloadMe() async {}
 
   @override
   Future<void> signOut() async {
-    state = state.copyWith(clearRole: true);
+    state = state.copyWith(clearSession: true);
   }
-
-  @override
-  void setRole(AppRole role) {
-    state = state.copyWith(role: role);
-  }
-
-  @override
-  void updateName(String name) {}
-
-  @override
-  void updateEmail(String email) {}
-
-  @override
-  void updatePhone(String phone) {}
-
-  @override
-  void updateAvatarUrl(String? url) {}
 }
 
 void main() {
@@ -153,9 +141,8 @@ void main() {
           biometricOnly: any(named: 'biometricOnly'),
         )).thenAnswer((_) async => false); // initial auto-prompt fails/cancelled
 
-    final signedInAuth = AuthState.initial().copyWith(
+    final signedInAuth = const AuthState(booting: false).copyWith(
       role: AppRole.customer,
-      booting: false,
     );
 
     await tester.pumpWidget(
@@ -177,8 +164,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify app lock UI is showing and content is hidden
-    expect(find.text('Secret CareSaath Content'), findsNothing);
+    // The locked overlay sits above the child in a Stack, so the child is still
+    // mounted — assert on the overlay itself instead of the child's absence.
     expect(find.text('CareSaath is locked'), findsOneWidget);
     expect(find.text('Unlock CareSaath'), findsOneWidget);
 

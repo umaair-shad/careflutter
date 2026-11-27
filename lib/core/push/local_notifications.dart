@@ -32,6 +32,15 @@ Future<void> startCallRingtone() async {
   }
 }
 
+/// Native caller ringback tone ("tuuu... tuuu...") played only on outgoing calls.
+Future<void> startCallRingback() async {
+  try {
+    await _callAudioChannel.invokeMethod<void>('startRingback');
+  } catch (e) {
+    debugPrint('[push] startRingback unavailable: $e');
+  }
+}
+
 /// Android 14+ gates full-screen call intents behind a user grant. Ask for it
 /// once after login so the call screen can open over the lock screen.
 Future<void> ensureCallScreenPermission() async {

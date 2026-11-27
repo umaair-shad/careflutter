@@ -22,6 +22,34 @@ class AvailabilityWindow {
       );
 }
 
+/// A blackout range published on a public profile (`availabilityBlocks`).
+/// Dates are ISO `YYYY-MM-DD`, inclusive — the same values the booking API
+/// rejects at submit, so the booking form can warn before the customer fills
+/// in the whole request.
+class AvailabilityBlock {
+  const AvailabilityBlock({
+    required this.startDate,
+    required this.endDate,
+    this.reason,
+  });
+
+  final String startDate;
+  final String endDate;
+  final String? reason;
+
+  factory AvailabilityBlock.fromJson(Map<String, dynamic> j) => AvailabilityBlock(
+        startDate: j['startDate'] as String? ?? '',
+        endDate: j['endDate'] as String? ?? '',
+        reason: j['reason'] as String?,
+      );
+
+  bool covers(String isoDate) =>
+      startDate.isNotEmpty &&
+      endDate.isNotEmpty &&
+      isoDate.compareTo(startDate) >= 0 &&
+      isoDate.compareTo(endDate) <= 0;
+}
+
 /// GET `/caregivers` item (`CaregiverSearchItem`): a public, approved caregiver.
 /// `ratePerVisit` is paisa; `ratingAverage` is a Decimal string.
 class CaregiverSearchItem {
@@ -29,6 +57,8 @@ class CaregiverSearchItem {
     required this.id,
     required this.specialty,
     required this.ratePerVisit,
+    this.minRatePerVisit,
+    this.maxRatePerVisit,
     this.experienceYears,
     this.bio,
     required this.ratingAverage,
@@ -42,6 +72,8 @@ class CaregiverSearchItem {
   final String id;
   final String specialty; // Specialty
   final int ratePerVisit;
+  final int? minRatePerVisit;
+  final int? maxRatePerVisit;
   final int? experienceYears;
   final String? bio;
   final String ratingAverage;
@@ -56,6 +88,8 @@ class CaregiverSearchItem {
         id: j['id'] as String,
         specialty: j['specialty'] as String,
         ratePerVisit: (j['ratePerVisit'] as num?)?.toInt() ?? 0,
+        minRatePerVisit: (j['minRatePerVisit'] as num?)?.toInt(),
+        maxRatePerVisit: (j['maxRatePerVisit'] as num?)?.toInt(),
         experienceYears: (j['experienceYears'] as num?)?.toInt(),
         bio: j['bio'] as String?,
         ratingAverage: j['ratingAverage'] as String? ?? '0',
@@ -68,8 +102,32 @@ class CaregiverSearchItem {
       );
 }
 
-/// GET `/caregivers/:id` (`PublicCaregiver`): a search item plus licensing and
-/// availability.
+/// One covered area pin returned on a public caregiver profile (`serviceAreas`).
+class PublicServiceArea {
+  const PublicServiceArea({
+    required this.city,
+    this.label,
+    this.radiusKm,
+  });
+
+  final String city;
+  final String? label;
+  final num? radiusKm;
+
+  factory PublicServiceArea.fromJson(Map<String, dynamic> j) {
+    final radiusMeters = j['radiusMeters'] as num?;
+    final radiusKm = j['radiusKm'] as num? ??
+        (radiusMeters != null ? (radiusMeters / 1000) : null);
+    return PublicServiceArea(
+      city: j['city'] as String? ?? '',
+      label: j['label'] as String?,
+      radiusKm: radiusKm,
+    );
+  }
+}
+
+/// GET `/caregivers/:id` (`PublicCaregiver`): a search item plus licensing,
+/// availability, live availability status, and covered areas.
 class PublicCaregiver {
   const PublicCaregiver({
     required this.caregiver,
@@ -77,6 +135,9 @@ class PublicCaregiver {
     required this.licenseBody,
     required this.createdAt,
     required this.availabilityRules,
+    this.availableNow = false,
+    this.availabilityBlocks = const [],
+    this.serviceAreas = const [],
   });
 
   final CaregiverSearchItem caregiver;
@@ -84,14 +145,26 @@ class PublicCaregiver {
   final String licenseBody; // LicenseBody
   final String createdAt;
   final List<AvailabilityWindow> availabilityRules;
+  final bool availableNow;
+  final List<AvailabilityBlock> availabilityBlocks;
+  final List<PublicServiceArea> serviceAreas;
 
   factory PublicCaregiver.fromJson(Map<String, dynamic> j) => PublicCaregiver(
         caregiver: CaregiverSearchItem.fromJson(j),
-        licenseNumber: j['licenseNumber'] as String? ?? '',
+        licenseNumber: (j['licenseNumber'] as String? ?? '').toUpperCase(),
         licenseBody: j['licenseBody'] as String? ?? '',
         createdAt: j['createdAt'] as String? ?? '',
         availabilityRules: ((j['availabilityRules'] as List?) ?? const [])
             .map((e) => AvailabilityWindow.fromJson(e as Map<String, dynamic>))
+            .toList(growable: false),
+        availableNow: j['availableNow'] as bool? ?? false,
+        availabilityBlocks: ((j['availabilityBlocks'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(AvailabilityBlock.fromJson)
+            .toList(growable: false),
+        serviceAreas: ((j['serviceAreas'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(PublicServiceArea.fromJson)
             .toList(growable: false),
       );
 }

@@ -18,22 +18,19 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/customer_providers.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
+import '../domain/caregiver_directory.dart'
+    show AvailabilityBlock, AvailabilityWindow, CaregiverSearchItem;
 import '../domain/customer_enums.dart';
 import '../domain/patient.dart';
-import 'caregiver_profile_screen.dart' show caregiverProfileProvider;
-
-const _slots = [
-  (nameKey: 'morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
-  (nameKey: 'midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
-  (nameKey: 'afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
-  (nameKey: 'evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
-];
+import 'caregiver_profile_screen.dart'
+    show caregiverProfileProvider, specialtyLabel;
 
 /// The three booking shapes the web offers.
 enum _BookType { single, recurring, immediate }
@@ -52,12 +49,21 @@ String _ymd(DateTime d) =>
 String _hhmm(TimeOfDay t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 typedef _Picked = ({List<int> bytes, String name, String mime});
+
+/// Route arguments when opening [BookScreen] with pre-selected options (e.g.
+/// from Urgent Care / Emergency).
+class BookRouteArgs {
+  const BookRouteArgs({
+    this.ratePerVisit,
+    this.immediate = false,
+    this.addressId,
+  });
+
+  final int? ratePerVisit;
+  final bool immediate;
+  final String? addressId;
+}
 
 /// Create a booking for a caregiver. Supports the single-visit, recurring and
 /// ASAP (immediate) shapes the web offers: patient, address, a date (or a
@@ -68,6 +74,8 @@ class BookScreen extends ConsumerStatefulWidget {
     super.key,
     required this.caregiverId,
     this.ratePerVisit,
+    this.initialImmediate = false,
+    this.initialAddressId,
     this.onAddPatient,
     this.onAddAddress,
     this.onBooked,
@@ -75,6 +83,8 @@ class BookScreen extends ConsumerStatefulWidget {
 
   final String caregiverId;
   final int? ratePerVisit;
+  final bool initialImmediate;
+  final String? initialAddressId;
   /// Adding a patient/address returns the new id so it can be selected at once.
   final Future<String?> Function()? onAddPatient;
   final Future<String?> Function()? onAddAddress;
@@ -88,19 +98,91 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   int _step = 0;
   String? _patientId;
   String? _addressId;
-  _BookType _type = _BookType.single;
+  late _BookType _type =
+      widget.initialImmediate ? _BookType.immediate : _BookType.single;
+
+  @override
+  void initState() {
+    super.initState();
+    final draft = ref.read(customerQuickDraftProvider);
+    _addressId = widget.initialAddressId ?? draft.addressId;
+    if (!widget.initialImmediate) {
+      if (draft.date != null) _date = draft.date!;
+      final hasDraftTime =
+          (draft.timeFrom ?? '').isNotEmpty && (draft.timeTo ?? '').isNotEmpty;
+      if (hasDraftTime) {
+        final parsedFrom = _parseTime(draft.timeFrom!);
+        final parsedTo = _parseTime(draft.timeTo!);
+        final now = DateTime.now();
+        final isToday = _date.year == now.year &&
+            _date.month == now.month &&
+            _date.day == now.day;
+        // If the draft time from Home is now in the past (or < 3 min away),
+        // bump it forward automatically so Confirm never fails with "past time".
+        if (isToday &&
+            _toMinutes(parsedFrom) <= now.hour * 60 + now.minute + 2) {
+          _syncTimeForDate(_date);
+        } else {
+          _from = parsedFrom;
+          _to = parsedTo;
+        }
+      } else {
+        _syncTimeForDate(_date);
+      }
+    }
+  }
+
+  TimeOfDay _parseTime(String hhmm) {
+    final p = hhmm.split(':');
+    return TimeOfDay(
+      hour: int.tryParse(p.first) ?? 10,
+      minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0,
+    );
+  }
+
+  /// Pre-fills a safe future window when Today is picked: current time + 10 min
+  /// rounded up to the next 5-minute multiple (+1 hour duration) so the user
+  /// never hits "choose a future time" while filling out the form.
+  void _syncTimeForDate(DateTime d, {bool preserveIfFuture = false}) {
+    final now = DateTime.now();
+    final isToday =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    if (isToday) {
+      final buffered = now.add(const Duration(minutes: 10));
+      final rem = buffered.minute % 5;
+      final addMin = rem == 0 ? 0 : (5 - rem);
+      final fromDt = DateTime(
+        buffered.year,
+        buffered.month,
+        buffered.day,
+        buffered.hour,
+        buffered.minute,
+      ).add(Duration(minutes: addMin));
+      if (fromDt.day != now.day) {
+        _from = const TimeOfDay(hour: 23, minute: 50);
+        _to = const TimeOfDay(hour: 23, minute: 59);
+        return;
+      }
+      final toDt = fromDt.add(const Duration(hours: 1));
+      _from = TimeOfDay(hour: fromDt.hour, minute: fromDt.minute);
+      _to = toDt.day != now.day
+          ? const TimeOfDay(hour: 23, minute: 59)
+          : TimeOfDay(hour: toDt.hour, minute: toDt.minute);
+    } else if (!preserveIfFuture) {
+      _from = const TimeOfDay(hour: 10, minute: 0);
+      _to = const TimeOfDay(hour: 11, minute: 0);
+    }
+  }
 
   // Single / immediate date.
   DateTime _date = DateTime.now();
   // Recurring range.
   DateTime? _startDate;
   DateTime? _endDate;
-  final Set<int> _weekdays = {}; // 1 = Mon … 7 = Sun (ISO)
+  final Set<int> _weekdays = {1, 2, 3, 4, 5}; // 1 = Mon … 7 = Sun (ISO)
 
-  // Time window.
-  bool _customTime = false;
-  int _slot = 0;
-  TimeOfDay _from = const TimeOfDay(hour: 9, minute: 0);
+  // Specific arrival time window (matches web TimePicker From / To).
+  TimeOfDay _from = const TimeOfDay(hour: 10, minute: 0);
   TimeOfDay _to = const TimeOfDay(hour: 11, minute: 0);
 
   final _promo = TextEditingController();
@@ -115,9 +197,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     super.dispose();
   }
 
-  (String start, String end) get _window => _customTime
-      ? (_hhmm(_from), _hhmm(_to))
-      : (_slots[_slot].start, _slots[_slot].end);
+  (String start, String end) get _window => (_hhmm(_from), _hhmm(_to));
 
   /// Preselect the person/address before the user has to hunt for them. SELF is
   /// the safe default because most bookings are for the account owner.
@@ -157,9 +237,16 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     return '—';
   }
 
-  String _addressLabel(List<Address> addresses) {
+  String _addressFull(List<Address> addresses) {
     for (final a in addresses) {
-      if (a.id == _addressId) return a.label ?? a.addressLine;
+      if (a.id == _addressId) {
+        final label = (a.label ?? '').trim();
+        final line = a.addressLine.trim();
+        if (label.isNotEmpty && line.isNotEmpty && label != line) {
+          return '$label — $line, ${a.city}';
+        }
+        return line.isNotEmpty ? '$line, ${a.city}' : a.city;
+      }
     }
     return '—';
   }
@@ -289,7 +376,6 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       }
     }
     if (_type != _BookType.immediate &&
-        _customTime &&
         _toMinutes(_to) <= _toMinutes(_from)) {
       return t('p4Pay.book.endBeforeStartTime');
     }
@@ -302,12 +388,108 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         (int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0);
   }
 
+  static const _jsDayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  int _jsDayOf(DateTime d) => d.weekday % 7;
+
+  bool _isWindowCovered(
+    List<AvailabilityWindow> rules,
+    int jsDay,
+    String start,
+    String end,
+  ) {
+    if (rules.isEmpty) return true;
+    final s = _minutesFromHhmm(start);
+    final e = _minutesFromHhmm(end);
+    for (final r in rules) {
+      if (r.dayOfWeek == jsDay) {
+        if (_minutesFromHhmm(r.startTime) <= s &&
+            _minutesFromHhmm(r.endTime) >= e) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  String _availableDaysSummary(List<AvailabilityWindow> rules) {
+    final days = rules.map((r) => r.dayOfWeek).toSet().toList()..sort();
+    return days.map((d) => _jsDayShort[d.clamp(0, 6)]).join(', ');
+  }
+
+  String _dayAvailabilitySummary(List<AvailabilityWindow> rules, DateTime date) {
+    final jsDay = _jsDayOf(date);
+    final dayRules = rules.where((r) => r.dayOfWeek == jsDay).toList();
+    final dayName = _jsDayShort[jsDay];
+    if (dayRules.isEmpty) {
+      final avail = _availableDaysSummary(rules);
+      return avail.isEmpty
+          ? 'Not available on $dayName'
+          : 'Not available on $dayName · Available: $avail';
+    }
+    final ranges = dayRules
+        .map((r) => formatTimeRange12(r.startTime, r.endTime))
+        .join(', ');
+    return 'Available $dayName: $ranges';
+  }
+
+  /// Every date this booking would create — used for blackout checks and the
+  /// same occurrence expansion the API performs.
+  List<String> _occurrences() {
+    if (_type == _BookType.immediate) return const [];
+    if (_type == _BookType.single) return [_ymd(_date)];
+    if (_startDate == null || _endDate == null) return const [];
+    final out = <String>[];
+    for (var d = DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
+        !d.isAfter(DateTime(_endDate!.year, _endDate!.month, _endDate!.day));
+        d = d.add(const Duration(days: 1))) {
+      if (_weekdays.contains(d.weekday)) out.add(_ymd(d));
+    }
+    return out;
+  }
+
+  /// Checks blackout dates and weekly hours for the chosen booking. Returns a
+  /// clear human message BEFORE the customer fills in / confirms the request,
+  /// matching the API's own availability guard so submit can't surprise them.
+  String? _availabilityError(
+    List<AvailabilityWindow> rules, [
+    List<AvailabilityBlock> blocks = const [],
+  ]) {
+    if (_type == _BookType.immediate) return null;
+    for (final date in _occurrences()) {
+      for (final b in blocks) {
+        if (b.covers(date)) {
+          return 'Caregiver is unavailable on $date. Please choose another date.';
+        }
+      }
+    }
+    if (rules.isEmpty) return null;
+    final w = _window;
+    if (_type == _BookType.single) {
+      if (!_isWindowCovered(rules, _jsDayOf(_date), w.$1, w.$2)) {
+        return 'Caregiver is not available at this time. ${_dayAvailabilitySummary(rules, _date)}';
+      }
+      return null;
+    }
+    // Recurring: check each chosen ISO weekday (1=Mon..7=Sun → jsDay = d % 7).
+    for (final isoDay in _weekdays) {
+      final jsDay = isoDay % 7;
+      if (!_isWindowCovered(rules, jsDay, w.$1, w.$2)) {
+        final avail = _availableDaysSummary(rules);
+        return 'Caregiver is not available at this time on ${_jsDayShort[jsDay]} (Available: $avail)';
+      }
+    }
+    return null;
+  }
+
   String? _validateStep(
     int step,
     Translate t,
     List<String> caregiverCities,
     List<Address> addresses,
-  ) {
+    List<AvailabilityWindow> rules, [
+    List<AvailabilityBlock> blocks = const [],
+  ]) {
     if (step == 0) {
       if (_patientId == null) return t('p4Customer.book.selectPatient');
       if (_addressId == null) return t('p4Customer.book.selectAddress');
@@ -320,26 +502,50 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       }
       return null;
     }
-    if (step == 1) return _validate(t, caregiverCities, addresses);
-    return _validate(t, caregiverCities, addresses);
+    final baseErr = _validate(t, caregiverCities, addresses);
+    if (baseErr != null) return baseErr;
+    return _availabilityError(rules, blocks);
+  }
+
+  void _goToStep(
+    int target,
+    Translate t,
+    List<String> caregiverCities,
+    List<Address> addresses,
+    List<AvailabilityWindow> rules, [
+    List<AvailabilityBlock> blocks = const [],
+  ]) {
+    if (target == _step || _saving) return;
+    if (target < _step) {
+      setState(() {
+        _submitted = false;
+        _step = target;
+      });
+      return;
+    }
+    setState(() => _submitted = true);
+    for (var s = _step; s < target; s++) {
+      final err = _validateStep(s, t, caregiverCities, addresses, rules, blocks);
+      if (err != null) {
+        AppToast.show(context, err, error: true);
+        if (s != _step) setState(() => _step = s);
+        return;
+      }
+    }
+    setState(() {
+      _submitted = false;
+      _step = target;
+    });
   }
 
   void _next(
     Translate t,
     List<String> caregiverCities,
     List<Address> addresses,
-  ) {
-    setState(() => _submitted = true);
-    final err = _validateStep(_step, t, caregiverCities, addresses);
-    if (err != null) {
-      AppToast.show(context, err, error: true);
-      return;
-    }
-    setState(() {
-      _submitted = false;
-      _step += 1;
-    });
-  }
+    List<AvailabilityWindow> rules, [
+    List<AvailabilityBlock> blocks = const [],
+  ]) =>
+      _goToStep(_step + 1, t, caregiverCities, addresses, rules, blocks);
 
 
   int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
@@ -347,19 +553,25 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   Future<void> _confirm() async {
     final t = ref.read(translateProvider);
     setState(() => _submitted = true);
-    final caregiverCities = ref
-            .read(caregiverProfileProvider(widget.caregiverId))
-            .asData
-            ?.value
-            .caregiver
-            .serviceArea
-            .cities ??
-        const <String>[];
+    final profile =
+        ref.read(caregiverProfileProvider(widget.caregiverId)).asData?.value;
+    final caregiverCities =
+        profile?.caregiver.serviceArea.cities ?? const <String>[];
     final addresses =
         ref.read(customerAddressesProvider).asData?.value ?? const <Address>[];
     final err = _validate(t, caregiverCities, addresses);
     if (err != null) {
       AppToast.show(context, err, error: true);
+      return;
+    }
+    // Same check as the step guard, repeated at Confirm in case availability
+    // changed while the form was open — never let submit be the first notice.
+    final availErr = _availabilityError(
+      profile?.availabilityRules ?? const <AvailabilityWindow>[],
+      profile?.availabilityBlocks ?? const <AvailabilityBlock>[],
+    );
+    if (availErr != null) {
+      AppToast.show(context, availErr, error: true);
       return;
     }
     setState(() => _saving = true);
@@ -450,16 +662,19 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     final t = ref.watch(translateProvider);
     final patients = ref.watch(customerPatientsProvider);
     final addresses = ref.watch(customerAddressesProvider);
-    // Non-blocking: the guard only needs the cities, and an empty list (or a
-    // still-loading/error profile) means no restriction, matching the web.
-    final caregiverCities = ref
-            .watch(caregiverProfileProvider(widget.caregiverId))
-            .asData
-            ?.value
-            .caregiver
-            .serviceArea
-            .cities ??
-        const <String>[];
+    final profile = ref
+        .watch(caregiverProfileProvider(widget.caregiverId))
+        .asData
+        ?.value;
+    final caregiverCities =
+        profile?.caregiver.serviceArea.cities ?? const <String>[];
+    final availabilityRules =
+        profile?.availabilityRules ?? const <AvailabilityWindow>[];
+    final availabilityBlocks =
+        profile?.availabilityBlocks ?? const <AvailabilityBlock>[];
+    final canBookImmediate =
+        widget.initialImmediate || (profile?.availableNow ?? false);
+    final availWarning = _availabilityError(availabilityRules, availabilityBlocks);
     final c = context.care;
     final patientList = patients.asData?.value ?? const <PatientProfile>[];
     final addressList = addresses.asData?.value ?? const <Address>[];
@@ -482,137 +697,239 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             child: Row(
               children: [
                 _StepPill(
-                    number: 1,
-                    label: t('p4Customer.book.stepWho'),
-                    active: _step == 0,
-                    done: _step > 0),
+                  number: 1,
+                  label: t('p4Customer.book.stepWho'),
+                  active: _step == 0,
+                  done: _step > 0,
+                  onTap: () => _goToStep(
+                      0, t, caregiverCities, addressList, availabilityRules, availabilityBlocks),
+                ),
                 const SizedBox(width: Space.sm),
                 _StepPill(
-                    number: 2,
-                    label: t('p4Customer.book.stepWhen'),
-                    active: _step == 1,
-                    done: _step > 1),
+                  number: 2,
+                  label: t('p4Customer.book.stepWhen'),
+                  active: _step == 1,
+                  done: _step > 1,
+                  onTap: () => _goToStep(
+                      1, t, caregiverCities, addressList, availabilityRules, availabilityBlocks),
+                ),
                 const SizedBox(width: Space.sm),
                 _StepPill(
-                    number: 3,
-                    label: t('p4Customer.book.stepReview'),
-                    active: _step == 2,
-                    done: false),
+                  number: 3,
+                  label: t('p4Customer.book.stepReview'),
+                  active: _step == 2,
+                  done: false,
+                  onTap: () => _goToStep(
+                      2, t, caregiverCities, addressList, availabilityRules, availabilityBlocks),
+                ),
               ],
             ),
           ),
+          // Upfront availability notice so the user never fills the whole form
+          // only to discover on Confirm that the caregiver isn't available.
+          if (availWarning != null && _step != 2) ...[
+            _AvailabilityBanner(
+              text: availWarning,
+              isWarning: true,
+            ),
+            const SizedBox(height: Space.md),
+          ],
           Expanded(
-            child: ListView(
-              children: [
+            child: RefreshIndicator(
+              color: c.brand(700),
+              onRefresh: () async {
+                ref.invalidate(customerPatientsProvider);
+                ref.invalidate(customerAddressesProvider);
+                ref.invalidate(caregiverProfileProvider(widget.caregiverId));
+                await Future.wait([
+                  ref
+                      .read(customerPatientsProvider.future)
+                      .catchError((_) => <PatientProfile>[]),
+                  ref
+                      .read(customerAddressesProvider.future)
+                      .catchError((_) => <Address>[]),
+                ]);
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
                 if (_step == 0) ...[
-                _SectionHead(t('p4Customer.book.whoNeedsCare')),
-                patients.when(
-                  loading: () => const Skeleton(height: 56),
-                  error: (e, _) => ErrorView(
-                      error: e,
-                      onRetry: () => ref.invalidate(customerPatientsProvider)),
-                  data: (list) => list.isEmpty
-                      ? _AddPrompt(
-                          label: t('p4Customer.book.addPatient'),
-                          icon: LucideIcons.userPlus,
-                          onTap: widget.onAddPatient == null
+                  if (profile != null) ...[
+                    _CaregiverMiniCard(t: t, cg: profile.caregiver),
+                    const SizedBox(height: Space.lg),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.all(Space.lg),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(Radii.xl),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SectionHeadWithAction(
+                          title: t('p4Customer.book.whoNeedsCare'),
+                          actionLabel: widget.onAddPatient == null
+                              ? null
+                              : t('p4Customer.emergency.add'),
+                          onAction: widget.onAddPatient == null
                               ? null
                               : () async {
                                   final id = await widget.onAddPatient!();
                                   if (id != null && mounted) {
-                                    setState(() => _patientId = id);
-                                  }
-                                })
-                      : Column(
-                          children: [
-                            _ChoiceWrap(
-                              options: [
-                                for (final p in list)
-                                  (
-                                    id: p.id,
-                                    label: '${p.name} · ${p.relationship == 'SELF' ? t('p4Customer.book.you') : t('p4Customer.book.family')}',
-                                    sub: (p.medicalContext ?? '').trim(),
-                                  )
-                              ],
-                              selected: _patientId,
-                              onSelect: (id) =>
-                                  setState(() => _patientId = id),
-                            ),
-                            if (_submitted && _patientId == null)
-                              _FieldError(t('p4Customer.book.selectPatient')),
-                            if (widget.onAddPatient != null) ...[
-                              const SizedBox(height: Space.sm),
-                              AppButton(
-                                label: t('p4Customer.book.addPatient'),
-                                icon: LucideIcons.userPlus,
-                                variant: ButtonVariant.secondary,
-                                onPressed: () async {
-                                  final id = await widget.onAddPatient!();
-                                  if (id != null && mounted) {
+                                    ref.invalidate(customerPatientsProvider);
                                     setState(() => _patientId = id);
                                   }
                                 },
-                              ),
-                            ],
-                          ],
                         ),
-                ),
-                const SizedBox(height: Space.xl),
-                _SectionHead(t('p4Customer.book.where')),
-                addresses.when(
-                  loading: () => const Skeleton(height: 56),
-                  error: (e, _) => ErrorView(
-                      error: e,
-                      onRetry: () => ref.invalidate(customerAddressesProvider)),
-                  data: (list) => list.isEmpty
-                      ? _AddPrompt(
-                          label: t('p4Customer.book.addAddress'),
-                          icon: LucideIcons.mapPinPlus,
-                          onTap: widget.onAddAddress == null
+                        patients.when(
+                          loading: () => const Skeleton(height: 54),
+                          error: (e, _) => ErrorView(
+                              error: e,
+                              onRetry: () =>
+                                  ref.invalidate(customerPatientsProvider)),
+                          data: (list) => list.isEmpty
+                              ? _AddPrompt(
+                                  label: t('p4Customer.book.addPatient'),
+                                  icon: LucideIcons.userPlus,
+                                  onTap: widget.onAddPatient == null
+                                      ? null
+                                      : () async {
+                                          final id =
+                                              await widget.onAddPatient!();
+                                          if (id != null && mounted) {
+                                            ref.invalidate(
+                                                customerPatientsProvider);
+                                            setState(() => _patientId = id);
+                                          }
+                                        },
+                                )
+                              : Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    AppSelectField<String>(
+                                      title: t('p4Customer.book.whoNeedsCare'),
+                                      icon: LucideIcons.user,
+                                      value: list.any((p) => p.id == _patientId)
+                                          ? _patientId
+                                          : list.first.id,
+                                      options: [
+                                        for (final p in list)
+                                          (
+                                            value: p.id,
+                                            label:
+                                                '${p.name} · ${p.relationship == 'SELF' ? t('p4Customer.book.you') : t('p4Customer.book.family')}',
+                                          ),
+                                      ],
+                                      onChanged: (id) =>
+                                          setState(() => _patientId = id),
+                                    ),
+                                    if (_submitted && _patientId == null)
+                                      _FieldError(
+                                          t('p4Customer.book.selectPatient')),
+                                  ],
+                                ),
+                        ),
+                        const SizedBox(height: Space.lg),
+                        Divider(height: 1, color: c.border),
+                        const SizedBox(height: Space.lg),
+                        _SectionHeadWithAction(
+                          title: t('p4Customer.book.where'),
+                          actionLabel: widget.onAddAddress == null
+                              ? null
+                              : t('p4Customer.emergency.add'),
+                          onAction: widget.onAddAddress == null
                               ? null
                               : () async {
                                   final id = await widget.onAddAddress!();
                                   if (id != null && mounted) {
+                                    ref.invalidate(customerAddressesProvider);
                                     setState(() => _addressId = id);
                                   }
-                                })
-                      : Column(
-                          children: [
-                            _ChoiceColumn(
-                              options: [
-                                for (final a in list)
-                                  (
-                                    id: a.id,
-                                    label: a.label ?? a.addressLine,
-                                    sub: caregiverCities.isNotEmpty &&
-                                            !caregiverCities.contains(a.city)
-                                        ? '${a.city} · ${t('p4Customer.book.outOfArea')}'
-                                        : a.city,
-                                  )
-                              ],
-                              selected: _addressId,
-                              onSelect: (id) =>
-                                  setState(() => _addressId = id),
-                            ),
-                            if (_submitted && _addressId == null)
-                              _FieldError(t('p4Customer.book.selectAddress')),
-                            if (widget.onAddAddress != null) ...[
-                              const SizedBox(height: Space.sm),
-                              AppButton(
+                                },
+                        ),
+                        addresses.when(
+                          loading: () => const Skeleton(height: 54),
+                          error: (e, _) => ErrorView(
+                              error: e,
+                              onRetry: () =>
+                                  ref.invalidate(customerAddressesProvider)),
+                          data: (list) {
+                            if (list.isEmpty) {
+                              return _AddPrompt(
                                 label: t('p4Customer.book.addAddress'),
                                 icon: LucideIcons.mapPinPlus,
-                                variant: ButtonVariant.secondary,
-                                onPressed: () async {
-                                  final id = await widget.onAddAddress!();
-                                  if (id != null && mounted) {
-                                    setState(() => _addressId = id);
-                                  }
-                                },
-                              ),
-                            ],
-                          ],
+                                onTap: widget.onAddAddress == null
+                                    ? null
+                                    : () async {
+                                        final id = await widget.onAddAddress!();
+                                        if (id != null && mounted) {
+                                          ref.invalidate(
+                                              customerAddressesProvider);
+                                          setState(() => _addressId = id);
+                                        }
+                                      },
+                              );
+                            }
+                            final selectedAddr = list.firstWhere(
+                              (a) => a.id == _addressId,
+                              orElse: () => list.first,
+                            );
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AppSelectField<String>(
+                                  title: t('p4Customer.book.where'),
+                                  icon: LucideIcons.mapPin,
+                                  value: selectedAddr.id,
+                                  options: [
+                                    for (final a in list)
+                                      (
+                                        value: a.id,
+                                        label: caregiverCities.isNotEmpty &&
+                                                !caregiverCities
+                                                    .contains(a.city)
+                                            ? '${a.label ?? a.addressLine} (${a.city} · ${t('p4Customer.book.outOfArea')})'
+                                            : '${a.label ?? a.addressLine} · ${a.city}',
+                                      ),
+                                  ],
+                                  onChanged: (id) =>
+                                      setState(() => _addressId = id),
+                                ),
+                                if (selectedAddr.addressLine.isNotEmpty) ...[
+                                  const SizedBox(height: Space.xs + 2),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(LucideIcons.navigation,
+                                          size: 13, color: c.textMuted),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: AppText(
+                                          '${selectedAddr.addressLine}, ${selectedAddr.city}',
+                                          variant: TypeVariant.caption,
+                                          color: c.textMuted,
+                                          maxLines: 2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                if (_submitted && _addressId == null)
+                                  _FieldError(
+                                      t('p4Customer.book.selectAddress')),
+                              ],
+                            );
+                          },
                         ),
-                ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Space.lg),
+                  _BookingAssuranceCard(),
                 ],
                 if (_step == 1) ...[
                 _SectionHead(t('p4Pay.book.bookingType')),
@@ -623,8 +940,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     SegmentOption(_BookType.single, t('p4Pay.book.type.single')),
                     SegmentOption(
                         _BookType.recurring, t('p4Pay.book.type.recurring')),
-                    SegmentOption(
-                        _BookType.immediate, t('p4Pay.book.type.immediate')),
+                    if (canBookImmediate)
+                      SegmentOption(
+                          _BookType.immediate, t('p4Pay.book.type.immediate')),
                   ],
                 ),
                 if (_type == _BookType.immediate) ...[
@@ -699,56 +1017,39 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     _FieldError(t('p4Pay.book.pickWeekday')),
                 ] else if (_type != _BookType.immediate) ...[
                   _SectionHead(t('p4Customer.book.chooseDate')),
-                  _DatePicker(
-                      date: _date, onSelect: (d) => setState(() => _date = d)),
+                  _SingleDateField(
+                    date: _date,
+                    onChanged: (d) => setState(() {
+                      _date = d;
+                      _syncTimeForDate(d);
+                    }),
+                  ),
                 ],
                 if (_type != _BookType.immediate) ...[
                   const SizedBox(height: Space.xl),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppText(t('p4Customer.book.chooseTime'),
-                            variant: TypeVariant.lead,
-                            weight: AppFontWeight.extrabold,
-                            color: c.text,
-                            maxLines: 1),
-                      ),
-                      GestureDetector(
-                        onTap: () => setState(() => _customTime = !_customTime),
-                        behavior: HitTestBehavior.opaque,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_customTime ? LucideIcons.clock : LucideIcons.sliders,
-                                size: 15, color: c.brand(700)),
-                            const SizedBox(width: 4),
-                            AppText(
-                              _customTime
-                                  ? t('p4Pay.book.usePresets')
-                                  : t('p4Pay.book.custom'),
-                              variant: TypeVariant.small,
-                              weight: AppFontWeight.bold,
-                              color: c.brand(700),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  _SectionHead(t('p4Customer.book.chooseTime')),
+                  _CustomTimeRow(
+                    t: t,
+                    from: _from,
+                    to: _to,
+                    onFrom: (v) => setState(() {
+                      _from = v;
+                      if (_toMinutes(_to) <= _toMinutes(v)) {
+                        final endMin = (_toMinutes(v) + 60).clamp(0, 23 * 60 + 59);
+                        _to = TimeOfDay(hour: endMin ~/ 60, minute: endMin % 60);
+                      }
+                    }),
+                    onTo: (v) => setState(() => _to = v),
                   ),
-                  const SizedBox(height: Space.md),
-                  if (_customTime)
-                    _CustomTimeRow(
-                      t: t,
-                      from: _from,
-                      to: _to,
-                      onFrom: (v) => setState(() => _from = v),
-                      onTo: (v) => setState(() => _to = v),
-                    )
-                  else
-                    _SlotPicker(
-                        t: t,
-                        selected: _slot,
-                        onSelect: (i) => setState(() => _slot = i)),
+                  if (availabilityRules.isNotEmpty &&
+                      _type == _BookType.single &&
+                      availWarning == null) ...[
+                    const SizedBox(height: Space.sm),
+                    _AvailabilityBanner(
+                      text: _dayAvailabilitySummary(availabilityRules, _date),
+                      isWarning: false,
+                    ),
+                  ],
                 ],
                 const SizedBox(height: Space.xl),
                 _SectionHead(t('p4Pay.book.promoCode')),
@@ -769,26 +1070,128 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                 const SizedBox(height: Space.lg),
                 ],
                 if (_step == 2) ...[
+                  if (profile != null) ...[
+                    _CaregiverMiniCard(t: t, cg: profile.caregiver),
+                    const SizedBox(height: Space.lg),
+                  ],
                   _SectionHead(t('p4Customer.book.reviewTitle')),
-                  _ReviewRow(
-                      label: t('p4Customer.book.patient'),
-                      value: _patientName(patientList)),
-                  _ReviewRow(
-                      label: t('p4Customer.book.address'),
-                      value: _addressLabel(addressList)),
-                  _ReviewRow(
-                      label: t('p4Customer.book.schedule'),
-                      value: _scheduleSummary(t)),
-                  _ReviewRow(
-                      label: t('p4Customer.book.visits', {'n': _visitCount()}),
-                      value: t('p4Pay.book.type.${_type.name}')),
-                  if (_prescription != null)
-                    _ReviewRow(
-                        label: t('p4Pay.book.prescription'),
-                        value: _prescription!.name),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(Radii.xl),
+                      border: Border.all(color: c.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black
+                              .withValues(alpha: c.isDark ? 0.22 : 0.04),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        _ReviewTile(
+                          icon: LucideIcons.user,
+                          label: t('p4Customer.book.patient'),
+                          value: _patientName(patientList),
+                          onEdit: () => setState(() => _step = 0),
+                        ),
+                        Divider(
+                            height: 1,
+                            color: c.border,
+                            indent: Space.md,
+                            endIndent: Space.md),
+                        _ReviewTile(
+                          icon: LucideIcons.mapPin,
+                          label: t('p4Customer.book.address'),
+                          value: _addressFull(addressList),
+                          onEdit: () => setState(() => _step = 0),
+                        ),
+                        Divider(
+                            height: 1,
+                            color: c.border,
+                            indent: Space.md,
+                            endIndent: Space.md),
+                        _ReviewTile(
+                          icon: LucideIcons.calendarClock,
+                          label: t('p4Customer.book.schedule'),
+                          value: _scheduleSummary(t),
+                          onEdit: () => setState(() => _step = 1),
+                        ),
+                        Divider(
+                            height: 1,
+                            color: c.border,
+                            indent: Space.md,
+                            endIndent: Space.md),
+                        _ReviewTile(
+                          icon: _type == _BookType.immediate
+                              ? LucideIcons.zap
+                              : (_type == _BookType.recurring
+                                  ? LucideIcons.repeat
+                                  : LucideIcons.calendarCheck),
+                          label: t('p4Pay.book.bookingType'),
+                          value:
+                              '${t('p4Pay.book.type.${_type.name}')} · ${t('p4Customer.book.visits', {'n': _visitCount()})}',
+                        ),
+                        if (_promo.text.trim().isNotEmpty) ...[
+                          Divider(
+                              height: 1,
+                              color: c.border,
+                              indent: Space.md,
+                              endIndent: Space.md),
+                          _ReviewTile(
+                            icon: LucideIcons.ticket,
+                            label: t('p4Pay.book.promoCode'),
+                            value: _promo.text.trim().toUpperCase(),
+                            onEdit: () => setState(() => _step = 1),
+                          ),
+                        ],
+                        if (_prescription != null) ...[
+                          Divider(
+                              height: 1,
+                              color: c.border,
+                              indent: Space.md,
+                              endIndent: Space.md),
+                          _ReviewTile(
+                            icon: LucideIcons.fileText,
+                            label: t('p4Pay.book.prescription'),
+                            value: _prescription!.name,
+                            onEdit: () => setState(() => _step = 1),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Space.md),
+                  Container(
+                    padding: const EdgeInsets.all(Space.md),
+                    decoration: BoxDecoration(
+                      color: c.brand(50).withValues(alpha: c.isDark ? 0.16 : 0.7),
+                      borderRadius: BorderRadius.circular(Radii.lg),
+                      border: Border.all(
+                          color: c.brand(200).withValues(alpha: 0.7)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.shieldCheck,
+                            size: 18, color: c.brand(700)),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: AppText(
+                            'No upfront charge — pay by Cash or Card after your visit is completed.',
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.semibold,
+                            color: c.brand(800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: Space.lg),
                 ],
               ],
+            ),
             ),
           ),
           // The figure that matters, on a soft mint panel — the Confirm button
@@ -852,7 +1255,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                           if (_step == 2) {
                             _confirm();
                           } else {
-                            _next(t, caregiverCities, addressList);
+                            _next(t, caregiverCities, addressList,
+                                availabilityRules, availabilityBlocks);
                           }
                         },
                 ),
@@ -1019,18 +1423,71 @@ class _CustomTimeRow extends StatelessWidget {
   final ValueChanged<TimeOfDay> onFrom;
   final ValueChanged<TimeOfDay> onTo;
 
+  /// One tap picks a whole one-hour window instead of dialling every minute.
+  static const _quickSlots = [
+    TimeOfDay(hour: 8, minute: 0),
+    TimeOfDay(hour: 9, minute: 0),
+    TimeOfDay(hour: 10, minute: 0),
+    TimeOfDay(hour: 11, minute: 0),
+    TimeOfDay(hour: 12, minute: 0),
+    TimeOfDay(hour: 14, minute: 0),
+    TimeOfDay(hour: 16, minute: 0),
+    TimeOfDay(hour: 18, minute: 0),
+    TimeOfDay(hour: 20, minute: 0),
+  ];
+
+  void _applyQuickSlot(TimeOfDay slot) {
+    onFrom(slot);
+    final end = (slot.hour * 60 + slot.minute + 60).clamp(0, 23 * 60 + 59);
+    onTo(TimeOfDay(hour: end ~/ 60, minute: end % 60));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: _TimeButton(
-              label: t('p4Pay.book.from'), value: from, onChanged: onFrom),
+        Row(
+          children: [
+            Expanded(
+              child: _TimeButton(
+                  label: t('p4Pay.book.from'), value: from, onChanged: onFrom),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: _TimeButton(
+                  label: t('p4Pay.book.to'), value: to, onChanged: onTo),
+            ),
+          ],
         ),
-        const SizedBox(width: Space.md),
-        Expanded(
-          child: _TimeButton(
-              label: t('p4Pay.book.to'), value: to, onChanged: onTo),
+        const SizedBox(height: Space.sm),
+        AppText('Quick 1-hour slots',
+            variant: TypeVariant.caption, color: c.textMuted),
+        const SizedBox(height: Space.xs),
+        Wrap(
+          spacing: Space.xs,
+          runSpacing: Space.xs,
+          children: [
+            for (final slot in _quickSlots)
+              InkWell(
+                onTap: () => _applyQuickSlot(slot),
+                borderRadius: BorderRadius.circular(Radii.md),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Space.sm, vertical: Space.xs),
+                  decoration: BoxDecoration(
+                    color: c.surfaceMuted,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: AppText(formatTimeOfDay12(slot),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.semibold,
+                      color: c.brand(700)),
+                ),
+              ),
+          ],
         ),
       ],
     );
@@ -1058,8 +1515,14 @@ class _TimeButton extends StatelessWidget {
         InkWell(
           borderRadius: BorderRadius.circular(Radii.md),
           onTap: () async {
-            final picked =
-                await showTimePicker(context: context, initialTime: value);
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: value,
+              builder: (pickerCtx, child) => Directionality(
+                textDirection: TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            );
             if (picked != null) onChanged(picked);
           },
           child: Container(
@@ -1159,112 +1622,103 @@ class _PrescriptionPicker extends StatelessWidget {
   }
 }
 
-class _ChoiceWrap extends StatelessWidget {
-  const _ChoiceWrap(
-      {required this.options, required this.selected, required this.onSelect});
-  final List<({String id, String label, String sub})> options;
-  final String? selected;
-  final ValueChanged<String> onSelect;
+class _SectionHeadWithAction extends StatelessWidget {
+  const _SectionHeadWithAction({
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Wrap(
-      spacing: Space.sm,
-      runSpacing: Space.sm,
-      children: [
-        for (final o in options)
-          GestureDetector(
-            onTap: () => onSelect(o.id),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 10),
-              decoration: BoxDecoration(
-                color: selected == o.id ? c.brand(700) : c.surface,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                    color: selected == o.id ? c.brand(700) : c.border),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(o.label,
-                      variant: TypeVariant.small,
-                      weight: AppFontWeight.semibold,
-                      color: selected == o.id
-                          ? (c.isDark ? c.brand(950) : Colors.white)
-                          : c.text),
-                  if (o.sub.isNotEmpty)
-                    AppText(o.sub,
-                        variant: TypeVariant.caption,
-                        color: selected == o.id
-                            ? (c.isDark ? c.brand(950) : c.brand(50))
-                            : c.textMuted,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: AppText(
+              title,
+              variant: TypeVariant.lead,
+              weight: AppFontWeight.extrabold,
+              color: c.text,
+              maxLines: 1,
             ),
           ),
-      ],
-    );
-  }
-}
-
-class _ChoiceColumn extends StatelessWidget {
-  const _ChoiceColumn(
-      {required this.options, required this.selected, required this.onSelect});
-  final List<({String id, String label, String sub})> options;
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Column(
-      children: [
-        for (final o in options)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.sm),
-            child: GestureDetector(
-              onTap: () => onSelect(o.id),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.all(Space.md),
+          if (actionLabel != null && onAction != null)
+            PressScale(
+              onTap: onAction,
+              scale: 0.96,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: selected == o.id ? c.brand(50) : c.surface,
-                  borderRadius: BorderRadius.circular(Radii.md),
-                  border: Border.all(
-                      color: selected == o.id ? c.brand(400) : c.border,
-                      width: selected == o.id ? 2 : 1),
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                  border: Border.all(color: c.brand(200)),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.mapPin,
-                        size: 20, color: c.brand(700)),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppText(o.label, weight: AppFontWeight.semibold, maxLines: 1),
-                          AppText(o.sub,
-                              variant: TypeVariant.small,
-                              color: c.textMuted,
-                              maxLines: 1),
-                        ],
-                      ),
+                    Icon(LucideIcons.plus, size: 13, color: c.brand(700)),
+                    const SizedBox(width: 4),
+                    AppText(
+                      actionLabel!,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: c.brand(700),
                     ),
-                    if (selected == o.id)
-                      Icon(LucideIcons.circleCheck, color: c.brand(700), size: 20),
                   ],
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AvailabilityBanner extends StatelessWidget {
+  const _AvailabilityBanner({required this.text, required this.isWarning});
+  final String text;
+  final bool isWarning;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final bg = isWarning ? c.dangerSoft : c.brand(50);
+    final border = isWarning ? c.feedback('danger200') : c.brand(200);
+    final fg = isWarning ? c.feedback('danger700') : c.brand(700);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            isWarning ? LucideIcons.clockAlert : LucideIcons.clock,
+            size: 16,
+            color: fg,
           ),
-      ],
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: AppText(
+              text,
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1286,178 +1740,132 @@ class _AddPrompt extends StatelessWidget {
   }
 }
 
-class _DatePicker extends StatelessWidget {
-  const _DatePicker({required this.date, required this.onSelect});
+/// Clean calendar date picker matching web parity + quick Today / Tomorrow
+/// shortcuts so the user never scrolls through tall bulky date cards.
+class _SingleDateField extends StatelessWidget {
+  const _SingleDateField({required this.date, required this.onChanged});
   final DateTime date;
-  final ValueChanged<DateTime> onSelect;
+  final ValueChanged<DateTime> onChanged;
 
-  static const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final today = DateTime.now();
-    return SizedBox(
-      height: 96,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: 14,
-        separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
-        itemBuilder: (_, i) {
-          final d = DateTime(today.year, today.month, today.day + i);
-          final on = d.year == date.year && d.month == date.month && d.day == date.day;
-          return GestureDetector(
-            onTap: () => onSelect(d),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              width: 58,
-              decoration: BoxDecoration(
-                color: on ? c.brand(700) : c.surface,
-                borderRadius: BorderRadius.circular(Radii.md),
-                border: Border.all(color: on ? c.brand(700) : c.border),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppText(_wd[d.weekday - 1],
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.semibold,
-                      color: on
-                          ? (c.isDark ? c.brand(950) : Colors.white)
-                          : c.textMuted),
-                  const SizedBox(height: 4),
-                  AppText('${d.day}',
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                      color: on
-                          ? (c.isDark ? c.brand(950) : Colors.white)
-                          : c.text),
-                  AppText('${_months[d.month - 1]} ${d.year}',
-                      variant: TypeVariant.caption,
-                      color: on
-                          ? (c.isDark ? c.brand(950) : Colors.white)
-                          : c.textMuted),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _SlotPicker extends StatelessWidget {
-  const _SlotPicker(
-      {required this.t, required this.selected, required this.onSelect});
-  final Translate t;
-  final int selected;
-  final ValueChanged<int> onSelect;
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Wrap(
-      spacing: Space.sm,
-      runSpacing: Space.sm,
-      children: [
-        for (var i = 0; i < _slots.length; i++)
-          GestureDetector(
-            onTap: () => onSelect(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 12),
-              decoration: BoxDecoration(
-                color: selected == i ? c.brand(50) : c.surface,
-                borderRadius: BorderRadius.circular(Radii.md),
-                border: Border.all(
-                    color: selected == i ? c.brand(400) : c.border,
-                    width: selected == i ? 2 : 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(_slots[i].icon, size: 18, color: c.brand(700)),
-                  const SizedBox(width: Space.sm),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText(t('p4Customer.book.slots.${_slots[i].nameKey}'),
-                          variant: TypeVariant.small, weight: AppFontWeight.bold),
-                      AppText('${_slots[i].start}–${_slots[i].end}',
-                          variant: TypeVariant.caption, color: c.textMuted),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    final isToday = _sameDay(date, today);
+    final isTomorrow = _sameDay(date, tomorrow);
+
+    Widget quickChip(String label, bool active, VoidCallback onTap) {
+      return PressScale(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? c.brand(700) : c.surface,
+            borderRadius: BorderRadius.circular(Radii.pill),
+            border: Border.all(color: active ? c.brand(700) : c.border),
           ),
+          child: AppText(
+            label,
+            variant: TypeVariant.caption,
+            weight: AppFontWeight.bold,
+            color: active ? Colors.white : c.text,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppDateField(
+          value: date,
+          firstDate: today,
+          lastDate: today.add(const Duration(days: 60)),
+          onChanged: onChanged,
+        ),
+        const SizedBox(height: Space.sm),
+        Row(
+          children: [
+            quickChip('Today', isToday, () => onChanged(today)),
+            const SizedBox(width: Space.xs + 2),
+            quickChip('Tomorrow', isTomorrow, () => onChanged(tomorrow)),
+          ],
+        ),
       ],
     );
   }
 }
 
-/// Compact 3-step progress. Each pill takes equal width so Urdu/English labels
-/// cannot push the row into an overflow.
+/// Compact 3-step progress. Tappable so users can jump between steps cleanly.
 class _StepPill extends StatelessWidget {
   const _StepPill({
     required this.number,
     required this.label,
     required this.active,
     required this.done,
+    this.onTap,
   });
 
   final int number;
   final String label;
   final bool active;
   final bool done;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final color = active ? c.brand(700) : (done ? c.brand(400) : c.border);
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: Space.sm),
-        decoration: BoxDecoration(
-          color: active ? c.brand(50) : c.surface,
-          borderRadius: BorderRadius.circular(Radii.md),
-          border: Border.all(color: color),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active || done ? color : c.surfaceMuted,
-                shape: BoxShape.circle,
+      child: PressScale(
+        onTap: onTap,
+        scale: 0.97,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          decoration: BoxDecoration(
+            color: active ? c.brand(50) : c.surface,
+            borderRadius: BorderRadius.circular(Radii.md),
+            border: Border.all(color: color),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active || done ? color : c.surfaceMuted,
+                  shape: BoxShape.circle,
+                ),
+                child: AppText(
+                  done ? '✓' : '$number',
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  numeric: true,
+                  color: active || done
+                      ? (c.isDark ? c.brand(950) : Colors.white)
+                      : c.textMuted,
+                ),
               ),
-              child: AppText(
-                done ? '✓' : '$number',
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.bold,
-                numeric: true,
-                color: active || done
-                    ? (c.isDark ? c.brand(950) : Colors.white)
-                    : c.textMuted,
+              const SizedBox(width: 6),
+              Flexible(
+                child: AppText(
+                  label,
+                  variant: TypeVariant.caption,
+                  weight: active ? AppFontWeight.bold : AppFontWeight.medium,
+                  color: active ? c.brand(800) : c.textMuted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: AppText(
-                label,
-                variant: TypeVariant.caption,
-                weight: active ? AppFontWeight.bold : AppFontWeight.medium,
-                color: active ? c.brand(800) : c.textMuted,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1483,37 +1891,229 @@ class _FieldError extends StatelessWidget {
   }
 }
 
-class _ReviewRow extends StatelessWidget {
-  const _ReviewRow({required this.label, required this.value});
+class _ReviewTile extends StatelessWidget {
+  const _ReviewTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onEdit,
+  });
+
+  final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     return Padding(
-      padding: const EdgeInsets.only(bottom: Space.md),
+      padding: const EdgeInsets.all(Space.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 96,
-            child: AppText(
-              label,
-              variant: TypeVariant.small,
-              color: c.textMuted,
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
             ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 17, color: c.brand(700)),
           ),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(
-              value,
-              variant: TypeVariant.body,
-              weight: AppFontWeight.semibold,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(
+                  label,
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                ),
+                const SizedBox(height: 2),
+                AppText(
+                  value,
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.bold,
+                  color: c.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
+          if (onEdit != null) ...[
+            const SizedBox(width: Space.sm),
+            GestureDetector(
+              onTap: onEdit,
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: AppText(
+                  'Edit',
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  color: c.brand(700),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CaregiverMiniCard extends StatelessWidget {
+  const _CaregiverMiniCard({required this.t, required this.cg});
+  final Translate t;
+  final CaregiverSearchItem cg;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final name = cg.user.fullName.isEmpty
+        ? t('p4Customer.caregiverProfile.caregiverFallback')
+        : cg.user.fullName;
+    final role = specialtyLabel(t, cg.specialty);
+    final rate = (cg.ratePerVisit / 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Avatar(
+            name: name,
+            photoUrl: cg.photoUrl,
+            size: 46,
+            colorful: true,
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(
+                  name,
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    AppText(
+                      role,
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.star_rounded, size: 13, color: c.accent(500)),
+                    const SizedBox(width: 2),
+                    AppText(
+                      cg.ratingAverage,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.sm),
+          AppText(
+            'Rs $rate',
+            variant: TypeVariant.body,
+            weight: AppFontWeight.extrabold,
+            color: c.brand(700),
+            numeric: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BookingAssuranceCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    const items = [
+      (
+        icon: LucideIcons.shieldCheck,
+        title: 'Verified care professional',
+        sub: 'Licensed & background checked by CareSaath',
+      ),
+      (
+        icon: LucideIcons.wallet,
+        title: 'Pay after your visit',
+        sub: 'Cash or Card once your visit is completed',
+      ),
+      (
+        icon: LucideIcons.clock,
+        title: 'Live visit updates',
+        sub: 'Track confirmation, arrival & care notes in real time',
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.brand(50).withValues(alpha: c.isDark ? 0.16 : 0.65),
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.brand(200).withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: Space.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(items[i].icon, size: 15, color: c.brand(700)),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        items[i].title,
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.bold,
+                        color: c.text,
+                      ),
+                      const SizedBox(height: 1),
+                      AppText(
+                        items[i].sub,
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -14,6 +14,7 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/text_format.dart';
+import '../../../core/util/time_format.dart';
 import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
@@ -100,6 +101,15 @@ class _CnicFormatter extends TextInputFormatter {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+  }
+}
+
+/// Forces uppercase letters as the caregiver types their license number.
+class _UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    return newValue.copyWith(text: newValue.text.toUpperCase());
   }
 }
 
@@ -321,7 +331,7 @@ class _CaregiverOnboardingScreenState
     final api = ref.read(caregiverApiProvider);
     final input = RegisterCaregiverInput(
       cnic: cnic,
-      licenseNumber: _license.text.trim(),
+      licenseNumber: _license.text.trim().toUpperCase(),
       licenseBody: _licenseBody!,
       pmdcExpiryDate:
           _licenseBody == LicenseBody.pmdc ? expiryIso : null,
@@ -768,6 +778,8 @@ class _CaregiverOnboardingScreenState
           label: t('p4Caregiver.onboarding.licenseNumber'),
           hint: t('p4Caregiver.onboarding.licenseNumberHint'),
           controller: _license,
+          textCapitalization: TextCapitalization.characters,
+          inputFormatters: [_UpperCaseTextFormatter()],
           textInputAction: TextInputAction.next,
           errorText: _err(_licenseError),
           onChanged: (_) => setState(() {}),
@@ -1161,12 +1173,12 @@ class _DayHoursRow extends StatelessWidget {
           ),
           const Spacer(),
           if (on) ...[
-            _TimePill(label: window!.start, onTap: onTapStart),
+            _TimePill(label: formatTime12(window!.start), onTap: onTapStart),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: AppText('–', variant: TypeVariant.small, color: c.textMuted),
             ),
-            _TimePill(label: window!.end, onTap: onTapEnd),
+            _TimePill(label: formatTime12(window!.end), onTap: onTapEnd),
           ] else
             AppText(dayOffLabel,
                 variant: TypeVariant.caption, color: c.textMuted),

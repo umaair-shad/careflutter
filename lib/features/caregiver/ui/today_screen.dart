@@ -57,6 +57,12 @@ const _activeStatuses = {
   VisitStatus.enRoute,
   VisitStatus.checkedIn,
   VisitStatus.inProgress,
+  VisitStatus.checkedOut,
+};
+
+const _upcomingStatuses = {
+  VisitStatus.confirmed,
+  VisitStatus.requested,
 };
 
 String _service(Translate t, Specialty s) => switch (s) {
@@ -141,7 +147,7 @@ class _TodayBody extends StatelessWidget {
         .where((v) => _activeStatuses.contains(v.visit.status))
         .toList();
     final scheduled = data.visits
-        .where((v) => !_activeStatuses.contains(v.visit.status))
+        .where((v) => _upcomingStatuses.contains(v.visit.status))
         .toList();
     final ordered = [...active, ...scheduled];
     final focus = ordered.isEmpty ? null : ordered.first;
@@ -154,25 +160,43 @@ class _TodayBody extends StatelessWidget {
       children: [
         Entrance(
           child: _AvailableTodayCard(
-            count: data.visits.length,
+            count: ordered.length,
             onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        Entrance(
+          delay: const Duration(milliseconds: 40),
+          child: Row(
+            children: [
+              Expanded(
+                child: _HomeStatCard(
+                  icon: LucideIcons.inbox,
+                  label: 'Requests',
+                  value: '${data.requestCount}',
+                  tint: context.care.accent(600),
+                  bg: context.care.accent(50),
+                  onTap: () =>
+                      ref.read(caregiverTabProvider.notifier).select(1),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: _HomeStatCard(
+                  icon: LucideIcons.wallet,
+                  label: 'Earnings',
+                  value: _rupeesShort(data.earnings.availableAmount),
+                  tint: context.care.brand(700),
+                  bg: context.care.brand(50),
+                  onTap: () => context.push('/caregiver/earnings'),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: Space.xl),
         Entrance(
           delay: const Duration(milliseconds: 60),
-          child: _SectionHead(
-            title: t('p4Caregiver.today.quickActions'),
-          ),
-        ),
-        const SizedBox(height: Space.md),
-        Entrance(
-          delay: const Duration(milliseconds: 90),
-          child: QuickTiles(t: t, ref: ref),
-        ),
-        const SizedBox(height: Space.xl),
-        Entrance(
-          delay: const Duration(milliseconds: 120),
           child: _SectionHead(
             title: t('p4Caregiver.today.upcomingVisit'),
             action: rest.isEmpty ? null : t('p4Caregiver.today.seeAll'),
@@ -182,16 +206,16 @@ class _TodayBody extends StatelessWidget {
         const SizedBox(height: Space.md),
         if (focus != null)
           Entrance(
-            delay: const Duration(milliseconds: 150),
+            delay: const Duration(milliseconds: 100),
             child: _UpcomingVisit(item: focus, live: active.isNotEmpty),
           )
         else
           Entrance(
-              delay: const Duration(milliseconds: 150), child: _NoVisits(t: t)),
+              delay: const Duration(milliseconds: 100), child: _NoVisits(t: t)),
         if (rest.isNotEmpty) ...[
           const SizedBox(height: Space.md),
           Entrance(
-            delay: const Duration(milliseconds: 180),
+            delay: const Duration(milliseconds: 140),
             child: _ScheduleList(items: rest),
           ),
         ],
@@ -200,6 +224,94 @@ class _TodayBody extends StatelessWidget {
   }
 }
 
+
+String _rupeesShort(int paisa) {
+  final r = (paisa / 100).round();
+  final s = r.abs().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+    buf.write(s[i]);
+  }
+  return 'Rs ${buf.toString()}';
+}
+
+class _HomeStatCard extends StatelessWidget {
+  const _HomeStatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.tint,
+    required this.bg,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color tint;
+  final Color bg;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.xl),
+          border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Icon(icon, size: 18, color: tint),
+            ),
+            const SizedBox(width: Space.sm + 2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(
+                    value,
+                    variant: TypeVariant.body,
+                    weight: AppFontWeight.extrabold,
+                    numeric: true,
+                    maxLines: 1,
+                  ),
+                  AppText(
+                    label,
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                    maxLines: 1,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// The single deep-teal hero: how much care is on today, with a white CTA.
 class _AvailableTodayCard extends ConsumerWidget {
@@ -225,7 +337,7 @@ class _AvailableTodayCard extends ConsumerWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(Radii.card),
+          borderRadius: BorderRadius.circular(Radii.xl),
           boxShadow: [
             BoxShadow(
               color: (c.isDark ? const Color(0xFF0C4D45) : c.brand(900))
@@ -344,106 +456,6 @@ class _SectionHead extends StatelessWidget {
 }
 
 
-/// Four colorful squircle tiles with vibrant tinted backgrounds and icons:
-/// My Schedule (Blue), My Patients (Purple), Clinical Notes (Emerald Green), Support (Amber/Orange).
-class QuickTiles extends StatelessWidget {
-  const QuickTiles({super.key, required this.t, required this.ref});
-  final Translate t;
-  final WidgetRef ref;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final isDark = c.isDark;
-    return Row(
-      children: [
-        _QuickTile(
-          icon: LucideIcons.calendarDays,
-          label: t('p4Caregiver.today.qaSchedule'),
-          bgColor: isDark ? const Color(0xFF172A4A) : const Color(0xFFEFF6FF),
-          iconColor: isDark ? const Color(0xFF8FB8FF) : const Color(0xFF2563EB),
-          onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
-        ),
-        const SizedBox(width: Space.sm),
-        _QuickTile(
-          icon: LucideIcons.users,
-          label: t('p4Caregiver.today.qaPatients'),
-          bgColor: isDark ? const Color(0xFF2B1B52) : const Color(0xFFF3E8FF),
-          iconColor: isDark ? const Color(0xFFCBA8FF) : const Color(0xFF7E22CE),
-          onTap: () => ref.read(caregiverTabProvider.notifier).select(2),
-        ),
-        const SizedBox(width: Space.sm),
-        _QuickTile(
-          icon: LucideIcons.wallet,
-          label: t('p4Caregiver.today.qaEarnings'),
-          bgColor: isDark ? const Color(0xFF123F35) : const Color(0xFFECFDF5),
-          iconColor: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF059669),
-          onTap: () => context.push('/caregiver/earnings'),
-        ),
-        const SizedBox(width: Space.sm),
-        _QuickTile(
-          icon: LucideIcons.headset,
-          label: t('p4Caregiver.today.qaSupport'),
-          bgColor: isDark ? const Color(0xFF3F2E12) : const Color(0xFFFFFBEB),
-          iconColor: isDark ? const Color(0xFFF7BE5C) : const Color(0xFFD97706),
-          onTap: () => context.push('/help'),
-        ),
-      ],
-    );
-  }
-}
-
-
-class _QuickTile extends StatelessWidget {
-  const _QuickTile({
-    required this.icon,
-    required this.label,
-    required this.bgColor,
-    required this.iconColor,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color bgColor;
-  final Color iconColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Expanded(
-      child: PressScale(
-        onTap: onTap,
-        child: Column(
-          children: [
-            Container(
-              height: 64,
-              width: double.infinity,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(Radii.card),
-              ),
-              child: Icon(icon, color: iconColor, size: 25),
-            ),
-            const SizedBox(height: 7),
-            AppText(
-              label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.semibold,
-              color: c.text,
-              maxLines: 1,
-              align: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
 /// The upcoming (or live) visit, as a white card with a right-side action.
 class _UpcomingVisit extends ConsumerWidget {
   const _UpcomingVisit({required this.item, required this.live});
@@ -461,18 +473,25 @@ class _UpcomingVisit extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 50,
+              height: 50,
               alignment: Alignment.center,
               decoration:
                   BoxDecoration(color: c.brand(50), shape: BoxShape.circle),
-              child: Avatar(name: item.patient.name, size: 54),
+              child: Avatar(name: item.patient.name, size: 50),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -480,11 +499,21 @@ class _UpcomingVisit extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(item.patient.name,
-                      variant: TypeVariant.body,
-                      weight: AppFontWeight.extrabold,
-                      maxLines: 1),
-                  const SizedBox(height: 1),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppText(item.patient.name,
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.extrabold,
+                            maxLines: 1),
+                      ),
+                      if (live) ...[
+                        const SizedBox(width: Space.xs),
+                        _LivePill(t: t, item: item),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
                   AppText(_service(t, item.booking.serviceType),
                       variant: TypeVariant.small,
                       color: c.textMuted,
@@ -492,13 +521,15 @@ class _UpcomingVisit extends ConsumerWidget {
                   const SizedBox(height: 5),
                   Row(
                     children: [
-                      Icon(LucideIcons.clock, size: 13, color: c.textMuted),
+                      Icon(LucideIcons.clock, size: 13, color: c.brand(700)),
                       const SizedBox(width: 5),
-                      Flexible(
+                      Expanded(
                         child: AppText(
-                            formatTimeRange12(item.visit.timeWindowStart, item.visit.timeWindowEnd),
+                            formatTimeRange12(item.visit.timeWindowStart,
+                                item.visit.timeWindowEnd),
                             variant: TypeVariant.caption,
-                            color: c.textMuted,
+                            weight: AppFontWeight.semibold,
+                            color: c.brand(700),
                             numeric: true,
                             maxLines: 1),
                       ),
@@ -508,36 +539,28 @@ class _UpcomingVisit extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: Space.sm),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (live) ...[
-                  _LivePill(t: t, item: item),
-                  const SizedBox(height: Space.sm),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: c.brand(50),
+                borderRadius: BorderRadius.circular(Radii.pill),
+                border: Border.all(color: c.brand(200)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(
+                    'View',
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: c.brand(700),
+                  ),
+                  const SizedBox(width: 3),
+                  Icon(LucideIcons.chevronRight,
+                      size: 14, color: c.brand(700)),
                 ],
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Space.md, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.navigation,
-                          size: 13, color: c.primaryText),
-                      const SizedBox(width: 5),
-                      AppText(t('p4Caregiver.today.viewDetails'),
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: c.text),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -632,8 +655,15 @@ class _ScheduleList extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -720,8 +750,15 @@ class _NoVisits extends StatelessWidget {
           const EdgeInsets.symmetric(vertical: Space.xl, horizontal: Space.lg),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -775,20 +812,6 @@ class _TodaySkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Skeleton(height: 84, radius: Radii.card),
-        const SizedBox(height: Space.xl),
-        const Skeleton(height: 18, width: 130),
-        const SizedBox(height: Space.md),
-        Row(
-          children: List.generate(
-            4,
-            (i) => Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: i == 3 ? 0 : Space.sm),
-                child: const Skeleton(height: 64, radius: Radii.lg),
-              ),
-            ),
-          ),
-        ),
         const SizedBox(height: Space.xl),
         const Skeleton(height: 18, width: 130),
         const SizedBox(height: Space.md),

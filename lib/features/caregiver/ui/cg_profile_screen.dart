@@ -35,16 +35,9 @@ final caregiverProfileProvider =
   return ref.watch(caregiverApiProvider).getProfile();
 });
 
-/// Service-area cities the caregiver can cover (mirrors onboarding).
+/// Service-area cities the caregiver can cover (Lahore-only pilot).
 const List<String> _kCities = [
   'Lahore',
-  'Karachi',
-  'Islamabad',
-  'Rawalpindi',
-  'Faisalabad',
-  'Multan',
-  'Peshawar',
-  'Quetta',
 ];
 
 String _rupees(int paisa) {
@@ -72,9 +65,23 @@ String _fmtSize(int bytes) {
 String _guessMime(String name) {
   final n = name.toLowerCase();
   if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
   if (n.endsWith('.pdf')) return 'application/pdf';
   if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
   return 'application/octet-stream';
+}
+
+/// Accepted profile photo MIME types mirroring backend image validation.
+String _photoMime(XFile x) {
+  final m = x.mimeType;
+  if (m != null &&
+      (m == 'image/jpeg' || m == 'image/png' || m == 'image/webp')) {
+    return m;
+  }
+  final n = x.name.toLowerCase();
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
 }
 
 DioMediaType _mediaType(String mime) {
@@ -128,14 +135,16 @@ String _badgeLabel(Translate t, CaregiverBadge b) => switch (b) {
 /// The caregiver's professional profile, with a full inline editor and inline
 /// photo + document management. Mirrors the web/RN profile surface.
 class CgProfileScreen extends ConsumerStatefulWidget {
-  const CgProfileScreen({super.key});
+  const CgProfileScreen({super.key, this.initialEdit = false});
+
+  final bool initialEdit;
 
   @override
   ConsumerState<CgProfileScreen> createState() => _CgProfileScreenState();
 }
 
 class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
-  bool _editing = false;
+  late bool _editing = widget.initialEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -144,8 +153,17 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
     final name =
         ref.watch(authControllerProvider.select((s) => s.me?.fullName)) ?? '';
     return AppScreen(
-      title: t('p4CaregiverB.profile.title'),
+      title: _editing
+          ? t('p4CustomerB.account.editProfile')
+          : t('p4CaregiverB.profile.title'),
       showBack: true,
+      onRefresh: _editing
+          ? null
+          : () async {
+              ref.invalidate(caregiverProfileProvider);
+              ref.invalidate(caregiverServiceAreasProvider);
+              await ref.read(caregiverProfileProvider.future);
+            },
       trailing: async.hasValue && !_editing
           ? _EditAction(t: t, onTap: () => setState(() => _editing = true))
           : null,
@@ -167,6 +185,7 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
         data: (me) => _editing
             ? _ProfileEditor(
                 profile: me.profile,
+                name: name,
                 onDone: () => setState(() => _editing = false),
               )
             : _ProfileView(me: me, name: name),
@@ -202,9 +221,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     try {
       setState(() => _photoBusy = true);
       final bytes = await x.readAsBytes();
-      final mime = x.mimeType ?? _guessMime(x.name);
+      final mime = _photoMime(x);
+      final filename = x.name.contains('.') ? x.name : 'avatar.jpg';
       final file = MultipartFile.fromBytes(bytes,
-          filename: x.name, contentType: _mediaType(mime));
+          filename: filename, contentType: _mediaType(mime));
       await ref.read(caregiverApiProvider).uploadPhoto(file);
       ref.invalidate(caregiverProfileProvider);
       // Keep the More-screen identity card in sync; upload already succeeded.
@@ -377,7 +397,6 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   Future<void> _deleteDoc(CaregiverDocument doc) async {
     final t = _t;
-    final c = context.care;
     final confirm = await showAppSheet<bool>(
       context: context,
       title: t('p4CgProfile.documents.deleteTitle'),
@@ -386,23 +405,18 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
       actions: (sheetCtx) => Row(
         children: [
           Expanded(
-            child: OutlinedButton(
+            child: AppButton(
+              label: t('p4CgProfile.documents.deleteCancel'),
+              variant: ButtonVariant.secondary,
               onPressed: () => Navigator.of(sheetCtx).pop(false),
-              child: AppText(t('p4CgProfile.documents.deleteCancel')),
             ),
           ),
           const SizedBox(width: Space.md),
           Expanded(
-            child: FilledButton(
+            child: AppButton(
+              label: t('p4CgProfile.documents.deleteConfirm'),
+              variant: ButtonVariant.danger,
               onPressed: () => Navigator.of(sheetCtx).pop(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: c.feedback('danger600'),
-              ),
-              child: AppText(
-                t('p4CgProfile.documents.deleteConfirm'),
-                color: Colors.white,
-                weight: AppFontWeight.bold,
-              ),
             ),
           ),
         ],
@@ -601,41 +615,24 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
           ),
           const SizedBox(height: Space.lg),
         ],
-        // Rate + experience: two calm cards with mint chips.
-        Row(
-          children: [
-            Expanded(
-              child: Entrance(
-                delay: const Duration(milliseconds: 70),
-                child: _StatCard(
-                  icon: LucideIcons.wallet,
-                  label: t('p4CaregiverB.profile.ratePerVisit'),
-                  value: _rupees(p.ratePerVisit),
-                ),
-              ),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Entrance(
-                delay: const Duration(milliseconds: 140),
-                child: _StatCard(
-                  icon: LucideIcons.award,
-                  label: t('p4CaregiverB.profile.experience'),
-                  value: p.experienceYears == null
-                      ? t('p4CaregiverB.profile.none')
-                      : t('p4CaregiverB.profile.experienceYears',
-                          {'years': p.experienceYears}),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.xl),
-        // Verification + pricing + credentials.
+        // Rate, experience, verification, pricing & credentials in one list card.
         Entrance(
-          delay: const Duration(milliseconds: 180),
+          delay: const Duration(milliseconds: 120),
           child: _InfoCard(
             rows: [
+              (
+                icon: LucideIcons.wallet,
+                label: t('p4CaregiverB.profile.ratePerVisit'),
+                value: _rupees(p.ratePerVisit),
+              ),
+              (
+                icon: LucideIcons.award,
+                label: t('p4CaregiverB.profile.experience'),
+                value: p.experienceYears == null
+                    ? t('p4CaregiverB.profile.none')
+                    : t('p4CaregiverB.profile.experienceYears',
+                        {'years': p.experienceYears}),
+              ),
               (
                 icon: LucideIcons.shieldCheck,
                 label: t('p4CgProfile.status.label'),
@@ -655,7 +652,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
               (
                 icon: LucideIcons.idCard,
                 label: t('p4CaregiverB.profile.licenseNumber'),
-                value: p.licenseNumber,
+                value: p.licenseNumber.toUpperCase(),
               ),
               (
                 icon: LucideIcons.building2,
@@ -713,26 +710,13 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
           ),
         ),
         const SizedBox(height: Space.xl),
-        // Service areas.
+        // Service & coverage areas (read-only on Profile Detail; edit in Edit Profile).
         _SectionHead(title: t('p4CaregiverB.profile.serviceAreas')),
         const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 260),
-          child: _BlockCard(
-            child: cities.isEmpty
-                ? AppText(t('p4CaregiverB.profile.noServiceAreas'),
-                    color: c.textMuted)
-                : Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.sm,
-                    children: [
-                      for (final city in cities) _CityPill(label: city),
-                    ],
-                  ),
-          ),
+          child: ServiceAreasCard(cities: cities, readOnly: true),
         ),
-        const SizedBox(height: Space.md),
-        const ServiceAreasCard(),
         const SizedBox(height: Space.xl),
         // Documents.
         _SectionHead(
@@ -846,8 +830,13 @@ enum _PickSource { image, file }
 // ---------------------------------------------------------------------------
 
 class _ProfileEditor extends ConsumerStatefulWidget {
-  const _ProfileEditor({required this.profile, required this.onDone});
+  const _ProfileEditor({
+    required this.profile,
+    required this.name,
+    required this.onDone,
+  });
   final CaregiverProfileRow profile;
+  final String name;
   final VoidCallback onDone;
 
   @override
@@ -879,12 +868,62 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           : widget.profile.pncExpiryDate);
   late final String _initialEmail;
 
+  int _tab = 0;
   bool _saving = false;
+  bool _photoBusy = false;
+  bool _removeBusy = false;
   String? _rateError;
   String? _minError;
   String? _maxError;
   String? _cityError;
   String? _emailError;
+
+  Future<void> _changePhoto(XFile x) async {
+    final t = ref.read(translateProvider);
+    setState(() => _photoBusy = true);
+    try {
+      final bytes = await x.readAsBytes();
+      final mime = _photoMime(x);
+      final filename = x.name.contains('.') ? x.name : 'avatar.jpg';
+      final file = MultipartFile.fromBytes(bytes,
+          filename: filename, contentType: _mediaType(mime));
+      await ref.read(caregiverApiProvider).uploadPhoto(file);
+      ref.invalidate(caregiverProfileProvider);
+      try {
+        await ref.read(authControllerProvider.notifier).reloadMe();
+      } catch (_) {}
+      if (mounted) AppToast.show(context, t('p4CgProfile.photo.updated'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, t('p4CgProfile.photo.updateError'), error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final t = ref.read(translateProvider);
+    setState(() => _removeBusy = true);
+    try {
+      await ref.read(caregiverApiProvider).removeMePhoto();
+      ref.invalidate(caregiverProfileProvider);
+      try {
+        await ref.read(authControllerProvider.notifier).reloadMe();
+      } catch (_) {}
+      if (mounted) AppToast.show(context, t('p4CgProfile.photo.removed'));
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, t('p4CgProfile.photo.updateError'), error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _removeBusy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -947,6 +986,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       ok = false;
     }
     if (!ok) {
+      if (_rateError != null || _minError != null || _maxError != null) {
+        _tab = 1;
+      } else if (_cityError != null) {
+        _tab = 2;
+      } else if (_emailError != null) {
+        _tab = 0;
+      }
       setState(() {});
       return;
     }
@@ -1004,134 +1050,307 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final c = context.care;
     final allCities = <String>{..._kCities, ..._cities}.toList();
     final now = DateTime.now();
+    const tabs = ['Profile', 'Pricing', 'Areas', 'License'];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _EditorSection(title: t('p4CgProfile.editor.professionTitle')),
-        AppSelectField<Specialty>(
-          label: t('p4CaregiverB.profile.editor.specialty'),
-          value: _specialty,
-          title: t('p4CaregiverB.profile.editor.chooseSpecialty'),
-          icon: LucideIcons.stethoscope,
-          options: _specialtyOptions(t),
-          onChanged: (v) => setState(() => _specialty = v),
+        // Category-wise tab bar
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: c.surfaceMuted,
+            borderRadius: BorderRadius.circular(Radii.pill),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < tabs.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _tab = i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _tab == i ? c.brand(700) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                      ),
+                      child: AppText(
+                        tabs[i],
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: _tab == i ? Colors.white : c.textMuted,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: Space.lg),
-        AppTextField(
-          label: t('p4CgProfile.editor.experience'),
-          hint: t('p4CgProfile.editor.experienceHint'),
-          controller: _experience,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          textInputAction: TextInputAction.next,
-        ),
-        const SizedBox(height: Space.xl),
-        _EditorSection(title: t('p4CgProfile.editor.pricingTitle')),
-        AppTextField(
-          label: t('p4CaregiverB.profile.editor.ratePerVisit'),
-          hint: t('p4CaregiverB.profile.editor.ratePerVisitHint'),
-          controller: _rate,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          textInputAction: TextInputAction.next,
-          errorText: _rateError,
-        ),
-        const SizedBox(height: Space.lg),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: AppTextField(
-                label: t('p4CgProfile.editor.minRate'),
-                controller: _minRate,
+
+        // Tab 0: Profile (Photo + Profession + About & Contact)
+        if (_tab == 0) ...[
+          Container(
+            padding: const EdgeInsets.all(Space.lg),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.xl),
+              border: Border.all(color: c.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                PhotoPickerAvatar(
+                  name: widget.name,
+                  photoUrl: widget.profile.photoUrl,
+                  size: 84,
+                  busy: _photoBusy,
+                  removeBusy: _removeBusy,
+                  onPick: _changePhoto,
+                  onRemove: _removePhoto,
+                ),
+                const SizedBox(height: Space.sm),
+                if (widget.name.trim().isNotEmpty)
+                  AppText(
+                    widget.name,
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.extrabold,
+                    maxLines: 1,
+                  ),
+                const SizedBox(height: 2),
+                AppText(
+                  'Tap camera icon to update photo',
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          _EditorCard(
+            title: t('p4CgProfile.editor.professionTitle'),
+            icon: LucideIcons.stethoscope,
+            children: [
+              AppSelectField<Specialty>(
+                label: t('p4CaregiverB.profile.editor.specialty'),
+                value: _specialty,
+                title: t('p4CaregiverB.profile.editor.chooseSpecialty'),
+                icon: LucideIcons.stethoscope,
+                options: _specialtyOptions(t),
+                onChanged: (v) => setState(() => _specialty = v),
+              ),
+              const SizedBox(height: Space.md),
+              AppTextField(
+                label: t('p4CgProfile.editor.experience'),
+                hint: t('p4CgProfile.editor.experienceHint'),
+                controller: _experience,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,
-                errorText: _minError,
               ),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: AppTextField(
-                label: t('p4CgProfile.editor.maxRate'),
-                controller: _maxRate,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.next,
-                errorText: _maxError,
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          _EditorCard(
+            title: t('p4CgProfile.editor.aboutTitle'),
+            icon: LucideIcons.userRound,
+            children: [
+              AppTextField(
+                label: t('p4CaregiverB.profile.editor.bio'),
+                hint: t('p4CaregiverB.profile.editor.bioHint'),
+                controller: _bio,
+                keyboardType: TextInputType.multiline,
+                minLines: 3,
+                maxLines: 5,
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.xs),
-        AppText(t('p4CgProfile.editor.rateBracketHint'),
-            variant: TypeVariant.caption, color: c.textMuted),
-        const SizedBox(height: Space.xl),
-        _EditorSection(title: t('p4CgProfile.editor.coverageTitle')),
-        AppText(t('p4CgProfile.editor.serviceCities'),
-            variant: TypeVariant.small,
-            weight: AppFontWeight.semibold,
-            color: c.textMuted),
-        const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          children: [
-            for (final city in allCities)
-              _SelectableChip(
-                label: city,
-                selected: _cities.contains(city),
-                onTap: () => setState(() {
-                  if (_cities.contains(city)) {
-                    _cities.remove(city);
-                  } else {
-                    _cities.add(city);
-                  }
-                }),
+              const SizedBox(height: Space.md),
+              AppTextField(
+                label: t('p4CgProfile.editor.email'),
+                hint: t('p4CgProfile.editor.emailHint'),
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                errorText: _emailError,
               ),
-          ],
-        ),
-        if (_cityError != null) ...[
-          const SizedBox(height: Space.xs),
-          AppText(_cityError!,
-              variant: TypeVariant.caption,
-              color: c.feedback('danger700')),
+            ],
+          ),
         ],
-        const SizedBox(height: Space.lg),
-        const ServiceAreasCard(),
+
+        // Tab 1: Pricing
+        if (_tab == 1)
+          _EditorCard(
+            title: t('p4CgProfile.editor.pricingTitle'),
+            icon: LucideIcons.banknote,
+            children: [
+              AppTextField(
+                label: t('p4CaregiverB.profile.editor.ratePerVisit'),
+                hint: t('p4CaregiverB.profile.editor.ratePerVisitHint'),
+                controller: _rate,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                errorText: _rateError,
+              ),
+              const SizedBox(height: Space.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: AppTextField(
+                      label: t('p4CgProfile.editor.minRate'),
+                      controller: _minRate,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textInputAction: TextInputAction.next,
+                      errorText: _minError,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AppTextField(
+                      label: t('p4CgProfile.editor.maxRate'),
+                      controller: _maxRate,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textInputAction: TextInputAction.next,
+                      errorText: _maxError,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.xs),
+              AppText(
+                t('p4CgProfile.editor.rateBracketHint'),
+                variant: TypeVariant.caption,
+                color: c.textMuted,
+              ),
+            ],
+          ),
+
+        // Tab 2: Service & Coverage Areas
+        if (_tab == 2) ...[
+          _EditorCard(
+            title: t('p4CgProfile.editor.coverageTitle'),
+            icon: LucideIcons.mapPin,
+            children: [
+              AppText(
+                t('p4CgProfile.editor.serviceCities'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted,
+              ),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  for (final city in allCities)
+                    _SelectableChip(
+                      label: city,
+                      selected: _cities.contains(city),
+                      onTap: () => setState(() {
+                        if (_cities.contains(city)) {
+                          _cities.remove(city);
+                        } else {
+                          _cities.add(city);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              if (_cityError != null) ...[
+                const SizedBox(height: Space.xs),
+                AppText(
+                  _cityError!,
+                  variant: TypeVariant.caption,
+                  color: c.feedback('danger700'),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          ServiceAreasCard(cities: _cities.toList()),
+        ],
+
+        // Tab 3: License & Credentials
+        if (_tab == 3)
+          _EditorCard(
+            title: t('p4CgProfile.editor.credentialsTitle'),
+            icon: LucideIcons.idCard,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(Space.md),
+                decoration: BoxDecoration(
+                  color: c.surfaceMuted,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(
+                            t('p4CaregiverB.profile.licenseNumber'),
+                            variant: TypeVariant.caption,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(height: 2),
+                          AppText(
+                            widget.profile.licenseNumber.toUpperCase(),
+                            weight: AppFontWeight.bold,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: c.brand(50),
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                      ),
+                      child: AppText(
+                        widget.profile.licenseBody.wire,
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: c.brand(700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              if (_showExpiry)
+                AppDateField(
+                  label: t('p4CgProfile.editor.licenseExpiry'),
+                  placeholder: t('p4CgProfile.editor.selectDate'),
+                  value: _expiry,
+                  firstDate: DateTime(now.year - 30),
+                  lastDate: DateTime(now.year + 15),
+                  onChanged: (d) => setState(() => _expiry = d),
+                )
+              else
+                AppText(
+                  t('p4CgProfile.editor.noExpiryNeeded'),
+                  variant: TypeVariant.small,
+                  color: c.textMuted,
+                ),
+            ],
+          ),
+
         const SizedBox(height: Space.xl),
-        _EditorSection(title: t('p4CgProfile.editor.credentialsTitle')),
-        if (_showExpiry)
-          AppDateField(
-            label: t('p4CgProfile.editor.licenseExpiry'),
-            placeholder: t('p4CgProfile.editor.selectDate'),
-            value: _expiry,
-            firstDate: DateTime(now.year - 30),
-            lastDate: DateTime(now.year + 15),
-            onChanged: (d) => setState(() => _expiry = d),
-          )
-        else
-          AppText(t('p4CgProfile.editor.noExpiryNeeded'),
-              variant: TypeVariant.small, color: c.textMuted),
-        const SizedBox(height: Space.xl),
-        _EditorSection(title: t('p4CgProfile.editor.aboutTitle')),
-        AppTextField(
-          label: t('p4CaregiverB.profile.editor.bio'),
-          hint: t('p4CaregiverB.profile.editor.bioHint'),
-          controller: _bio,
-          keyboardType: TextInputType.multiline,
-        ),
-        const SizedBox(height: Space.xl),
-        _EditorSection(title: t('p4CgProfile.editor.accountTitle')),
-        AppTextField(
-          label: t('p4CgProfile.editor.email'),
-          hint: t('p4CgProfile.editor.emailHint'),
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          errorText: _emailError,
-        ),
-        const SizedBox(height: Space.xxl),
         Row(
           children: [
             Expanded(
@@ -1250,56 +1469,6 @@ class _SectionHead extends StatelessWidget {
   }
 }
 
-/// One headline number — mint chip, value, label — on a calm surface card.
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(icon, size: 19, color: c.brand(700)),
-          ),
-          const SizedBox(height: Space.md),
-          AppText(value,
-              variant: TypeVariant.lead,
-              weight: AppFontWeight.extrabold,
-              numeric: true,
-              maxLines: 1),
-          const SizedBox(height: 1),
-          AppText(label,
-              variant: TypeVariant.caption, color: c.textMuted, maxLines: 1),
-        ],
-      ),
-    );
-  }
-}
-
 class _DocumentsCard extends StatelessWidget {
   const _DocumentsCard({
     required this.t,
@@ -1345,8 +1514,15 @@ class _DocumentsCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -1489,35 +1665,63 @@ class _SelectableChip extends StatelessWidget {
   }
 }
 
-class _CityPill extends StatelessWidget {
-  const _CityPill({required this.label});
-  final String label;
+class _EditorCard extends StatelessWidget {
+  const _EditorCard({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 7),
+      padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.pill),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: AppText(label,
-          variant: TypeVariant.small,
-          weight: AppFontWeight.bold,
-          color: c.brand(700)),
-    );
-  }
-}
-
-class _EditorSection extends StatelessWidget {
-  const _EditorSection({required this.title});
-  final String title;
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.md),
-      child: AppText(title,
-          variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: Icon(icon, size: 17, color: c.brand(700)),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: AppText(
+                  title,
+                  variant: TypeVariant.lead,
+                  weight: AppFontWeight.extrabold,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          ...children,
+        ],
+      ),
     );
   }
 }
@@ -1532,8 +1736,15 @@ class _InfoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -1598,8 +1809,15 @@ class _BlockCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: child,
     );

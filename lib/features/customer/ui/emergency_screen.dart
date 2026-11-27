@@ -7,8 +7,10 @@ import '../../../core/location/location_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
@@ -17,7 +19,6 @@ import '../data/customer_providers.dart';
 import '../domain/address.dart';
 import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
-import '../domain/patient.dart';
 
 const _specialtyLabels = <Specialty?, String>{
   null: 'all',
@@ -43,6 +44,19 @@ final _nearbyProvider = FutureProvider.autoDispose
   return res.items;
 });
 
+/// Optional pre-selected values passed from Customer Home's quick-care card.
+class EmergencyRouteArgs {
+  const EmergencyRouteArgs({
+    this.specialty,
+    this.addressId,
+    this.useGps = false,
+  });
+
+  final Specialty? specialty;
+  final String? addressId;
+  final bool useGps;
+}
+
 /// "Need care now" — nearby caregivers for the selected patient and address.
 /// Mirrors the RN `EmergencyScreen`. Booking a nearby caregiver is routed by the
 /// host via [onBook]; [onAddAddress] / [onAddPatient] open the respective flows.
@@ -50,13 +64,17 @@ class EmergencyScreen extends ConsumerStatefulWidget {
   const EmergencyScreen({
     super.key,
     this.initialSpecialty,
+    this.initialAddressId,
+    this.initialUseGps = false,
     this.onBook,
     this.onAddAddress,
     this.onAddPatient,
   });
 
   final Specialty? initialSpecialty;
-  final void Function(NearbyCaregiver caregiver)? onBook;
+  final String? initialAddressId;
+  final bool initialUseGps;
+  final void Function(NearbyCaregiver caregiver, String? addressId)? onBook;
   final VoidCallback? onAddAddress;
   final VoidCallback? onAddPatient;
 
@@ -65,7 +83,6 @@ class EmergencyScreen extends ConsumerStatefulWidget {
 }
 
 class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
-  String? _patientId;
   String? _addressId;
   Specialty? _specialty;
 
@@ -73,6 +90,12 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
   void initState() {
     super.initState();
     _specialty = widget.initialSpecialty;
+    _addressId = widget.initialAddressId;
+    if (widget.initialUseGps) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _useCurrentLocation();
+      });
+    }
   }
 
   /// A live GPS fix. When captured it becomes the origin for the nearby search
@@ -98,60 +121,127 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
     });
   }
 
+  Future<void> _pickAddress(Translate t, List<Address> addresses, Address selected) async {
+    final picked = await showAppSheet<({bool add, String? id})>(
+      context: context,
+      title: t('p4Customer.emergency.address'),
+      body: (sheetCtx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < addresses.length; i++) ...[
+            if (i > 0) const SizedBox(height: Space.sm),
+            Builder(builder: (ctx) {
+              final a = addresses[i];
+              final isSel = _gpsLat == null && a.id == selected.id;
+              final c = ctx.care;
+              return PressScale(
+                onTap: () => Navigator.of(sheetCtx).pop((add: false, id: a.id)),
+                scale: 0.99,
+                child: Container(
+                  padding: const EdgeInsets.all(Space.md),
+                  decoration: BoxDecoration(
+                    color: isSel ? c.brand(50) : c.surface,
+                    borderRadius: BorderRadius.circular(Radii.lg),
+                    border: Border.all(
+                      color: isSel ? c.brand(700) : c.border,
+                      width: isSel ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.mapPin,
+                          size: 18, color: c.brand(700)),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppText(
+                              a.label?.isNotEmpty == true ? a.label! : a.city,
+                              weight: AppFontWeight.bold,
+                              maxLines: 1,
+                            ),
+                            if (a.addressLine.isNotEmpty)
+                              AppText(
+                                '${a.addressLine}, ${a.city}',
+                                variant: TypeVariant.caption,
+                                color: c.textMuted,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (isSel)
+                        Icon(LucideIcons.circleCheck,
+                            size: 18, color: c.brand(700)),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+          if (widget.onAddAddress != null) ...[
+            const SizedBox(height: Space.md),
+            AppButton(
+              label: t('p4Customer.emergency.addAddress'),
+              variant: ButtonVariant.secondary,
+              icon: LucideIcons.plus,
+              block: true,
+              onPressed: () =>
+                  Navigator.of(sheetCtx).pop((add: true, id: null)),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.add) {
+      widget.onAddAddress?.call();
+      return;
+    }
+    if (picked.id != null) {
+      setState(() {
+        _addressId = picked.id;
+        _gpsLat = null;
+        _gpsLng = null;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
-    final patientsAsync = ref.watch(customerPatientsProvider);
     final addressesAsync = ref.watch(_addressesProvider);
 
     return AppScreen(
       title: t('p4Customer.emergency.title'),
       showBack: true,
       scroll: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _DisclaimerBanner(t: t),
-          const SizedBox(height: Space.lg),
-          Expanded(
-            child: _combine(patientsAsync, addressesAsync),
+      child: addressesAsync.when(
+        loading: () => ListView(
+          children: List.generate(
+            4,
+            (_) => const Padding(
+              padding: EdgeInsets.only(bottom: Space.md),
+              child: Skeleton(height: 100),
+            ),
           ),
-        ],
+        ),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(_addressesProvider),
+        ),
+        data: (addresses) => _body(context, t, addresses),
       ),
     );
   }
 
-  Widget _combine(
-    AsyncValue<List<PatientProfile>> patientsAsync,
-    AsyncValue<List<Address>> addressesAsync,
-  ) {
-    final t = ref.watch(translateProvider);
-    if (patientsAsync.isLoading || addressesAsync.isLoading) {
-      return ListView(
-        children: List.generate(
-          4,
-          (_) => const Padding(
-            padding: EdgeInsets.only(bottom: Space.md),
-            child: Skeleton(height: 90),
-          ),
-        ),
-      );
-    }
-    final error = patientsAsync.error ?? addressesAsync.error;
-    if (error != null) {
-      return ErrorView(
-        error: error,
-        onRetry: () {
-          ref.invalidate(customerPatientsProvider);
-          ref.invalidate(_addressesProvider);
-        },
-      );
-    }
-
-    final patients = patientsAsync.value ?? const <PatientProfile>[];
-    final addresses = addressesAsync.value ?? const <Address>[];
-
-    if (addresses.isEmpty) {
+  Widget _body(BuildContext context, Translate t, List<Address> addresses) {
+    final c = context.care;
+    if (addresses.isEmpty && _gpsLat == null) {
       return Center(
         child: EmptyView(
           icon: LucideIcons.mapPinPlus,
@@ -166,206 +256,224 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen> {
       );
     }
 
-    final selectedAddress = addresses.firstWhere(
-      (a) => a.id == _addressId,
-      orElse: () => addresses.first,
-    );
-    // A captured GPS fix wins over the saved address coordinates.
-    final lat = _gpsLat ?? double.tryParse(selectedAddress.latitude);
-    final lng = _gpsLng ?? double.tryParse(selectedAddress.longitude);
+    final selectedAddress = addresses.isEmpty
+        ? null
+        : addresses.firstWhere(
+            (a) => a.id == _addressId,
+            orElse: () => addresses.first,
+          );
+    final lat = _gpsLat ??
+        (selectedAddress == null
+            ? null
+            : double.tryParse(selectedAddress.latitude));
+    final lng = _gpsLng ??
+        (selectedAddress == null
+            ? null
+            : double.tryParse(selectedAddress.longitude));
 
-    return ListView(
+    final locLabel = _gpsLat != null
+        ? t('p4Customer.emergency.searchingLocation')
+        : selectedAddress != null
+            ? ((selectedAddress.label?.isNotEmpty == true)
+                ? '${selectedAddress.label!}, ${selectedAddress.city}'
+                : selectedAddress.city)
+            : t('p4Customer.emergency.addAddress');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SelectorSection(
-          title: t('p4Customer.emergency.patient'),
-          trailing: _AddChip(
-              label: t('p4Customer.emergency.add'),
-              onTap: widget.onAddPatient),
-          emptyText:
-              patients.isEmpty ? t('p4Customer.emergency.noPatients') : null,
+        // Compact 1-row Location selector + GPS button
+        Row(
           children: [
-            for (final p in patients)
-              _PickChip(
-                label: p.name.isEmpty
-                    ? t('p4Customer.emergency.patientFallback')
-                    : p.name,
-                selected: _selectedPatientId(patients) == p.id,
-                onTap: () => setState(() => _patientId = p.id),
+            Expanded(
+              child: PressScale(
+                onTap: selectedAddress == null
+                    ? widget.onAddAddress
+                    : () => _pickAddress(t, addresses, selectedAddress),
+                scale: 0.99,
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(Radii.lg),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _gpsLat != null
+                            ? LucideIcons.locateFixed
+                            : LucideIcons.mapPin,
+                        size: 16,
+                        color: c.brand(700),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: AppText(
+                          locLabel,
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Icon(LucideIcons.chevronDown,
+                          size: 16, color: c.textMuted),
+                    ],
+                  ),
+                ),
               ),
+            ),
+            const SizedBox(width: Space.sm),
+            PressScale(
+              onTap: _locating ? null : _useCurrentLocation,
+              scale: 0.96,
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                decoration: BoxDecoration(
+                  color: _gpsLat != null ? c.brand(700) : c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.lg),
+                  border: Border.all(
+                      color: _gpsLat != null ? c.brand(700) : c.brand(200)),
+                ),
+                alignment: Alignment.center,
+                child: _locating
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _gpsLat != null ? Colors.white : c.brand(700),
+                        ),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.locateFixed,
+                            size: 16,
+                            color:
+                                _gpsLat != null ? Colors.white : c.brand(700),
+                          ),
+                          const SizedBox(width: 5),
+                          AppText(
+                            'GPS',
+                            variant: TypeVariant.caption,
+                            weight: AppFontWeight.bold,
+                            color:
+                                _gpsLat != null ? Colors.white : c.brand(700),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: Space.lg),
-        _SelectorSection(
-          title: t('p4Customer.emergency.address'),
-          children: [
-            for (final a in addresses)
-              _PickChip(
-                label: a.label?.isNotEmpty == true ? a.label! : a.city,
-                selected: _gpsLat == null && selectedAddress.id == a.id,
-                onTap: () => setState(() {
-                  _addressId = a.id;
-                  _gpsLat = null;
-                  _gpsLng = null;
-                }),
-              ),
-          ],
-        ),
-        const SizedBox(height: Space.md),
-        AppButton(
-          label: _gpsLat == null
-              ? t('p4Customer.emergency.useLocation')
-              : t('p4Customer.emergency.searchingLocation'),
-          icon: LucideIcons.locateFixed,
-          variant: ButtonVariant.secondary,
-          block: true,
-          loading: _locating,
-          onPressed: _locating ? null : _useCurrentLocation,
-        ),
-        // The GPS fix only narrows the nearby list; a map here was decorative.
-        // Show a compact coordinate confirmation instead of a full map tile.
-        if (_gpsLat != null && _gpsLng != null)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.sm),
-            child: Row(
-              children: [
-                Icon(LucideIcons.mapPin,
-                    size: 16, color: context.care.brand(700)),
-                const SizedBox(width: Space.xs),
-                AppText(
-                  '${_gpsLat!.toStringAsFixed(4)}, ${_gpsLng!.toStringAsFixed(4)}',
-                  variant: TypeVariant.small,
-                  color: context.care.textMuted,
+        const SizedBox(height: Space.sm + 2),
+        // Compact 1-row Horizontal Service Filter Pills
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final entry in _specialtyLabels.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.xs + 2),
+                  child: _PickChip(
+                    label: t('p4Customer.emergency.filters.${entry.value}'),
+                    selected: _specialty == entry.key,
+                    onTap: () => setState(() => _specialty = entry.key),
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
-        const SizedBox(height: Space.lg),
-        _SelectorSection(
-          title: t('p4Customer.emergency.service'),
-          children: [
-            for (final entry in _specialtyLabels.entries)
-              _PickChip(
-                label: t('p4Customer.emergency.filters.${entry.value}'),
-                selected: _specialty == entry.key,
-                onTap: () => setState(() => _specialty = entry.key),
-              ),
-          ],
         ),
-        const SizedBox(height: Space.lg),
-        if (lat == null || lng == null)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xl),
-            child: EmptyView(
-              icon: LucideIcons.mapPinOff,
-              title: t('p4Customer.emergency.noLocationTitle'),
-              text: t('p4Customer.emergency.noLocationText'),
-              action: AppButton(
-                label: t('p4Customer.emergency.addAddress'),
-                icon: LucideIcons.plus,
-                onPressed: widget.onAddAddress,
-              ),
-            ),
-          )
-        else
-          _NearbyResults(
-            t: t,
-            lat: lat,
-            lng: lng,
-            specialty: _specialty,
-            onBook: widget.onBook,
-          ),
+        const SizedBox(height: Space.sm + 2),
+        // Subtle 1122 notice (compact, doesn't push caregivers off-screen)
+        _CompactDisclaimer(t: t),
+        const SizedBox(height: Space.md),
+        // Nearby Caregivers List — immediately visible!
+        Expanded(
+          child: (lat == null || lng == null)
+              ? Center(
+                  child: EmptyView(
+                    icon: LucideIcons.mapPinOff,
+                    title: t('p4Customer.emergency.noLocationTitle'),
+                    text: t('p4Customer.emergency.noLocationText'),
+                    action: AppButton(
+                      label: t('p4Customer.emergency.addAddress'),
+                      icon: LucideIcons.plus,
+                      onPressed: widget.onAddAddress,
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  color: c.brand(700),
+                  onRefresh: () async {
+                    ref.invalidate(_addressesProvider);
+                    final key = (lat: lat, lng: lng, specialty: _specialty);
+                    ref.invalidate(_nearbyProvider(key));
+                    await ref
+                        .read(_nearbyProvider(key).future)
+                        .catchError((_) => <NearbyCaregiver>[]);
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.only(
+                        bottom:
+                            MediaQuery.of(context).padding.bottom + Space.lg),
+                    children: [
+                      _NearbyResults(
+                        t: t,
+                        lat: lat,
+                        lng: lng,
+                        specialty: _specialty,
+                        onBook: widget.onBook == null
+                            ? null
+                            : (cg) => widget.onBook!(
+                                cg, _gpsLat == null ? selectedAddress?.id : null),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
       ],
     );
   }
-
-  String? _selectedPatientId(List<PatientProfile> patients) {
-    if (patients.isEmpty) return null;
-    if (_patientId != null && patients.any((p) => p.id == _patientId)) {
-      return _patientId;
-    }
-    return patients.first.id;
-  }
 }
 
-class _DisclaimerBanner extends StatelessWidget {
-  const _DisclaimerBanner({required this.t});
+class _CompactDisclaimer extends StatelessWidget {
+  const _CompactDisclaimer({required this.t});
   final Translate t;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.all(Space.md),
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 8),
       decoration: BoxDecoration(
-        color: c.dangerSoft,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.feedback('danger200')),
+        color: c.accent(50),
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: c.accent(200)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // White only as content ON the solid danger fill.
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: c.danger, borderRadius: BorderRadius.circular(Radii.md)),
-            child: const Icon(LucideIcons.siren, color: Colors.white, size: 20),
-          ),
-          const SizedBox(width: Space.md),
+          Icon(LucideIcons.triangleAlert, size: 15, color: c.accent(700)),
+          const SizedBox(width: Space.sm),
           Expanded(
-            child: AppText(t('p4Customer.emergency.disclaimer'),
-                variant: TypeVariant.small,
-                color: c.feedback('danger700')),
+            child: AppText(
+              t('p4Customer.emergency.disclaimer'),
+              variant: TypeVariant.caption,
+              color: c.accent(700),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SelectorSection extends StatelessWidget {
-  const _SelectorSection({
-    required this.title,
-    required this.children,
-    this.trailing,
-    this.emptyText,
-  });
-  final String title;
-  final List<Widget> children;
-  final Widget? trailing;
-  final String? emptyText;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: AppText(title,
-                  variant: TypeVariant.lead,
-                  weight: AppFontWeight.extrabold,
-                  color: c.text,
-                  maxLines: 1),
-            ),
-            ?trailing,
-          ],
-        ),
-        const SizedBox(height: Space.md),
-        if (emptyText != null)
-          AppText(emptyText!,
-              variant: TypeVariant.small, color: c.textMuted)
-        else
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
-            children: children,
-          ),
-      ],
     );
   }
 }
@@ -385,7 +493,7 @@ class _PickChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding:
-            const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? c.brand(700) : c.surface,
           borderRadius: BorderRadius.circular(Radii.pill),
@@ -397,31 +505,6 @@ class _PickChip extends StatelessWidget {
             color: selected
                 ? (c.isDark ? c.brand(950) : Colors.white)
                 : c.text),
-      ),
-    );
-  }
-}
-
-class _AddChip extends StatelessWidget {
-  const _AddChip({required this.label, this.onTap});
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.plus, size: 16, color: c.brand(700)),
-          const SizedBox(width: 2),
-          AppText(label,
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.brand(700)),
-        ],
       ),
     );
   }
@@ -529,22 +612,36 @@ class _NearbyCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppText(name,
-                              variant: TypeVariant.body,
-                              weight: AppFontWeight.extrabold,
-                              maxLines: 1),
-                        ),
-                        if (item.availableNow) _AvailableBadge(t: t),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    AppText(_specialtyLabel(cg.specialty),
-                        variant: TypeVariant.small,
-                        color: c.textMuted,
-                        maxLines: 1),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppText(name,
+                                variant: TypeVariant.body,
+                                weight: AppFontWeight.extrabold,
+                                maxLines: 1),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          AppText(
+                            'Rs ${(cg.ratePerVisit / 100).round()}',
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.extrabold,
+                            color: c.brand(700),
+                            numeric: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppText(_specialtyLabel(cg.specialty),
+                                variant: TypeVariant.small,
+                                color: c.textMuted,
+                                maxLines: 1),
+                          ),
+                          if (item.availableNow) _AvailableBadge(t: t),
+                        ],
+                      ),
                     const SizedBox(height: 6),
                     Row(
                       children: [

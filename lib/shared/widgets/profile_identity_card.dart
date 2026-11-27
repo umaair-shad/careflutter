@@ -59,7 +59,7 @@ class ProfileIdentityCard extends StatelessWidget {
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
@@ -144,20 +144,7 @@ class ProfileIdentityCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Space.sm),
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md),
-                border: Border.all(color: c.brand(100)),
-              ),
-              child: Tooltip(
-                message: editLabel,
-                child: Icon(LucideIcons.pencil, size: 18, color: c.brand(700)),
-              ),
-            ),
+            Icon(LucideIcons.chevronRight, size: 20, color: c.textSubtle),
           ],
         ),
       ),

@@ -58,6 +58,11 @@ class MoreScreen extends ConsumerWidget {
 
     return AppScreen(
       title: t('p4CaregiverB.more.title'),
+      onRefresh: () async {
+        ref.invalidate(caregiverProfileProvider);
+        ref.invalidate(cgShareStatusProvider);
+        await ref.read(authControllerProvider.notifier).reloadMe();
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -69,7 +74,7 @@ class MoreScreen extends ConsumerWidget {
               email: me?.email,
               role: AppRole.caregiver,
               roleLabel: roleLabel,
-              editLabel: t('common.actions.edit'),
+              editLabel: t('p4CaregiverB.profile.title'),
               onEdit: () => context.push('/caregiver/profile'),
             ),
           ),
@@ -134,7 +139,7 @@ class MoreScreen extends ConsumerWidget {
                       icon: LucideIcons.user,
                       iconTone: IconTone.violet,
                       label: t('p4CustomerB.account.editProfile'),
-                      onTap: () => context.push('/caregiver/profile')),
+                      onTap: () => context.push('/caregiver/profile?edit=1')),
                   _MenuRow(
                       icon: LucideIcons.bellRing,
                       iconTone: IconTone.amber,

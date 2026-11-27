@@ -4,9 +4,9 @@
     "type": {
       "single": "Single",
       "recurring": "Recurring",
-      "immediate": "ASAP"
+      "immediate": "Urgent"
     },
-    "asapNote": "ASAP — we'll match a nearby caregiver who can come right away.",
+    "asapNote": "Urgent — this caregiver is available nearby and can come right away.",
     "dateRange": "Date range",
     "startDate": "Start date",
     "endDate": "End date",

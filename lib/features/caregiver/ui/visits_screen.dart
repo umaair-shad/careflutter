@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
@@ -22,18 +23,39 @@ import '../domain/visit.dart';
 /// GET /caregiver/visits — the caregiver's scheduled visits.
 final caregiverVisitsProvider =
     FutureProvider.autoDispose<List<CaregiverVisitListItem>>((ref) async {
-  final page = await ref.watch(caregiverApiProvider).listVisits(limit: 100);
-  return page.items;
-});
+      final page = await ref.watch(caregiverApiProvider).listVisits(limit: 100);
+      return page.items;
+    });
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
-enum _Tab { all, upcoming, past }
+/// Filters mirror what a caregiver actually works on: a live visit first,
+/// then requests to answer, confirmed visits ahead, and finished ones in Past.
+enum _Tab { active, requested, upcoming, past, all }
 
-/// Terminal statuses sort into the "Past" section; everything else is upcoming.
+/// A visit happening right now (including check-out while notes are pending).
+bool _isActive(VisitStatus s) =>
+    s == VisitStatus.enRoute ||
+    s == VisitStatus.checkedIn ||
+    s == VisitStatus.inProgress ||
+    s == VisitStatus.checkedOut;
+
+bool _isRequested(VisitStatus s) => s == VisitStatus.requested;
+
+/// Terminal statuses sort into the "Past" section; confirmed visits are upcoming.
 bool _isPast(VisitStatus s) =>
     s == VisitStatus.completed ||
     s == VisitStatus.cancelled ||
@@ -43,70 +65,73 @@ String _ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 String _service(Translate t, Specialty s) => switch (s) {
-      Specialty.nursing => t('p4Caregiver.service.nursing'),
-      Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
-      Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
-      Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
-      Specialty.doctor => t('p4Caregiver.service.doctor'),
-    };
+  Specialty.nursing => t('p4Caregiver.service.nursing'),
+  Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
+  Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
+  Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
+  Specialty.doctor => t('p4Caregiver.service.doctor'),
+};
 
 ({Color bg, Color fg, String label}) _statusChip(
-    BuildContext ctx, Translate t, VisitStatus s) {
+  BuildContext ctx,
+  Translate t,
+  VisitStatus s,
+) {
   final c = ctx.care;
   switch (s) {
     case VisitStatus.completed:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.completed')
+        bg: c.feedback('success600'),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.completed'),
       );
     case VisitStatus.inProgress:
       return (
-        bg: c.brand(50),
-        fg: c.brand(700),
-        label: t('p4Caregiver.status.inProgress')
+        bg: c.brand(700),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.inProgress'),
       );
     case VisitStatus.checkedIn:
       return (
-        bg: c.brand(50),
-        fg: c.brand(700),
-        label: t('p4Caregiver.status.checkedIn')
+        bg: c.brand(700),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.checkedIn'),
       );
     case VisitStatus.checkedOut:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.checkedOut')
+        bg: c.brand(700),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.checkedOut'),
       );
     case VisitStatus.enRoute:
       return (
-        bg: c.accent(50),
-        fg: c.accent(700),
-        label: t('p4Caregiver.status.enRoute')
+        bg: c.accent(600),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.enRoute'),
       );
     case VisitStatus.confirmed:
       return (
-        bg: c.surfaceMuted,
-        fg: c.textMuted,
-        label: t('p4Caregiver.status.confirmed')
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Caregiver.status.confirmed'),
       );
     case VisitStatus.cancelled:
       return (
         bg: c.dangerSoft,
         fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.cancelled')
+        label: t('p4Caregiver.status.cancelled'),
       );
     case VisitStatus.declined:
       return (
         bg: c.dangerSoft,
         fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.declined')
+        label: t('p4Caregiver.status.declined'),
       );
     case VisitStatus.requested:
       return (
-        bg: c.surfaceMuted,
-        fg: c.textMuted,
-        label: t('p4Caregiver.status.requested')
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.requested'),
       );
   }
 }
@@ -125,7 +150,7 @@ class VisitsScreen extends ConsumerStatefulWidget {
 
 class _VisitsScreenState extends ConsumerState<VisitsScreen> {
   final _searchCtrl = TextEditingController();
-  _Tab _tab = _Tab.all;
+  _Tab _tab = _Tab.active;
   DateTime? _date;
   String _query = '';
   String _sort = 'default';
@@ -145,10 +170,10 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
       showSingleDate: true,
       dateLabel: t('p4CgReq.filterDate'),
       initialDate: _date,
-      sortLabel: 'Sort Order',
-      sortOptions: const [
-        FilterOption('newest', 'Newest first'),
-        FilterOption('oldest', 'Oldest first'),
+      sortLabel: t('p4CgReq.sortTitle'),
+      sortOptions: [
+        FilterOption('newest', t('p4CgReq.newestFirst')),
+        FilterOption('oldest', t('p4CgReq.oldestFirst')),
       ],
       initialSort: _sort == 'default' ? null : _sort,
     );
@@ -170,25 +195,36 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
   List<CaregiverVisitListItem> _filter(List<CaregiverVisitListItem> items) {
     final q = _query.trim().toLowerCase();
     final dateKey = _date == null ? null : _ymd(_date!);
+    bool inTab(_Tab tab, VisitStatus status) => switch (tab) {
+      _Tab.active => _isActive(status),
+      _Tab.requested => _isRequested(status),
+      _Tab.upcoming => !_isPast(status) && !_isActive(status),
+      _Tab.past => _isPast(status),
+      _Tab.all => true,
+    };
+
     final out = [
       for (final it in items)
-        if ((_tab == _Tab.all ||
-                (_tab == _Tab.upcoming && !_isPast(it.visit.status)) ||
-                (_tab == _Tab.past && _isPast(it.visit.status))) &&
-            (dateKey == null ||
-                it.visit.scheduledDate.startsWith(dateKey)) &&
+        if (inTab(_tab, it.visit.status) &&
+            (dateKey == null || it.visit.scheduledDate.startsWith(dateKey)) &&
             (q.isEmpty || it.patient.name.toLowerCase().contains(q)))
           it,
     ];
     if (_sort == 'newest') {
-      out.sort((a, b) => b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+      out.sort(
+        (a, b) => b.visit.scheduledDate.compareTo(a.visit.scheduledDate),
+      );
     } else if (_sort == 'oldest') {
-      out.sort((a, b) => a.visit.scheduledDate.compareTo(b.visit.scheduledDate));
+      out.sort(
+        (a, b) => a.visit.scheduledDate.compareTo(b.visit.scheduledDate),
+      );
     } else {
-      // Upcoming ascending by date; everything else newest-first.
-      out.sort((a, b) => _tab == _Tab.upcoming
-          ? a.visit.scheduledDate.compareTo(b.visit.scheduledDate)
-          : b.visit.scheduledDate.compareTo(a.visit.scheduledDate));
+      // Work Queues read soonest-first; history reads newest-first.
+      out.sort(
+        (a, b) => _tab == _Tab.upcoming || _tab == _Tab.active
+            ? a.visit.scheduledDate.compareTo(b.visit.scheduledDate)
+            : b.visit.scheduledDate.compareTo(a.visit.scheduledDate),
+      );
     }
     return out;
   }
@@ -198,18 +234,20 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverVisitsProvider);
     final hasActiveFilters =
-        _tab != _Tab.all || _date != null || _query.isNotEmpty || _sort != 'default';
+        _tab != _Tab.active ||
+        _date != null ||
+        _query.isNotEmpty ||
+        _sort != 'default';
 
     return AppScreen(
       title: t('p4Caregiver.visits.title'),
       trailing: IconButton(
         icon: Icon(
           LucideIcons.slidersHorizontal,
-          color:
-              hasActiveFilters ? context.care.brand(700) : context.care.text,
+          color: hasActiveFilters ? context.care.brand(700) : context.care.text,
         ),
         onPressed: _openFilters,
-        tooltip: 'Filter',
+        tooltip: t('p4CgReq.filter'),
       ),
       scroll: false,
       child: Column(
@@ -223,16 +261,26 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
           const SizedBox(height: Space.sm),
           async.maybeWhen(
             data: (items) {
-              final allCount = items.length;
-              final upcomingCount =
-                  items.where((it) => !_isPast(it.visit.status)).length;
-              final pastCount =
-                  items.where((it) => _isPast(it.visit.status)).length;
+              final counts = {
+                for (final tab in _Tab.values)
+                  tab: items
+                      .where(
+                        (it) => switch (tab) {
+                          _Tab.active => _isActive(it.visit.status),
+                          _Tab.requested => _isRequested(it.visit.status),
+                          _Tab.upcoming =>
+                            !_isPast(it.visit.status) &&
+                                !_isActive(it.visit.status),
+                          _Tab.past => _isPast(it.visit.status),
+                          _Tab.all => true,
+                        },
+                      )
+                      .length,
+              };
               return _CategoryTabs(
                 selected: _tab,
-                allCount: allCount,
-                upcomingCount: upcomingCount,
-                pastCount: pastCount,
+                counts: counts,
+                t: t,
                 onSelect: (tab) => setState(() => _tab = tab),
               );
             },
@@ -249,7 +297,9 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                       padding: const EdgeInsets.only(right: 6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: context.care.brand(50),
                           borderRadius: BorderRadius.circular(Radii.pill),
@@ -258,8 +308,11 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.calendar,
-                                size: 12, color: context.care.brand(700)),
+                            Icon(
+                              LucideIcons.calendar,
+                              size: 12,
+                              color: context.care.brand(700),
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               _ymd(_date!),
@@ -272,8 +325,11 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                             const SizedBox(width: 4),
                             InkWell(
                               onTap: () => setState(() => _date = null),
-                              child: Icon(LucideIcons.x,
-                                  size: 13, color: context.care.brand(700)),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: 13,
+                                color: context.care.brand(700),
+                              ),
                             ),
                           ],
                         ),
@@ -284,7 +340,9 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                       padding: const EdgeInsets.only(right: 6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: context.care.brand(50),
                           borderRadius: BorderRadius.circular(Radii.pill),
@@ -293,8 +351,11 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.arrowUpDown,
-                                size: 12, color: context.care.brand(700)),
+                            Icon(
+                              LucideIcons.arrowUpDown,
+                              size: 12,
+                              color: context.care.brand(700),
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               _sort == 'newest' ? 'Newest' : 'Oldest',
@@ -307,8 +368,11 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                             const SizedBox(width: 4),
                             InkWell(
                               onTap: () => setState(() => _sort = 'default'),
-                              child: Icon(LucideIcons.x,
-                                  size: 13, color: context.care.brand(700)),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: 13,
+                                color: context.care.brand(700),
+                              ),
                             ),
                           ],
                         ),
@@ -346,11 +410,19 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                 }
                 final filtered = _filter(items);
                 if (filtered.isEmpty) {
+                  final quietTab =
+                      _tab == _Tab.active && _query.isEmpty && _date == null;
                   return Center(
                     child: EmptyView(
-                      icon: LucideIcons.searchX,
-                      title: t('p4CgReq.noMatches'),
-                      text: t('p4CgReq.noMatchesText'),
+                      icon: quietTab
+                          ? LucideIcons.activity
+                          : LucideIcons.searchX,
+                      title: quietTab
+                          ? t('p4Caregiver.visits.activeEmptyTitle')
+                          : t('p4CgReq.noMatches'),
+                      text: quietTab
+                          ? t('p4Caregiver.visits.activeEmptyText')
+                          : t('p4CgReq.noMatchesText'),
                     ),
                   );
                 }
@@ -366,7 +438,9 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                     itemBuilder: (_, i) => Entrance(
                       delay: Duration(milliseconds: 50 * (i.clamp(0, 6))),
                       child: _VisitCard(
-                          item: filtered[i], onOpenVisit: widget.onOpenVisit),
+                        item: filtered[i],
+                        onOpenVisit: widget.onOpenVisit,
+                      ),
                     ),
                   ),
                 );
@@ -382,32 +456,34 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
 class _CategoryTabs extends StatelessWidget {
   const _CategoryTabs({
     required this.selected,
-    required this.allCount,
-    required this.upcomingCount,
-    required this.pastCount,
+    required this.counts,
+    required this.t,
     required this.onSelect,
   });
 
   final _Tab selected;
-  final int allCount;
-  final int upcomingCount;
-  final int pastCount;
+  final Map<_Tab, int> counts;
+  final Translate t;
   final ValueChanged<_Tab> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
+    // Work queues first; "All" stays last so the default (Active) is visible
+    // without scrolling on a narrow phone.
     final items = [
-      (_Tab.all, 'All Visits', allCount),
-      (_Tab.upcoming, 'Upcoming', upcomingCount),
-      (_Tab.past, 'Past', pastCount),
+      (_Tab.active, t('p4Caregiver.visits.active')),
+      (_Tab.requested, t('p4Caregiver.visits.requested')),
+      (_Tab.upcoming, t('p4Caregiver.visits.upcoming')),
+      (_Tab.past, t('p4Caregiver.visits.past')),
+      (_Tab.all, t('p4Caregiver.visits.all')),
     ];
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          for (final (tab, label, count) in items) ...[
+          for (final (tab, label) in items) ...[
             Padding(
               padding: const EdgeInsets.only(right: Space.xs + 2),
               child: InkWell(
@@ -415,8 +491,10 @@ class _CategoryTabs extends StatelessWidget {
                 borderRadius: BorderRadius.circular(Radii.pill),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: selected == tab ? c.brand(700) : c.surface,
                     borderRadius: BorderRadius.circular(Radii.pill),
@@ -430,7 +508,7 @@ class _CategoryTabs extends StatelessWidget {
                               color: c.brand(700).withValues(alpha: 0.22),
                               blurRadius: 6,
                               offset: const Offset(0, 2),
-                            )
+                            ),
                           ]
                         : null,
                   ),
@@ -448,7 +526,9 @@ class _CategoryTabs extends StatelessWidget {
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1.5),
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
                         decoration: BoxDecoration(
                           color: selected == tab
                               ? Colors.white.withValues(alpha: 0.25)
@@ -456,7 +536,7 @@ class _CategoryTabs extends StatelessWidget {
                           borderRadius: BorderRadius.circular(Radii.pill),
                         ),
                         child: Text(
-                          '$count',
+                          '${counts[tab] ?? 0}',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -481,6 +561,20 @@ class _VisitCard extends ConsumerWidget {
   final CaregiverVisitListItem item;
   final ValueChanged<String>? onOpenVisit;
 
+  String _formatDate(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      return 'Today, ${d.day} ${_months[d.month - 1]}';
+    }
+    final tmr = now.add(const Duration(days: 1));
+    if (d.year == tmr.year && d.month == tmr.month && d.day == tmr.day) {
+      return 'Tomorrow, ${d.day} ${_months[d.month - 1]}';
+    }
+    return '${d.day} ${_months[d.month - 1]} ${d.year}';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
@@ -488,278 +582,95 @@ class _VisitCard extends ConsumerWidget {
     final v = item.visit;
     final b = item.booking;
     final st = _statusChip(context, t, v.status);
-    final date = DateTime.tryParse(v.scheduledDate);
-    final day = date?.day.toString() ?? '--';
-    final mon = date != null ? _months[date.month - 1] : '';
     final name = item.patient.name.isEmpty
         ? t('p4Caregiver.visits.patientFallback')
         : item.patient.name;
-    final isToday = v.scheduledDate.startsWith(_ymd(DateTime.now()));
-    final isLive = v.status == VisitStatus.inProgress ||
-        v.status == VisitStatus.checkedIn ||
-        v.status == VisitStatus.enRoute;
-
-    final serviceIcon = switch (b.serviceType) {
-      Specialty.doctor => LucideIcons.heartPulse,
-      Specialty.nursing => LucideIcons.stethoscope,
-      Specialty.physiotherapy => LucideIcons.activity,
-      Specialty.postSurgeryCare => LucideIcons.heartHandshake,
-      Specialty.elderlyCare => LucideIcons.accessibility,
-    };
 
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${v.id}'),
       child: Container(
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
-          color: isLive ? c.brand(50).withValues(alpha: 0.35) : c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
-          border: Border.all(
-            color: isLive ? c.brand(400) : c.border,
-            width: isLive ? 1.5 : 1.0,
-          ),
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.xl),
+          border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
-              color: isLive
-                  ? c.brand(500).withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.03),
-              blurRadius: isLive ? 12 : 8,
-              offset: const Offset(0, 3),
+              color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.card),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (isLive)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Space.md, vertical: 5),
-                  color: c.brand(600),
-                  child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Avatar(name: name, size: 46),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
                       AppText(
-                        v.status == VisitStatus.enRoute
-                            ? 'EN ROUTE · SHARING LIVE LOCATION'
-                            : (v.status == VisitStatus.checkedIn
-                                ? 'CHECKED IN · ARRIVED AT LOCATION'
-                                : 'VISIT IN PROGRESS'),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.extrabold,
-                        color: Colors.white,
+                        name,
+                        variant: TypeVariant.body,
+                        weight: AppFontWeight.bold,
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 2),
+                      AppText(
+                        _service(t, b.serviceType),
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 1,
                       ),
                     ],
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.all(Space.md),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Date tile with Today badge
-                    Container(
-                      width: 54,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isToday
-                              ? [c.brand(100), c.brand(50)]
-                              : [c.surfaceMuted, c.surface],
-                        ),
-                        borderRadius: BorderRadius.circular(Radii.md),
-                        border: Border.all(
-                          color: isToday ? c.brand(300) : c.border,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (isToday)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 1),
-                              margin: const EdgeInsets.only(bottom: 2),
-                              decoration: BoxDecoration(
-                                color: c.brand(700),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: const Text(
-                                'TODAY',
-                                style: TextStyle(
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                          AppText(day,
-                              variant: isToday
-                                  ? TypeVariant.body
-                                  : TypeVariant.title,
-                              weight: AppFontWeight.extrabold,
-                              color: isToday ? c.brand(700) : c.text,
-                              numeric: true),
-                          AppText(mon.toUpperCase(),
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.bold,
-                              color: isToday ? c.brand(600) : c.textMuted),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: AppText(
-                                  name,
-                                  variant: TypeVariant.body,
-                                  weight: AppFontWeight.bold,
-                                  maxLines: 1,
-                                ),
-                              ),
-                              const SizedBox(width: Space.xs),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: st.bg,
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.pill),
-                                  border: Border.all(
-                                    color: st.fg.withValues(alpha: 0.2),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 5,
-                                      height: 5,
-                                      decoration: BoxDecoration(
-                                        color: st.fg,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    AppText(
-                                      st.label,
-                                      variant: TypeVariant.caption,
-                                      weight: AppFontWeight.bold,
-                                      color: st.fg,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Icon(serviceIcon,
-                                  size: 13, color: c.brand(700)),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: AppText(
-                                  _service(t, b.serviceType),
-                                  variant: TypeVariant.small,
-                                  weight: AppFontWeight.semibold,
-                                  color: c.brand(700),
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: c.surfaceMuted,
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.sm),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(LucideIcons.clock,
-                                        size: 11, color: c.textMuted),
-                                    const SizedBox(width: 3),
-                                    AppText(
-                                      formatTimeRange12(v.timeWindowStart,
-                                          v.timeWindowEnd),
-                                      variant: TypeVariant.caption,
-                                      color: c.textMuted,
-                                      numeric: true,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (item.address.city.isNotEmpty) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: c.surfaceMuted,
-                                    borderRadius:
-                                        BorderRadius.circular(Radii.sm),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(LucideIcons.mapPin,
-                                          size: 11, color: c.textMuted),
-                                      const SizedBox(width: 3),
-                                      AppText(
-                                        item.address.city,
-                                        variant: TypeVariant.caption,
-                                        color: c.textMuted,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: Space.xs),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: c.surfaceMuted,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(LucideIcons.chevronRight,
-                          size: 15, color: c.textMuted),
-                    ),
-                  ],
+                const SizedBox(width: Space.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: st.bg,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: AppText(
+                    st.label,
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: st.fg,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.sm + 2),
+              child: Divider(height: 1, thickness: 1, color: c.border),
+            ),
+            Row(
+              children: [
+                Icon(LucideIcons.calendar, size: 14, color: c.brand(700)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: AppText(
+                    '${_formatDate(v.scheduledDate)} · ${formatTimeRange12(v.timeWindowStart, v.timeWindowEnd)}',
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.semibold,
+                    color: c.text,
+                    numeric: true,
+                    maxLines: 2,
+                  ),
+                ),
+                const SizedBox(width: Space.xs),
+                Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
+              ],
+            ),
+          ],
         ),
       ),
     );

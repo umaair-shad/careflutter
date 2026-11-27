@@ -8,6 +8,7 @@ import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -28,6 +29,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val requestCodeCheckLocationSettings = 9001
     private var pendingLocationResult: MethodChannel.Result? = null
     private var ringPlayer: MediaPlayer? = null
+    private var ringbackTone: ToneGenerator? = null
     private var ringWakeLock: PowerManager.WakeLock? = null
     private var previousRingVolume: Int? = null
 
@@ -40,6 +42,11 @@ class MainActivity : FlutterFragmentActivity() {
                     "startRingtone" -> {
                         Log.d("CareSaathCall", "startRingtone requested")
                         startRingtone()
+                        result.success(null)
+                    }
+                    "startRingback" -> {
+                        Log.d("CareSaathCall", "startRingback requested")
+                        startRingback()
                         result.success(null)
                     }
                     "stopRingtone" -> {
@@ -413,7 +420,31 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /** Soft telephone ringback ("tuuu... tuuu...") for the caller while waiting. */
+    private fun startRingback() {
+        if (ringbackTone != null) return
+        stopRingtone()
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 75)
+            tone.startTone(ToneGenerator.TONE_SUP_RINGTONE)
+            ringbackTone = tone
+            Log.d("CareSaathCall", "ringback tone playing")
+        } catch (e: Exception) {
+            Log.w("CareSaathCall", "ringback failed: ${e.message}")
+            stopRingtone()
+        }
+    }
+
     private fun stopRingtone() {
+        try {
+            ringbackTone?.stopTone()
+        } catch (_: Exception) {
+        }
+        try {
+            ringbackTone?.release()
+        } catch (_: Exception) {
+        }
+        ringbackTone = null
         try {
             ringPlayer?.stop()
         } catch (_: Exception) {

@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/tinted_icon.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
@@ -145,8 +146,9 @@ class _LabItem {
 
 class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
   final _diagnosisCtrl = TextEditingController();
-  final List<_MedItem> _meds = [];
+  final List<_MedItem> _meds = [_MedItem()];
   final List<_LabItem> _labs = [];
+  int _section = 0; // 0 = Medicines, 1 = Lab tests
   bool _submitting = false;
 
   @override
@@ -349,7 +351,24 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                     ],
                   ),
                   const SizedBox(height: Space.lg),
+                  Segmented<int>(
+                    value: _section,
+                    options: [
+                      SegmentOption(0, 'Medicines (${_meds.length})'),
+                      SegmentOption(1, 'Lab Tests (${_labs.length})'),
+                    ],
+                    onChanged: (next) => setState(() {
+                      _section = next;
+                      if (next == 1 && _labs.isEmpty) {
+                        _labs.add(_LabItem());
+                      } else if (next == 0 && _meds.isEmpty) {
+                        _meds.add(_MedItem());
+                      }
+                    }),
+                  ),
+                  const SizedBox(height: Space.md),
 
+                  if (_section == 0) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -373,7 +392,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                         onPressed: _addMed,
                         icon: const Icon(LucideIcons.plus, size: 16),
                         label: const AppText(
-                          'Add Medicine',
+                          'Add',
                           variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
                           color: Color(0xFF0D9488),
@@ -617,8 +636,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                     ),
                   ],
 
-                  const SizedBox(height: Space.lg),
-
+                  ] else ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -642,7 +660,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                         onPressed: _addLab,
                         icon: const Icon(LucideIcons.plus, size: 16),
                         label: AppText(
-                          'Add Test',
+                          'Add',
                           variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
                           color: c.brand(700),
@@ -739,6 +757,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                       ),
                     ),
                   ],
+                  ],
                 ],
               ),
             ),
@@ -758,8 +777,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               children: [
                 Expanded(
                   child: AppButton(
-                    label:
-                        _submitting ? 'Issuing...' : 'Issue Prescription',
+                    label: _submitting ? 'Saving...' : 'Save Rx',
                     icon: LucideIcons.send,
                     loading: _submitting,
                     onPressed: _submit,

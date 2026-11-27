@@ -112,17 +112,19 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
   Widget build(BuildContext context) {
     final c = context.care;
     final order = widget.order;
+    final screenH = MediaQuery.sizeOf(context).height;
 
     return Container(
+      height: screenH * 0.90,
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        minHeight: screenH * 0.85,
+        maxHeight: screenH * 0.94,
       ),
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           // Drag handle
           Padding(
@@ -184,58 +186,20 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
           ),
           const Divider(height: 1),
           // Scrollable content
-          Flexible(
+          Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(Space.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Verification badge banner
-                  Container(
-                    padding: const EdgeInsets.all(Space.md),
-                    decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.lg),
-                      border: Border.all(color: c.brand(200)),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.shieldCheck,
-                            size: 20, color: c.brand(700)),
-                        const SizedBox(width: Space.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText(
-                                'CareSaath Digital Medical Document',
-                                variant: TypeVariant.small,
-                                weight: AppFontWeight.bold,
-                                color: c.brand(800),
-                              ),
-                              AppText(
-                                'Certified digital prescription & diagnostic order',
-                                variant: TypeVariant.caption,
-                                color: c.brand(600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: Space.lg),
-
                   // In-App Document / Image Preview
                   if (widget.fileUrl != null &&
                       widget.fileUrl!.isNotEmpty) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(Radii.lg),
                       child: Container(
-                        constraints: const BoxConstraints(
-                          minHeight: 220,
-                          maxHeight: 340,
-                        ),
+                        height: order == null ? screenH * 0.68 : screenH * 0.56,
+                        width: double.infinity,
                         color: c.surfaceMuted,
                         child: InteractiveViewer(
                           child: Image.network(

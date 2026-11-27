@@ -7,12 +7,12 @@ import '../../core/theme/spacing.dart';
 import '../../core/theme/typography.dart';
 import 'app_text.dart';
 import 'logo.dart';
-import 'theme_toggle.dart';
+import '../motion/press_scale.dart';
 
 /// The single home header for BOTH roles (customer + caregiver).
 ///
 /// Same chrome, same controls, same spacing everywhere:
-///   logo · wordmark · theme · language · notifications
+///   logo · wordmark · [optional trailingAction] · rounded notification bell
 ///
 /// There is deliberately no profile avatar here — profile lives in the
 /// Account / More tab and in the dedicated profile screen.
@@ -25,6 +25,7 @@ class HomeHeader extends StatelessWidget {
     required this.notificationRoute,
     this.unreadCount = 0,
     this.topPadding = 0,
+    this.trailingAction,
     this.themeTooltip,
     this.languageTooltip,
     this.notificationsTooltip,
@@ -40,6 +41,9 @@ class HomeHeader extends StatelessWidget {
 
   /// `MediaQuery.padding.top` — the header paints under the status bar.
   final double topPadding;
+
+  /// Optional pill control shown left of the notification bell (e.g. address picker).
+  final Widget? trailingAction;
 
   final String? themeTooltip;
   final String? languageTooltip;
@@ -82,18 +86,24 @@ class HomeHeader extends StatelessWidget {
                     Row(
                       children: [
                         LogoMark(
-                          size: 34,
+                          size: 32,
                           variant: c.isDark
                               ? LogoVariant.onDark
                               : LogoVariant.onLight,
                         ),
+                        const SizedBox(width: 6),
+                        Wordmark(size: 19, light: c.isDark),
                         const SizedBox(width: Space.sm),
-                        Wordmark(size: 21, light: c.isDark),
-                        const Spacer(),
-                        ThemeToggle(tooltip: themeTooltip),
-                        const SizedBox(width: Space.xs + 2),
-                        LangToggle(tooltip: languageTooltip),
-                        const SizedBox(width: Space.xs + 2),
+                        if (trailingAction != null) ...[
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: trailingAction!,
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                        ] else
+                          const Spacer(),
                         _NotificationButton(
                           count: unreadCount,
                           route: notificationRoute,
@@ -115,11 +125,13 @@ class HomeHeader extends StatelessWidget {
                           color: c.headerOn,
                           maxLines: 2),
                     ],
-                    const SizedBox(height: Space.xs),
-                    AppText(subtitle,
-                        variant: TypeVariant.small,
-                        color: c.headerMuted,
-                        maxLines: null),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: Space.xs),
+                      AppText(subtitle,
+                          variant: TypeVariant.small,
+                          color: c.headerMuted,
+                          maxLines: null),
+                    ],
                   ],
                 ),
               ),
@@ -145,8 +157,7 @@ class _Blob extends StatelessWidget {
       );
 }
 
-/// Shared bell with a single, consistent unread treatment: a solid tinted
-/// badge with the count (not a bare dot on one role and a count on the other).
+/// Shared bell with a rounded circular surface and unread count badge.
 class _NotificationButton extends StatelessWidget {
   const _NotificationButton({
     required this.count,
@@ -161,44 +172,73 @@ class _NotificationButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return HeaderControl(
-      tooltip: tooltip,
-      semanticLabel: tooltip ??
-          (count > 0 ? 'Notifications, $count unread' : 'Notifications'),
+    final button = PressScale(
       onTap: () => context.push(route),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Icon(LucideIcons.bell, size: 20, color: c.headerOn),
-          if (count > 0)
-            Positioned(
-              right: -8,
-              top: -8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                decoration: BoxDecoration(
-                  color: c.headerBadge,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: c.headerBg, width: 1.5),
-                ),
-                child: Center(
-                  child: Text(
-                    count > 9 ? '9+' : '$count',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: kFontFamily,
-                      fontSize: 9,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
-                      color: c.headerBadgeText,
+      child: Semantics(
+        button: true,
+        label: tooltip ??
+            (count > 0 ? 'Notifications, $count unread' : 'Notifications'),
+        child: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.isDark ? c.headerControl : Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: c.isDark
+                  ? c.headerControlBorder
+                  : c.border.withValues(alpha: 0.7),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.06),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(LucideIcons.bell, size: 19, color: c.headerOn),
+              if (count > 0)
+                Positioned(
+                  right: -6,
+                  top: -6,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    constraints:
+                        const BoxConstraints(minWidth: 17, minHeight: 17),
+                    decoration: BoxDecoration(
+                      color: c.headerBadge,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: c.isDark ? c.headerBg : Colors.white,
+                          width: 1.5),
+                    ),
+                    child: Center(
+                      child: Text(
+                        count > 9 ? '9+' : '$count',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: kFontFamily,
+                          fontSize: 9,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                          color: c.headerBadgeText,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
+    if (tooltip == null || tooltip!.isEmpty) return button;
+    return Tooltip(message: tooltip!, child: button);
   }
 }

@@ -27,6 +27,49 @@ class CustomerSpecialtyFilter extends Notifier<Specialty?> {
 final customerSpecialtyFilterProvider =
     NotifierProvider<CustomerSpecialtyFilter, Specialty?>(CustomerSpecialtyFilter.new);
 
+/// Shared quick-care selection from Customer Home so Find Care filters by the
+/// chosen saved address and BookScreen pre-fills address, date & time window
+/// without making the user re-enter anything.
+class CustomerQuickDraft {
+  const CustomerQuickDraft({
+    this.addressId,
+    this.date,
+    this.timeFrom,
+    this.timeTo,
+  });
+  final String? addressId;
+  final DateTime? date;
+  final String? timeFrom; // HH:mm
+  final String? timeTo; // HH:mm
+}
+
+class CustomerQuickDraftNotifier extends Notifier<CustomerQuickDraft> {
+  @override
+  CustomerQuickDraft build() => const CustomerQuickDraft();
+
+  void update({
+    String? addressId,
+    DateTime? date,
+    String? timeFrom,
+    String? timeTo,
+  }) {
+    state = CustomerQuickDraft(
+      addressId: addressId ?? state.addressId,
+      date: date ?? state.date,
+      timeFrom: timeFrom ?? state.timeFrom,
+      timeTo: timeTo ?? state.timeTo,
+    );
+  }
+
+  void clearTime() {
+    state = CustomerQuickDraft(addressId: state.addressId);
+  }
+}
+
+final customerQuickDraftProvider =
+    NotifierProvider<CustomerQuickDraftNotifier, CustomerQuickDraft>(
+        CustomerQuickDraftNotifier.new);
+
 /// The customer-bound token-refreshing Dio (overridden in `main`).
 final customerDioProvider = Provider<Dio>(
   (ref) => throw UnimplementedError('override customerDioProvider'),

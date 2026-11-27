@@ -157,9 +157,9 @@ class PhotoPickerAvatar extends ConsumerWidget {
               ),
               const SizedBox(height: Space.lg),
               AppButton(
-                label: t('common.photo.cancel'),
-                variant: ButtonVariant.ghost,
-                onPressed: () => Navigator.of(ctx).pop(),
+                label: t('common.photo.updateAction'),
+                icon: LucideIcons.camera,
+                onPressed: () => Navigator.of(ctx).pop(_PhotoAction.update),
               ),
               const SizedBox(height: Space.sm),
               AppButton(
@@ -173,9 +173,9 @@ class PhotoPickerAvatar extends ConsumerWidget {
               ),
               const SizedBox(height: Space.sm),
               AppButton(
-                label: t('common.photo.updateAction'),
-                icon: LucideIcons.camera,
-                onPressed: () => Navigator.of(ctx).pop(_PhotoAction.update),
+                label: t('common.photo.cancel'),
+                variant: ButtonVariant.ghost,
+                onPressed: () => Navigator.of(ctx).pop(),
               ),
             ],
           ),

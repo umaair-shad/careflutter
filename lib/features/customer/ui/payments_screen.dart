@@ -18,7 +18,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/pdf_share.dart';
 import '../../../shared/widgets/premium.dart';
-import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../../shared/widgets/tinted_icon.dart';
@@ -288,20 +287,117 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
   }
 }
 
-class _PaymentCard extends ConsumerStatefulWidget {
+class _PaymentCard extends ConsumerWidget {
   const _PaymentCard({required this.entry});
   final CustomerPaymentWithVisit entry;
 
+  void _openReceipt(BuildContext context, WidgetRef ref) {
+    final t = ref.read(translateProvider);
+    showAppSheet<void>(
+      context: context,
+      title: t('p4Pay.payments.receiptTitle'),
+      subtitle: _receiptNo(entry.payment),
+      body: (_) => _ReceiptSheet(entry: entry),
+    );
+  }
+
   @override
-  ConsumerState<_PaymentCard> createState() => _PaymentCardState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final t = ref.watch(translateProvider);
+    final p = entry.payment;
+    final st = _statusChip(context, t, p.status);
+    final service = _serviceLabel(t, entry.visit.booking.booking.serviceType);
+    final patient = entry.visit.booking.patient.name;
+    final dateIso = p.paidAt ?? p.createdAt;
+
+    return GestureDetector(
+      onTap: () => _openReceipt(context, ref),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const TintedIcon(
+              icon: LucideIcons.wallet,
+              tone: IconTone.violet,
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText(service,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1),
+                  const SizedBox(height: 2),
+                  AppText(
+                    patient.isEmpty
+                        ? '${_methodLabel(t, p.method)} · ${_fmtDate(dateIso)}'
+                        : '$patient · ${_methodLabel(t, p.method)}',
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 1,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                AppText(_rupees(p.amount),
+                    variant: TypeVariant.lead,
+                    weight: AppFontWeight.extrabold,
+                    color: c.brand(700),
+                    numeric: true,
+                    maxLines: 1),
+                const SizedBox(height: 4),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: st.bg,
+                      borderRadius: BorderRadius.circular(Radii.pill)),
+                  child: AppText(st.label,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: st.fg),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _PaymentCardState extends ConsumerState<_PaymentCard> {
+/// The body of the receipt-detail sheet (the grab handle, title and receipt
+/// number come from [showAppSheet]): payment summary, confirm/cancel actions
+/// for pending payments, and PDF download for settled payments.
+class _ReceiptSheet extends ConsumerStatefulWidget {
+  const _ReceiptSheet({required this.entry});
+  final CustomerPaymentWithVisit entry;
+
+  @override
+  ConsumerState<_ReceiptSheet> createState() => _ReceiptSheetState();
+}
+
+class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
+  bool _downloading = false;
   bool _busy = false;
 
   Future<void> _confirm(bool cash) async {
     final t = ref.read(translateProvider);
-    // A bottom sheet rather than a centred alert; same bool? result.
     final confirmed = await showAppSheet<bool>(
       context: context,
       title: cash
@@ -326,6 +422,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
           Expanded(
             child: AppButton(
               label: t('p4CustomerB.payments.confirm'),
+              variant: ButtonVariant.success,
               icon: LucideIcons.circleCheck,
               onPressed: () => Navigator.of(sheetCtx).pop(true),
             ),
@@ -333,7 +430,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -345,6 +442,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
       }
       if (!mounted) return;
       ref.invalidate(customerPaymentsProvider);
+      Navigator.of(context).pop();
       AppToast.show(context, t('p4CustomerB.payments.confirmed'));
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -363,6 +461,7 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
           .cancelPayment(widget.entry.payment.id);
       if (!mounted) return;
       ref.invalidate(customerPaymentsProvider);
+      Navigator.of(context).pop();
       AppToast.show(context, t('p4Pay.pay.paymentCancelled'));
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -371,198 +470,6 @@ class _PaymentCardState extends ConsumerState<_PaymentCard> {
       if (mounted) setState(() => _busy = false);
     }
   }
-
-  void _openReceipt() {
-    final t = ref.read(translateProvider);
-    showAppSheet<void>(
-      context: context,
-      title: t('p4Pay.payments.receiptTitle'),
-      subtitle: _receiptNo(widget.entry.payment),
-      body: (_) => _ReceiptSheet(entry: widget.entry),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final t = ref.watch(translateProvider);
-    final p = widget.entry.payment;
-    final st = _statusChip(context, t, p.status);
-    final service =
-        _serviceLabel(t, widget.entry.visit.booking.booking.serviceType);
-    final patient = widget.entry.visit.booking.patient.name;
-    final dateIso = p.paidAt ?? p.createdAt;
-
-    final isPending = p.status == 'PENDING';
-    final canConfirmCash = isPending && p.method == 'CASH';
-    final canConfirmCard = isPending && p.method == 'CARD';
-
-    return GestureDetector(
-      onTap: _openReceipt,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
-          border: Border.all(color: c.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const TintedIcon(
-                  icon: LucideIcons.wallet,
-                  tone: IconTone.violet,
-                ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText(service,
-                          variant: TypeVariant.body,
-                          weight: AppFontWeight.bold,
-                          maxLines: 1),
-                      const SizedBox(height: 2),
-                      AppText(
-                        patient.isEmpty
-                            ? '${_methodLabel(t, p.method)} · ${_fmtDate(dateIso)}'
-                            : '$patient · ${_methodLabel(t, p.method)}',
-                        variant: TypeVariant.small,
-                        color: c.textMuted,
-                        maxLines: 1,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: Space.sm),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    AppText(_rupees(p.amount),
-                        variant: TypeVariant.lead,
-                        weight: AppFontWeight.extrabold,
-                        color: c.brand(700),
-                        numeric: true,
-                        maxLines: 1),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                          color: st.bg,
-                          borderRadius: BorderRadius.circular(Radii.pill)),
-                      child: AppText(st.label,
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: st.fg),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            // Compact inline actions instead of full-width 48px buttons.
-            if (canConfirmCash || canConfirmCard) ...[
-              const SizedBox(height: Space.sm + 2),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (canConfirmCard) ...[
-                    PressScale(
-                      onTap: _busy ? null : _cancelPendingCard,
-                      child: Container(
-                        height: 34,
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: Space.md),
-                        decoration: BoxDecoration(
-                          color: c.dangerSoft,
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                          border:
-                              Border.all(color: c.feedback('danger200')),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.x,
-                                size: 14, color: c.feedback('danger700')),
-                            const SizedBox(width: 4),
-                            AppText(
-                              t('p4CustomerB.payments.cancelBtn'),
-                              variant: TypeVariant.small,
-                              weight: AppFontWeight.bold,
-                              color: c.feedback('danger700'),
-                              maxLines: 1,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Space.sm),
-                  ],
-                  PressScale(
-                    onTap: _busy ? null : () => _confirm(canConfirmCash),
-                    child: Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: Space.md),
-                      decoration: BoxDecoration(
-                        color: c.feedback('success600'),
-                        borderRadius: BorderRadius.circular(Radii.pill),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_busy)
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          else
-                            const Icon(LucideIcons.circleCheck,
-                                size: 15, color: Colors.white),
-                          const SizedBox(width: 6),
-                          AppText(
-                            canConfirmCash
-                                ? t('p4CustomerB.payments.confirmCashBtn')
-                                : t('p4CustomerB.payments.confirmBtn'),
-                            variant: TypeVariant.small,
-                            weight: AppFontWeight.bold,
-                            color: Colors.white,
-                            maxLines: 1,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The body of the receipt-detail sheet (the grab handle, title and receipt
-/// number come from [showAppSheet]): the money breakdown (caregiver share,
-/// commission), the gateway reference and payout status, plus a PDF download
-/// for settled payments.
-class _ReceiptSheet extends ConsumerStatefulWidget {
-  const _ReceiptSheet({required this.entry});
-  final CustomerPaymentWithVisit entry;
-
-  @override
-  ConsumerState<_ReceiptSheet> createState() => _ReceiptSheetState();
-}
-
-class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
-  bool _downloading = false;
 
   Future<void> _download() async {
     final t = ref.read(translateProvider);
@@ -594,20 +501,19 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
     final st = _statusChip(context, t, p.status);
     final service =
         _serviceLabel(t, widget.entry.visit.booking.booking.serviceType);
-    final payout = widget.entry.payoutRequest;
+    final patient = widget.entry.visit.booking.patient.name.trim();
+    final isPending = p.status == 'PENDING';
+    final canConfirmCash = isPending && p.method == 'CASH';
+    final canConfirmCard = isPending && p.method == 'CARD';
 
     final rows = <Widget>[
       _row(c, t('p4Pay.payments.service'), service),
+      if (patient.isNotEmpty)
+        _row(c, t('p4Customer.bookingDetail.patient'), patient),
       _row(c, t('p4Pay.payments.method'), _methodLabel(t, p.method)),
       _row(c, t('p4Pay.payments.total'), _rupees(p.amount), strong: true),
-      _row(c, t('p4Pay.payments.caregiverShare'), _rupees(p.caregiverAmount)),
-      _row(c, t('p4Pay.payments.commission'), _rupees(p.commissionAmount)),
-      if ((p.gatewayRef ?? '').isNotEmpty)
-        _row(c, t('p4Pay.payments.gatewayRef'), p.gatewayRef!),
       if (p.paidAt != null)
         _row(c, t('p4Pay.payments.paidOn'), _fmtDate(p.paidAt!)),
-      if (payout != null)
-        _row(c, t('p4Pay.payments.payoutStatus'), payout.status),
     ];
 
     return Column(
@@ -649,6 +555,29 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
             ],
           ),
         ),
+        if (canConfirmCash || canConfirmCard) ...[
+          const SizedBox(height: Space.lg),
+          AppButton(
+            label: canConfirmCash
+                ? t('p4CustomerB.payments.confirmCashBtn')
+                : t('p4CustomerB.payments.confirmBtn'),
+            variant: ButtonVariant.success,
+            icon: LucideIcons.circleCheck,
+            block: true,
+            loading: _busy,
+            onPressed: _busy ? null : () => _confirm(canConfirmCash),
+          ),
+          if (canConfirmCard) ...[
+            const SizedBox(height: Space.sm),
+            AppButton(
+              label: t('p4CustomerB.payments.cancelBtn'),
+              variant: ButtonVariant.dangerOutline,
+              icon: LucideIcons.x,
+              block: true,
+              onPressed: _busy ? null : _cancelPendingCard,
+            ),
+          ],
+        ],
         if (p.status == 'PAID') ...[
           const SizedBox(height: Space.lg),
           AppButton(

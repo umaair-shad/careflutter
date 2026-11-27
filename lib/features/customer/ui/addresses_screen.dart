@@ -14,7 +14,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../../shared/widgets/tinted_icon.dart';
 import '../data/customer_providers.dart';
 import '../domain/address.dart';
 
@@ -38,18 +37,13 @@ class AddressesScreen extends ConsumerWidget {
     return AppScreen(
       title: t('p4CustomerB.addresses.title'),
       scroll: false,
-      trailing: IconButton(
-        tooltip: t('p4CustomerB.addresses.addTooltip'),
-        onPressed: onAddAddress,
-        icon: Icon(LucideIcons.mapPinPlus, color: c.brand(700)),
-      ),
       child: async.when(
         loading: () => ListView(
           children: List.generate(
             4,
             (_) => const Padding(
               padding: EdgeInsets.only(bottom: Space.md),
-              child: Skeleton(height: 84),
+              child: Skeleton(height: 104),
             ),
           ),
         ),
@@ -70,23 +64,48 @@ class AddressesScreen extends ConsumerWidget {
               ),
             );
           }
-          return RefreshIndicator(
-            color: c.brand(700),
-            onRefresh: () async => ref.invalidate(customerAddressesProvider),
-            child: ListView.separated(
-              itemCount: addresses.length,
-              separatorBuilder: (_, _) => const SizedBox(height: Space.md),
-              itemBuilder: (_, i) => Entrance(
-                delay: Duration(milliseconds: 40 * (i.clamp(0, 8))),
-                child: _AddressCard(
-                  address: addresses[i],
-                  t: t,
-                  onTap: () => onOpenAddress?.call(addresses[i]),
-                  onDelete: () =>
-                      _confirmDeleteAddress(context, ref, t, addresses[i]),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  color: c.brand(700),
+                  onRefresh: () async {
+                    ref.invalidate(customerAddressesProvider);
+                    await ref
+                        .read(customerAddressesProvider.future)
+                        .catchError((_) => addresses);
+                  },
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: Space.lg),
+                    itemCount: addresses.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: Space.sm + 2),
+                    itemBuilder: (_, i) => Entrance(
+                      delay: Duration(milliseconds: 35 * (i.clamp(0, 8))),
+                      child: _AddressCard(
+                        address: addresses[i],
+                        t: t,
+                        onTap: () => onOpenAddress?.call(addresses[i]),
+                        onDelete: () => _confirmDeleteAddress(
+                            context, ref, t, addresses[i]),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              if (onAddAddress != null) ...[
+                const SizedBox(height: Space.sm),
+                AppButton(
+                  label: t('p4CustomerB.addresses.add'),
+                  icon: LucideIcons.mapPinPlus,
+                  block: true,
+                  onPressed: onAddAddress,
+                ),
+                const SizedBox(height: Space.xs),
+              ],
+            ],
           );
         },
       ),
@@ -165,62 +184,176 @@ class _AddressCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
+  IconData _iconFor(String label) {
+    final l = label.toLowerCase();
+    if (l.contains('home') || l.contains('house') || l.contains('ghar')) {
+      return LucideIcons.home;
+    }
+    if (l.contains('office') || l.contains('work')) {
+      return LucideIcons.building2;
+    }
+    return LucideIcons.mapPin;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
     final label = (address.label?.trim().isNotEmpty ?? false)
         ? address.label!.trim()
         : t('p4CustomerB.addresses.addressFallback');
+    final lat = double.tryParse(address.latitude.trim());
+    final lng = double.tryParse(address.longitude.trim());
+    final hasGps = lat != null && lng != null && !(lat == 0 && lng == 0);
 
     return PressScale(
       onTap: onTap,
-      scale: 0.99,
+      scale: 0.985,
       child: Container(
         padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const TintedIcon(
-              icon: LucideIcons.mapPin,
-              tone: IconTone.blue,
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(label,
-                      variant: TypeVariant.body,
-                      weight: AppFontWeight.bold,
-                      maxLines: 1),
-                  const SizedBox(height: 2),
-                  AppText(address.addressLine,
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: 2),
-                  if (address.city.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    AppText(address.city,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: c.brand(50),
+                    borderRadius: BorderRadius.circular(Radii.lg),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(_iconFor(label), size: 20, color: c.brand(700)),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: AppText(
+                              label,
+                              variant: TypeVariant.body,
+                              weight: AppFontWeight.extrabold,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (address.city.isNotEmpty) ...[
+                            const SizedBox(width: Space.xs + 2),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: c.brand(50),
+                                borderRadius: BorderRadius.circular(Radii.pill),
+                              ),
+                              child: AppText(
+                                address.city,
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.bold,
+                                color: c.brand(700),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      AppText(
+                        address.addressLine,
                         variant: TypeVariant.small,
-                        weight: AppFontWeight.semibold,
-                        color: c.brand(700),
-                        maxLines: 1),
-                  ],
-                ],
-              ),
+                        color: c.textMuted,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (hasGps) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.navigation,
+                                size: 11, color: c.feedback('success600')),
+                            const SizedBox(width: 4),
+                            AppText(
+                              'Location pinned',
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.semibold,
+                              color: c.feedback('success700'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: Space.xs),
-            IconButton(
-              tooltip: t('p4Contacts.deleteTooltip'),
-              onPressed: onDelete,
-              icon: Icon(LucideIcons.trash2,
-                  size: 19, color: c.feedback('danger600')),
+            const SizedBox(height: Space.sm + 2),
+            Divider(height: 1, color: c.border),
+            const SizedBox(height: Space.xs + 2),
+            Row(
+              children: [
+                InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.pencil,
+                            size: 13, color: c.brand(700)),
+                        const SizedBox(width: 5),
+                        AppText(
+                          'Edit address',
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.brand(700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: onDelete,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.trash2,
+                            size: 13, color: c.feedback('danger600')),
+                        const SizedBox(width: 4),
+                        AppText(
+                          t('p4Contacts.remove'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.feedback('danger600'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

@@ -116,49 +116,131 @@ class AppSelectField<T> extends StatelessWidget {
     final picked = await showModalBottomSheet<T>(
       context: context,
       backgroundColor: c.surface,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
       ),
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: Space.md),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: c.borderStrong, borderRadius: BorderRadius.circular(2)),
-            ),
-            if (title != null)
-              Padding(
-                padding: const EdgeInsets.all(Space.lg),
-                child: AppText(title!,
-                    variant: TypeVariant.title, weight: AppFontWeight.bold),
-              )
-            else
-              const SizedBox(height: Space.sm),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final o in options)
-                    ListTile(
-                      title: AppText(o.label,
-                          weight: o.value == value
-                              ? AppFontWeight.bold
-                              : AppFontWeight.regular,
-                          color: o.value == value ? c.brand(700) : c.text),
-                      trailing: o.value == value
-                          ? Icon(LucideIcons.check, color: c.brand(700))
-                          : null,
-                      onTap: () => Navigator.of(ctx).pop(o.value),
-                    ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: Space.sm),
-          ],
+              if (title != null) ...[
+                const SizedBox(height: Space.md),
+                AppText(
+                  title!,
+                  variant: TypeVariant.title,
+                  weight: AppFontWeight.extrabold,
+                ),
+              ],
+              const SizedBox(height: Space.md),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
+                  itemBuilder: (_, i) {
+                    final o = options[i];
+                    final selected = o.value == value;
+                    return Material(
+                      color: selected ? c.brand(50) : c.surfaceMuted,
+                      borderRadius: BorderRadius.circular(Radii.lg),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(Radii.lg),
+                        onTap: () => Navigator.of(ctx).pop(o.value),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.md,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(Radii.lg),
+                            border: Border.all(
+                              color: selected ? c.brand(700) : c.border,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              if (icon != null) ...[
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? c.brand(700).withValues(alpha: 0.12)
+                                        : c.surface,
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.md),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    icon,
+                                    size: 16,
+                                    color: selected
+                                        ? c.brand(700)
+                                        : c.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(width: Space.md),
+                              ],
+                              Expanded(
+                                child: AppText(
+                                  o.label,
+                                  variant: TypeVariant.body,
+                                  weight: selected
+                                      ? AppFontWeight.bold
+                                      : AppFontWeight.semibold,
+                                  color: selected ? c.brand(800) : c.text,
+                                  maxLines: 2,
+                                ),
+                              ),
+                              const SizedBox(width: Space.sm),
+                              Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: selected
+                                      ? c.brand(700)
+                                      : Colors.transparent,
+                                  border: Border.all(
+                                    color: selected
+                                        ? c.brand(700)
+                                        : c.borderStrong,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: selected
+                                    ? const Icon(
+                                        LucideIcons.check,
+                                        size: 13,
+                                        color: Colors.white,
+                                      )
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

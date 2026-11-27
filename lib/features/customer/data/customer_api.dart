@@ -167,6 +167,9 @@ class CustomerApi implements NotificationPrefsApi {
     String? city,
     double? lat,
     double? lng,
+    String? date,
+    String? timeWindowStart,
+    String? timeWindowEnd,
   }) =>
       _call(() async {
         final res = await _dio.get<Map<String, dynamic>>(
@@ -178,6 +181,11 @@ class CustomerApi implements NotificationPrefsApi {
             'city': city,
             'lat': (lat != null && lng != null) ? lat : null,
             'lng': (lat != null && lng != null) ? lng : null,
+            if (date != null && timeWindowStart != null && timeWindowEnd != null) ...{
+              'date': date,
+              'timeWindowStart': timeWindowStart,
+              'timeWindowEnd': timeWindowEnd,
+            },
           }),
         );
         return Paginated.fromJson(res.data!, CaregiverSearchItem.fromJson);

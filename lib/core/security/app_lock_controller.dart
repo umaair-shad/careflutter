@@ -75,6 +75,7 @@ class AppLockNotifier extends Notifier<AppLockState> {
   Future<void> _initHardwareSupport() async {
     final supported = await _service.isDeviceSupported();
     final types = await _service.getAvailableBiometrics();
+    if (!ref.mounted) return; // provider was disposed while native checks ran
     state = state.copyWith(
       isSupported: supported,
       availableTypes: types,

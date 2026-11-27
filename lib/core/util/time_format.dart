@@ -30,3 +30,18 @@ String formatTimeOfDay12(TimeOfDay time) =>
 /// `9:00 AM – 5:00 PM` from two backend `HH:mm` values.
 String formatTimeRange12(String start, String end) =>
     '${formatTime12(start)} – ${formatTime12(end)}';
+
+/// Human-friendly ETA duration: `12 min`, `1h 25m`, or `2d 3h` instead of
+/// unreadable numbers like `11430 min`.
+String formatEtaDuration(int minutes) {
+  if (minutes <= 0) return 'Arriving now';
+  if (minutes < 60) return '$minutes min';
+  final hours = minutes ~/ 60;
+  final remMin = minutes % 60;
+  if (hours < 24) {
+    return remMin > 0 ? '${hours}h ${remMin}m' : '${hours}h';
+  }
+  final days = hours ~/ 24;
+  final remHours = hours % 24;
+  return remHours > 0 ? '${days}d ${remHours}h' : '${days}d';
+}

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/location/location_service.dart';
@@ -38,20 +40,30 @@ import '../domain/safety.dart';
 import '../domain/visit.dart';
 
 /// GET /caregiver/visits/:id, keyed by visit id.
-final cgVisitDetailProvider =
-    FutureProvider.autoDispose.family<CaregiverVisitDetail, String>((ref, id) {
-  return ref.watch(caregiverApiProvider).getVisit(id);
-});
+final cgVisitDetailProvider = FutureProvider.autoDispose
+    .family<CaregiverVisitDetail, String>((ref, id) {
+      return ref.watch(caregiverApiProvider).getVisit(id);
+    });
 
 /// GET /caregiver/visits/:id/medical-orders, keyed by visit id.
-final cgVisitMedicalOrdersProvider =
-    FutureProvider.autoDispose.family<List<MedicalOrder>, String>((ref, id) {
-  return ref.watch(caregiverApiProvider).listMedicalOrders(id);
-});
+final cgVisitMedicalOrdersProvider = FutureProvider.autoDispose
+    .family<List<MedicalOrder>, String>((ref, id) {
+      return ref.watch(caregiverApiProvider).listMedicalOrders(id);
+    });
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// The ordered visit lifecycle used by the step tracker.
@@ -65,38 +77,52 @@ const List<VisitStatus> _trackerSteps = [
 
 /// Localized label for a tracker step status.
 String _trackerLabel(Translate t, VisitStatus s) => switch (s) {
-      VisitStatus.confirmed => t('p4Caregiver.status.confirmed'),
-      VisitStatus.enRoute => t('p4Caregiver.status.enRoute'),
-      VisitStatus.checkedIn => t('p4Caregiver.status.checkedIn'),
-      VisitStatus.inProgress => t('p4Caregiver.status.inProgress'),
-      VisitStatus.completed => t('p4Caregiver.status.completed'),
-      _ => '',
-    };
+  VisitStatus.confirmed => t('p4Caregiver.status.confirmed'),
+  VisitStatus.enRoute => t('p4Caregiver.status.enRoute'),
+  VisitStatus.checkedIn => t('p4Caregiver.status.checkedIn'),
+  VisitStatus.inProgress => t('p4Caregiver.status.inProgress'),
+  VisitStatus.completed => t('p4Caregiver.status.completed'),
+  _ => '',
+};
 
 /// Monotonic progress rank so out-of-tracker states (e.g. CHECKED_OUT) still
 /// place correctly between their neighbours.
 int _rank(VisitStatus s) => switch (s) {
-      VisitStatus.requested => 0,
-      VisitStatus.confirmed => 1,
-      VisitStatus.enRoute => 2,
-      VisitStatus.checkedIn => 3,
-      VisitStatus.inProgress => 4,
-      VisitStatus.checkedOut => 5,
-      VisitStatus.completed => 6,
-      VisitStatus.declined || VisitStatus.cancelled => -1,
-    };
+  VisitStatus.requested => 0,
+  VisitStatus.confirmed => 1,
+  VisitStatus.enRoute => 2,
+  VisitStatus.checkedIn => 3,
+  VisitStatus.inProgress => 4,
+  VisitStatus.checkedOut => 5,
+  VisitStatus.completed => 6,
+  VisitStatus.declined || VisitStatus.cancelled => -1,
+};
 
 String _specialtyLabel(Translate t, Specialty s) => switch (s) {
-      Specialty.nursing => t('p4Caregiver.service.nursing'),
-      Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
-      Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
-      Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
-      Specialty.doctor => t('p4Caregiver.service.doctor'),
-    };
+  Specialty.nursing => t('p4Caregiver.service.nursing'),
+  Specialty.physiotherapy => t('p4Caregiver.service.physiotherapy'),
+  Specialty.postSurgeryCare => t('p4Caregiver.service.postSurgeryCare'),
+  Specialty.elderlyCare => t('p4Caregiver.service.elderlyCare'),
+  Specialty.doctor => t('p4Caregiver.service.doctor'),
+};
 
-String _relationLabel(Translate t, PatientRelation r) => r == PatientRelation.self
+String _relationLabel(Translate t, PatientRelation r) =>
+    r == PatientRelation.self
     ? t('p4Caregiver.detail.self')
     : t('p4Caregiver.detail.familyMember');
+
+/// Mirrors `_CashCard`'s own visibility rule so the list can reserve a gap
+/// only when the card will actually render (no empty 2× spacing).
+bool _hasCashCard(VisitStatus status, List<VisitPaymentSummary> payments) =>
+    (status == VisitStatus.checkedIn ||
+        status == VisitStatus.inProgress ||
+        status == VisitStatus.checkedOut ||
+        status == VisitStatus.completed) &&
+    payments.any(
+      (p) =>
+          p.method == PaymentMethod.cash &&
+          (p.status == PaymentStatus.pending || p.status == PaymentStatus.paid),
+    );
 
 String _fmtDate(String iso) {
   final d = DateTime.tryParse(iso);
@@ -117,108 +143,94 @@ String _fmtDateTime(String iso) {
 /// Opens the device's maps app with turn-by-turn directions to [lat],[lng].
 /// Falls back to a toast if no maps app can handle the request.
 Future<void> _openMaps(
-    BuildContext context, Translate t, double lat, double lng) async {
+  BuildContext context,
+  Translate t,
+  double lat,
+  double lng,
+) async {
   final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
+    'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
+  );
   try {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      AppToast.show(context, t('p4Caregiver.detail.couldntOpenMaps'),
-          error: true);
+      AppToast.show(
+        context,
+        t('p4Caregiver.detail.couldntOpenMaps'),
+        error: true,
+      );
     }
   } catch (_) {
     if (context.mounted) {
-      AppToast.show(context, t('p4Caregiver.detail.couldntOpenMaps'),
-          error: true);
+      AppToast.show(
+        context,
+        t('p4Caregiver.detail.couldntOpenMaps'),
+        error: true,
+      );
     }
   }
 }
 
-/// Soft status pill with a semantic dot, used by the visit hero.
-Widget _statusChip(BuildContext context, ({Color bg, Color fg, String label}) st) {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      color: st.bg,
-      borderRadius: BorderRadius.circular(Radii.pill),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: st.fg, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 5),
-        AppText(st.label,
-            variant: TypeVariant.caption,
-            weight: AppFontWeight.bold,
-            color: st.fg),
-      ],
-    ),
-  );
-}
-
 ({Color bg, Color fg, String label}) _chip(
-    BuildContext ctx, Translate t, VisitStatus s) {
+  BuildContext ctx,
+  Translate t,
+  VisitStatus s,
+) {
   final c = ctx.care;
   switch (s) {
-    // One palette everywhere: green = finished, teal = happening now,
-    // muted = still ahead, red = ended badly.
     case VisitStatus.completed:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.completed')
+        bg: c.feedback('success600'),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.completed'),
       );
     case VisitStatus.checkedOut:
       return (
-        bg: c.feedback('success50'),
-        fg: c.feedback('success700'),
-        label: t('p4Caregiver.status.checkedOut')
+        bg: c.brand(700),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.checkedOut'),
       );
     case VisitStatus.inProgress:
       return (
-        bg: c.brand(50),
-        fg: c.brand(700),
-        label: t('p4Caregiver.status.inProgress')
+        bg: c.brand(700),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.inProgress'),
       );
     case VisitStatus.checkedIn:
       return (
-        bg: c.brand(50),
-        fg: c.brand(700),
-        label: t('p4Caregiver.status.checkedIn')
+        bg: c.brand(700),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.checkedIn'),
       );
     case VisitStatus.enRoute:
       return (
-        bg: c.accent(50),
-        fg: c.accent(700),
-        label: t('p4Caregiver.status.enRoute')
+        bg: c.accent(600),
+        fg: Colors.white,
+        label: t('p4Caregiver.status.enRoute'),
       );
     case VisitStatus.confirmed:
       return (
-        bg: c.surfaceMuted,
-        fg: c.textMuted,
-        label: t('p4Caregiver.status.confirmed')
+        bg: c.brand(50),
+        fg: c.brand(700),
+        label: t('p4Caregiver.status.confirmed'),
       );
     case VisitStatus.cancelled:
       return (
         bg: c.dangerSoft,
         fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.cancelled')
+        label: t('p4Caregiver.status.cancelled'),
       );
     case VisitStatus.declined:
       return (
         bg: c.dangerSoft,
         fg: c.feedback('danger700'),
-        label: t('p4Caregiver.status.declined')
+        label: t('p4Caregiver.status.declined'),
       );
     case VisitStatus.requested:
       return (
-        bg: c.surfaceMuted,
-        fg: c.textMuted,
-        label: t('p4Caregiver.status.requested')
+        bg: c.accent(50),
+        fg: c.accent(700),
+        label: t('p4Caregiver.status.requested'),
       );
   }
 }
@@ -238,6 +250,9 @@ class CgVisitDetailScreen extends ConsumerStatefulWidget {
 
 class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   bool _busy = false;
+  int _tab = 0;
+  double? _myLat;
+  double? _myLng;
 
   /// Live-location sharing while EN_ROUTE: a periodic GPS post to the backend,
   /// which derives the customer's ETA. Null when not sharing.
@@ -246,6 +261,21 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   /// Guards the one-time reconcile for a status that is already resolved on the
   /// first build (the listener only fires on subsequent changes).
   bool _syncedInitial = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMyLocation();
+  }
+
+  Future<void> _loadMyLocation() async {
+    final loc = await ref.read(locationServiceProvider).current();
+    if (!mounted || loc == null) return;
+    setState(() {
+      _myLat = loc.lat;
+      _myLng = loc.lng;
+    });
+  }
 
   String get _id => widget.visitId;
 
@@ -258,8 +288,10 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   void _startSharing() {
     if (_shareTimer != null) return;
     _postLocation();
-    _shareTimer =
-        Timer.periodic(const Duration(seconds: 12), (_) => _postLocation());
+    _shareTimer = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => _postLocation(),
+    );
   }
 
   void _stopSharing() {
@@ -307,14 +339,14 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 
   Future<void> _enRoute() => _run(() async {
-        await ref.read(caregiverApiProvider).enRoute(_id);
-        if (!mounted) return;
-        // Start sharing straight away (immediate fix) — the reload below will
-        // also keep it running via the status listener.
-        _startSharing();
-        _refresh();
-        AppToast.show(context, _t('p4Caregiver.detail.onMyWayToast'));
-      });
+    await ref.read(caregiverApiProvider).enRoute(_id);
+    if (!mounted) return;
+    // Start sharing straight away (immediate fix) — the reload below will
+    // also keep it running via the status listener.
+    _startSharing();
+    _refresh();
+    AppToast.show(context, _t('p4Caregiver.detail.onMyWayToast'));
+  });
 
   /// Offers both arrival methods: the family's OTP, or a doorstep GPS fix.
   Future<void> _checkIn() async {
@@ -336,42 +368,48 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   /// OTP check-in: a code is SMSed to the customer; the caregiver enters it here.
   Future<void> _checkInOtp() => _run(() async {
-        final api = ref.read(caregiverApiProvider);
-        final sent = await api.checkInOtp(_id);
-        if (!mounted) return;
-        final code = await _askOtp(sentTo: sent.sentTo);
-        if (code == null || code.isEmpty) return;
-        await api.checkIn(_id, CheckInInput(method: CheckMethod.otp, code: code));
-        if (!mounted) return;
-        _refresh();
-        AppToast.show(context, _t('p4Caregiver.detail.checkedInToast'));
-      });
+    final api = ref.read(caregiverApiProvider);
+    final sent = await api.checkInOtp(_id);
+    if (!mounted) return;
+    final code = await _askOtp(sentTo: sent.sentTo);
+    if (code == null || code.isEmpty) return;
+    await api.checkIn(_id, CheckInInput(method: CheckMethod.otp, code: code));
+    if (!mounted) return;
+    _refresh();
+    AppToast.show(context, _t('p4Caregiver.detail.checkedInToast'));
+  });
 
   /// GPS check-in: take a single fix and post it with the GPS method, so the
   /// backend records the doorstep arrival without an OTP.
   Future<void> _checkInGps() => _run(() async {
-        LocationFailure? fail;
-        final loc =
-            await ref.read(locationServiceProvider).current(onError: (f) => fail = f);
-        if (!mounted) return;
-        if (loc == null) {
-          AppToast.show(context, fail?.message ?? _t('p4CgVisit.checkIn.gpsFailed'),
-              error: true);
-          return;
-        }
-        await ref.read(caregiverApiProvider).checkIn(
-              _id,
-              CheckInInput(
-                method: CheckMethod.gps,
-                lat: loc.lat,
-                lng: loc.lng,
-                accuracy: loc.accuracy,
-              ),
-            );
-        if (!mounted) return;
-        _refresh();
-        AppToast.show(context, _t('p4CgVisit.checkIn.checkedInGps'));
-      });
+    LocationFailure? fail;
+    final loc = await ref
+        .read(locationServiceProvider)
+        .current(onError: (f) => fail = f);
+    if (!mounted) return;
+    if (loc == null) {
+      AppToast.show(
+        context,
+        fail?.message ?? _t('p4CgVisit.checkIn.gpsFailed'),
+        error: true,
+      );
+      return;
+    }
+    await ref
+        .read(caregiverApiProvider)
+        .checkIn(
+          _id,
+          CheckInInput(
+            method: CheckMethod.gps,
+            lat: loc.lat,
+            lng: loc.lng,
+            accuracy: loc.accuracy,
+          ),
+        );
+    if (!mounted) return;
+    _refresh();
+    AppToast.show(context, _t('p4CgVisit.checkIn.checkedInGps'));
+  });
 
   void _sos() {
     showModalBottomSheet<void>(
@@ -425,11 +463,16 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
           .current(onError: (f) => fail = f);
       if (!mounted) return;
       if (loc == null) {
-        AppToast.show(context, fail?.message ?? _t('p4CgVisit.checkIn.gpsFailed'),
-            error: true);
+        AppToast.show(
+          context,
+          fail?.message ?? _t('p4CgVisit.checkIn.gpsFailed'),
+          error: true,
+        );
         return;
       }
-      await ref.read(caregiverApiProvider).checkOut(
+      await ref
+          .read(caregiverApiProvider)
+          .checkOut(
             _id,
             CheckInInput(
               method: CheckMethod.gps,
@@ -457,11 +500,56 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     });
   }
 
+  void _message(CustomerRef customer) {
+    if (customer.id.isEmpty) return;
+    context.push(
+      '/chat/thread/${customer.id}',
+      extra: customer.fullName.isEmpty
+          ? _t('p4Caregiver.detail.customer')
+          : customer.fullName,
+    );
+  }
+
+  void _openFullMap(double lat, double lng, bool showRoute) {
+    final h = (MediaQuery.of(context).size.height * 0.65).clamp(380.0, 580.0);
+    showAppSheet<void>(
+      context: context,
+      title: 'Patient location',
+      body: (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MapEmbed(
+            lat: showRoute ? _myLat! : lat,
+            lng: showRoute ? _myLng! : lng,
+            destLat: showRoute ? lat : null,
+            destLng: showRoute ? lng : null,
+            originLabel: showRoute ? 'You' : 'Patient',
+            destLabel: 'Patient',
+            height: h,
+            radius: Radii.lg,
+            interactive: true,
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: 'Directions',
+            icon: LucideIcons.navigation,
+            variant: ButtonVariant.secondary,
+            block: true,
+            onPressed: () => _openMaps(context, _t, lat, lng),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _call() {
     // Audio call to the customer; the server resolves the callee from the
     // visit's other participant. Use the customer's name when loaded.
     final name = ref.read(cgVisitDetailProvider(_id)).value?.customer.fullName;
-    ref.read(callControllerProvider.notifier).startCall(
+    ref
+        .read(callControllerProvider.notifier)
+        .startCall(
           _id,
           peerName: (name == null || name.isEmpty)
               ? _t('p4Caregiver.detail.customer')
@@ -509,16 +597,23 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         if (mounted) _syncSharing(initialStatus);
       });
     }
+    final terminal = initialStatus == VisitStatus.cancelled ||
+        initialStatus == VisitStatus.declined;
     return AppScreen(
       title: t('p4Caregiver.detail.title'),
       showBack: true,
       scroll: false,
       padding: EdgeInsets.zero,
-      trailing: IconButton(
-        tooltip: t('p4Caregiver.detail.callCustomer'),
-        onPressed: _call,
-        icon: Icon(LucideIcons.phone, color: context.care.primaryText),
-      ),
+      trailing: terminal
+          ? null
+          : IconButton(
+              tooltip: 'Emergency SOS',
+              onPressed: _sos,
+              icon: Icon(
+                LucideIcons.siren,
+                color: context.care.feedback('danger600'),
+              ),
+            ),
       child: async.when(
         loading: () => const _DetailSkeleton(),
         error: (e, _) => ErrorView(error: e, onRetry: _refresh),
@@ -529,6 +624,7 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   Widget _content(BuildContext context, CaregiverVisitDetail detail) {
     final t = _t;
+    final c = context.care;
     final v = detail.visit;
     final b = detail.booking;
     final terminal =
@@ -538,7 +634,6 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
         ? profile.profile.specialty == Specialty.doctor
         : b.serviceType == Specialty.doctor;
 
-    // Context line for the hero: relationship, plus city when present.
     final heroMeta = <String>[
       _relationLabel(t, detail.patient.relationship),
       if (detail.address.city.isNotEmpty) detail.address.city,
@@ -547,142 +642,224 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     final lat = double.tryParse(detail.address.latitude);
     final lng = double.tryParse(detail.address.longitude);
     final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+    final showRoute = hasCoords &&
+        _myLat != null &&
+        _myLng != null &&
+        ((_myLat! - lat).abs() > 0.0002 || (_myLng! - lng).abs() > 0.0002);
 
-    return ListView(
-      padding:
-          const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xxl),
-      children: [
-        Entrance(
-          child: _HeroHeader(
-            patientName: detail.patient.name.isEmpty
-                ? t('p4Caregiver.detail.patientFallback')
-                : detail.patient.name,
-            service: _specialtyLabel(t, b.serviceType),
-            meta: heroMeta,
-            date: _fmtDate(v.scheduledDate),
-            time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
-            status: v.status,
-            onCall: _call,
-            onNavigate:
-                hasCoords ? () => _openMaps(context, t, lat, lng) : null,
-          ),
+    return RefreshIndicator(
+      color: c.brand(700),
+      onRefresh: () async {
+        ref.invalidate(cgVisitDetailProvider(_id));
+        ref.invalidate(cgVisitMedicalOrdersProvider(_id));
+        await ref.read(cgVisitDetailProvider(_id).future);
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.lg,
+          Space.lg,
+          Space.xxl,
         ),
-        const SizedBox(height: Space.xl),
-        Entrance(
-          delay: const Duration(milliseconds: 60),
-          child: _Section(
-            icon: LucideIcons.mapPin,
-            tint: context.care.brand(600),
-            title: t('p4Caregiver.detail.patient'),
-            child:
-                _PatientCard(patient: detail.patient, address: detail.address),
-          ),
-        ),
-        if (detail.prescriptions.isNotEmpty) ...[
-          const SizedBox(height: Space.lg),
+        children: [
           Entrance(
-            delay: const Duration(milliseconds: 120),
-            child: _Section(
-              icon: LucideIcons.fileText,
-              tint: context.care.accent(600),
-              title: t('p4Caregiver.detail.prescriptions',
-                  {'count': detail.prescriptions.length}),
-              child: Column(
-                children: [
-                  for (var i = 0; i < detail.prescriptions.length; i++) ...[
-                    if (i > 0) const SizedBox(height: Space.sm),
-                    _PrescriptionRow(
-                      doc: detail.prescriptions[i],
-                      onTap: () => _openPrescription(detail.prescriptions[i]),
+            child: _HeroHeader(
+              patientName: detail.patient.name.isEmpty
+                  ? t('p4Caregiver.detail.patientFallback')
+                  : detail.patient.name,
+              service: _specialtyLabel(t, b.serviceType),
+              meta: heroMeta,
+              date: _fmtDate(v.scheduledDate),
+              time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
+              status: v.status,
+              onCall: terminal ? null : _call,
+              onMessage: () => _message(detail.customer),
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Segmented<int>(
+            value: _tab,
+            options: const [
+              SegmentOption(0, 'Visit'),
+              SegmentOption(1, 'Medical'),
+              SegmentOption(2, 'Details'),
+            ],
+            onChanged: (next) => setState(() => _tab = next),
+          ),
+          const SizedBox(height: Space.lg),
+
+          if (_tab == 0) ...[
+            // Primary lifecycle CTA(s) right at top of Visit tab
+            ..._actions(detail),
+            if (!terminal) ...[
+              const SizedBox(height: Space.lg),
+              Entrance(
+                child: _Section(
+                  icon: LucideIcons.listChecks,
+                  tint: c.brand(600),
+                  title: t('p4Caregiver.detail.status'),
+                  child: _StepTracker(
+                    status: v.status,
+                    history: detail.statusHistory,
+                  ),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: Space.lg),
+              Entrance(
+                child: _NoticeCard(
+                  icon: LucideIcons.circleX,
+                  text: v.status == VisitStatus.cancelled
+                      ? t('p4Caregiver.detail.cancelledNotice')
+                      : t('p4Caregiver.detail.declinedNotice'),
+                ),
+              ),
+            ],
+            if (_hasCashCard(v.status, detail.payments)) ...[
+              const SizedBox(height: Space.lg),
+              Entrance(
+                child: _CashCard(
+                  visitId: _id,
+                  status: v.status,
+                  payments: detail.payments,
+                ),
+              ),
+            ],
+            if (detail.note != null) ...[
+              const SizedBox(height: Space.lg),
+              Entrance(
+                child: _Section(
+                  icon: LucideIcons.filePen,
+                  tint: c.feedback('success600'),
+                  title: t('p4Caregiver.detail.visitNote'),
+                  child: _NoteCard(
+                    summary: detail.note!.summary,
+                    submittedAt: detail.note!.submittedAt,
+                  ),
+                ),
+              ),
+            ],
+          ] else if (_tab == 1) ...[
+            if ((detail.patient.medicalContext ?? '').isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(Space.md),
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.xl),
+                  border: Border.all(
+                    color: c.brand(200).withValues(alpha: c.isDark ? 0.6 : 1),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(LucideIcons.heartPulse,
+                            size: 16, color: c.brand(700)),
+                        const SizedBox(width: 6),
+                        AppText(
+                          t('p4Caregiver.detail.medicalContext'),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          color: c.brand(800),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    AppText(
+                      detail.patient.medicalContext!,
+                      variant: TypeVariant.small,
+                      color: c.brand(800),
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-          ),
-        ],
-        // Cash handover — renders itself only when a cash payment is actually
-        // collectable at this point in the visit.
-        Entrance(
-          delay: const Duration(milliseconds: 150),
-          child: Padding(
-            padding: const EdgeInsets.only(top: Space.lg),
-            child: _CashCard(
+              const SizedBox(height: Space.lg),
+            ],
+            if (detail.prescriptions.isNotEmpty) ...[
+              _Section(
+                icon: LucideIcons.fileText,
+                tint: c.accent(600),
+                title: t('p4Caregiver.detail.prescriptions', {
+                  'count': detail.prescriptions.length,
+                }),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < detail.prescriptions.length; i++) ...[
+                      if (i > 0) const SizedBox(height: Space.sm),
+                      _PrescriptionRow(
+                        doc: detail.prescriptions[i],
+                        onTap: () => _openPrescription(detail.prescriptions[i]),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+            ],
+            _MedicalOrders(
               visitId: _id,
-              status: v.status,
-              payments: detail.payments,
+              canAdd: isDoctor,
+              patientName: detail.patient.name,
+              doctorName:
+                  ref.watch(authControllerProvider.select((s) => s.me?.fullName)) ??
+                  '',
+              doctorLicense: profile?.profile.licenseNumber ?? '',
             ),
-          ),
-        ),
-        if (!terminal) ...[
-          const SizedBox(height: Space.lg),
-          Entrance(
-            delay: const Duration(milliseconds: 180),
-            child: _Section(
-              icon: LucideIcons.listChecks,
-              tint: context.care.brand(600),
-              title: t('p4Caregiver.detail.status'),
-              child:
-                  _StepTracker(status: v.status, history: detail.statusHistory),
+            if (detail.note != null) ...[
+              const SizedBox(height: Space.lg),
+              _Section(
+                icon: LucideIcons.filePen,
+                tint: c.feedback('success600'),
+                title: t('p4Caregiver.detail.visitNote'),
+                child: _NoteCard(
+                  summary: detail.note!.summary,
+                  submittedAt: detail.note!.submittedAt,
+                ),
+              ),
+            ],
+          ] else ...[
+            _Section(
+              icon: LucideIcons.user,
+              tint: c.brand(600),
+              title: t('p4Caregiver.detail.patient'),
+              child: _PatientInfoCard(
+                patient: detail.patient,
+                city: detail.address.city,
+              ),
             ),
-          ),
-          if (v.status == VisitStatus.enRoute) ...[
-            const SizedBox(height: Space.md),
-            const _LiveShareChip(),
+            const SizedBox(height: Space.lg),
+            _Section(
+              icon: LucideIcons.mapPin,
+              tint: c.brand(600),
+              title: 'Location & route',
+              child: _LocationMapCard(
+                address: detail.address,
+                myLat: showRoute ? _myLat : null,
+                myLng: showRoute ? _myLng : null,
+                onExpandMap: hasCoords
+                    ? () => _openFullMap(lat, lng, showRoute)
+                    : null,
+              ),
+            ),
+            if (!terminal) ...[
+              const SizedBox(height: Space.lg),
+              _Section(
+                icon: LucideIcons.shieldAlert,
+                tint: c.feedback('danger600'),
+                title: t('p4CgVisit.safety.section'),
+                child: _SafetyActions(
+                  onSos: _sos,
+                  onReport: _reportIssue,
+                  onDispute: _raiseDispute,
+                ),
+              ),
+            ],
           ],
-        ] else ...[
-          const SizedBox(height: Space.lg),
-          Entrance(
-            delay: const Duration(milliseconds: 120),
-            child: _NoticeCard(
-              icon: LucideIcons.circleX,
-              text: v.status == VisitStatus.cancelled
-                  ? t('p4Caregiver.detail.cancelledNotice')
-                  : t('p4Caregiver.detail.declinedNotice'),
-            ),
-          ),
+          SizedBox(height: MediaQuery.of(context).padding.bottom),
         ],
-        ..._actions(detail),
-        if (!terminal) ...[
-          const SizedBox(height: Space.lg),
-          Entrance(
-            delay: const Duration(milliseconds: 60),
-            child: _Section(
-              icon: LucideIcons.shieldAlert,
-              tint: context.care.feedback('danger600'),
-              title: t('p4CgVisit.safety.section'),
-              child: _SafetyActions(
-                onSos: _sos,
-                onReport: _reportIssue,
-                onDispute: _raiseDispute,
-              ),
-            ),
-          ),
-        ],
-        if (detail.note != null) ...[
-          const SizedBox(height: Space.lg),
-          Entrance(
-            child: _Section(
-              icon: LucideIcons.filePen,
-              tint: context.care.feedback('success600'),
-              title: t('p4Caregiver.detail.visitNote'),
-              child: _NoteCard(
-                summary: detail.note!.summary,
-                submittedAt: detail.note!.submittedAt,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: Space.lg),
-        _MedicalOrders(
-          visitId: _id,
-          canAdd: isDoctor,
-          patientName: detail.patient.name,
-          doctorName: ref.watch(authControllerProvider.select((s) => s.me?.fullName)) ?? '',
-          doctorLicense: profile?.profile.licenseNumber ?? '',
-        ),
-        SizedBox(height: MediaQuery.of(context).padding.bottom),
-      ],
+      ),
     );
   }
 
@@ -696,54 +873,66 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
     switch (status) {
       case VisitStatus.confirmed:
-        buttons.add(AppButton(
-          label: t('p4Caregiver.detail.onMyWay'),
-          icon: LucideIcons.navigation,
-          block: true,
-          loading: _busy,
-          onPressed: _busy ? null : _enRoute,
-        ));
+        buttons.add(
+          AppButton(
+            label: t('p4Caregiver.detail.onMyWay'),
+            icon: LucideIcons.navigation,
+            block: true,
+            loading: _busy,
+            onPressed: _busy ? null : _enRoute,
+          ),
+        );
       case VisitStatus.enRoute:
-        buttons.add(AppButton(
-          label: t('p4Caregiver.detail.checkIn'),
-          icon: LucideIcons.logIn,
-          block: true,
-          loading: _busy,
-          onPressed: _busy ? null : _checkIn,
-        ));
+        buttons.add(
+          AppButton(
+            label: t('p4Caregiver.detail.checkIn'),
+            icon: LucideIcons.logIn,
+            block: true,
+            loading: _busy,
+            onPressed: _busy ? null : _checkIn,
+          ),
+        );
       case VisitStatus.checkedIn:
       case VisitStatus.inProgress:
-        buttons.add(AppButton(
-          label: t('p4Caregiver.detail.checkOut'),
-          icon: LucideIcons.logOut,
-          block: true,
-          loading: _busy,
-          onPressed: _busy ? null : _checkOut,
-        ));
-        if (!hasNote) {
-          buttons.add(AppButton(
-            label: t('p4Caregiver.detail.addVisitNote'),
-            icon: LucideIcons.filePen,
-            variant: ButtonVariant.secondary,
+        buttons.add(
+          AppButton(
+            label: t('p4Caregiver.detail.checkOut'),
+            icon: LucideIcons.logOut,
             block: true,
-            onPressed: _busy ? null : _addNote,
-          ));
+            loading: _busy,
+            onPressed: _busy ? null : _checkOut,
+          ),
+        );
+        if (!hasNote) {
+          buttons.add(
+            AppButton(
+              label: t('p4Caregiver.detail.addVisitNote'),
+              icon: LucideIcons.filePen,
+              variant: ButtonVariant.secondary,
+              block: true,
+              onPressed: _busy ? null : _addNote,
+            ),
+          );
         }
       case VisitStatus.checkedOut:
         if (!hasNote) {
-          buttons.add(AppButton(
-            label: t('p4Caregiver.detail.addVisitNote'),
-            icon: LucideIcons.filePen,
-            block: true,
-            loading: _busy,
-            onPressed: _busy ? null : _addNote,
-          ));
+          buttons.add(
+            AppButton(
+              label: t('p4Caregiver.detail.addVisitNote'),
+              icon: LucideIcons.filePen,
+              block: true,
+              loading: _busy,
+              onPressed: _busy ? null : _addNote,
+            ),
+          );
         }
       case VisitStatus.requested:
-        buttons.add(_MutedCard(
-          icon: LucideIcons.hourglass,
-          text: t('p4Caregiver.detail.waitingConfirm'),
-        ));
+        buttons.add(
+          _MutedCard(
+            icon: LucideIcons.hourglass,
+            text: t('p4Caregiver.detail.waitingConfirm'),
+          ),
+        );
       case VisitStatus.completed:
       case VisitStatus.cancelled:
       case VisitStatus.declined:
@@ -796,7 +985,8 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   Future<String?> _askNote() {
     // The web gates completion on a verified payment; surface the same warning.
-    final paid = ref
+    final paid =
+        ref
             .read(cgVisitDetailProvider(_id))
             .value
             ?.payments
@@ -844,8 +1034,8 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
   }
 }
 
-/// Visit identity: status pill, patient avatar + name, service/relation meta,
-/// quick action bar (Call, Directions), then the date and time.
+/// Clean unified top hero card matching Customer BookingDetail: Patient avatar,
+/// name, service, vivid status badge, date & 12-hour time, and Call / Message.
 class _HeroHeader extends ConsumerWidget {
   const _HeroHeader({
     required this.patientName,
@@ -854,8 +1044,8 @@ class _HeroHeader extends ConsumerWidget {
     required this.date,
     required this.time,
     required this.status,
+    required this.onMessage,
     this.onCall,
-    this.onNavigate,
   });
 
   final String patientName;
@@ -864,250 +1054,35 @@ class _HeroHeader extends ConsumerWidget {
   final String date;
   final String time;
   final VisitStatus status;
+  final VoidCallback onMessage;
   final VoidCallback? onCall;
-  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
     final c = context.care;
     final st = _chip(context, t, status);
-    final isLive = status == VisitStatus.inProgress ||
-        status == VisitStatus.checkedIn ||
-        status == VisitStatus.enRoute;
 
     return Container(
+      padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
-        color: isLive ? c.brand(50).withValues(alpha: 0.4) : c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(
-          color: isLive ? c.brand(400) : c.border,
-          width: isLive ? 1.5 : 1.0,
-        ),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: isLive
-                ? c.brand(500).withValues(alpha: 0.1)
-                : Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.04),
-            blurRadius: isLive ? 14 : 8,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.card),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isLive)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: Space.md, vertical: 6),
-                color: c.brand(600),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    AppText(
-                      status == VisitStatus.enRoute
-                          ? 'EN ROUTE · SHARING LIVE LOCATION'
-                          : (status == VisitStatus.checkedIn
-                              ? 'CHECKED IN · ARRIVED AT LOCATION'
-                              : 'VISIT CURRENTLY IN PROGRESS'),
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.extrabold,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(Space.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isLive ? c.brand(400) : c.brand(200),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Avatar(name: patientName, size: 54),
-                      ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppText(patientName,
-                                variant: TypeVariant.title,
-                                weight: AppFontWeight.extrabold,
-                                color: c.text,
-                                maxLines: 2),
-                            const SizedBox(height: 3),
-                            AppText(meta.isEmpty ? service : '$service · $meta',
-                                variant: TypeVariant.small,
-                                color: c.textMuted,
-                                maxLines: 2),
-                            const SizedBox(height: Space.sm),
-                            _statusChip(context, st),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.md),
-                  Divider(height: 1, thickness: 1, color: c.border),
-                  const SizedBox(height: Space.md),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(Radii.sm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.calendarDays,
-                                size: 12, color: c.textMuted),
-                            const SizedBox(width: 4),
-                            AppText(date,
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.semibold,
-                                color: c.textMuted,
-                                maxLines: 1),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: Space.sm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(Radii.sm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.clock,
-                                size: 12, color: c.textMuted),
-                            const SizedBox(width: 4),
-                            AppText(time,
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.semibold,
-                                color: c.textMuted,
-                                numeric: true,
-                                maxLines: 1),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (onCall != null || onNavigate != null) ...[
-                    const SizedBox(height: Space.md),
-                    Row(
-                      children: [
-                        if (onCall != null)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: onCall,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: c.brand(700),
-                                side: BorderSide(color: c.brand(300)),
-                                backgroundColor: c.brand(50),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 9),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.md),
-                                ),
-                              ),
-                              icon: const Icon(LucideIcons.phone, size: 14),
-                              label: const Text(
-                                'Call Patient',
-                                style: TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ),
-                        if (onCall != null && onNavigate != null)
-                          const SizedBox(width: Space.sm),
-                        if (onNavigate != null)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: onNavigate,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: c.accent(700),
-                                side: BorderSide(color: c.accent(200)),
-                                backgroundColor: c.accent(50),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 9),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.md),
-                                ),
-                              ),
-                              icon: const Icon(LucideIcons.navigation, size: 14),
-                              label: const Text(
-                                'Directions',
-                                style: TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PatientCard extends ConsumerWidget {
-  const _PatientCard({required this.patient, required this.address});
-  final PatientProfile patient;
-  final Address address;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    final ctx = <String>[
-      _relationLabel(t, patient.relationship),
-      if (address.city.isNotEmpty) address.city,
-    ].join(' · ');
-    final lat = double.tryParse(address.latitude);
-    final lng = double.tryParse(address.longitude);
-    return PremiumCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              _IconChip(icon: LucideIcons.user, tint: c.brand(600)),
+              Avatar(name: patientName, size: 50),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
@@ -1115,79 +1090,248 @@ class _PatientCard extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppText(
-                        patient.name.isEmpty
-                            ? t('p4Caregiver.detail.patientFallback')
-                            : patient.name,
-                        weight: AppFontWeight.bold, maxLines: 1),
-                    if (ctx.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      AppText(ctx,
-                          variant: TypeVariant.small,
-                          color: c.textMuted,
-                          maxLines: 2),
-                    ],
+                      patientName,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.extrabold,
+                      color: c.text,
+                      maxLines: 1,
+                    ),
+                    const SizedBox(height: 2),
+                    AppText(
+                      meta.isEmpty ? service : '$service · $meta',
+                      variant: TypeVariant.small,
+                      color: c.textMuted,
+                      maxLines: 1,
+                    ),
                   ],
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: st.bg,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                child: AppText(
+                  st.label,
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  color: st.fg,
                 ),
               ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm + 2),
+            child: Divider(height: 1, thickness: 1, color: c.border),
+          ),
+          Row(
+            children: [
+              Icon(LucideIcons.calendarDays, size: 14, color: c.brand(700)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: AppText(
+                  '$date · $time',
+                  variant: TypeVariant.small,
+                  weight: AppFontWeight.semibold,
+                  color: c.text,
+                  numeric: true,
+                  maxLines: 2,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              if (onCall != null) ...[
+                Expanded(
+                  child: AppButton(
+                    label: 'Call',
+                    icon: LucideIcons.phone,
+                    variant: ButtonVariant.secondary,
+                    onPressed: onCall,
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+              ],
+              Expanded(
+                child: AppButton(
+                  label: 'Message',
+                  icon: LucideIcons.messageCircle,
+                  variant: ButtonVariant.primary,
+                  onPressed: onMessage,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PatientInfoCard extends ConsumerWidget {
+  const _PatientInfoCard({required this.patient, required this.city});
+  final PatientProfile patient;
+  final String city;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    final ctx = <String>[
+      _relationLabel(t, patient.relationship),
+      if (city.isNotEmpty) city,
+    ].join(' · ');
+
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Avatar(
+            name: patient.name.isEmpty
+                ? t('p4Caregiver.detail.patientFallback')
+                : patient.name,
+            size: 46,
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(
+                  patient.name.isEmpty
+                      ? t('p4Caregiver.detail.patientFallback')
+                      : patient.name,
+                  weight: AppFontWeight.bold,
+                  maxLines: 1,
+                ),
+                if (ctx.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  AppText(
+                    ctx,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                    maxLines: 2,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationMapCard extends ConsumerWidget {
+  const _LocationMapCard({
+    required this.address,
+    this.myLat,
+    this.myLng,
+    this.onExpandMap,
+  });
+  final Address address;
+  final double? myLat;
+  final double? myLng;
+  final VoidCallback? onExpandMap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    final lat = double.tryParse(address.latitude);
+    final lng = double.tryParse(address.longitude);
+    final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (address.addressLine.isNotEmpty) ...[
-            const SizedBox(height: Space.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.mapPin, size: 16, color: c.textMuted),
+                Icon(LucideIcons.mapPin, size: 16, color: c.brand(700)),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: AppText(address.addressLine,
-                      variant: TypeVariant.small,
-                      color: c.textMuted,
-                      maxLines: null),
+                  child: AppText(
+                    address.addressLine,
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.semibold,
+                    color: c.text,
+                    maxLines: null,
+                  ),
                 ),
               ],
             ),
           ],
-          if (lat != null && lng != null && lat != 0 && lng != 0) ...[
-            const SizedBox(height: Space.md),
-            MapEmbed(lat: lat, lng: lng, height: 224),
-            const SizedBox(height: Space.md),
-            AppButton(
-              label: t('p4Caregiver.detail.navigate'),
-              icon: LucideIcons.navigation,
-              variant: ButtonVariant.secondary,
-              block: true,
-              onPressed: () => _openMaps(context, t, lat, lng),
+          if (hasCoords) ...[
+            if (address.addressLine.isNotEmpty) const SizedBox(height: Space.md),
+            MapEmbed(
+              lat: (myLat != null && myLng != null) ? myLat! : lat,
+              lng: (myLat != null && myLng != null) ? myLng! : lng,
+              destLat: (myLat != null && myLng != null) ? lat : null,
+              destLng: (myLat != null && myLng != null) ? lng : null,
+              originLabel: (myLat != null && myLng != null) ? 'You' : 'Patient',
+              destLabel: 'Patient',
+              height: 210,
+              radius: Radii.lg,
+              interactive: false,
+              onExpand: onExpandMap,
             ),
-          ],
-          if ((patient.medicalContext ?? '').isNotEmpty) ...[
             const SizedBox(height: Space.md),
-            Container(
-              padding: const EdgeInsets.all(Space.md),
-              decoration: BoxDecoration(
-                color: c.brand(50),
-                borderRadius: BorderRadius.circular(Radii.md),
-                border: Border.all(
-                    color: c.brand(100).withValues(alpha: c.isDark ? 0.6 : 1)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(LucideIcons.heartPulse,
-                          size: 14, color: c.brand(700)),
-                      const SizedBox(width: 6),
-                      AppText(t('p4Caregiver.detail.medicalContext'),
-                          variant: TypeVariant.caption,
-                          weight: AppFontWeight.bold,
-                          color: c.brand(800)),
-                    ],
+            Row(
+              children: [
+                if (onExpandMap != null) ...[
+                  Expanded(
+                    child: AppButton(
+                      label: 'Expand',
+                      icon: LucideIcons.maximize2,
+                      variant: ButtonVariant.secondary,
+                      onPressed: onExpandMap,
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  AppText(patient.medicalContext!,
-                      variant: TypeVariant.small, color: c.brand(800)),
+                  const SizedBox(width: Space.sm),
                 ],
-              ),
+                Expanded(
+                  child: AppButton(
+                    label: 'Directions',
+                    icon: LucideIcons.navigation,
+                    variant: ButtonVariant.secondary,
+                    onPressed: () => _openMaps(context, t, lat, lng),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
@@ -1218,10 +1362,12 @@ class _PrescriptionRow extends ConsumerWidget {
           const SizedBox(width: Space.md),
           Expanded(
             child: AppText(
-                isPdf
-                    ? t('p4Caregiver.detail.prescriptionPdf')
-                    : t('p4Caregiver.detail.prescription'),
-                weight: AppFontWeight.semibold, maxLines: 1),
+              isPdf
+                  ? t('p4Caregiver.detail.prescriptionPdf')
+                  : t('p4Caregiver.detail.prescription'),
+              weight: AppFontWeight.semibold,
+              maxLines: 1,
+            ),
           ),
           Icon(LucideIcons.copy, size: 18, color: c.textMuted),
         ],
@@ -1246,7 +1392,9 @@ class _StepTracker extends ConsumerWidget {
 
     return PremiumCard(
       padding: const EdgeInsets.symmetric(
-          horizontal: Space.md, vertical: Space.sm),
+        horizontal: Space.md,
+        vertical: Space.sm,
+      ),
       child: Column(
         children: [
           for (var i = 0; i < _trackerSteps.length; i++)
@@ -1257,7 +1405,8 @@ class _StepTracker extends ConsumerWidget {
               isLast: i == _trackerSteps.length - 1,
               done: current > _rank(_trackerSteps[i]),
               active: current == _rank(_trackerSteps[i]),
-              nextDone: i + 1 < _trackerSteps.length &&
+              nextDone:
+                  i + 1 < _trackerSteps.length &&
                   current > _rank(_trackerSteps[i]),
             ),
         ],
@@ -1306,10 +1455,10 @@ class _StepRow extends StatelessWidget {
                     color: isFirst
                         ? Colors.transparent
                         : (done
-                            ? doneColor
-                            : active
-                                ? activeColor
-                                : c.border),
+                              ? doneColor
+                              : active
+                              ? activeColor
+                              : c.border),
                   ),
                 ),
                 _Dot(done: done, active: active),
@@ -1331,7 +1480,9 @@ class _StepRow extends StatelessWidget {
               child: Container(
                 padding: active
                     ? const EdgeInsets.symmetric(
-                        horizontal: Space.md, vertical: Space.sm)
+                        horizontal: Space.md,
+                        vertical: Space.sm,
+                      )
                     : const EdgeInsets.symmetric(vertical: Space.sm),
                 decoration: active
                     ? BoxDecoration(
@@ -1344,20 +1495,24 @@ class _StepRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText(label,
-                        weight: reached
-                            ? AppFontWeight.bold
-                            : AppFontWeight.medium,
-                        color: active
-                            ? activeColor
-                            : (done ? doneColor : c.textMuted)),
+                    AppText(
+                      label,
+                      weight: reached
+                          ? AppFontWeight.bold
+                          : AppFontWeight.medium,
+                      color: active
+                          ? activeColor
+                          : (done ? doneColor : c.textMuted),
+                    ),
                     if (at != null) ...[
                       const SizedBox(height: 1),
-                      AppText(_fmtDateTime(at!),
-                          variant: TypeVariant.caption,
-                          color: active
-                              ? activeColor
-                              : (done ? doneColor : c.textMuted)),
+                      AppText(
+                        _fmtDateTime(at!),
+                        variant: TypeVariant.caption,
+                        color: active
+                            ? activeColor
+                            : (done ? doneColor : c.textMuted),
+                      ),
                     ],
                   ],
                 ),
@@ -1387,8 +1542,7 @@ class _Dot extends StatelessWidget {
         width: 22,
         height: 22,
         decoration: BoxDecoration(color: doneColor, shape: BoxShape.circle),
-        child: Icon(LucideIcons.check,
-            size: 13, color: c.onPrimary),
+        child: Icon(LucideIcons.check, size: 13, color: c.onPrimary),
       );
     }
     if (active) {
@@ -1411,8 +1565,9 @@ class _Dot extends StatelessWidget {
           width: 8,
           height: 8,
           decoration: BoxDecoration(
-              color: c.isDark ? c.brand(950) : c.onPrimary,
-              shape: BoxShape.circle),
+            color: c.isDark ? c.brand(950) : c.onPrimary,
+            shape: BoxShape.circle,
+          ),
         ),
       );
     }
@@ -1450,18 +1605,20 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: Space.sm),
+          padding: const EdgeInsets.only(bottom: Space.md),
           child: Row(
             children: [
               if (icon != null) ...[
-                _IconChip(icon: icon!, tint: tint ?? c.brand(600), size: 26),
-                const SizedBox(width: Space.sm),
+                _IconChip(icon: icon!, tint: tint ?? c.brand(600), size: 30),
+                const SizedBox(width: Space.sm + 2),
               ],
               Expanded(
-                child: AppText(title,
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.bold,
-                    color: c.textMuted),
+                child: AppText(
+                  title,
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  color: c.text,
+                ),
               ),
               ?trailing,
             ],
@@ -1522,8 +1679,7 @@ class _NoteCard extends StatelessWidget {
               color: c.brand(50),
               borderRadius: BorderRadius.circular(Radii.md),
             ),
-            child:
-                AppText(summary, variant: TypeVariant.body, color: c.text),
+            child: AppText(summary, variant: TypeVariant.body, color: c.text),
           ),
           if (submittedAt.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
@@ -1531,8 +1687,11 @@ class _NoteCard extends StatelessWidget {
               children: [
                 Icon(LucideIcons.clock, size: 13, color: c.textMuted),
                 const SizedBox(width: 5),
-                AppText(_fmtDateTime(submittedAt),
-                    variant: TypeVariant.caption, color: c.textMuted),
+                AppText(
+                  _fmtDateTime(submittedAt),
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                ),
               ],
             ),
           ],
@@ -1562,44 +1721,13 @@ class _NoticeCard extends StatelessWidget {
           Icon(icon, color: c.feedback('danger700'), size: 20),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(text,
-                variant: TypeVariant.small, color: c.feedback('danger700')),
+            child: AppText(
+              text,
+              variant: TypeVariant.small,
+              color: c.feedback('danger700'),
+            ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A subtle pill shown while EN_ROUTE, signalling that the caregiver's position
-/// is being streamed to the customer for the live ETA.
-class _LiveShareChip extends ConsumerWidget {
-  const _LiveShareChip();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final c = context.care;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: c.accent(50),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: c.accent(200)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.navigation, size: 13, color: c.accent(700)),
-            const SizedBox(width: 6),
-            AppText(t('p4Caregiver.detail.liveShare'),
-                variant: TypeVariant.caption,
-                weight: AppFontWeight.semibold,
-                color: c.accent(700)),
-          ],
-        ),
       ),
     );
   }
@@ -1619,15 +1747,19 @@ class _MutedCard extends StatelessWidget {
         color: c.brand(50),
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(
-            color: c.brand(100).withValues(alpha: c.isDark ? 0.6 : 1)),
+          color: c.brand(100).withValues(alpha: c.isDark ? 0.6 : 1),
+        ),
       ),
       child: Row(
         children: [
           Icon(icon, color: c.brand(600), size: 20),
           const SizedBox(width: Space.md),
           Expanded(
-            child:
-                AppText(text, variant: TypeVariant.small, color: c.brand(800)),
+            child: AppText(
+              text,
+              variant: TypeVariant.small,
+              color: c.brand(800),
+            ),
           ),
         ],
       ),
@@ -1662,8 +1794,8 @@ class _MedicalOrders extends ConsumerWidget {
           tint: c.feedback('info600'),
           title: t('p4Caregiver.detail.medicalOrders'),
           trailing: canAdd
-              ? TextButton.icon(
-                  onPressed: () {
+              ? InkWell(
+                  onTap: () {
                     AddPrescriptionSheet.show(
                       context: context,
                       visitId: visitId,
@@ -1671,12 +1803,29 @@ class _MedicalOrders extends ConsumerWidget {
                           ref.invalidate(cgVisitMedicalOrdersProvider(visitId)),
                     );
                   },
-                  icon: const Icon(LucideIcons.plusCircle, size: 16),
-                  label: const AppText(
-                    'Add Prescription',
-                    variant: TypeVariant.small,
-                    weight: AppFontWeight.bold,
-                    color: Color(0xFF2563EB),
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.xs,
+                      vertical: Space.xs,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.plusCircle,
+                          size: 15,
+                          color: c.brand(700),
+                        ),
+                        const SizedBox(width: 4),
+                        AppText(
+                          t('p4Caregiver.detail.addPrescription'),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          color: c.brand(700),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : null,
@@ -1694,13 +1843,15 @@ class _MedicalOrders extends ConsumerWidget {
                         height: 38,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: canAdd ? const Color(0xFFEFF6FF) : c.surfaceMuted,
+                          color: canAdd ? c.brand(50) : c.surfaceMuted,
                           borderRadius: BorderRadius.circular(Radii.md),
                         ),
                         child: Icon(
-                          canAdd ? LucideIcons.stethoscope : LucideIcons.fileLock2,
+                          canAdd
+                              ? LucideIcons.stethoscope
+                              : LucideIcons.fileLock2,
                           size: 20,
-                          color: canAdd ? const Color(0xFF2563EB) : c.textMuted,
+                          color: canAdd ? c.brand(700) : c.textMuted,
                         ),
                       ),
                       const SizedBox(width: Space.md),
@@ -1710,8 +1861,8 @@ class _MedicalOrders extends ConsumerWidget {
                           children: [
                             AppText(
                               canAdd
-                                  ? 'No prescriptions issued yet.'
-                                  : 'Doctor-Only Prescriptions',
+                                  ? t('p4Caregiver.detail.noPrescriptions')
+                                  : t('p4Caregiver.detail.doctorOnly'),
                               variant: TypeVariant.small,
                               weight: AppFontWeight.bold,
                               color: canAdd ? c.text : c.textMuted,
@@ -1719,27 +1870,14 @@ class _MedicalOrders extends ConsumerWidget {
                             const SizedBox(height: 2),
                             AppText(
                               canAdd
-                                  ? 'Write a digital prescription for this visit.'
-                                  : 'Only verified Doctors can issue digital prescriptions.',
+                                  ? t('p4Caregiver.detail.noPrescriptionsText')
+                                  : t('p4Caregiver.detail.doctorOnlyText'),
                               variant: TypeVariant.caption,
                               color: c.textMuted,
                             ),
                           ],
                         ),
                       ),
-                      if (canAdd)
-                        TextButton(
-                          onPressed: () {
-                            AddPrescriptionSheet.show(
-                              context: context,
-                              visitId: visitId,
-                              onCreated: () => ref.invalidate(
-                                  cgVisitMedicalOrdersProvider(visitId)),
-                            );
-                          },
-                          child: const AppText('Add Rx',
-                              weight: AppFontWeight.bold),
-                        ),
                     ],
                   ),
                 );
@@ -1811,20 +1949,28 @@ class _OrderCard extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
-                      child: Icon(LucideIcons.pill,
-                          size: 15, color: c.brand(600)),
+                      child: Icon(
+                        LucideIcons.pill,
+                        size: 15,
+                        color: c.brand(600),
+                      ),
                     ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AppText(m.name,
-                              weight: AppFontWeight.semibold, maxLines: 2),
+                          AppText(
+                            m.name,
+                            weight: AppFontWeight.semibold,
+                            maxLines: 2,
+                          ),
                           if (_medSub(m).isNotEmpty)
-                            AppText(_medSub(m),
-                                variant: TypeVariant.caption,
-                                color: c.textMuted,
-                                maxLines: 2),
+                            AppText(
+                              _medSub(m),
+                              variant: TypeVariant.caption,
+                              color: c.textMuted,
+                              maxLines: 2,
+                            ),
                         ],
                       ),
                     ),
@@ -1848,8 +1994,11 @@ class _OrderCard extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3, right: Space.sm),
-                      child: Icon(LucideIcons.flaskConical,
-                          size: 15, color: c.feedback('info600')),
+                      child: Icon(
+                        LucideIcons.flaskConical,
+                        size: 15,
+                        color: c.feedback('info600'),
+                      ),
                     ),
                     Expanded(
                       child: AppText(
@@ -1870,7 +2019,11 @@ class _OrderCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
+                child: AppButton(
+                  label: t('p4Caregiver.detail.downloadPdf'),
+                  icon: LucideIcons.download,
+                  variant: ButtonVariant.secondary,
+                  block: true,
                   onPressed: () {
                     PrescriptionPdfBuilder.saveAndOpenPdf(
                       context: context,
@@ -1899,14 +2052,6 @@ class _OrderCard extends ConsumerWidget {
                       ],
                     );
                   },
-                  icon: const Icon(LucideIcons.download, size: 16),
-                  label: const Text('Download Prescription (PDF)'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.brand(700),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                  ),
                 ),
               ),
             ],
@@ -1928,8 +2073,11 @@ class _OrderCard extends ConsumerWidget {
 
 /// A small coloured icon + uppercase-weight caption heading inside order cards.
 class _OrderLabel extends StatelessWidget {
-  const _OrderLabel(
-      {required this.icon, required this.tint, required this.text});
+  const _OrderLabel({
+    required this.icon,
+    required this.tint,
+    required this.text,
+  });
   final IconData icon;
   final Color tint;
   final String text;
@@ -1941,10 +2089,12 @@ class _OrderLabel extends StatelessWidget {
       children: [
         Icon(icon, size: 13, color: tint),
         const SizedBox(width: 5),
-        AppText(text,
-            variant: TypeVariant.caption,
-            weight: AppFontWeight.bold,
-            color: c.textMuted),
+        AppText(
+          text,
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.bold,
+          color: c.textMuted,
+        ),
       ],
     );
   }
@@ -2036,10 +2186,12 @@ class _SafetyRow extends StatelessWidget {
           _IconChip(icon: icon, tint: tint),
           const SizedBox(width: Space.md),
           Expanded(
-            child: AppText(label,
-                weight: AppFontWeight.bold,
-                color: danger ? c.feedback('danger700') : c.text,
-                maxLines: 1),
+            child: AppText(
+              label,
+              weight: AppFontWeight.bold,
+              color: danger ? c.feedback('danger700') : c.text,
+              maxLines: 1,
+            ),
           ),
           Icon(LucideIcons.chevronRight, size: 18, color: c.textMuted),
         ],
@@ -2074,7 +2226,9 @@ class _SheetHeader extends StatelessWidget {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-                color: c.borderStrong, borderRadius: BorderRadius.circular(2)),
+              color: c.borderStrong,
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
         ),
         const SizedBox(height: Space.lg),
@@ -2085,7 +2239,9 @@ class _SheetHeader extends StatelessWidget {
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: iconBg, borderRadius: BorderRadius.circular(Radii.md)),
+                color: iconBg,
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
               child: Icon(icon, color: iconFg, size: 24),
             ),
             const SizedBox(width: Space.md),
@@ -2094,11 +2250,17 @@ class _SheetHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText(title,
-                      variant: TypeVariant.title, weight: AppFontWeight.bold),
+                  AppText(
+                    title,
+                    variant: TypeVariant.title,
+                    weight: AppFontWeight.bold,
+                  ),
                   const SizedBox(height: 2),
-                  AppText(subtitle,
-                      variant: TypeVariant.small, color: c.textMuted),
+                  AppText(
+                    subtitle,
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                  ),
                 ],
               ),
             ),
@@ -2120,8 +2282,12 @@ class _CheckInChooserSheet extends ConsumerWidget {
     final c = context.care;
     return SafeArea(
       child: Padding(
-        padding:
-            const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.lg,
+          Space.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2210,12 +2376,16 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
     final loc = await ref.read(locationServiceProvider).current();
     final note = _note.text.trim();
     try {
-      await ref.read(caregiverApiProvider).sos(SosInput(
-            visitId: widget.visitId,
-            note: note.isEmpty ? null : note,
-            latitude: loc?.lat.toString(),
-            longitude: loc?.lng.toString(),
-          ));
+      await ref
+          .read(caregiverApiProvider)
+          .sos(
+            SosInput(
+              visitId: widget.visitId,
+              note: note.isEmpty ? null : note,
+              latitude: loc?.lat.toString(),
+              longitude: loc?.lng.toString(),
+            ),
+          );
       if (!mounted) return;
       setState(() {
         _sending = false;
@@ -2245,7 +2415,11 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
+            Space.lg,
+            Space.md,
+            Space.lg,
+            Space.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2270,10 +2444,12 @@ class _SosSheetState extends ConsumerState<_SosSheet> {
                   onPressed: _sending ? null : _send,
                 ),
                 const SizedBox(height: Space.xs),
-                AppText(t('p4CgVisit.sos.onlyEmergency'),
-                    variant: TypeVariant.caption,
-                    color: c.textMuted,
-                    align: TextAlign.center),
+                AppText(
+                  t('p4CgVisit.sos.onlyEmergency'),
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                  align: TextAlign.center,
+                ),
                 const SizedBox(height: Space.md),
                 EmergencyServicesList(t: t),
                 const SizedBox(height: Space.md),
@@ -2308,18 +2484,28 @@ class _SosSuccess extends StatelessWidget {
           height: 56,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              color: c.feedback('success50'), shape: BoxShape.circle),
-          child: Icon(LucideIcons.shieldCheck,
-              color: c.feedback('success700'), size: 28),
+            color: c.feedback('success50'),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            LucideIcons.shieldCheck,
+            color: c.feedback('success700'),
+            size: 28,
+          ),
         ),
         const SizedBox(height: Space.md),
-        AppText(t('p4CgVisit.sos.successTitle'),
-            variant: TypeVariant.title,
-            weight: AppFontWeight.bold,
-            align: TextAlign.center),
+        AppText(
+          t('p4CgVisit.sos.successTitle'),
+          variant: TypeVariant.title,
+          weight: AppFontWeight.bold,
+          align: TextAlign.center,
+        ),
         const SizedBox(height: Space.xs),
-        AppText(t('common.emergency.alerted'),
-            color: c.textMuted, align: TextAlign.center),
+        AppText(
+          t('common.emergency.alerted'),
+          color: c.textMuted,
+          align: TextAlign.center,
+        ),
         const SizedBox(height: Space.lg),
         EmergencyServicesList(t: t),
         const SizedBox(height: Space.lg),
@@ -2361,7 +2547,9 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
     if (_desc.text.trim().isEmpty) return;
     setState(() => _sending = true);
     try {
-      await ref.read(caregiverApiProvider).reportSafety(
+      await ref
+          .read(caregiverApiProvider)
+          .reportSafety(
             visitId: widget.visitId,
             description: _desc.text.trim(),
             priority: _priority,
@@ -2390,7 +2578,11 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
+            Space.lg,
+            Space.md,
+            Space.lg,
+            Space.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2403,22 +2595,33 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
                 subtitle: t('p4CgVisit.report.subtitle'),
               ),
               const SizedBox(height: Space.lg),
-              AppText(t('p4CgVisit.report.priority'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.semibold,
-                  color: c.textMuted),
+              AppText(
+                t('p4CgVisit.report.priority'),
+                variant: TypeVariant.small,
+                weight: AppFontWeight.semibold,
+                color: c.textMuted,
+              ),
               const SizedBox(height: Space.sm),
               Segmented<IncidentPriority>(
                 value: _priority,
                 onChanged: (v) => setState(() => _priority = v),
                 options: [
-                  SegmentOption(IncidentPriority.low, t('p4CgVisit.report.low')),
                   SegmentOption(
-                      IncidentPriority.medium, t('p4CgVisit.report.medium')),
+                    IncidentPriority.low,
+                    t('p4CgVisit.report.low'),
+                  ),
                   SegmentOption(
-                      IncidentPriority.high, t('p4CgVisit.report.high')),
-                  SegmentOption(IncidentPriority.critical,
-                      t('p4CgVisit.report.critical')),
+                    IncidentPriority.medium,
+                    t('p4CgVisit.report.medium'),
+                  ),
+                  SegmentOption(
+                    IncidentPriority.high,
+                    t('p4CgVisit.report.high'),
+                  ),
+                  SegmentOption(
+                    IncidentPriority.critical,
+                    t('p4CgVisit.report.critical'),
+                  ),
                 ],
               ),
               const SizedBox(height: Space.lg),
@@ -2476,7 +2679,9 @@ class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
     if (_desc.text.trim().isEmpty) return;
     setState(() => _sending = true);
     try {
-      await ref.read(caregiverApiProvider).raiseDispute(
+      await ref
+          .read(caregiverApiProvider)
+          .raiseDispute(
             visitId: widget.visitId,
             description: _desc.text.trim(),
           );
@@ -2504,14 +2709,19 @@ class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.lg, Space.md, Space.lg, Space.lg),
+            Space.lg,
+            Space.md,
+            Space.lg,
+            Space.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _SheetHeader(
                 icon: LucideIcons.gavel,
-                iconBg: c.feedback('info600')
+                iconBg: c
+                    .feedback('info600')
                     .withValues(alpha: c.isDark ? 0.24 : 0.14),
                 iconFg: c.feedback('info600'),
                 title: t('p4CgVisit.dispute.title'),
@@ -2557,7 +2767,6 @@ String _money(int paisa) {
   }
   return 'Rs ${r < 0 ? '-' : ''}$b';
 }
-
 
 /// The visit-note composer, matching the web flow: key-point chips that seed
 /// the text, a roomy text area with a 4000-character budget, the
@@ -2615,8 +2824,12 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
           color: c.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        padding: EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg,
-            Space.lg + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.sm,
+          Space.lg,
+          Space.lg + MediaQuery.paddingOf(context).bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2633,11 +2846,17 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                 ),
               ),
               const SizedBox(height: Space.lg),
-              AppText(t('p4CgVisit.note.title'),
-                  variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
+              AppText(
+                t('p4CgVisit.note.title'),
+                variant: TypeVariant.lead,
+                weight: AppFontWeight.extrabold,
+              ),
               const SizedBox(height: 4),
-              AppText(t('p4CgVisit.note.desc'),
-                  variant: TypeVariant.small, color: c.textMuted),
+              AppText(
+                t('p4CgVisit.note.desc'),
+                variant: TypeVariant.small,
+                color: c.textMuted,
+              ),
               if (!widget.paid) ...[
                 const SizedBox(height: Space.md),
                 Container(
@@ -2649,14 +2868,19 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(LucideIcons.triangleAlert,
-                          size: 16, color: c.accent(700)),
+                      Icon(
+                        LucideIcons.triangleAlert,
+                        size: 16,
+                        color: c.accent(700),
+                      ),
                       const SizedBox(width: Space.sm),
                       Expanded(
-                        child: AppText(t('p4CgVisit.note.paymentRequired'),
-                            variant: TypeVariant.small,
-                            weight: AppFontWeight.semibold,
-                            color: c.accent(700)),
+                        child: AppText(
+                          t('p4CgVisit.note.paymentRequired'),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.semibold,
+                          color: c.accent(700),
+                        ),
                       ),
                     ],
                   ),
@@ -2674,7 +2898,9 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                           _append(t('p4CgVisit.note.prompts.$k.prefix')),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 7),
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
                         decoration: BoxDecoration(
                           color: c.brand(50),
                           borderRadius: BorderRadius.circular(Radii.pill),
@@ -2682,13 +2908,18 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.plus,
-                                size: 13, color: c.brand(700)),
+                            Icon(
+                              LucideIcons.plus,
+                              size: 13,
+                              color: c.brand(700),
+                            ),
                             const SizedBox(width: 4),
-                            AppText(t('p4CgVisit.note.prompts.$k.label'),
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.bold,
-                                color: c.brand(700)),
+                            AppText(
+                              t('p4CgVisit.note.prompts.$k.label'),
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: c.brand(700),
+                            ),
                           ],
                         ),
                       ),
@@ -2705,7 +2936,10 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                 keyboardType: TextInputType.multiline,
                 textCapitalization: TextCapitalization.sentences,
                 style: TextStyle(
-                    fontFamily: kFontFamily, fontSize: 15, color: c.text),
+                  fontFamily: kFontFamily,
+                  fontSize: 15,
+                  color: c.text,
+                ),
                 decoration: InputDecoration(
                   hintText: t('p4CgVisit.note.placeholder'),
                   counterText: '',
@@ -2713,10 +2947,12 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.sm),
-              AppText(t('p4CgVisit.note.counter', {'n': len}),
-                  variant: TypeVariant.caption,
-                  color: len >= _maxLen ? c.feedback('danger600') : c.textMuted,
-                  numeric: true),
+              AppText(
+                t('p4CgVisit.note.counter', {'n': len}),
+                variant: TypeVariant.caption,
+                color: len >= _maxLen ? c.feedback('danger600') : c.textMuted,
+                numeric: true,
+              ),
               const SizedBox(height: Space.md),
               Row(
                 children: [
@@ -2730,11 +2966,12 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                   const SizedBox(width: Space.md),
                   Expanded(
                     child: AppButton(
-                      label: t('p4CgVisit.note.submit'),
+                      label: 'Submit',
                       variant: ButtonVariant.primary,
                       onPressed: canSubmit
                           ? () =>
-                              Navigator.of(context).pop(_controller.text.trim())
+                                Navigator.of(context)
+                                    .pop(_controller.text.trim())
                           : null,
                     ),
                   ),
@@ -2755,7 +2992,11 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
 /// * caregiver already confirmed -> waiting on the family;
 /// * otherwise -> the confirm action behind an explicit, irreversible prompt.
 class _CashCard extends ConsumerStatefulWidget {
-  const _CashCard({required this.visitId, required this.status, required this.payments});
+  const _CashCard({
+    required this.visitId,
+    required this.status,
+    required this.payments,
+  });
   final String visitId;
   final VisitStatus status;
   final List<VisitPaymentSummary> payments;
@@ -2789,10 +3030,14 @@ class _CashCardState extends ConsumerState<_CashCard> {
     final ok = await showAppSheet<bool>(
       context: context,
       title: t('p4CgVisit.cash.confirmTitle'),
-      subtitle: t('p4CgVisit.cash.confirmDescription',
-          {'amount': _money(payment.amount)}),
-      body: (_) => AppText(t('p4CgVisit.cash.confirmNote'),
-          variant: TypeVariant.small, color: context.care.textMuted),
+      subtitle: t('p4CgVisit.cash.confirmDescription', {
+        'amount': _money(payment.amount),
+      }),
+      body: (_) => AppText(
+        t('p4CgVisit.cash.confirmNote'),
+        variant: TypeVariant.small,
+        color: context.care.textMuted,
+      ),
       actions: (sheetCtx) => Row(
         children: [
           Expanded(
@@ -2853,13 +3098,18 @@ class _CashCardState extends ConsumerState<_CashCard> {
             Row(
               children: [
                 Expanded(
-                  child: AppText(t('p4CgVisit.cash.amountLabel'),
-                      variant: TypeVariant.small, color: c.textMuted),
+                  child: AppText(
+                    t('p4CgVisit.cash.amountLabel'),
+                    variant: TypeVariant.small,
+                    color: c.textMuted,
+                  ),
                 ),
-                AppText(_money(payment.amount),
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.extrabold,
-                    numeric: true),
+                AppText(
+                  _money(payment.amount),
+                  variant: TypeVariant.lead,
+                  weight: AppFontWeight.extrabold,
+                  numeric: true,
+                ),
               ],
             ),
             const SizedBox(height: Space.md),
@@ -2871,8 +3121,9 @@ class _CashCardState extends ConsumerState<_CashCard> {
                 icon: LucideIcons.circleCheck,
                 text: payment.paidAt == null
                     ? t('p4CgVisit.cash.received')
-                    : t('p4CgVisit.cash.receivedAt',
-                        {'time': _fmtDateTime(payment.paidAt!)}),
+                    : t('p4CgVisit.cash.receivedAt', {
+                        'time': _fmtDateTime(payment.paidAt!),
+                      }),
               ),
               const SizedBox(height: Space.md),
               AppButton(
@@ -2890,8 +3141,11 @@ class _CashCardState extends ConsumerState<_CashCard> {
                 text: t('p4CgVisit.cash.waitingCustomer'),
               )
             else ...[
-              AppText(t('p4CgVisit.cash.pendingHint'),
-                  variant: TypeVariant.small, color: c.textMuted),
+              AppText(
+                t('p4CgVisit.cash.pendingHint'),
+                variant: TypeVariant.small,
+                color: c.textMuted,
+              ),
               const SizedBox(height: Space.md),
               AppButton(
                 label: t('p4CgVisit.cash.confirm'),
@@ -2938,10 +3192,12 @@ class _CashCardState extends ConsumerState<_CashCard> {
           Icon(icon, size: 16, color: fg),
           const SizedBox(width: Space.sm),
           Expanded(
-            child: AppText(text,
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-                color: fg),
+            child: AppText(
+              text,
+              variant: TypeVariant.small,
+              weight: AppFontWeight.semibold,
+              color: fg,
+            ),
           ),
         ],
       ),

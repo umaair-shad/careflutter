@@ -15,6 +15,7 @@ import '../../../shared/widgets/sign_out_confirm.dart';
 import '../../../shared/widgets/tinted_icon.dart';
 import '../../auth/domain/app_role.dart';
 import '../../auth/state/auth_controller.dart';
+import '../data/customer_providers.dart';
 
 /// The customer's account menu: who you are, then the canonical settings
 /// pattern — calm bordered groups of hairline-divided rows.
@@ -35,6 +36,12 @@ class AccountScreen extends ConsumerWidget {
 
     return AppScreen(
       title: t('p4CustomerB.account.title'),
+      onRefresh: () async {
+        ref.invalidate(customerPatientsProvider);
+        ref.invalidate(customerAddressesProvider);
+        ref.invalidate(customerUnreadCountProvider);
+        await ref.read(authControllerProvider.notifier).reloadMe();
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

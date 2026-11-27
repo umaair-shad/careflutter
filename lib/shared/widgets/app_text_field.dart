@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
     this.hint,
     this.controller,
     this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
     this.inputFormatters,
     this.textInputAction,
     this.onChanged,
@@ -28,6 +29,7 @@ class AppTextField extends StatelessWidget {
   final String? hint;
   final TextEditingController? controller;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
@@ -52,6 +54,7 @@ class AppTextField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          textCapitalization: textCapitalization,
           inputFormatters: inputFormatters,
           textInputAction: textInputAction,
           onChanged: onChanged,

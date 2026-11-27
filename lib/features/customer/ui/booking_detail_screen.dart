@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -19,6 +21,7 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
 import '../../../shared/widgets/states.dart';
@@ -48,19 +51,21 @@ import 'visit_detail_screen.dart'
         showVisitConcernSheet,
         showVisitSafetySheet;
 
-/// Time windows offered when rescheduling a visit (mirrors book_screen).
-const _rescheduleSlots = [
-  (nameKey: 'morning', start: '09:00', end: '11:00', icon: LucideIcons.sunrise),
-  (nameKey: 'midday', start: '11:00', end: '13:00', icon: LucideIcons.sun),
-  (nameKey: 'afternoon', start: '14:00', end: '16:00', icon: LucideIcons.sun),
-  (nameKey: 'evening', start: '17:00', end: '19:00', icon: LucideIcons.moon),
-];
-
 /// GET /customer/bookings/:id, keyed by booking id.
 final bookingDetailProvider =
     FutureProvider.autoDispose.family<BookingDetail, String>((ref, id) {
   return ref.watch(customerApiProvider).getBooking(id);
 });
+
+String _grouped(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -122,15 +127,15 @@ Future<void> _openMaps(
   final c = ctx.care;
   switch (s) {
     case 'CONFIRMED':
-      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
+      return (bg: c.brand(700), fg: Colors.white, label: t('p4Customer.bookingDetail.bookingStatus.confirmed'));
     case 'COMPLETED':
-      return (bg: c.feedback('success50'), fg: c.feedback('success700'), label: t('p4Customer.bookingDetail.bookingStatus.completed'));
+      return (bg: c.feedback('success600'), fg: Colors.white, label: t('p4Customer.bookingDetail.bookingStatus.completed'));
     case 'CANCELLED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.bookingStatus.cancelled'));
+      return (bg: c.feedback('danger600'), fg: Colors.white, label: t('p4Customer.bookingDetail.bookingStatus.cancelled'));
     case 'DECLINED':
-      return (bg: c.dangerSoft, fg: c.feedback('danger700'), label: t('p4Customer.bookingDetail.bookingStatus.declined'));
+      return (bg: c.feedback('danger600'), fg: Colors.white, label: t('p4Customer.bookingDetail.bookingStatus.declined'));
     default:
-      return (bg: c.surfaceMuted, fg: c.textMuted, label: t('p4Customer.bookingDetail.bookingStatus.requested'));
+      return (bg: c.accent(600), fg: Colors.white, label: t('p4Customer.bookingDetail.bookingStatus.requested'));
   }
 }
 
@@ -336,21 +341,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         scroll: false,
         padding: EdgeInsets.zero,
         trailing: canInteractVisit
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: t('p4Customer.visitDetail.callCaregiver'),
-                    onPressed: () => _call(activeVisit.id, loaded!.caregiver),
-                    icon: Icon(LucideIcons.phone, color: context.care.primaryText),
-                  ),
-                  IconButton(
-                    tooltip: t('p4Customer.visitDetail.safetyTooltip'),
-                    onPressed: () =>
-                        showVisitSafetySheet(context, activeVisit.id),
-                    icon: Icon(LucideIcons.siren, color: context.care.danger),
-                  ),
-                ],
+            ? IconButton(
+                tooltip: t('p4Customer.visitDetail.safetyTooltip'),
+                onPressed: () =>
+                    showVisitSafetySheet(context, activeVisit.id),
+                icon: Icon(LucideIcons.siren, color: context.care.danger),
               )
             : null,
         child: async.when(
@@ -412,7 +407,17 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _SummaryCard(t: t, booking: b, displayStatus: shownStatus),
+              _HeroBookingCard(
+                t: t,
+                booking: b,
+                caregiver: detail.caregiver,
+                visitCount: detail.visits.isEmpty ? 1 : detail.visits.length,
+                displayStatus: shownStatus,
+                onMessage: () => _message(detail.caregiver),
+                onCall: canInteractVisit
+                    ? () => _call(activeVisit.id, detail.caregiver)
+                    : null,
+              ),
               const SizedBox(height: Space.md),
               Segmented<_BookingTab>(
                 value: _tab,
@@ -434,8 +439,10 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
             color: context.care.brand(700),
             onRefresh: () async {
               ref.invalidate(bookingDetailProvider(widget.bookingId));
+              ref.invalidate(customerPaymentsProvider);
               if (activeVisit != null) {
                 ref.invalidate(visitDetailProvider(activeVisit.id));
+                ref.invalidate(visitMedicalOrdersProvider(activeVisit.id));
               }
               await ref
                   .read(bookingDetailProvider(widget.bookingId).future)
@@ -443,6 +450,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
             },
             child: ListView(
               key: ValueKey(_tab),
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(
                   Space.lg, Space.sm, Space.lg, Space.xxl),
               children: [
@@ -452,18 +460,33 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                     const SizedBox(height: Space.lg),
                   ],
                   if (b.status == 'DECLINED') ...[
-                    _NoticeCard(text: t('p4Pay.bookingDetail.declined')),
+                    _NoticeCard(
+                      text: (b.cancelReason ?? '').isNotEmpty
+                          ? '${t('p4Pay.bookingDetail.declined')}\n${t('p4Customer.bookingDetail.reason', {'reason': b.cancelReason!})}'
+                          : t('p4Pay.bookingDetail.declined'),
+                    ),
+                    const SizedBox(height: Space.md),
+                    AppButton(
+                      label: t('p4Customer.home.quickCare.ctaSchedule'),
+                      icon: LucideIcons.search,
+                      block: true,
+                      onPressed: () {
+                        ref.read(customerTabProvider.notifier).select(1);
+                        context.go('/customer');
+                      },
+                    ),
                     const SizedBox(height: Space.lg),
                   ],
                   if (dueCount > 0) ...[
                     _DueBanner(t: t, count: dueCount),
                     const SizedBox(height: Space.lg),
                   ],
-                  if (b.status == 'CANCELLED' &&
-                      (b.cancelReason ?? '').isNotEmpty) ...[
+                  if (b.status == 'CANCELLED') ...[
                     _NoticeCard(
-                        text: t('p4Customer.bookingDetail.reason',
-                            {'reason': b.cancelReason ?? ''})),
+                      text: (b.cancelReason ?? '').isNotEmpty
+                          ? '${t('p4Customer.visitDetail.cancelledNotice')}\n${t('p4Customer.bookingDetail.reason', {'reason': b.cancelReason!})}'
+                          : t('p4Customer.visitDetail.cancelledNotice'),
+                    ),
                     const SizedBox(height: Space.lg),
                   ],
                   if (detail.visits.length > 1) ...[
@@ -489,19 +512,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                       ratingBusy: _rating,
                       onRate: () => _rateVisit(activeVisit.id),
                     ),
-                    const SizedBox(height: Space.lg),
                   ],
-                  _Section(
-                    title: t('p4Customer.bookingDetail.caregiver'),
-                    child: _CaregiverCard(
-                      t: t,
-                      caregiver: detail.caregiver,
-                      onMessage: () => _message(detail.caregiver),
-                      onCall: canInteractVisit
-                          ? () => _call(activeVisit.id, detail.caregiver)
-                          : null,
-                    ),
-                  ),
                   if (canCancel) ...[
                     const SizedBox(height: Space.xl),
                     AppButton(
@@ -600,101 +611,278 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard(
-      {required this.t, required this.booking, required this.displayStatus});
+/// Unified top card showing the assigned caregiver, crisp status badge,
+/// service & schedule summary, fee, and Call / Message actions right above
+/// the Overview / Details / Records tabs.
+class _HeroBookingCard extends ConsumerWidget {
+  const _HeroBookingCard({
+    required this.t,
+    required this.booking,
+    required this.caregiver,
+    required this.visitCount,
+    required this.displayStatus,
+    required this.onMessage,
+    this.onCall,
+  });
+
   final Translate t;
   final Booking booking;
+  final CaregiverRef caregiver;
+  final int visitCount;
   final String displayStatus;
+  final VoidCallback onMessage;
+  final VoidCallback? onCall;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final st = _bookingStatus(context, t, displayStatus);
-    final total = (booking.rateSnapshot - booking.discountAmount).clamp(0, 1 << 31);
+    final perVisit =
+        (booking.rateSnapshot - booking.discountAmount).clamp(0, 1 << 31);
+    final totalRs = ((perVisit / 100) * visitCount).round();
+    final name = (caregiver.fullName ?? '').isNotEmpty
+        ? caregiver.fullName!
+        : _specialtyLabel(t, caregiver.specialty);
+    final role = _specialtyLabel(t, caregiver.specialty);
+    final avg = caregiver.ratingAverage;
+    final count = caregiver.ratingCount ?? 0;
+
+    final publicPhoto = ref
+        .watch(caregiverProfileProvider(caregiver.id))
+        .value
+        ?.caregiver
+        .photoUrl;
+    final resolvedPhoto = (caregiver.photoUrl ?? '').isNotEmpty
+        ? caregiver.photoUrl
+        : ((publicPhoto ?? '').isNotEmpty ? publicPhoto : null);
+    final avatarUrl = resolvedPhoto ??
+        '${Env.apiBaseUrl}/customer/${caregiver.userId}/photo';
+
     return Container(
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
         boxShadow: [
           BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Row 1: Caregiver identity (tap → profile) + vivid Status pill
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.md)),
-                child:
-                    Icon(LucideIcons.stethoscope, color: c.brand(700), size: 20),
+              GestureDetector(
+                onTap: resolvedPhoto == null
+                    ? null
+                    : () => openAvatarViewer(context,
+                        photoUrl: resolvedPhoto, name: name),
+                child: Avatar(name: name, photoUrl: avatarUrl, size: 48),
               ),
               const SizedBox(width: Space.md),
               Expanded(
-                child: AppText(_serviceLabel(t, booking.serviceType),
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.extrabold,
-                    maxLines: 2),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                  onTap: () =>
+                      context.push('/customer/caregiver/${caregiver.id}'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: name,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: c.text,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' ($role)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          if (avg != null && count > 0) ...[
+                            Icon(Icons.star_rounded,
+                                size: 14, color: c.accent(500)),
+                            const SizedBox(width: 2),
+                            AppText(
+                              '${avg.toStringAsFixed(1)} ($count)',
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: AppText(
+                              _serviceLabel(t, booking.serviceType),
+                              variant: TypeVariant.caption,
+                              color: c.textMuted,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(width: Space.sm),
+              const SizedBox(width: Space.xs),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                    color: st.bg,
-                    borderRadius: BorderRadius.circular(Radii.pill)),
-                child: AppText(st.label,
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: st.fg),
+                  color: st.bg,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                child: AppText(
+                  st.label,
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                  color: st.fg,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: Space.md),
-          Divider(height: 1, thickness: 1, color: c.border),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.sm + 2),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.sm + 2),
+          // Row 2: Schedule + Fee
           Row(
             children: [
+              Icon(LucideIcons.calendarClock, size: 14, color: c.brand(700)),
+              const SizedBox(width: 6),
               Expanded(
-                child: AppText(t('p4Customer.bookingDetail.total'),
-                    variant: TypeVariant.small, color: c.textMuted),
+                child: AppText(
+                  '${_fmtDate(booking.startDate)} · ${_fmtTime(booking.timeWindowStart)} – ${_fmtTime(booking.timeWindowEnd)}',
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.semibold,
+                  color: c.textMuted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              AppText('Rs ${(total / 100).round()}',
-                  variant: TypeVariant.title,
-                  weight: AppFontWeight.extrabold,
-                  color: c.brand(700),
-                  numeric: true),
+              const SizedBox(width: Space.sm),
+              AppText(
+                visitCount > 1
+                    ? 'Rs ${_grouped(totalRs)} ($visitCount)'
+                    : 'Rs ${_grouped(totalRs)}',
+                variant: TypeVariant.body,
+                weight: AppFontWeight.extrabold,
+                color: c.brand(700),
+                numeric: true,
+              ),
             ],
           ),
           if (booking.discountAmount > 0) ...[
             const SizedBox(height: 2),
-            Row(
-              children: [
-                Expanded(
-                  child: AppText(t('p4Customer.bookingDetail.discountApplied'),
-                      variant: TypeVariant.caption, color: c.textMuted),
-                ),
-                AppText('– Rs ${(booking.discountAmount / 100).round()}',
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.semibold,
-                    color: c.feedback('success700'),
-                    numeric: true),
-              ],
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: AppText(
+                '${t('p4Customer.bookingDetail.discountApplied')} – Rs ${_grouped(((booking.discountAmount / 100) * visitCount).round())}',
+                variant: TypeVariant.caption,
+                weight: AppFontWeight.semibold,
+                color: c.feedback('success700'),
+                numeric: true,
+              ),
             ),
           ],
+          const SizedBox(height: Space.sm + 2),
+          // Row 3: Compact Call + Message actions inside the hero card
+          Row(
+            children: [
+              if (onCall != null) ...[
+                Expanded(
+                  child: _HeroActionButton(
+                    icon: LucideIcons.phone,
+                    label: 'Call',
+                    filled: false,
+                    onTap: onCall!,
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+              ],
+              Expanded(
+                child: _HeroActionButton(
+                  icon: LucideIcons.messageCircle,
+                  label: 'Message',
+                  filled: onCall != null,
+                  onTap: onMessage,
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _HeroActionButton extends StatelessWidget {
+  const _HeroActionButton({
+    required this.icon,
+    required this.label,
+    required this.filled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: onTap,
+      scale: 0.98,
+      child: Container(
+        height: 38,
+        decoration: BoxDecoration(
+          color: filled ? c.brand(700) : c.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: filled ? c.brand(700) : c.border),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: filled ? Colors.white : c.brand(700)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: AppText(
+                label,
+                variant: TypeVariant.small,
+                weight: AppFontWeight.bold,
+                color: filled ? Colors.white : c.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -930,129 +1118,6 @@ class _AddressCard extends StatelessWidget {
   }
 }
 
-class _CaregiverCard extends ConsumerWidget {
-  const _CaregiverCard({
-    required this.t,
-    required this.caregiver,
-    required this.onMessage,
-    this.onCall,
-  });
-  final Translate t;
-  final CaregiverRef caregiver;
-  final VoidCallback onMessage;
-  final VoidCallback? onCall;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.care;
-    final name = (caregiver.fullName ?? '').isNotEmpty
-        ? caregiver.fullName!
-        : _specialtyLabel(t, caregiver.specialty);
-    final avg = caregiver.ratingAverage;
-    final count = caregiver.ratingCount ?? 0;
-    // Three sources, newest first:
-    // 1. booking payload (new backend), 2. public caregiver profile (legacy
-    // profile-key uploads), 3. the long-standing public user-avatar route,
-    // which serves the mirrored User.photoKey even on older deployments.
-    final publicPhoto = ref.watch(caregiverProfileProvider(caregiver.id)).value?.caregiver.photoUrl;
-    final resolvedPhoto = (caregiver.photoUrl ?? '').isNotEmpty
-        ? caregiver.photoUrl
-        : ((publicPhoto ?? '').isNotEmpty
-            ? publicPhoto
-            : null);
-    final avatarUrl = resolvedPhoto ??
-        '${Env.apiBaseUrl}/customer/${caregiver.userId}/photo';
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.isDark ? Colors.black.withValues(alpha: 0.3) : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: resolvedPhoto == null
-                    ? null
-                    : () => openAvatarViewer(context,
-                        photoUrl: resolvedPhoto, name: name),
-                child: Avatar(name: name, photoUrl: avatarUrl, size: 48),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppText(name, weight: AppFontWeight.bold, maxLines: 1),
-                    const SizedBox(height: 2),
-                    AppText(_specialtyLabel(t, caregiver.specialty),
-                        variant: TypeVariant.small, color: c.textMuted),
-                    if (avg != null && count > 0) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.star_rounded,
-                              size: 16, color: c.accent(500)),
-                          const SizedBox(width: 4),
-                          AppText(
-                            '${avg.toStringAsFixed(1)} · ${t('p4Pay.bookingDetail.reviews', {'n': count})}',
-                            variant: TypeVariant.caption,
-                            weight: AppFontWeight.semibold,
-                            color: c.textMuted,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          if (onCall != null)
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    label: t('p4Customer.visitDetail.callCaregiver'),
-                    variant: ButtonVariant.secondary,
-                    icon: LucideIcons.phone,
-                    onPressed: onCall,
-                  ),
-                ),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: AppButton(
-                    label: t('p4Customer.visitDetail.messageCaregiver'),
-                    icon: LucideIcons.messageCircle,
-                    onPressed: onMessage,
-                  ),
-                ),
-              ],
-            )
-          else
-            AppButton(
-              label: t('p4Pay.bookingDetail.messageCaregiver'),
-              icon: LucideIcons.messageCircle,
-              block: true,
-              onPressed: onMessage,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Tile extends StatelessWidget {
   const _Tile({required this.leading, required this.title, this.subtitle});
   final Widget leading;
@@ -1230,23 +1295,34 @@ class _OverviewVisitSection extends ConsumerWidget {
         final v = vd.visit;
         final completed = v.status == 'COMPLETED';
         final cancelled = v.status == 'CANCELLED' || v.status == 'DECLINED';
+        final bookingAlreadyClosed =
+            bookingDetail.booking.status == 'CANCELLED' ||
+                bookingDetail.booking.status == 'DECLINED';
         final onTheWay = v.status == 'EN_ROUTE' || v.status == 'CHECKED_IN';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (onTheWay && hasCoords) ...[
+            if (onTheWay) ...[
               VisitOnTheWaySection(
                 visitId: v.id,
                 status: v.status,
-                addrLat: lat,
-                addrLng: lng,
+                addrLat: hasCoords ? lat : 31.5204,
+                addrLng: hasCoords ? lng : 74.3587,
+              ),
+              const SizedBox(height: Space.lg),
+            ] else if (v.status == 'CONFIRMED') ...[
+              _ConfirmedCountdownCard(
+                visit: v,
+                addrLat: hasCoords ? lat : null,
+                addrLng: hasCoords ? lng : null,
               ),
               const SizedBox(height: Space.lg),
             ],
-            if (cancelled)
-              _NoticeCard(text: t('p4Customer.visitDetail.cancelledNotice'))
-            else
+            if (cancelled) ...[
+              if (!bookingAlreadyClosed)
+                _NoticeCard(text: t('p4Customer.visitDetail.cancelledNotice')),
+            ] else
               _Section(
                 title: t('p4Customer.visitDetail.statusTitle'),
                 child: VisitStepTracker(
@@ -1350,6 +1426,7 @@ class _RecordsTabSection extends ConsumerWidget {
                     t: t,
                     doc: bookingDetail.prescriptions[i],
                     bookingId: bookingDetail.booking.id,
+                    patientName: bookingDetail.patient.name,
                   ),
                 ],
               ],
@@ -1375,10 +1452,12 @@ class _PrescriptionTile extends ConsumerWidget {
     required this.t,
     required this.doc,
     required this.bookingId,
+    required this.patientName,
   });
   final Translate t;
   final PrescriptionSummary doc;
   final String bookingId;
+  final String patientName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1394,7 +1473,9 @@ class _PrescriptionTile extends ConsumerWidget {
             await DocumentViewerSheet.show(
               context: context,
               title: t('p4Customer.bookingDetail.prescription'),
-              subtitle: 'Booking ID: $bookingId',
+              subtitle: patientName.isNotEmpty
+                  ? patientName
+                  : t('p4Customer.bookingDetail.patientFallback'),
               fileUrl: urlObj.url,
               isPdf: urlObj.mimeType.contains('pdf') ||
                   urlObj.url.endsWith('.pdf'),
@@ -1646,9 +1727,36 @@ class _RescheduleSheet extends ConsumerStatefulWidget {
 class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   late String _visitId = widget.visits.first.id;
   DateTime? _date;
-  int _slot = 0;
+  TimeOfDay _from = const TimeOfDay(hour: 10, minute: 0);
+  TimeOfDay _to = const TimeOfDay(hour: 11, minute: 0);
   bool _saving = false;
   bool _submitted = false;
+
+  String _hhmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
+
+  void _syncTimeForDate(DateTime d) {
+    final now = DateTime.now();
+    final isToday =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    if (isToday) {
+      final nextMin = ((now.minute ~/ 5) + 1) * 5;
+      final fromDt = DateTime(now.year, now.month, now.day, now.hour)
+          .add(Duration(minutes: nextMin));
+      if (fromDt.day != now.day) {
+        _from = const TimeOfDay(hour: 23, minute: 50);
+        _to = const TimeOfDay(hour: 23, minute: 59);
+        return;
+      }
+      final toDt = fromDt.add(const Duration(hours: 1));
+      _from = TimeOfDay(hour: fromDt.hour, minute: fromDt.minute);
+      _to = toDt.day != now.day
+          ? const TimeOfDay(hour: 23, minute: 59)
+          : TimeOfDay(hour: toDt.hour, minute: toDt.minute);
+    }
+  }
 
   String? get _dateError => _date == null
       ? ref.read(translateProvider)('p4Customer.bookingDetail.pickDate')
@@ -1657,6 +1765,12 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   Future<void> _submit() async {
     setState(() => _submitted = true);
     if (_dateError != null) return;
+    if (_toMinutes(_to) <= _toMinutes(_from)) {
+      AppToast.show(
+          context, ref.read(translateProvider)('p4Pay.book.endBeforeStartTime'),
+          error: true);
+      return;
+    }
     setState(() => _saving = true);
     final d = _date!;
     final ymd =
@@ -1667,8 +1781,8 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
             RescheduleInput(
               visitId: _visitId,
               newDate: ymd,
-              timeWindowStart: _rescheduleSlots[_slot].start,
-              timeWindowEnd: _rescheduleSlots[_slot].end,
+              timeWindowStart: _hhmm(_from),
+              timeWindowEnd: _hhmm(_to),
             ),
           );
       if (!mounted) return;
@@ -1686,9 +1800,58 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
     }
   }
 
+  Widget _timePickerBox(
+    BuildContext context, {
+    required String label,
+    required TimeOfDay value,
+    required ValueChanged<TimeOfDay> onChanged,
+  }) {
+    final c = context.care;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppText(label,
+            variant: TypeVariant.small,
+            weight: AppFontWeight.semibold,
+            color: c.textMuted),
+        const SizedBox(height: Space.xs),
+        InkWell(
+          borderRadius: BorderRadius.circular(Radii.md),
+          onTap: () async {
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: value,
+              builder: (pickerCtx, child) => Directionality(
+                textDirection: TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            );
+            if (picked != null) onChanged(picked);
+          },
+          child: Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: Space.md),
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              children: [
+                Icon(LucideIcons.clock, size: 17, color: c.textMuted),
+                const SizedBox(width: Space.sm),
+                AppText(formatTimeOfDay12(value),
+                    weight: AppFontWeight.semibold),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.care;
     final t = ref.watch(translateProvider);
     final multi = widget.visits.length > 1;
     final today = DateTime.now();
@@ -1720,56 +1883,37 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
           firstDate: DateTime(today.year, today.month, today.day),
           lastDate: DateTime(today.year + 1, today.month, today.day),
           errorText: _submitted ? _dateError : null,
-          onChanged: (d) => setState(() => _date = d),
+          onChanged: (d) => setState(() {
+            _date = d;
+            _syncTimeForDate(d);
+          }),
         ),
         const SizedBox(height: Space.md),
-        AppText(t('p4Customer.bookingDetail.timeWindow'),
-            variant: TypeVariant.small,
-            weight: AppFontWeight.semibold,
-            color: c.textMuted),
-        const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
+        Row(
           children: [
-            for (var i = 0; i < _rescheduleSlots.length; i++)
-              GestureDetector(
-                onTap: () => setState(() => _slot = i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Space.md, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _slot == i ? c.brand(50) : c.surface,
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    border: Border.all(
-                        color: _slot == i ? c.brand(400) : c.border,
-                        width: _slot == i ? 2 : 1),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(_rescheduleSlots[i].icon,
-                          size: 18, color: c.brand(700)),
-                      const SizedBox(width: Space.sm),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppText(
-                              t('p4Customer.bookingDetail.slots.${_rescheduleSlots[i].nameKey}'),
-                              variant: TypeVariant.small,
-                              weight: AppFontWeight.bold),
-                          AppText(
-                              '${_rescheduleSlots[i].start}–${_rescheduleSlots[i].end}',
-                              variant: TypeVariant.caption,
-                              color: c.textMuted),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+            Expanded(
+              child: _timePickerBox(
+                context,
+                label: t('p4Pay.book.from'),
+                value: _from,
+                onChanged: (v) => setState(() {
+                  _from = v;
+                  if (_toMinutes(_to) <= _toMinutes(v)) {
+                    final endMin = (_toMinutes(v) + 60).clamp(0, 23 * 60 + 59);
+                    _to = TimeOfDay(hour: endMin ~/ 60, minute: endMin % 60);
+                  }
+                }),
               ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: _timePickerBox(
+                context,
+                label: t('p4Pay.book.to'),
+                value: _to,
+                onChanged: (v) => setState(() => _to = v),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: Space.lg),
@@ -1780,6 +1924,138 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
           loading: _saving,
           onPressed: _saving ? null : _submit,
         ),
+      ],
+    );
+  }
+}
+
+class _ConfirmedCountdownCard extends StatefulWidget {
+  const _ConfirmedCountdownCard({
+    required this.visit,
+    this.addrLat,
+    this.addrLng,
+  });
+  final Visit visit;
+  final double? addrLat;
+  final double? addrLng;
+
+  @override
+  State<_ConfirmedCountdownCard> createState() =>
+      _ConfirmedCountdownCardState();
+}
+
+class _ConfirmedCountdownCardState extends State<_ConfirmedCountdownCard> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  DateTime? _scheduledStart() {
+    final d = DateTime.tryParse(widget.visit.scheduledDate);
+    if (d == null) return null;
+    final parts = widget.visit.timeWindowStart.split(':');
+    final hh = int.tryParse(parts.first) ?? 0;
+    final mm = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
+    return DateTime(d.year, d.month, d.day, hh, mm);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final start = _scheduledStart();
+    final now = DateTime.now();
+    String headline = 'Booking confirmed';
+    String subtitle =
+        'Scheduled ${_fmtDate(widget.visit.scheduledDate)} · ${_fmtTime(widget.visit.timeWindowStart)} – ${_fmtTime(widget.visit.timeWindowEnd)}. Live ETA starts once caregiver is on the way.';
+
+    if (start != null) {
+      final diff = start.difference(now);
+      if (diff.inSeconds <= 0) {
+        headline = 'Arrival window is open';
+        subtitle =
+            'Caregiver is expected between ${_fmtTime(widget.visit.timeWindowStart)} – ${_fmtTime(widget.visit.timeWindowEnd)}. Live route will appear as soon as they head over.';
+      } else if (diff.inMinutes < 1) {
+        headline = 'Starts in less than a minute';
+      } else if (diff.inHours < 1) {
+        headline = 'Starts in ${diff.inMinutes} min';
+      } else if (diff.inHours < 24) {
+        final h = diff.inHours;
+        final m = diff.inMinutes % 60;
+        headline = m > 0 ? 'Starts in ${h}h ${m}m' : 'Starts in ${h}h';
+      } else {
+        final days = diff.inDays;
+        headline = days == 1 ? 'Starts tomorrow' : 'Starts in $days days';
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(Space.md),
+          decoration: BoxDecoration(
+            color: c.brand(50),
+            borderRadius: BorderRadius.circular(Radii.xl),
+            border: Border.all(color: c.brand(200)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: c.brand(700),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                alignment: Alignment.center,
+                child:
+                    const Icon(LucideIcons.clock, size: 18, color: Colors.white),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText(
+                      headline,
+                      variant: TypeVariant.body,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(800),
+                    ),
+                    const SizedBox(height: 2),
+                    AppText(
+                      subtitle,
+                      variant: TypeVariant.caption,
+                      color: c.brand(700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (widget.addrLat != null && widget.addrLng != null) ...[
+          const SizedBox(height: Space.md),
+          MapEmbed(
+            lat: widget.addrLat!,
+            lng: widget.addrLng!,
+            height: 180,
+            radius: Radii.xl,
+            interactive: true,
+          ),
+        ],
       ],
     );
   }

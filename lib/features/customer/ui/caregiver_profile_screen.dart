@@ -78,73 +78,68 @@ class CaregiverProfileScreen extends ConsumerWidget {
               children: [
                 _TopBar(t: t),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                        Space.lg, Space.sm, Space.lg, Space.xxl),
-                    children: [
-                      _Header(
+                  child: RefreshIndicator(
+                    color: c.brand(700),
+                    onRefresh: () async {
+                      ref.invalidate(caregiverProfileProvider(caregiverId));
+                      await ref
+                          .read(caregiverProfileProvider(caregiverId).future)
+                          .catchError((_) => profile);
+                    },
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                          Space.lg, Space.sm, Space.lg, Space.xxl),
+                      children: [
+                        // 1. Hero Profile + Key Stats Card
+                        _HeroProfileCard(
                           t: t,
                           cg: cg,
                           name: name,
                           verified: profile.licenseBody.isNotEmpty ||
-                              profile.licenseNumber.isNotEmpty),
-                      const SizedBox(height: Space.xl),
-                      _StatRow(t: t, cg: cg),
-                      const SizedBox(height: Space.xl),
-                      if ((cg.bio ?? '').isNotEmpty) ...[
-                        SectionHeader(
-                            title: t('p4Customer.caregiverProfile.about')),
-                        AppText(cg.bio!, color: c.textMuted),
-                        const SizedBox(height: Space.xl),
-                      ],
-                      if (cg.serviceArea.cities.isNotEmpty) ...[
-                        SectionHeader(
-                            title: t(
-                                'p4Lists.caregiverProfile.serviceAreasTitle')),
-                        Wrap(
-                          spacing: Space.sm,
-                          runSpacing: Space.sm,
-                          children: [
-                            for (final city in cg.serviceArea.cities)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: Space.md, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: c.brand(50),
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.md),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(LucideIcons.mapPin,
-                                        size: 13, color: c.brand(700)),
-                                    const SizedBox(width: 5),
-                                    AppText(city,
-                                        variant: TypeVariant.small,
-                                        weight: AppFontWeight.semibold,
-                                        color: c.brand(700)),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.xl),
-                      ],
-                      _LicenseCard(
-                          t: t,
+                              profile.licenseNumber.isNotEmpty,
                           licenseBody: profile.licenseBody,
-                          licenseNumber: profile.licenseNumber),
-                      if (profile.availabilityRules.isNotEmpty) ...[
-                        const SizedBox(height: Space.xl),
-                        SectionHeader(
-                            title: t('p4Lists.caregiverProfile.availabilityTitle')),
-                        _AvailabilityCard(
-                            t: t, rules: profile.availabilityRules),
+                          availableNow: profile.availableNow,
+                        ),
+                        const SizedBox(height: Space.lg),
+                        // 2. About Section
+                        if ((cg.bio ?? '').isNotEmpty) ...[
+                          _CategoryCard(
+                            icon: LucideIcons.userCheck,
+                            title: t('p4Customer.caregiverProfile.about'),
+                            child: AppText(cg.bio!, color: c.textMuted),
+                          ),
+                          const SizedBox(height: Space.md),
+                        ],
+                        // 3. Coverage & Service Areas Section (City + sub-areas)
+                        if (cg.serviceArea.cities.isNotEmpty ||
+                            profile.serviceAreas.isNotEmpty) ...[
+                          _CategoryCard(
+                            icon: LucideIcons.mapPin,
+                            title: t('p4Lists.caregiverProfile.serviceAreasTitle'),
+                            child: _ServiceAreasContent(
+                              cities: cg.serviceArea.cities,
+                              areas: profile.serviceAreas,
+                            ),
+                          ),
+                          const SizedBox(height: Space.md),
+                        ],
+                        // 5. Weekly Availability Section
+                        if (profile.availabilityRules.isNotEmpty) ...[
+                          _CategoryCard(
+                            icon: LucideIcons.calendarClock,
+                            title: t('p4Lists.caregiverProfile.availabilityTitle'),
+                            child: _AvailabilityCard(
+                              t: t,
+                              rules: profile.availabilityRules,
+                            ),
+                          ),
+                          const SizedBox(height: Space.md),
+                        ],
+                        // 6. Your Past Visits with this Caregiver
+                        _RecentVisits(t: t, caregiverId: caregiverId),
                       ],
-                      const SizedBox(height: Space.xl),
-                      _RecentVisits(t: t, caregiverId: caregiverId),
-                    ],
+                    ),
                   ),
                 ),
                 _BookBar(t: t, cg: cg, onBook: onBook),
@@ -184,132 +179,303 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header(
-      {required this.t,
-      required this.cg,
-      required this.name,
-      required this.verified});
+/// Unified elevated hero card combining avatar, name (Role), tier badge,
+/// and 2-row key stats (experience, reviews, rating + visit fee, range, city).
+class _HeroProfileCard extends StatelessWidget {
+  const _HeroProfileCard({
+    required this.t,
+    required this.cg,
+    required this.name,
+    required this.verified,
+    required this.licenseBody,
+    required this.availableNow,
+  });
+
   final Translate t;
   final CaregiverSearchItem cg;
   final String name;
   final bool verified;
+  final String licenseBody;
+  final bool availableNow;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 96,
-              height: 112,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Radii.card),
-                border: Border.all(color: c.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: c.shadow.withValues(alpha: 0.08),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.24 : 0.045),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Header(
+            t: t,
+            cg: cg,
+            name: name,
+            verified: verified,
+            availableNow: availableNow,
+          ),
+          const SizedBox(height: Space.lg),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.md),
+          _StatGrid(t: t, cg: cg, licenseBody: licenseBody),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.icon,
+    required this.title,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 15, color: c.brand(700)),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: GestureDetector(
-                onTap: (cg.photoUrl ?? '').isEmpty
-                    ? null
-                    : () => openAvatarViewer(context,
-                        photoUrl: cg.photoUrl!, name: name),
-                child: Avatar(
-                  name: name,
-                  photoUrl: cg.photoUrl,
-                  size: 96,
-                  height: 112,
-                  radius: BorderRadius.circular(Radii.card),
-                  initialsVariant: TypeVariant.h1,
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: AppText(
+                  title,
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  maxLines: 1,
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceAreasContent extends StatelessWidget {
+  const _ServiceAreasContent({required this.cities, required this.areas});
+
+  final List<String> cities;
+  final List<PublicServiceArea> areas;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final cityText = cities.isNotEmpty
+        ? cities.join(', ')
+        : (areas.isNotEmpty ? areas.first.city : 'Lahore');
+    final labeledAreas =
+        areas.where((a) => (a.label ?? '').trim().isNotEmpty).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(LucideIcons.building2, size: 15, color: c.brand(700)),
+            const SizedBox(width: 6),
+            AppText(
+              cityText,
+              variant: TypeVariant.body,
+              weight: AppFontWeight.bold,
+              color: c.text,
             ),
-            if (verified)
-              Positioned(
-                bottom: -6,
-                right: -6,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
+            if (labeledAreas.isEmpty) ...[
+              const SizedBox(width: 6),
+              AppText(
+                '· All areas',
+                variant: TypeVariant.small,
+                color: c.textMuted,
+              ),
+            ],
+          ],
+        ),
+        if (labeledAreas.isNotEmpty) ...[
+          const SizedBox(height: Space.sm),
+          AppText(
+            'Covered areas in $cityText',
+            variant: TypeVariant.caption,
+            color: c.textMuted,
+          ),
+          const SizedBox(height: Space.xs + 2),
+          Wrap(
+            spacing: Space.xs + 2,
+            runSpacing: Space.xs + 2,
+            children: [
+              for (final area in labeledAreas)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 6,
+                    color: c.surfaceMuted,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.mapPin, size: 12, color: c.brand(700)),
+                      const SizedBox(width: 4),
+                      AppText(
+                        area.radiusKm != null
+                            ? '${area.label!.trim()} · ${area.radiusKm!.round()} km'
+                            : area.label!.trim(),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.semibold,
+                        color: c.text,
                       ),
                     ],
                   ),
-                  child: Icon(
-                    LucideIcons.badgeCheck,
-                    size: 20,
-                    color: c.brand(600),
-                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.t,
+    required this.cg,
+    required this.name,
+    required this.verified,
+    required this.availableNow,
+  });
+  final Translate t;
+  final CaregiverSearchItem cg;
+  final String name;
+  final bool verified;
+  final bool availableNow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final role = specialtyLabel(t, cg.specialty);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 78,
+          height: 86,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Radii.card),
+            border: Border.all(color: c.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: GestureDetector(
+            onTap: (cg.photoUrl ?? '').isEmpty
+                ? null
+                : () => openAvatarViewer(context,
+                    photoUrl: cg.photoUrl!, name: name),
+            child: Avatar(
+              name: name,
+              photoUrl: cg.photoUrl,
+              size: 78,
+              height: 86,
+              radius: BorderRadius.circular(Radii.card),
+              initialsVariant: TypeVariant.h2,
+            ),
+          ),
         ),
-        const SizedBox(width: Space.lg),
+        const SizedBox(width: Space.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: c.brand(50), borderRadius: BorderRadius.circular(999)),
-                child: AppText(specialtyLabel(t, cg.specialty),
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.bold,
-                    color: c.brand(700)),
-              ),
-              const SizedBox(height: Space.sm),
-              AppText(name,
-                  variant: TypeVariant.h1,
-                  weight: AppFontWeight.extrabold,
-                  maxLines: 2),
-              const SizedBox(height: Space.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AppText('Rs ${(cg.ratePerVisit / 100).round()}',
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                      color: c.brand(700)),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: AppText(t('p4Customer.caregiverProfile.perVisit'),
-                        variant: TypeVariant.small,
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: name,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: c.text,
+                        height: 1.25,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' ($role)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                         color: c.textMuted,
-                        maxLines: 1),
-                  ),
-                ],
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              if (verified || cg.badge != null) ...[
+              if (cg.badge != null || verified || availableNow) ...[
                 const SizedBox(height: Space.sm),
                 Wrap(
-                  spacing: Space.sm,
+                  spacing: Space.xs + 2,
                   runSpacing: 6,
                   children: [
+                    if (cg.badge != null) _tierBadge(context, t, cg.badge!),
                     if (verified)
                       _ProfileBadge(
-                        icon: LucideIcons.shieldCheck,
+                        icon: LucideIcons.badgeCheck,
                         label: t('p4Lists.caregiverProfile.verified'),
+                        bg: c.brand(50),
+                        fg: c.brand(700),
+                      ),
+                    if (availableNow)
+                      _ProfileBadge(
+                        icon: LucideIcons.circleDot,
+                        label: t('p4Customer.emergency.availableNow'),
                         bg: c.feedback('success50'),
                         fg: c.feedback('success700'),
                       ),
-                    if (cg.badge != null)
-                      _tierBadge(context, t, cg.badge!),
                   ],
                 ),
               ],
@@ -337,7 +503,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// A small pill used in the profile header (verified / tier).
+/// A small pill used in the profile header (tier / live availability).
 class _ProfileBadge extends StatelessWidget {
   const _ProfileBadge({
     required this.icon,
@@ -371,15 +537,30 @@ class _ProfileBadge extends StatelessWidget {
   }
 }
 
-class _StatRow extends StatelessWidget {
-  const _StatRow({required this.t, required this.cg});
+class _StatGrid extends StatelessWidget {
+  const _StatGrid({
+    required this.t,
+    required this.cg,
+    required this.licenseBody,
+  });
   final Translate t;
   final CaregiverSearchItem cg;
+  final String licenseBody;
+
+  String _grouped(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final stats = [
+    final row1 = [
       (
         icon: LucideIcons.award,
         value: t('p4Customer.caregiverProfile.experienceValue',
@@ -400,98 +581,98 @@ class _StatRow extends StatelessWidget {
         iconColor: CareColors.accentFixed(500),
       ),
     ];
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: Space.md + 2, horizontal: Space.sm),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+
+    final rateRs = _grouped((cg.ratePerVisit / 100).round());
+    final hasRange = cg.minRatePerVisit != null &&
+        cg.maxRatePerVisit != null &&
+        cg.minRatePerVisit != cg.maxRatePerVisit;
+    final city = cg.serviceArea.cities.isNotEmpty
+        ? cg.serviceArea.cities.first
+        : 'Lahore';
+
+    final row2 = [
+      (
+        icon: LucideIcons.banknote,
+        value: 'Rs $rateRs',
+        label: 'Visit fee',
+        iconColor: c.brand(700),
       ),
-      child: Row(
+      if (hasRange)
+        (
+          icon: LucideIcons.arrowLeftRight,
+          value:
+              '${_grouped((cg.minRatePerVisit! / 100).round())}–${_grouped((cg.maxRatePerVisit! / 100).round())}',
+          label: 'Min–Max (Rs)',
+          iconColor: c.brand(700),
+        ),
+      (
+        icon: LucideIcons.mapPin,
+        value: city,
+        label: 'City',
+        iconColor: c.brand(700),
+      ),
+      if (!hasRange && licenseBody.isNotEmpty)
+        (
+          icon: LucideIcons.shieldCheck,
+          value: licenseBody,
+          label: 'Council',
+          iconColor: c.brand(700),
+        ),
+    ];
+
+    Widget buildRow(
+      List<({IconData icon, String value, String label, Color iconColor})>
+          stats,
+    ) {
+      return Row(
         children: [
           for (var i = 0; i < stats.length; i++) ...[
-            if (i > 0) Container(width: 1, height: 40, color: c.border),
+            if (i > 0) Container(width: 1, height: 32, color: c.border),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.md),
-                    ),
-                    child: Icon(stats[i].icon,
-                        size: 17, color: stats[i].iconColor),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(stats[i].icon, size: 14, color: stats[i].iconColor),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: AppText(
+                          stats[i].value,
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.extrabold,
+                          color: c.text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: Space.xs),
-                  AppText(stats[i].value,
-                      variant: TypeVariant.body,
-                      weight: AppFontWeight.extrabold,
-                      color: c.text),
-                  const SizedBox(height: 1),
-                  AppText(stats[i].label,
-                      variant: TypeVariant.caption, color: c.textMuted),
+                  const SizedBox(height: 2),
+                  AppText(
+                    stats[i].label,
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                    maxLines: 1,
+                  ),
                 ],
               ),
             ),
           ],
         ],
-      ),
-    );
-  }
-}
+      );
+    }
 
-class _LicenseCard extends StatelessWidget {
-  const _LicenseCard(
-      {required this.t,
-      required this.licenseBody,
-      required this.licenseNumber});
-  final Translate t;
-  final String licenseBody;
-  final String licenseNumber;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.badgeCheck, color: c.brand(700), size: 28),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(
-                    t('p4Customer.caregiverProfile.verified',
-                        {'body': licenseBody}),
-                    weight: AppFontWeight.bold, color: c.brand(800)),
-                if (licenseNumber.isNotEmpty)
-                  AppText(
-                      t('p4Customer.caregiverProfile.license',
-                          {'number': licenseNumber}),
-                      variant: TypeVariant.small, color: c.brand(700)),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        buildRow(row1),
+        const SizedBox(height: Space.md),
+        Divider(height: 1, color: c.border),
+        const SizedBox(height: Space.md),
+        buildRow(row2),
+      ],
     );
   }
 }
@@ -556,7 +737,8 @@ class _AvailabilityCard extends StatelessWidget {
                               Icon(LucideIcons.clock,
                                   size: 13, color: c.textMuted),
                               const SizedBox(width: 4),
-                              AppText('${w.startTime}–${w.endTime}',
+                              AppText(
+                                  formatTimeRange12(w.startTime, w.endTime),
                                   variant: TypeVariant.small,
                                   weight: AppFontWeight.semibold),
                             ],

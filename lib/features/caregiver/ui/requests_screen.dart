@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
@@ -16,13 +17,14 @@ import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_listing_filter_sheet.dart';
 import '../../../shared/widgets/app_screen.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../../shared/widgets/tinted_icon.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
@@ -332,52 +334,14 @@ class _CombinedRequestsView extends ConsumerWidget {
     return RefreshIndicator(
       color: c.brand(700),
       onRefresh: () async => ref.invalidate(caregiverPendingRequestsProvider),
-      child: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.sm, top: Space.xs),
-            child: Row(
-              children: [
-                TintedIcon(
-                  icon: LucideIcons.bellRing,
-                  tone: IconTone.teal,
-                  size: 30,
-                ),
-                const SizedBox(width: Space.xs + 2),
-                AppText(
-                  t('p4CgReq.tabPending'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.bold,
-                  color: c.brand(700),
-                ),
-                const SizedBox(width: Space.xs),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                  ),
-                  child: AppText(
-                    '${items.length}',
-                    variant: TypeVariant.caption,
-                    weight: AppFontWeight.extrabold,
-                    color: c.brand(700),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (var i = 0; i < items.length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.md),
-              child: Entrance(
-                delay: Duration(milliseconds: 50 * (i.clamp(0, 5))),
-                child: _RequestCard(item: items[i]),
-              ),
-            ),
-          ],
-        ],
+      child: ListView.separated(
+        padding: const EdgeInsets.only(bottom: Space.xl),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: Space.md),
+        itemBuilder: (_, i) => Entrance(
+          delay: Duration(milliseconds: 50 * (i.clamp(0, 5))),
+          child: _RequestCard(item: items[i]),
+        ),
       ),
     );
   }
@@ -450,16 +414,9 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
   }
 
   void _openDetails() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _RequestDetailSheet(
-        item: widget.item,
-        onAccept: _accept,
-        onDecline: _openDeclineSheet,
-        accepting: _accepting,
-        declining: _declining,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RequestDetailScreen(item: widget.item),
       ),
     );
   }
@@ -472,14 +429,6 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final patient = widget.item.patient;
     final addr = widget.item.address;
 
-    final serviceIcon = switch (b.serviceType) {
-      Specialty.doctor => LucideIcons.heartPulse,
-      Specialty.nursing => LucideIcons.stethoscope,
-      Specialty.physiotherapy => LucideIcons.activity,
-      Specialty.postSurgeryCare => LucideIcons.heartHandshake,
-      Specialty.elderlyCare => LucideIcons.accessibility,
-    };
-
     final locParts = <String>[];
     if (addr.addressLine.trim().isNotEmpty) {
       locParts.add(addr.addressLine.trim());
@@ -488,337 +437,257 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
         !addr.addressLine.toLowerCase().contains(addr.city.toLowerCase())) {
       locParts.add(addr.city.trim());
     }
-    final locText =
-        locParts.isNotEmpty ? locParts.join(', ') : 'Location on file';
+    final locText = locParts.isNotEmpty ? locParts.join(', ') : '';
 
     return PressScale(
       onTap: _openDetails,
       child: Container(
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
+          borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+              color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.card),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Calm top bar
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: Space.md, vertical: 7),
-                decoration: BoxDecoration(
-                  color: c.surfaceMuted,
-                  border: Border(bottom: BorderSide(color: c.border)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Avatar(name: patient.name, size: 44),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        patient.name,
+                        variant: TypeVariant.body,
+                        weight: AppFontWeight.bold,
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 2),
+                      AppText(
+                        _service(t, b.serviceType),
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 1,
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: c.brand(50),
-                        borderRadius: BorderRadius.circular(Radii.pill),
-                        border: Border.all(color: c.brand(200)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.calendarCheck,
-                              size: 11, color: c.brand(700)),
-                          const SizedBox(width: 4),
-                          Text(
-                            'NEW REQUEST',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: c.brand(700),
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    Icon(LucideIcons.calendar, size: 12, color: c.textMuted),
-                    const SizedBox(width: 4),
-                    AppText(
-                      _formatDate(b.startDate),
+                const SizedBox(width: Space.sm),
+                AppText(
+                  _rupees(b.rateSnapshot),
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  color: c.brand(700),
+                  numeric: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.sm + 2),
+            Row(
+              children: [
+                Icon(LucideIcons.calendar, size: 14, color: c.brand(700)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: AppText(
+                    '${_formatDate(b.startDate)} · ${formatTimeRange12(b.timeWindowStart, b.timeWindowEnd)}',
+                    variant: TypeVariant.small,
+                    weight: AppFontWeight.semibold,
+                    color: c.text,
+                    numeric: true,
+                    maxLines: 2,
+                  ),
+                ),
+              ],
+            ),
+            if (locText.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(LucideIcons.mapPin, size: 14, color: c.textMuted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: AppText(
+                      locText,
                       variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: c.brand(700),
+                      color: c.textMuted,
+                      maxLines: 1,
                     ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(Space.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.brand(200), width: 1.5),
-                          ),
-                          child: Avatar(name: patient.name, size: 44),
-                        ),
-                        const SizedBox(width: Space.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText(
-                                patient.name,
-                                variant: TypeVariant.body,
-                                weight: AppFontWeight.bold,
-                                maxLines: 1,
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Icon(serviceIcon,
-                                      size: 13, color: c.brand(700)),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: AppText(
-                                      _service(t, b.serviceType),
-                                      variant: TypeVariant.small,
-                                      weight: AppFontWeight.semibold,
-                                      color: c.brand(700),
-                                      maxLines: 1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        // Prominent earnings pill
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: c.feedback('success50'),
-                            borderRadius: BorderRadius.circular(Radii.pill),
-                            border: Border.all(color: c.feedback('success200')),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.wallet,
-                                  size: 13, color: c.feedback('success700')),
-                              const SizedBox(width: 4),
-                              AppText(
-                                _rupees(b.rateSnapshot),
-                                variant: TypeVariant.small,
-                                weight: AppFontWeight.extrabold,
-                                color: c.feedback('success700'),
-                                numeric: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: Space.md),
-                    // Location & Time chips
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: c.surfaceMuted,
-                              borderRadius: BorderRadius.circular(Radii.sm),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(LucideIcons.mapPin,
-                                    size: 13, color: c.textMuted),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: AppText(
-                                    locText,
-                                    variant: TypeVariant.caption,
-                                    weight: AppFontWeight.medium,
-                                    color: c.textMuted,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: c.surfaceMuted,
-                            borderRadius: BorderRadius.circular(Radii.sm),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.clock,
-                                  size: 13, color: c.textMuted),
-                              const SizedBox(width: 5),
-                              AppText(
-                                formatTimeRange12(
-                                    b.timeWindowStart, b.timeWindowEnd),
-                                variant: TypeVariant.caption,
-                                weight: AppFontWeight.medium,
-                                color: c.textMuted,
-                                numeric: true,
-                                maxLines: 1,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: Space.sm),
-                    // Tappable detail affordance
-                    InkWell(
-                      onTap: _openDetails,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              'View full details',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: c.brand(700),
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Icon(LucideIcons.chevronRight,
-                                size: 14, color: c.brand(700)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: Space.sm),
-                    // Action buttons
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: OutlinedButton.icon(
-                            onPressed: _busy ? null : _openDeclineSheet,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: c.danger,
-                              side: BorderSide(color: c.feedback('danger200')),
-                              backgroundColor: c.surface,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(Radii.md),
-                              ),
-                            ),
-                            icon: const Icon(LucideIcons.x, size: 15),
-                            label: const Text(
-                              'Decline',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        Expanded(
-                          flex: 3,
-                          child: ElevatedButton.icon(
-                            onPressed: _busy ? null : _accept,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: c.brand(700),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(Radii.md),
-                              ),
-                            ),
-                            icon: _accepting
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(LucideIcons.check, size: 16),
-                            label: Text(
-                              _accepting
-                                  ? 'Accepting...'
-                                  : t('p4Caregiver.requests.accept'),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
-          ),
+            const SizedBox(height: Space.md),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Reject',
+                    variant: ButtonVariant.secondary,
+                    onPressed: _busy ? null : _openDeclineSheet,
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: AppButton(
+                    label: 'Accept',
+                    icon: LucideIcons.check,
+                    loading: _accepting,
+                    onPressed: _busy ? null : _accept,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _RequestDetailSheet extends StatelessWidget {
-  const _RequestDetailSheet({
-    required this.item,
-    required this.onAccept,
-    required this.onDecline,
-    required this.accepting,
-    required this.declining,
-  });
+/// Dedicated full page for reviewing an incoming booking request, complete with
+/// an interactive Doctor → Patient OSRM road route map, expandable zoom drawer,
+/// and single-word Reject / Accept actions.
+class RequestDetailScreen extends ConsumerStatefulWidget {
+  const RequestDetailScreen({super.key, required this.item});
 
   final CaregiverBookingListItem item;
-  final VoidCallback onAccept;
-  final VoidCallback onDecline;
-  final bool accepting;
-  final bool declining;
+
+  @override
+  ConsumerState<RequestDetailScreen> createState() =>
+      _RequestDetailScreenState();
+}
+
+class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
+  bool _accepting = false;
+  bool _declining = false;
+  double? _myLat;
+  double? _myLng;
+
+  bool get _busy => _accepting || _declining;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMyLocation();
+  }
+
+  Future<void> _loadMyLocation() async {
+    final loc = await ref.read(locationServiceProvider).current();
+    if (!mounted || loc == null) return;
+    setState(() {
+      _myLat = loc.lat;
+      _myLng = loc.lng;
+    });
+  }
+
+  Future<void> _accept() async {
+    setState(() => _accepting = true);
+    try {
+      final detail = await ref
+          .read(caregiverApiProvider)
+          .acceptBooking(widget.item.booking.id);
+      if (!mounted) return;
+      AppToast.show(
+          context, ref.read(translateProvider)('p4Caregiver.requests.accepted'));
+      ref.invalidate(caregiverPendingRequestsProvider);
+      final visitId = detail.visits.isNotEmpty ? detail.visits.first.id : null;
+      Navigator.of(context).pop();
+      if (visitId != null) context.push('/caregiver/visit/$visitId');
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+      setState(() => _accepting = false);
+    }
+  }
+
+  Future<void> _openDeclineSheet() async {
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.care.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+      ),
+      builder: (_) => _DeclineSheet(patientName: widget.item.patient.name),
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _declining = true);
+    try {
+      await ref.read(caregiverApiProvider).declineBooking(
+            widget.item.booking.id,
+            reason: reason.isEmpty ? null : reason,
+          );
+      if (!mounted) return;
+      AppToast.show(
+          context, ref.read(translateProvider)('p4Caregiver.requests.declined'));
+      ref.invalidate(caregiverPendingRequestsProvider);
+      Navigator.of(context).pop();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.message, error: true);
+      setState(() => _declining = false);
+    }
+  }
+
+  void _openFullMap(double lat, double lng, bool showRoute) {
+    final h = (MediaQuery.of(context).size.height * 0.65).clamp(380.0, 580.0);
+    showAppSheet<void>(
+      context: context,
+      title: 'Patient location',
+      body: (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MapEmbed(
+            lat: showRoute ? _myLat! : lat,
+            lng: showRoute ? _myLng! : lng,
+            destLat: showRoute ? lat : null,
+            destLng: showRoute ? lng : null,
+            originLabel: showRoute ? 'You' : 'Patient',
+            destLabel: 'Patient',
+            height: h,
+            radius: Radii.lg,
+            interactive: true,
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: 'Directions',
+            icon: LucideIcons.navigation,
+            variant: ButtonVariant.secondary,
+            block: true,
+            onPressed: () => _openMaps(context, lat, lng),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
+    final item = widget.item;
     final b = item.booking;
     final patient = item.patient;
     final addr = item.address;
+
     final lat = double.tryParse(addr.latitude);
     final lng = double.tryParse(addr.longitude);
     final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
-
-    final serviceIcon = switch (b.serviceType) {
-      Specialty.doctor => LucideIcons.heartPulse,
-      Specialty.nursing => LucideIcons.stethoscope,
-      Specialty.physiotherapy => LucideIcons.activity,
-      Specialty.postSurgeryCare => LucideIcons.heartHandshake,
-      Specialty.elderlyCare => LucideIcons.accessibility,
-    };
+    final showRoute = hasCoords &&
+        _myLat != null &&
+        _myLng != null &&
+        ((_myLat! - lat).abs() > 0.0002 || (_myLng! - lng).abs() > 0.0002);
 
     final locParts = <String>[];
     if (addr.addressLine.trim().isNotEmpty) {
@@ -831,338 +700,246 @@ class _RequestDetailSheet extends StatelessWidget {
     final locText =
         locParts.isNotEmpty ? locParts.join(', ') : 'Address recorded on file';
 
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 10, bottom: 8),
-                  width: 40,
-                  height: 4,
+    return AppScreen(
+      title: 'Request details',
+      showBack: true,
+      scroll: false,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.lg,
+                Space.lg,
+                Space.xl,
+              ),
+              children: [
+                // Top Hero Card
+                Container(
+                  padding: const EdgeInsets.all(Space.md),
                   decoration: BoxDecoration(
-                    color: c.border,
-                    borderRadius: BorderRadius.circular(Radii.pill),
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(Radii.xl),
+                    border: Border.all(color: c.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: c.isDark ? 0.16 : 0.04),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    Space.lg, Space.xs, Space.md, Space.sm),
-                child: Row(
-                  children: [
-                    AppText(
-                      'Booking Request Details',
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                      color: c.text,
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(LucideIcons.x, color: c.textMuted, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(Space.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Patient Identity Card
-                      Container(
-                        padding: const EdgeInsets.all(Space.md),
-                        decoration: BoxDecoration(
-                          color: c.brand(50),
-                          borderRadius: BorderRadius.circular(Radii.card),
-                          border: Border.all(color: c.brand(100)),
-                        ),
-                        child: Row(
-                          children: [
-                            Avatar(name: patient.name, size: 50),
-                            const SizedBox(width: Space.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AppText(
-                                    patient.name,
-                                    variant: TypeVariant.title,
-                                    weight: AppFontWeight.bold,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: [
-                                      Icon(serviceIcon,
-                                          size: 14, color: c.brand(700)),
-                                      const SizedBox(width: 4),
-                                      AppText(
-                                        b.serviceType.name.toUpperCase(),
-                                        variant: TypeVariant.caption,
-                                        weight: AppFontWeight.extrabold,
-                                        color: c.brand(700),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Payout
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: c.feedback('success50'),
-                                borderRadius:
-                                    BorderRadius.circular(Radii.pill),
-                                border: Border.all(
-                                    color: c.feedback('success200')),
-                              ),
-                              child: Text(
-                                _rupees(b.rateSnapshot),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  color: c.feedback('success700'),
-                                  fontSize: 13,
+                      Row(
+                        children: [
+                          Avatar(name: patient.name, size: 50),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppText(
+                                  patient.name,
+                                  variant: TypeVariant.title,
+                                  weight: AppFontWeight.bold,
+                                  maxLines: 1,
                                 ),
-                              ),
+                                const SizedBox(height: 2),
+                                AppText(
+                                  _service(t, b.serviceType),
+                                  variant: TypeVariant.small,
+                                  color: c.textMuted,
+                                  maxLines: 1,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          AppText(
+                            _rupees(b.rateSnapshot),
+                            variant: TypeVariant.lead,
+                            weight: AppFontWeight.extrabold,
+                            color: c.brand(700),
+                            numeric: true,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: Space.lg),
-
-                      // Schedule Details
-                      _DetailSectionTitle(
-                          title: 'SCHEDULE & VISITS',
-                          icon: LucideIcons.calendar),
-                      const SizedBox(height: Space.xs),
-                      Container(
-                        padding: const EdgeInsets.all(Space.md),
-                        decoration: BoxDecoration(
-                          color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(Radii.md),
-                          border: Border.all(color: c.border),
-                        ),
-                        child: Column(
-                          children: [
-                            _DetailRow(
-                              label: 'Start Date',
-                              value: _formatDate(b.startDate),
-                              icon: LucideIcons.calendarDays,
-                            ),
-                            const Divider(height: 16),
-                            _DetailRow(
-                              label: 'Time Window',
-                              value: formatTimeRange12(
-                                  b.timeWindowStart, b.timeWindowEnd),
-                              icon: LucideIcons.clock,
-                            ),
-                            const Divider(height: 16),
-                            _DetailRow(
-                              label: 'Booking Type',
-                              value: b.type == BookingType.recurring
-                                  ? 'Recurring Schedule'
-                                  : 'Single Visit',
-                              icon: LucideIcons.repeat,
-                            ),
-                            if (item.visits.isNotEmpty) ...[
-                              const Divider(height: 16),
-                              _DetailRow(
-                                label: 'Total Visits',
-                                value: '${item.visits.length} Scheduled',
-                                icon: LucideIcons.listOrdered,
-                              ),
-                            ],
-                          ],
-                        ),
+                      Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: Space.md),
+                        child: Divider(height: 1, thickness: 1, color: c.border),
                       ),
-                      const SizedBox(height: Space.lg),
-
-                      // Location Details
-                      _DetailSectionTitle(
-                          title: 'PATIENT ADDRESS', icon: LucideIcons.mapPin),
-                      const SizedBox(height: Space.xs),
-                      Container(
-                        padding: const EdgeInsets.all(Space.md),
-                        decoration: BoxDecoration(
-                          color: c.surfaceMuted,
-                          borderRadius: BorderRadius.circular(Radii.md),
-                          border: Border.all(color: c.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (addr.label != null &&
-                                addr.label!.isNotEmpty) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: c.brand(50),
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.pill),
-                                  border: Border.all(color: c.brand(200)),
-                                ),
-                                child: Text(
-                                  addr.label!.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: c.brand(700),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: Space.xs),
-                            ],
-                            AppText(
-                              locText,
-                              variant: TypeVariant.body,
-                              weight: AppFontWeight.semibold,
-                            ),
-                            if (hasCoords) ...[
-                              const SizedBox(height: Space.sm),
-                              OutlinedButton.icon(
-                                onPressed: () => _openMaps(context, lat, lng),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: c.accent(700),
-                                  side: BorderSide(color: c.accent(200)),
-                                  backgroundColor: c.accent(50),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(Radii.md),
-                                  ),
-                                ),
-                                icon: const Icon(LucideIcons.navigation,
-                                    size: 14),
-                                label: const Text('Open in Google Maps',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12)),
-                              ),
-                            ],
-                          ],
-                        ),
+                      _DetailRow(
+                        label: 'Date',
+                        value: _formatDate(b.startDate),
+                        icon: LucideIcons.calendarDays,
                       ),
-                      const SizedBox(height: Space.lg),
+                      const SizedBox(height: Space.sm),
+                      _DetailRow(
+                        label: 'Time',
+                        value: formatTimeRange12(
+                            b.timeWindowStart, b.timeWindowEnd),
+                        icon: LucideIcons.clock,
+                      ),
+                      const SizedBox(height: Space.sm),
+                      _DetailRow(
+                        label: 'Type',
+                        value: b.type == BookingType.recurring
+                            ? 'Recurring'
+                            : 'Single visit',
+                        icon: LucideIcons.repeat,
+                      ),
+                      if (item.visits.isNotEmpty) ...[
+                        const SizedBox(height: Space.sm),
+                        _DetailRow(
+                          label: 'Visits',
+                          value: '${item.visits.length}',
+                          icon: LucideIcons.listOrdered,
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(height: Space.lg),
 
-              // Bottom Actions
-              Container(
-                padding: const EdgeInsets.fromLTRB(
-                    Space.lg, Space.md, Space.lg, Space.lg),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  border: Border(top: BorderSide(color: c.border)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: OutlinedButton.icon(
-                        onPressed: declining || accepting
-                            ? null
-                            : () {
-                                Navigator.of(context).pop();
-                                onDecline();
-                              },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: c.danger,
-                          side: BorderSide(color: c.feedback('danger200')),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(Radii.md),
-                          ),
-                        ),
-                        icon: const Icon(LucideIcons.x, size: 15),
-                        label: const Text('Decline',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                // Patient Address + OSRM Route Map Card
+                Container(
+                  padding: const EdgeInsets.all(Space.md),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(Radii.xl),
+                    border: Border.all(color: c.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: c.isDark ? 0.16 : 0.04),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
                       ),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      flex: 3,
-                      child: ElevatedButton.icon(
-                        onPressed: accepting || declining
-                            ? null
-                            : () {
-                                Navigator.of(context).pop();
-                                onAccept();
-                              },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: c.brand(700),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(Radii.md),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(LucideIcons.mapPin,
+                              size: 16, color: c.brand(700)),
+                          const SizedBox(width: 6),
+                          AppText(
+                            'Patient address',
+                            variant: TypeVariant.body,
+                            weight: AppFontWeight.extrabold,
                           ),
-                        ),
-                        icon: accepting
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Icon(LucideIcons.check, size: 16),
-                        label: Text(
-                            accepting ? 'Accepting...' : 'Accept Request',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
+                          const Spacer(),
+                          if (addr.label != null && addr.label!.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: c.brand(50),
+                                borderRadius: BorderRadius.circular(Radii.pill),
+                              ),
+                              child: AppText(
+                                addr.label!,
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.bold,
+                                color: c.brand(700),
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: Space.sm),
+                      AppText(
+                        locText,
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                      ),
+                      if (hasCoords) ...[
+                        const SizedBox(height: Space.md),
+                        MapEmbed(
+                          lat: showRoute ? _myLat! : lat,
+                          lng: showRoute ? _myLng! : lng,
+                          destLat: showRoute ? lat : null,
+                          destLng: showRoute ? lng : null,
+                          originLabel: showRoute ? 'You' : 'Patient',
+                          destLabel: 'Patient',
+                          height: 200,
+                          radius: Radii.lg,
+                          interactive: false,
+                          onExpand: () => _openFullMap(lat, lng, showRoute),
+                        ),
+                        const SizedBox(height: Space.md),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppButton(
+                                label: 'Expand',
+                                icon: LucideIcons.maximize2,
+                                variant: ButtonVariant.secondary,
+                                onPressed: () =>
+                                    _openFullMap(lat, lng, showRoute),
+                              ),
+                            ),
+                            const SizedBox(width: Space.sm),
+                            Expanded(
+                              child: AppButton(
+                                label: 'Directions',
+                                icon: LucideIcons.navigation,
+                                variant: ButtonVariant.secondary,
+                                onPressed: () => _openMaps(context, lat, lng),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+
+          // Pinned Bottom Single-Word Actions
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(
+                  Space.lg, Space.md, Space.lg, Space.md),
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(top: BorderSide(color: c.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Reject',
+                      variant: ButtonVariant.secondary,
+                      loading: _declining,
+                      onPressed: _busy ? null : _openDeclineSheet,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AppButton(
+                      label: 'Accept',
+                      icon: LucideIcons.check,
+                      loading: _accepting,
+                      onPressed: _busy ? null : _accept,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _DetailSectionTitle extends StatelessWidget {
-  const _DetailSectionTitle({required this.title, required this.icon});
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: c.brand(700)),
-        const SizedBox(width: 6),
-        AppText(
-          title,
-          variant: TypeVariant.caption,
-          weight: AppFontWeight.extrabold,
-          color: c.brand(700),
-        ),
-      ],
     );
   }
 }

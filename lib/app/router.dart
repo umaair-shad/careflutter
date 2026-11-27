@@ -109,16 +109,24 @@ GoRouter buildRouter(Ref ref) {
       ),
       GoRoute(
         path: '/customer/book/:id',
-        builder: (c, s) => BookScreen(
-          caregiverId: s.pathParameters['id']!,
-          ratePerVisit: s.extra as int?,
-          onAddPatient: () => c.push<String>('/customer/patient-form'),
-          onAddAddress: () => c.push<String>('/customer/address-form'),
-          onBooked: (id) {
-            c.go('/customer');
-            c.push('/customer/booking/$id');
-          },
-        ),
+        builder: (c, s) {
+          final extra = s.extra;
+          final args = extra is BookRouteArgs
+              ? extra
+              : BookRouteArgs(ratePerVisit: extra is int ? extra : null);
+          return BookScreen(
+            caregiverId: s.pathParameters['id']!,
+            ratePerVisit: args.ratePerVisit,
+            initialImmediate: args.immediate,
+            initialAddressId: args.addressId,
+            onAddPatient: () => c.push<String>('/customer/patient-form'),
+            onAddAddress: () => c.push<String>('/customer/address-form'),
+            onBooked: (id) {
+              c.go('/customer');
+              c.push('/customer/booking/$id');
+            },
+          );
+        },
       ),
       GoRoute(
         path: '/customer/booking/:id',
@@ -166,13 +174,28 @@ GoRouter buildRouter(Ref ref) {
       ),
       GoRoute(
         path: '/customer/emergency',
-        builder: (c, s) => EmergencyScreen(
-          initialSpecialty: s.extra as Specialty?,
-          onBook: (nc) => c.push('/customer/book/${nc.caregiver.id}',
-              extra: nc.caregiver.ratePerVisit),
-          onAddAddress: () => c.push('/customer/address-form'),
-          onAddPatient: () => c.push('/customer/patient-form'),
-        ),
+        builder: (c, s) {
+          final extra = s.extra;
+          final args = extra is EmergencyRouteArgs
+              ? extra
+              : EmergencyRouteArgs(
+                  specialty: extra is Specialty ? extra : null);
+          return EmergencyScreen(
+            initialSpecialty: args.specialty,
+            initialAddressId: args.addressId,
+            initialUseGps: args.useGps,
+            onBook: (nc, addressId) => c.push(
+              '/customer/book/${nc.caregiver.id}',
+              extra: BookRouteArgs(
+                ratePerVisit: nc.caregiver.ratePerVisit,
+                immediate: true,
+                addressId: addressId,
+              ),
+            ),
+            onAddAddress: () => c.push('/customer/address-form'),
+            onAddPatient: () => c.push('/customer/patient-form'),
+          );
+        },
       ),
       GoRoute(path: '/caregiver', builder: (c, s) => const CaregiverRoot()),
       GoRoute(path: '/caregiver/visits', redirect: (c, s) => '/caregiver'),
@@ -187,7 +210,10 @@ GoRouter buildRouter(Ref ref) {
           path: '/caregiver/availability',
           builder: (c, s) => const AvailabilityScreen()),
       GoRoute(
-          path: '/caregiver/profile', builder: (c, s) => const CgProfileScreen()),
+          path: '/caregiver/profile',
+          builder: (c, s) => CgProfileScreen(
+                initialEdit: s.uri.queryParameters['edit'] == '1',
+              )),
       GoRoute(
           path: '/caregiver/reports', builder: (c, s) => const ReportsScreen()),
       GoRoute(

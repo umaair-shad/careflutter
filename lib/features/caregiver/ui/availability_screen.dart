@@ -90,6 +90,10 @@ class AvailabilityScreen extends ConsumerWidget {
     return AppScreen(
       title: t('p4CaregiverB.availability.title'),
       showBack: true,
+      onRefresh: () async {
+        ref.invalidate(caregiverAvailabilityProvider);
+        await ref.read(caregiverAvailabilityProvider.future);
+      },
       child: async.when(
         loading: () => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,13 +280,13 @@ class _AvailabilityEditorState extends ConsumerState<_AvailabilityEditor> {
         // Copy Monday to all days.
         Align(
           alignment: Alignment.centerLeft,
-          child: _TextLink(
+          child: _ActionPill(
             icon: LucideIcons.copy,
             label: t('p4CgAvail.copyMonday'),
             onTap: _copyMondayToAll,
           ),
         ),
-        const SizedBox(height: Space.sm),
+        const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 90),
           child: _ListCard(
@@ -357,8 +361,15 @@ class _Card extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: BorderRadius.circular(Radii.xl),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: child,
     );
@@ -411,6 +422,47 @@ class _SectionHead extends StatelessWidget {
         ),
         ?trailing,
       ],
+    );
+  }
+}
+
+/// Soft pill shortcut button (e.g. "Copy Monday to all").
+class _ActionPill extends StatelessWidget {
+  const _ActionPill({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: c.brand(50),
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: c.brand(200)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: c.brand(700)),
+            const SizedBox(width: 6),
+            AppText(
+              label,
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: c.brand(700),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -505,7 +557,8 @@ class _InfoPanel extends StatelessWidget {
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(
         color: c.brand(50),
-        borderRadius: BorderRadius.circular(Radii.lg),
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: Border.all(color: c.brand(200)),
       ),
       child: Row(
         children: [
@@ -532,6 +585,22 @@ class _DayRow extends StatelessWidget {
   final _DayState state;
   final VoidCallback onChanged;
 
+  String _slotLabel(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return hhmm;
+    final h = int.tryParse(parts[0]) ?? 0;
+    final m = int.tryParse(parts[1]) ?? 0;
+    return _pretty(h, m);
+  }
+
+  String _summaryText() {
+    if (state.windows.isEmpty) return '';
+    final first = state.windows.first;
+    final base = '${_slotLabel(first.start)} – ${_slotLabel(first.end)}';
+    if (state.windows.length == 1) return base;
+    return '$base · +${state.windows.length - 1} more';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.care;
@@ -544,10 +613,27 @@ class _DayRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: AppText(label,
-                    weight: AppFontWeight.bold,
-                    color: state.on ? c.text : c.textMuted,
-                    maxLines: 1),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText(
+                      label,
+                      weight: AppFontWeight.bold,
+                      color: state.on ? c.text : c.textMuted,
+                      maxLines: 1,
+                    ),
+                    if (state.on && state.windows.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      AppText(
+                        _summaryText(),
+                        variant: TypeVariant.caption,
+                        color: c.brand(700),
+                        weight: AppFontWeight.semibold,
+                        maxLines: 1,
+                      ),
+                    ],
+                  ],
+                ),
               ),
               _StateChip(
                 label: state.on
@@ -568,50 +654,61 @@ class _DayRow extends StatelessWidget {
             ],
           ),
           if (state.on) ...[
-            const SizedBox(height: Space.xs),
+            const SizedBox(height: Space.sm),
             for (var i = 0; i < state.windows.length; i++) ...[
               if (i > 0) const SizedBox(height: Space.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppSelectField<String>(
-                      value: state.windows[i].start,
-                      title: t('p4CaregiverB.availability.startTime'),
-                      icon: LucideIcons.clock,
-                      options: _timeSlots,
-                      onChanged: (v) {
-                        state.windows[i].start = v;
-                        onChanged();
-                      },
+              Container(
+                padding: const EdgeInsets.all(Space.sm),
+                decoration: BoxDecoration(
+                  color: c.surfaceMuted,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: AppSelectField<String>(
+                        label: t('p4CaregiverB.availability.startTime'),
+                        value: state.windows[i].start,
+                        title: t('p4CaregiverB.availability.startTime'),
+                        icon: LucideIcons.clock,
+                        options: _timeSlots,
+                        onChanged: (v) {
+                          state.windows[i].start = v;
+                          onChanged();
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: AppSelectField<String>(
-                      value: state.windows[i].end,
-                      title: t('p4CaregiverB.availability.endTime'),
-                      icon: LucideIcons.clock,
-                      options: _timeSlots,
-                      onChanged: (v) {
-                        state.windows[i].end = v;
-                        onChanged();
-                      },
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: AppSelectField<String>(
+                        label: t('p4CaregiverB.availability.endTime'),
+                        value: state.windows[i].end,
+                        title: t('p4CaregiverB.availability.endTime'),
+                        icon: LucideIcons.clock,
+                        options: _timeSlots,
+                        onChanged: (v) {
+                          state.windows[i].end = v;
+                          onChanged();
+                        },
+                      ),
                     ),
-                  ),
-                  if (state.windows.length > 1) ...[
-                    const SizedBox(width: Space.xs),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: t('p4CgAvail.removeWindow'),
-                      icon: Icon(LucideIcons.x,
-                          size: 18, color: c.feedback('danger600')),
-                      onPressed: () {
-                        state.windows.removeAt(i);
-                        onChanged();
-                      },
-                    ),
+                    if (state.windows.length > 1) ...[
+                      const SizedBox(width: Space.xs),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: t('p4CgAvail.removeWindow'),
+                        icon: Icon(LucideIcons.x,
+                            size: 18, color: c.feedback('danger600')),
+                        onPressed: () {
+                          state.windows.removeAt(i);
+                          onChanged();
+                        },
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
             const SizedBox(height: Space.xs),
@@ -630,7 +727,6 @@ class _DayRow extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(height: Space.xs),
           ],
         ],
       ),

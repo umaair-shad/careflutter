@@ -150,7 +150,7 @@ class CaregiverProfileRow {
         id: j['id'] as String,
         userId: j['userId'] as String,
         cnic: j['cnic'] as String?,
-        licenseNumber: j['licenseNumber'] as String,
+        licenseNumber: (j['licenseNumber'] as String).toUpperCase(),
         licenseBody: LicenseBody.fromWire(j['licenseBody'] as String),
         pmdcExpiryDate: j['pmdcExpiryDate'] as String?,
         pncExpiryDate: j['pncExpiryDate'] as String?,
@@ -287,7 +287,7 @@ class RegisterCaregiverInput {
 
   Map<String, dynamic> toJson() => {
         'cnic': cnic,
-        'licenseNumber': licenseNumber,
+        'licenseNumber': licenseNumber.toUpperCase(),
         'licenseBody': licenseBody.wire,
         'specialty': specialty.wire,
         if (experienceYears != null) 'experienceYears': experienceYears,

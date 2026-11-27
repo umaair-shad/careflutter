@@ -16,6 +16,7 @@ class AppScreen extends StatelessWidget {
     this.onBack,
     this.trailing,
     this.scroll = true,
+    this.onRefresh,
     this.padding = const EdgeInsets.all(Space.lg),
   });
 
@@ -25,6 +26,7 @@ class AppScreen extends StatelessWidget {
   final VoidCallback? onBack;
   final Widget? trailing;
   final bool scroll;
+  final Future<void> Function()? onRefresh;
   final EdgeInsets padding;
 
   @override
@@ -33,6 +35,25 @@ class AppScreen extends StatelessWidget {
     final hasHeader = title != null || showBack || trailing != null;
 
     final body = Padding(padding: padding, child: child);
+
+    Widget content;
+    if (scroll) {
+      final scrollable = SingleChildScrollView(
+        physics: onRefresh != null
+            ? const AlwaysScrollableScrollPhysics()
+            : null,
+        child: body,
+      );
+      content = onRefresh != null
+          ? RefreshIndicator(
+              color: c.brand(700),
+              onRefresh: onRefresh!,
+              child: scrollable,
+            )
+          : scrollable;
+    } else {
+      content = body;
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.isDark ? kLightStatusBar : kDarkStatusBar,
@@ -52,9 +73,7 @@ class AppScreen extends StatelessWidget {
                 actions: trailing != null ? [trailing!] : null,
               )
             : null,
-        body: SafeArea(
-          child: scroll ? SingleChildScrollView(child: body) : body,
-        ),
+        body: SafeArea(child: content),
       ),
     );
   }

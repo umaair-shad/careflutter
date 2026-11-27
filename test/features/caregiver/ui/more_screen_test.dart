@@ -26,10 +26,7 @@ class _FakeAuthController extends AuthController {
 Widget _wrapScreen(Widget child, {required List<dynamic> overrides}) {
   return ProviderScope(
     overrides: overrides.cast(),
-    child: MaterialApp(
-      theme: AppTheme.light(),
-      home: child,
-    ),
+    child: MaterialApp(theme: AppTheme.light(), home: child),
   );
 }
 
@@ -43,8 +40,9 @@ void main() {
     messages = await loadMessages();
   });
 
-  testWidgets('MoreScreen renders Identity card and grouped sections',
-      (tester) async {
+  testWidgets('MoreScreen renders Identity card and grouped sections', (
+    tester,
+  ) async {
     final me = const Me(
       id: 'cg_123',
       phone: '+923001234567',
@@ -56,19 +54,24 @@ void main() {
       sharedPreferencesProvider.overrideWithValue(prefs),
       messagesProvider.overrideWithValue(messages),
       authControllerProvider.overrideWith(
-          () => _FakeAuthController(AuthState(booting: false, role: AppRole.caregiver, me: me))),
+        () => _FakeAuthController(
+          AuthState(booting: false, role: AppRole.caregiver, me: me),
+        ),
+      ),
       cgShareStatusProvider.overrideWith((ref) async => true),
     ];
 
-    await tester.pumpWidget(_wrapScreen(const MoreScreen(), overrides: overrides));
+    await tester.pumpWidget(
+      _wrapScreen(const MoreScreen(), overrides: overrides),
+    );
     await tester.pumpAndSettle();
 
     // Verify Title — the caregiver tab is named "Account", same as the
     // customer role, so both roles read as one app.
     expect(find.text('Account'), findsOneWidget);
 
-    // Verify Identity Card
-    expect(find.text('Sana Tariq'), findsOneWidget);
+    // Identity card renders the name inside a role-styled rich Text span.
+    expect(find.textContaining('Sana Tariq'), findsOneWidget);
 
     // Verify Section Headers
     expect(find.text('WORK'), findsOneWidget);
@@ -97,41 +100,53 @@ void main() {
     expect(find.text('Sign out'), findsOneWidget);
   });
 
-  testWidgets('QuickTiles renders 4 colorful squircle pills with distinct icons',
-      (tester) async {
-    final overrides = [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      messagesProvider.overrideWithValue(messages),
-    ];
+  testWidgets(
+    'QuickTiles renders 4 colorful squircle pills with distinct icons',
+    (tester) async {
+      final overrides = [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        messagesProvider.overrideWithValue(messages),
+      ];
 
-    await tester.pumpWidget(_wrapScreen(
-      Consumer(
-        builder: (context, ref, _) =>
-            QuickTiles(t: ref.watch(translateProvider), ref: ref),
-      ),
-      overrides: overrides,
-    ));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _wrapScreen(
+          Consumer(
+            builder: (context, ref, _) =>
+                QuickTiles(t: ref.watch(translateProvider), ref: ref),
+          ),
+          overrides: overrides,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('My Schedule'), findsOneWidget);
-    expect(find.text('My Patients'), findsOneWidget);
-    expect(find.text('My Earnings'), findsOneWidget);
-    expect(find.text('Support'), findsOneWidget);
+      expect(find.text('My Schedule'), findsOneWidget);
+      expect(find.text('My Patients'), findsOneWidget);
+      expect(find.text('My Earnings'), findsOneWidget);
+      expect(find.text('Support'), findsOneWidget);
 
-    // Verify colorful tinted backgrounds exist
-    final containers = tester.widgetList<Container>(find.byType(Container));
-    final decorations = containers
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .toList();
+      // Verify colorful tinted backgrounds exist
+      final containers = tester.widgetList<Container>(find.byType(Container));
+      final decorations = containers
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .toList();
 
-    expect(
-        decorations.any((d) => d.color == const Color(0xFFEFF6FF)), isTrue); // Blue
-    expect(
-        decorations.any((d) => d.color == const Color(0xFFF3E8FF)), isTrue); // Purple
-    expect(
-        decorations.any((d) => d.color == const Color(0xFFECFDF5)), isTrue); // Emerald
-    expect(
-        decorations.any((d) => d.color == const Color(0xFFFFFBEB)), isTrue); // Amber
-  });
+      expect(
+        decorations.any((d) => d.color == const Color(0xFFEFF6FF)),
+        isTrue,
+      ); // Blue
+      expect(
+        decorations.any((d) => d.color == const Color(0xFFF3E8FF)),
+        isTrue,
+      ); // Purple
+      expect(
+        decorations.any((d) => d.color == const Color(0xFFECFDF5)),
+        isTrue,
+      ); // Emerald
+      expect(
+        decorations.any((d) => d.color == const Color(0xFFFFFBEB)),
+        isTrue,
+      ); // Amber
+    },
+  );
 }
