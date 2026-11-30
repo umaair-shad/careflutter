@@ -117,9 +117,15 @@ class BookingsScreen extends ConsumerStatefulWidget {
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
-  _Group _group = _Group.active;
+  _Group? _group;
   String _sort = 'newest';
   DateTime? _date;
+
+  _Group _resolvedGroup(List<CustomerBookingListItem> items) =>
+      _group ??
+      (items.any((it) => _groupOf(it.booking.status) == _Group.active)
+          ? _Group.active
+          : _Group.all);
 
   @override
   void dispose() {
@@ -187,6 +193,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
           const SizedBox(height: Space.sm),
           async.maybeWhen(
             data: (items) {
+              final selectedGroup = _resolvedGroup(items);
               final allCount = items.length;
               final activeCount = items
                   .where((it) => _groupOf(it.booking.status) == _Group.active)
@@ -232,17 +239,17 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                               vertical: 7,
                             ),
                             decoration: BoxDecoration(
-                              color: _group == grp
+                              color: selectedGroup == grp
                                   ? context.care.brand(700)
                                   : context.care.surface,
                               borderRadius: BorderRadius.circular(Radii.pill),
                               border: Border.all(
-                                color: _group == grp
+                                color: selectedGroup == grp
                                     ? context.care.brand(700)
                                     : context.care.border,
                                 width: 1,
                               ),
-                              boxShadow: _group == grp
+                              boxShadow: selectedGroup == grp
                                   ? [
                                       BoxShadow(
                                         color: context.care
@@ -262,7 +269,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: _group == grp
+                                    color: selectedGroup == grp
                                         ? Colors.white
                                         : context.care.text,
                                   ),
@@ -274,7 +281,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                                     vertical: 1.5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: _group == grp
+                                    color: selectedGroup == grp
                                         ? Colors.white.withValues(alpha: 0.25)
                                         : context.care.surfaceMuted,
                                     borderRadius: BorderRadius.circular(
@@ -286,7 +293,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
-                                      color: _group == grp
+                                      color: selectedGroup == grp
                                           ? Colors.white
                                           : context.care.textMuted,
                                     ),
@@ -426,12 +433,14 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                     ),
                   );
                 }
+                final selectedGroup = _resolvedGroup(items);
                 final q = _query.trim().toLowerCase();
                 final dateKey = _date == null ? null : _ymd(_date!);
                 final filtered = items.where((it) {
                   final b = it.booking;
                   final groupOk =
-                      _group == _Group.all || _groupOf(b.status) == _group;
+                      selectedGroup == _Group.all ||
+                      _groupOf(b.status) == selectedGroup;
                   final qOk =
                       q.isEmpty ||
                       _service(t, b.serviceType).toLowerCase().contains(q) ||

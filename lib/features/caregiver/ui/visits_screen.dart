@@ -150,10 +150,14 @@ class VisitsScreen extends ConsumerStatefulWidget {
 
 class _VisitsScreenState extends ConsumerState<VisitsScreen> {
   final _searchCtrl = TextEditingController();
-  _Tab _tab = _Tab.active;
+  _Tab? _tab;
   DateTime? _date;
   String _query = '';
   String _sort = 'default';
+
+  _Tab _resolvedTab(List<CaregiverVisitListItem> items) =>
+      _tab ??
+      (items.any((it) => _isActive(it.visit.status)) ? _Tab.active : _Tab.all);
 
   @override
   void dispose() {
@@ -192,7 +196,10 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     }
   }
 
-  List<CaregiverVisitListItem> _filter(List<CaregiverVisitListItem> items) {
+  List<CaregiverVisitListItem> _filter(
+    List<CaregiverVisitListItem> items,
+    _Tab activeTab,
+  ) {
     final q = _query.trim().toLowerCase();
     final dateKey = _date == null ? null : _ymd(_date!);
     bool inTab(_Tab tab, VisitStatus status) => switch (tab) {
@@ -205,7 +212,7 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
 
     final out = [
       for (final it in items)
-        if (inTab(_tab, it.visit.status) &&
+        if (inTab(activeTab, it.visit.status) &&
             (dateKey == null || it.visit.scheduledDate.startsWith(dateKey)) &&
             (q.isEmpty || it.patient.name.toLowerCase().contains(q)))
           it,
@@ -221,7 +228,7 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     } else {
       // Work Queues read soonest-first; history reads newest-first.
       out.sort(
-        (a, b) => _tab == _Tab.upcoming || _tab == _Tab.active
+        (a, b) => activeTab == _Tab.upcoming || activeTab == _Tab.active
             ? a.visit.scheduledDate.compareTo(b.visit.scheduledDate)
             : b.visit.scheduledDate.compareTo(a.visit.scheduledDate),
       );
@@ -234,10 +241,7 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
     final t = ref.watch(translateProvider);
     final async = ref.watch(caregiverVisitsProvider);
     final hasActiveFilters =
-        _tab != _Tab.active ||
-        _date != null ||
-        _query.isNotEmpty ||
-        _sort != 'default';
+        _date != null || _query.isNotEmpty || _sort != 'default';
 
     return AppScreen(
       title: t('p4Caregiver.visits.title'),
@@ -277,8 +281,9 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                       )
                       .length,
               };
+              final activeTab = _resolvedTab(items);
               return _CategoryTabs(
-                selected: _tab,
+                selected: activeTab,
                 counts: counts,
                 t: t,
                 onSelect: (tab) => setState(() => _tab = tab),
@@ -408,10 +413,11 @@ class _VisitsScreenState extends ConsumerState<VisitsScreen> {
                     ),
                   );
                 }
-                final filtered = _filter(items);
+                final activeTab = _resolvedTab(items);
+                final filtered = _filter(items, activeTab);
                 if (filtered.isEmpty) {
                   final quietTab =
-                      _tab == _Tab.active && _query.isEmpty && _date == null;
+                      activeTab == _Tab.active && _query.isEmpty && _date == null;
                   return Center(
                     child: EmptyView(
                       icon: quietTab
