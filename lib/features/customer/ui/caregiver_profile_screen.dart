@@ -101,6 +101,32 @@ class CaregiverProfileScreen extends ConsumerWidget {
                           licenseBody: profile.licenseBody,
                           availableNow: profile.availableNow,
                         ),
+                        if (cg.onActiveVisit) ...[
+                          const SizedBox(height: Space.md),
+                          Container(
+                            padding: const EdgeInsets.all(Space.md),
+                            decoration: BoxDecoration(
+                              color: c.accent(50),
+                              borderRadius: BorderRadius.circular(Radii.card),
+                              border: Border.all(color: c.accent(200)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(LucideIcons.clock,
+                                    size: 16, color: c.accent(700)),
+                                const SizedBox(width: Space.sm),
+                                Expanded(
+                                  child: AppText(
+                                    t('p4Customer.caregiverProfile.onActiveVisitNotice'),
+                                    variant: TypeVariant.caption,
+                                    weight: AppFontWeight.semibold,
+                                    color: c.accent(700),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: Space.lg),
                         // 2. About Section
                         if ((cg.bio ?? '').isNotEmpty) ...[
@@ -111,32 +137,28 @@ class CaregiverProfileScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: Space.md),
                         ],
-                        // 3. Coverage & Service Areas Section (City + sub-areas)
-                        if (cg.serviceArea.cities.isNotEmpty ||
-                            profile.serviceAreas.isNotEmpty) ...[
+                        // 3. Whole-city coverage + rate range + upcoming busy slots
+                        if (cg.serviceArea.cities.isNotEmpty) ...[
                           _CategoryCard(
                             icon: LucideIcons.mapPin,
                             title: t('p4Lists.caregiverProfile.serviceAreasTitle'),
-                            child: _ServiceAreasContent(
+                            child: _CityCoverageCard(
                               cities: cg.serviceArea.cities,
-                              areas: profile.serviceAreas,
+                              minRate: cg.minRatePerVisit ?? cg.ratePerVisit,
+                              maxRate: cg.maxRatePerVisit ?? cg.ratePerVisit,
                             ),
                           ),
                           const SizedBox(height: Space.md),
                         ],
-                        // 5. Weekly Availability Section
-                        if (profile.availabilityRules.isNotEmpty) ...[
+                        if (profile.busySlots.isNotEmpty) ...[
                           _CategoryCard(
                             icon: LucideIcons.calendarClock,
-                            title: t('p4Lists.caregiverProfile.availabilityTitle'),
-                            child: _AvailabilityCard(
-                              t: t,
-                              rules: profile.availabilityRules,
-                            ),
+                            title: t('p4Customer.caregiverProfile.busySlotsTitle'),
+                            child: _BusySlotsCard(slots: profile.busySlots),
                           ),
                           const SizedBox(height: Space.md),
                         ],
-                        // 6. Your Past Visits with this Caregiver
+                        // 4. Your Past Visits with this Caregiver
                         _RecentVisits(t: t, caregiverId: caregiverId),
                       ],
                     ),
@@ -297,20 +319,26 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
-class _ServiceAreasContent extends StatelessWidget {
-  const _ServiceAreasContent({required this.cities, required this.areas});
+class _CityCoverageCard extends ConsumerWidget {
+  const _CityCoverageCard({
+    required this.cities,
+    required this.minRate,
+    required this.maxRate,
+  });
 
   final List<String> cities;
-  final List<PublicServiceArea> areas;
+  final int minRate;
+  final int maxRate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
-    final cityText = cities.isNotEmpty
-        ? cities.join(', ')
-        : (areas.isNotEmpty ? areas.first.city : 'Lahore');
-    final labeledAreas =
-        areas.where((a) => (a.label ?? '').trim().isNotEmpty).toList();
+    final t = ref.watch(translateProvider);
+    final cityText = cities.join(', ');
+    final minRs = (minRate / 100).round();
+    final maxRs = (maxRate / 100).round();
+    final feeRange =
+        minRs == maxRs ? 'PKR $minRs' : 'PKR $minRs – $maxRs';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,56 +353,52 @@ class _ServiceAreasContent extends StatelessWidget {
               weight: AppFontWeight.bold,
               color: c.text,
             ),
-            if (labeledAreas.isEmpty) ...[
-              const SizedBox(width: 6),
-              AppText(
-                '· All areas',
-                variant: TypeVariant.small,
-                color: c.textMuted,
-              ),
-            ],
+            const SizedBox(width: 6),
+            AppText(
+              '· ${t('p4Customer.caregiverProfile.allCityBadge')}',
+              variant: TypeVariant.small,
+              color: c.textMuted,
+            ),
           ],
         ),
-        if (labeledAreas.isNotEmpty) ...[
-          const SizedBox(height: Space.sm),
-          AppText(
-            'Covered areas in $cityText',
-            variant: TypeVariant.caption,
-            color: c.textMuted,
+        const SizedBox(height: Space.xs),
+        AppText(
+          '${t('p4Customer.caregiverProfile.feeRangeLabel')}: $feeRange',
+          variant: TypeVariant.caption,
+          weight: AppFontWeight.semibold,
+          color: c.brand(700),
+        ),
+      ],
+    );
+  }
+}
+
+class _BusySlotsCard extends StatelessWidget {
+  const _BusySlotsCard({required this.slots});
+  final List<BusySlot> slots;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Wrap(
+      spacing: Space.xs,
+      runSpacing: Space.xs,
+      children: [
+        for (final s in slots.take(8))
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(Radii.pill),
+              border: Border.all(color: c.border),
+            ),
+            child: AppText(
+              '${s.date} · ${formatTimeRange12(s.timeWindowStart, s.timeWindowEnd)}',
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.semibold,
+              color: c.textMuted,
+            ),
           ),
-          const SizedBox(height: Space.xs + 2),
-          Wrap(
-            spacing: Space.xs + 2,
-            runSpacing: Space.xs + 2,
-            children: [
-              for (final area in labeledAreas)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: c.surfaceMuted,
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.mapPin, size: 12, color: c.brand(700)),
-                      const SizedBox(width: 4),
-                      AppText(
-                        area.radiusKm != null
-                            ? '${area.label!.trim()} · ${area.radiusKm!.round()} km'
-                            : area.label!.trim(),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.semibold,
-                        color: c.text,
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ],
       ],
     );
   }
@@ -673,85 +697,6 @@ class _StatGrid extends StatelessWidget {
         const SizedBox(height: Space.md),
         buildRow(row2),
       ],
-    );
-  }
-}
-
-/// Weekly availability windows grouped by day (0 = Sun … 6 = Sat).
-class _AvailabilityCard extends StatelessWidget {
-  const _AvailabilityCard({required this.t, required this.rules});
-  final Translate t;
-  final List<AvailabilityWindow> rules;
-
-  static const _dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final byDay = <int, List<AvailabilityWindow>>{};
-    for (final r in rules) {
-      (byDay[r.dayOfWeek] ??= []).add(r);
-    }
-    final days = byDay.keys.toList()..sort();
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg, vertical: Space.sm),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < days.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: c.border),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.sm + 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.brand(50),
-                      borderRadius: BorderRadius.circular(Radii.sm),
-                    ),
-                    child: AppText(
-                        t('p4Lists.caregiverProfile.days.${_dayKeys[days[i]]}'),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: c.brand(700)),
-                  ),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Wrap(
-                      spacing: Space.sm,
-                      runSpacing: 4,
-                      children: [
-                        for (final w in byDay[days[i]]!)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.clock,
-                                  size: 13, color: c.textMuted),
-                              const SizedBox(width: 4),
-                              AppText(
-                                  formatTimeRange12(w.startTime, w.endTime),
-                                  variant: TypeVariant.small,
-                                  weight: AppFontWeight.semibold),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

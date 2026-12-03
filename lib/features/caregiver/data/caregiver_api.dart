@@ -142,16 +142,20 @@ class CaregiverApi implements NotificationPrefsApi {
         data: {'lat': lat, 'lng': lng},
       ));
 
+  /// DELETE /caregiver/location — clears last-known GPS fix when going offline.
+  Future<void> stopLocation() =>
+      _call(() => _dio.delete('/caregiver/location'));
+
   // ---- Live Radar & Care Requests -----------------------------------------
 
-  /// GET /care-requests/radar
+  /// GET /caregiver/care-requests/radar
   Future<CaregiverRadarResponse> getRadar() => _call(() async {
-        final res =
-            await _dio.get<Map<String, dynamic>>('/care-requests/radar');
+        final res = await _dio
+            .get<Map<String, dynamic>>('/caregiver/care-requests/radar');
         return CaregiverRadarResponse.fromJson(res.data!);
       });
 
-  /// POST /care-requests/:id/offer
+  /// POST /caregiver/care-requests/:id/offers
   Future<CareOfferResult> submitCareOffer(
     String requestId, {
     required int offeredRate,
@@ -159,7 +163,7 @@ class CaregiverApi implements NotificationPrefsApi {
   }) =>
       _call(() async {
         final res = await _dio.post<Map<String, dynamic>>(
-          '/care-requests/$requestId/offer',
+          '/caregiver/care-requests/$requestId/offers',
           data: {
             'offeredRate': offeredRate,
             if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
@@ -168,9 +172,9 @@ class CaregiverApi implements NotificationPrefsApi {
         return CareOfferResult.fromJson(res.data!);
       });
 
-  /// DELETE /care-requests/:id/offer
+  /// DELETE /caregiver/care-requests/:id/offers/mine
   Future<void> withdrawCareOffer(String requestId) =>
-      _call(() => _dio.delete('/care-requests/$requestId/offer'));
+      _call(() => _dio.delete('/caregiver/care-requests/$requestId/offers/mine'));
 
   // ---- Bookings -----------------------------------------------------------
 

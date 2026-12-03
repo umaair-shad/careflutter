@@ -292,7 +292,11 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
   Translate get _t => ref.read(translateProvider);
 
-  void _refresh() => ref.invalidate(cgVisitDetailProvider(_id));
+  void _refresh() {
+    ref.invalidate(cgVisitDetailProvider(_id));
+    ref.invalidate(caregiverHasLiveVisitProvider);
+    ref.invalidate(caregiverUpcomingVisitsCountProvider);
+  }
 
   /// Begins posting the caregiver's position every ~12s (idempotent), firing an
   /// immediate fix so the customer's ETA appears without waiting a full tick.
@@ -349,7 +353,22 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     }
   }
 
-  Future<void> _enRoute() => _run(() async {
+  Future<void> _enRoute(CaregiverVisitDetail detail) => _run(() async {
+    final win = checkVisitTravelWindow(
+      scheduledDate: detail.visit.scheduledDate,
+      timeWindowStart: detail.visit.timeWindowStart,
+      timeWindowEnd: detail.visit.timeWindowEnd,
+      isImmediate: detail.booking.isImmediate,
+    );
+    if (!win.canStart) {
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        _t('p4Caregiver.detail.tooEarlyToTravel'),
+        error: true,
+      );
+      return;
+    }
     await ref.read(caregiverApiProvider).enRoute(_id);
     if (!mounted) return;
     // Start sharing straight away (immediate fix) — the reload below will
@@ -358,6 +377,53 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
     _refresh();
     AppToast.show(context, _t('p4Caregiver.detail.onMyWayToast'));
   });
+
+  Future<void> _cancelConfirmedBooking(CaregiverVisitDetail detail) async {
+    final reasonCtrl = TextEditingController();
+    final t = _t;
+    final confirmed = await showAppSheet<bool>(
+      context: context,
+      title: t('p4Caregiver.detail.cancelBookingTitle'),
+      subtitle: t('p4Caregiver.detail.cancelBookingSubtitle'),
+      body: (_) => AppTextField(
+        label: t('p4Caregiver.detail.cancelReasonLabel'),
+        hint: t('p4Caregiver.detail.cancelReasonHint'),
+        controller: reasonCtrl,
+        maxLines: 3,
+      ),
+      actions: (sheetCtx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.keepVisit'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: AppButton(
+              label: t('p4Caregiver.detail.confirmCancelBooking'),
+              variant: ButtonVariant.danger,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+    await _run(() async {
+      await ref.read(caregiverApiProvider).cancelBooking(
+            detail.booking.id,
+            reason: reason.isEmpty ? null : reason,
+          );
+      if (!mounted) return;
+      _refresh();
+      AppToast.show(context, t('p4Caregiver.detail.cancelledBookingToast'));
+    });
+  }
 
   /// Offers both arrival methods: the family's OTP, or a doorstep GPS fix.
   Future<void> _checkIn() async {
@@ -684,7 +750,11 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
               time: formatTimeRange12(v.timeWindowStart, v.timeWindowEnd),
               fee: _rupees(b.rateSnapshot),
               status: v.status,
-              onCall: terminal ? null : _call,
+              onCall: (!terminal &&
+                      b.status == CaregiverBookingStatus.confirmed &&
+                      v.status != VisitStatus.completed)
+                  ? _call
+                  : null,
               onMessage: () => _message(detail.customer),
             ),
           ),
@@ -971,13 +1041,36 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
 
     switch (status) {
       case VisitStatus.confirmed:
+        final win = checkVisitTravelWindow(
+          scheduledDate: detail.visit.scheduledDate,
+          timeWindowStart: detail.visit.timeWindowStart,
+          timeWindowEnd: detail.visit.timeWindowEnd,
+          isImmediate: detail.booking.isImmediate,
+        );
         buttons.add(
           AppButton(
             label: t('p4Caregiver.detail.onMyWay'),
             icon: LucideIcons.navigation,
             block: true,
             loading: _busy,
-            onPressed: _busy ? null : _enRoute,
+            onPressed: (_busy || !win.canStart) ? null : () => _enRoute(detail),
+          ),
+        );
+        if (!win.canStart) {
+          buttons.add(
+            _MutedCard(
+              icon: LucideIcons.clock,
+              text: t('p4Caregiver.detail.tooEarlyToTravel'),
+            ),
+          );
+        }
+        buttons.add(
+          AppButton(
+            label: t('p4Caregiver.detail.cancelBookingAction'),
+            icon: LucideIcons.x,
+            variant: ButtonVariant.secondary,
+            block: true,
+            onPressed: _busy ? null : () => _cancelConfirmedBooking(detail),
           ),
         );
       case VisitStatus.enRoute:

@@ -220,6 +220,7 @@ class MyCaregiverProfile {
     required this.commissionRate,
     required this.acceptingImmediate,
     required this.availableNow,
+    this.locationActive = false,
   });
 
   final CaregiverProfileRow profile;
@@ -235,6 +236,9 @@ class MyCaregiverProfile {
   /// Live right now: opted in AND a fresh GPS fix AND not mid-visit / blacked out.
   final bool availableNow;
 
+  /// Whether a live GPS location fix is currently active for the radar.
+  final bool locationActive;
+
   factory MyCaregiverProfile.fromJson(Map<String, dynamic> j) =>
       MyCaregiverProfile(
         profile: CaregiverProfileRow.fromJson(j),
@@ -249,6 +253,7 @@ class MyCaregiverProfile {
             j['commissionRate'] as Map<String, dynamic>),
         acceptingImmediate: j['acceptingImmediate'] as bool? ?? false,
         availableNow: j['availableNow'] as bool? ?? false,
+        locationActive: j['locationActive'] as bool? ?? false,
       );
 }
 

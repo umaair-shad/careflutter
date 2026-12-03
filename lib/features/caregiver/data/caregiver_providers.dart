@@ -54,6 +54,20 @@ final caregiverRadarProvider =
   return ref.watch(caregiverApiProvider).getRadar();
 });
 
+/// Whether the caregiver has a live visit in progress (`EN_ROUTE`, `CHECKED_IN`,
+/// `IN_PROGRESS`, `CHECKED_OUT`), locking offline toggle until completion.
+final caregiverHasLiveVisitProvider =
+    FutureProvider.autoDispose<bool>((ref) async {
+  final res = await ref.watch(caregiverApiProvider).listVisits(limit: 50);
+  const liveStatuses = {
+    VisitStatus.enRoute,
+    VisitStatus.checkedIn,
+    VisitStatus.inProgress,
+    VisitStatus.checkedOut,
+  };
+  return res.items.any((v) => liveStatuses.contains(v.visit.status));
+});
+
 /// GET /caregiver/profile `acceptingImmediate` / `availableNow` state.
 final caregiverAvailableNowProvider =
     FutureProvider.autoDispose<AvailableNowStatus>((ref) async {

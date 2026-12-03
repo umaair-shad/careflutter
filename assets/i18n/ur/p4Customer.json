@@ -36,12 +36,14 @@
       "nursing": "نرسنگ",
       "physiotherapy": "فزیو تھراپی",
       "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
-      "elderly": "بزرگوں کی دیکھ بھال"
+      "elderly": "بزرگوں کی دیکھ بھال",
+      "doctor": "????? ?? ?????"
     },
     "status": {
       "confirmed": "تصدیق شدہ",
       "requested": "درخواست کی گئی"
-    }
+    },
+    "requestCareCta": "???? ?? ??????? ????"
   },
   "findCare": {
     "title": "نگہداشت تلاش کریں",
@@ -95,6 +97,13 @@
     "rangeTooLong": "60 دن تک کی تاریخ منتخب کریں",
     "pastDate": "آج یا بعد کی تاریخ منتخب کریں",
     "pastTime": "آئندہ وقت منتخب کریں",
+    "rateOutOfRange": "PKR {min} اور PKR {max} کے درمیان رقم درج کریں",
+    "offeredRateTitle": "فی وزٹ آپ کی پیشکش (PKR)",
+    "offeredRateRange": "فیس کی حد: PKR {min} – PKR {max}",
+    "applyPromo": "لاگو کریں",
+    "promoApplied": "{code} لاگو ہو گیا · فی وزٹ PKR {discount} رعایت",
+    "replaceBookingTitle": "پچھلی بکنگ تبدیل کریں؟",
+    "replaceBookingCta": "بکنگ تبدیل کریں",
     "slots": {
       "morning": "صبح",
       "midday": "دوپہر",
@@ -351,6 +360,52 @@
       "postSurgery": "آپریشن کے بعد کی دیکھ بھال",
       "elderly": "بزرگوں کی دیکھ بھال کرنے والا",
       "doctor": "ڈاکٹر"
-    }
+    },
+    "onActiveVisitNotice": "اس وقت ایک فعال وزٹ پر ہیں — شیڈول بکنگ کے لیے دستیاب ہیں۔",
+    "allCityBadge": "شہر کے تمام علاقے",
+    "feeRangeLabel": "فیس کی حد",
+    "busySlotsTitle": "پہلے سے بک شدہ اوقات"
+  },
+  "liveRadar": {
+    "cityWideRadius": "پورے شہر میں تلاش",
+    "kmRadius": "{km} کلومیٹر کا دائرہ",
+    "unpaidBlockedTitle": "پہلے زیر التواء ادائیگی مکمل کریں",
+    "liveBlockedTitle": "آپ کا ایک لائیو وزٹ پہلے سے جاری ہے",
+    "unpaidBlockedBody": "نئی درخواست بھیجنے سے پہلے مکمل شدہ وزٹ کی ادائیگی کریں۔",
+    "liveBlockedBody": "دوسرا نگہداشت کار بک کرنے سے پہلے جاری وزٹ مکمل کریں۔",
+    "payNowCta": "ابھی ادائیگی کریں",
+    "openVisitCta": "وزٹ کھولیں",
+    "selectPatient": "مریض منتخب کریں",
+    "selectAddress": "محفوظ پتہ منتخب کریں",
+    "feeBelowMin": "پیشکش کم از کم {min} ہونی چاہیے",
+    "broadcastStarted": "قریبی نگہداشت کاروں کو لائیو درخواست بھیج دی گئی",
+    "fareBoosted": "پیش کردہ فیس بڑھا دی گئی",
+    "broadcastCancelled": "لائیو درخواست منسوخ کر دی گئی",
+    "offerAccepted": "نگہداشت کار کی تصدیق ہو گئی!",
+    "onlineCount": "{count} آن لائن",
+    "stepSent": "بھیجا گیا",
+    "stepMatched": "قریبی تلاش",
+    "stepOffers": "پیشکشیں",
+    "stepConfirm": "تصدیق",
+    "stepOnWay": "راستے میں",
+    "urgentNow": "ابھی فوری",
+    "heroTitle": "{patient} کے لیے {count} نگہداشت کار تیار ہیں",
+    "cancelBroadcast": "درخواست منسوخ کریں",
+    "offersTitle": "موصول شدہ پیشکشیں",
+    "sortedBestMatch": "بہترین میچ کے مطابق",
+    "waitingOffers": "قریبی مصدقہ نگہداشت کاروں کو اطلاع دی جا رہی ہے۔ پیشکشیں یہاں لائیو آئیں گی۔",
+    "bestMatch": "بہترین میچ",
+    "matchedFare": "آپ کی پیشکش کے مطابق",
+    "counterFare": "جوابی پیشکش",
+    "declineOffer": "مسترد کریں",
+    "acceptOffer": "قبول کریں",
+    "composerTitle": "نئی لائیو درخواست",
+    "urgentToggleTitle": "ابھی فوری ضرورت",
+    "urgentToggleSub": "قریبی تمام مصدقہ نگہداشت کاروں کو فوراً اطلاع بھیجتا ہے",
+    "yourOfferLabel": "آپ کی پیشکش (PKR)",
+    "marketRange": "مارکیٹ کی حد: PKR {min} – {max}",
+    "symptomsLabel": "علامات یا ہدایات (اختیاری)",
+    "symptomsHint": "بخار، ڈرپ، پٹی کی تبدیلی…",
+    "sendLiveRequest": "لائیو درخواست بھیجیں"
   }
 }

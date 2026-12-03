@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
+import '../domain/care_request.dart';
 import '../domain/customer_enums.dart';
 import '../domain/dispute.dart';
 import '../domain/patient.dart';
@@ -130,4 +131,26 @@ final customerUnreadCountProvider =
   final res =
       await ref.watch(customerApiProvider).listNotifications(limit: 50);
   return res.items.where((n) => !n.isRead).length;
+});
+
+/// GET /customer/care-requests/active — customer's currently OPEN broadcast.
+final customerActiveRequestProvider =
+    FutureProvider.autoDispose<CareRequest?>((ref) async {
+  return ref.watch(customerApiProvider).getActiveCareRequest();
+});
+
+/// GET /customer/bookings/active-guard — active visit / unpaid balance guard.
+final customerBookingGuardProvider =
+    FutureProvider.autoDispose<CustomerBookingGuard>((ref) async {
+  return ref.watch(customerApiProvider).activeBookingGuard();
+});
+
+typedef FeeGuideKey = ({Specialty specialty, String? city});
+
+/// GET /customer/care-requests/fee-guide — dynamic PKR presets per specialty/city.
+final customerFeeGuideProvider = FutureProvider.autoDispose
+    .family<FeeGuide, FeeGuideKey>((ref, key) async {
+  return ref
+      .watch(customerApiProvider)
+      .feeGuide(specialty: key.specialty, city: key.city);
 });

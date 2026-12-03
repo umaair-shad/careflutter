@@ -5,6 +5,7 @@ import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/settings_controller.dart';
 import '../../../core/permissions/permission_setup.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/session/session_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -216,7 +217,21 @@ class SettingsScreen extends ConsumerWidget {
                     helper: t('p4Misc.settings.languageHelper'),
                     control: Segmented<AppLocale>(
                       value: settings.locale,
-                      onChanged: controller.setLocale,
+                      onChanged: (next) async {
+                        await controller.setLocale(next);
+                        try {
+                          if (ref.read(activeSessionStoreProvider)?.get() !=
+                              null) {
+                            await ref.read(activeDioProvider).patch(
+                              '/customer/me',
+                              data: {
+                                'preferredLanguage':
+                                    next == AppLocale.ur ? 'UR' : 'EN',
+                              },
+                            );
+                          }
+                        } catch (_) {}
+                      },
                       options: [
                         SegmentOption(
                             AppLocale.en, t('p4Misc.settings.english')),

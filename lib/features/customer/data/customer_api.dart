@@ -198,11 +198,13 @@ class CustomerApi implements NotificationPrefsApi {
         return PublicCaregiver.fromJson(res.data!);
       });
 
-  /// GET /caregivers/nearby?lat&lng&specialty — nearby-now (emergency) search.
+  /// GET /caregivers/nearby?lat&lng&specialty&radiusMeters — nearby-now
+  /// (emergency) search. `radiusMeters` (500–100000) expands the live radar.
   Future<Paginated<NearbyCaregiver>> caregiversNearby(
     double lat,
     double lng, {
     Specialty? specialty,
+    int? radiusMeters,
   }) =>
       _call(() async {
         final res = await _dio.get<Map<String, dynamic>>(
@@ -212,6 +214,7 @@ class CustomerApi implements NotificationPrefsApi {
             'lng': lng,
             'limit': 20,
             'specialty': specialty?.wire,
+            'radiusMeters': radiusMeters,
           }),
         );
         return Paginated.fromJson(res.data!, NearbyCaregiver.fromJson);
@@ -237,79 +240,86 @@ class CustomerApi implements NotificationPrefsApi {
 
   // ---- Unified Live Care Requests -----------------------------------------
 
-  /// GET /care-requests/fee-guide
+  /// GET /customer/care-requests/fee-guide
   Future<FeeGuide> feeGuide({
     required Specialty specialty,
     String? city,
   }) =>
       _call(() async {
         final res = await _dio.get<Map<String, dynamic>>(
-          '/care-requests/fee-guide',
+          '/customer/care-requests/fee-guide',
           queryParameters: _query({'specialty': specialty.wire, 'city': city}),
         );
         return FeeGuide.fromJson(res.data!);
       });
 
-  /// POST /care-requests
+  /// POST /customer/care-requests
   Future<CareRequest> createCareRequest(CreateCareRequestInput dto) =>
       _call(() async {
         final res = await _dio.post<Map<String, dynamic>>(
-          '/care-requests',
+          '/customer/care-requests',
           data: dto.toJson(),
         );
         return CareRequest.fromJson(res.data!);
       });
 
-  /// GET /care-requests
-  Future<List<CareRequest>> listCareRequests() => _call(() async {
-        final res = await _dio.get<List<dynamic>>('/care-requests');
-        return _list(res.data, CareRequest.fromJson);
+  /// GET /customer/care-requests/active
+  Future<CareRequest?> getActiveCareRequest() => _call(() async {
+        final res =
+            await _dio.get<dynamic>('/customer/care-requests/active');
+        final data = res.data;
+        if (data == null || data is! Map<String, dynamic>) return null;
+        return CareRequest.fromJson(data);
       });
 
-  /// GET /care-requests/:id
+  /// GET /customer/care-requests/:id
   Future<CareRequest> getCareRequest(String id) => _call(() async {
-        final res = await _dio.get<Map<String, dynamic>>('/care-requests/$id');
+        final res = await _dio
+            .get<Map<String, dynamic>>('/customer/care-requests/$id');
         return CareRequest.fromJson(res.data!);
       });
 
-  /// PATCH /care-requests/:id/rate
+  /// PATCH /customer/care-requests/:id/rate
   Future<CareRequest> boostCareRequestRate(String id, int offeredRate) =>
       _call(() async {
         final res = await _dio.patch<Map<String, dynamic>>(
-          '/care-requests/$id/rate',
+          '/customer/care-requests/$id/rate',
           data: {'offeredRate': offeredRate},
         );
         return CareRequest.fromJson(res.data!);
       });
 
-  /// PATCH /care-requests/:id/cancel
-  Future<CareRequest> cancelCareRequest(String id) => _call(() async {
-        final res =
-            await _dio.patch<Map<String, dynamic>>('/care-requests/$id/cancel');
-        return CareRequest.fromJson(res.data!);
-      });
+  /// POST /customer/care-requests/:id/cancel
+  Future<void> cancelCustomerRequest(String id) => _call(
+      () => _dio.post('/customer/care-requests/$id/cancel', data: {}));
 
-  /// POST /care-requests/:id/offers/:offerId/accept
+  /// POST /customer/care-requests/:id/offers/:offerId/accept
   Future<AcceptOfferResult> acceptCareOffer(
     String requestId,
-    String offerId, {
-    String? replaceExistingBookingId,
-  }) =>
+    String offerId,
+  ) =>
       _call(() async {
         final res = await _dio.post<Map<String, dynamic>>(
-          '/care-requests/$requestId/offers/$offerId/accept',
-          data: {
-            'replaceExistingBookingId': ?replaceExistingBookingId,
-          },
+          '/customer/care-requests/$requestId/offers/$offerId/accept',
+          data: {},
         );
         return AcceptOfferResult.fromJson(res.data!);
       });
 
-  /// POST /care-requests/:id/offers/:offerId/decline
-  Future<void> declineCareOffer(String requestId, String offerId) => _call(() =>
-      _dio.post('/care-requests/$requestId/offers/$offerId/decline', data: {}));
+  /// POST /customer/care-requests/:id/offers/:offerId/decline
+  Future<void> declineCareOffer(String requestId, String offerId) => _call(
+      () => _dio.post(
+          '/customer/care-requests/$requestId/offers/$offerId/decline',
+          data: {}));
 
   // ---- Bookings ------------------------------------------------------------
+
+  /// GET /customer/bookings/active-guard
+  Future<CustomerBookingGuard> activeBookingGuard() => _call(() async {
+        final res = await _dio
+            .get<Map<String, dynamic>>('/customer/bookings/active-guard');
+        return CustomerBookingGuard.fromJson(res.data!);
+      });
 
   /// POST /customer/bookings
   Future<BookingDetail> createBooking(CreateBookingInput dto) =>

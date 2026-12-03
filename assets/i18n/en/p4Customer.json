@@ -36,12 +36,14 @@
       "nursing": "Nursing",
       "physiotherapy": "Physiotherapy",
       "postSurgery": "Post-surgery care",
-      "elderly": "Elderly care"
+      "elderly": "Elderly care",
+      "doctor": "Doctor consultation"
     },
     "status": {
       "confirmed": "Confirmed",
       "requested": "Requested"
-    }
+    },
+    "requestCareCta": "Request Care"
   },
   "findCare": {
     "title": "Find Care",
@@ -95,6 +97,13 @@
     "rangeTooLong": "Choose a date range up to 60 days",
     "pastDate": "Choose today or a later date",
     "pastTime": "Choose a future time",
+    "rateOutOfRange": "Enter an offer between PKR {min} and PKR {max}",
+    "offeredRateTitle": "Your offer per visit (PKR)",
+    "offeredRateRange": "Allowed fee range: PKR {min} – PKR {max}",
+    "applyPromo": "Apply",
+    "promoApplied": "{code} applied · PKR {discount} off per visit",
+    "replaceBookingTitle": "Replace open booking?",
+    "replaceBookingCta": "Replace booking",
     "slots": {
       "morning": "Morning",
       "midday": "Midday",
@@ -351,6 +360,52 @@
       "postSurgery": "Post-surgery care",
       "elderly": "Elderly care attendant",
       "doctor": "Doctor"
-    }
+    },
+    "onActiveVisitNotice": "Currently on an active visit — available for scheduled bookings.",
+    "allCityBadge": "All areas across the city",
+    "feeRangeLabel": "Fee range",
+    "busySlotsTitle": "Already booked windows"
+  },
+  "liveRadar": {
+    "cityWideRadius": "City-wide search radius",
+    "kmRadius": "{km} km search radius",
+    "unpaidBlockedTitle": "Complete your pending payment first",
+    "liveBlockedTitle": "You already have a live visit",
+    "unpaidBlockedBody": "Finish payment for your completed visit before sending a new request.",
+    "liveBlockedBody": "Complete your active visit before booking another caregiver.",
+    "payNowCta": "Pay now",
+    "openVisitCta": "Open visit",
+    "selectPatient": "Select a patient",
+    "selectAddress": "Select a saved address",
+    "feeBelowMin": "Offer must be at least {min}",
+    "broadcastStarted": "Live request sent to nearby caregivers",
+    "fareBoosted": "Offered fee boosted",
+    "broadcastCancelled": "Broadcast cancelled",
+    "offerAccepted": "Caregiver confirmed!",
+    "onlineCount": "{count} online",
+    "stepSent": "Sent",
+    "stepMatched": "Matched",
+    "stepOffers": "Offers",
+    "stepConfirm": "Confirm",
+    "stepOnWay": "On the way",
+    "urgentNow": "Urgent right now",
+    "heroTitle": "{count} caregivers ready for {patient}",
+    "cancelBroadcast": "Cancel request",
+    "offersTitle": "Offers received",
+    "sortedBestMatch": "Sorted by best match",
+    "waitingOffers": "Notifying nearby verified caregivers. Offers appear here live.",
+    "bestMatch": "Best match",
+    "matchedFare": "Matches your offer",
+    "counterFare": "Counter-offer",
+    "declineOffer": "Decline",
+    "acceptOffer": "Accept",
+    "composerTitle": "New live request",
+    "urgentToggleTitle": "Urgent, right now",
+    "urgentToggleSub": "Alerts all verified caregivers nearby immediately",
+    "yourOfferLabel": "Your offer (PKR)",
+    "marketRange": "Market range: PKR {min} – {max}",
+    "symptomsLabel": "Symptoms or care notes (optional)",
+    "symptomsHint": "Fever, IV drip, wound dressing…",
+    "sendLiveRequest": "Send live request"
   }
 }

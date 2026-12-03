@@ -133,7 +133,8 @@ class CareRequest {
     this.endDate,
     this.timeWindowStart,
     this.timeWindowEnd,
-    this.weekdays,
+    this.recurrenceDays = const [],
+    this.visitCount = 1,
     this.notes,
     this.bookingId,
     required this.expiresAt,
@@ -159,7 +160,8 @@ class CareRequest {
   final String? endDate;
   final String? timeWindowStart;
   final String? timeWindowEnd;
-  final List<int>? weekdays;
+  final List<int> recurrenceDays;
+  final int visitCount;
   final String? notes;
   final String? bookingId;
   final String expiresAt;
@@ -188,7 +190,12 @@ class CareRequest {
       endDate: j['endDate'] as String?,
       timeWindowStart: j['timeWindowStart'] as String?,
       timeWindowEnd: j['timeWindowEnd'] as String?,
-      weekdays: (j['weekdays'] as List?)?.map((e) => (e as num).toInt()).toList(),
+      recurrenceDays: ((j['recurrenceDays'] as List?) ??
+              (j['weekdays'] as List?) ??
+              const [])
+          .map((e) => (e as num).toInt())
+          .toList(growable: false),
+      visitCount: (j['visitCount'] as num?)?.toInt() ?? 1,
       notes: j['notes'] as String?,
       bookingId: j['bookingId'] as String?,
       expiresAt: j['expiresAt'] as String? ?? '',
@@ -215,11 +222,9 @@ class CreateCareRequestInput {
     this.endDate,
     this.timeWindowStart,
     this.timeWindowEnd,
-    this.weekdays,
+    this.recurrenceDays,
     required this.offeredRate,
     this.notes,
-    this.promoCode,
-    this.replaceExistingBookingId,
   });
 
   final String patientId;
@@ -231,11 +236,9 @@ class CreateCareRequestInput {
   final String? endDate;
   final String? timeWindowStart;
   final String? timeWindowEnd;
-  final List<int>? weekdays;
+  final List<int>? recurrenceDays;
   final int offeredRate;
   final String? notes;
-  final String? promoCode;
-  final String? replaceExistingBookingId;
 
   Map<String, dynamic> toJson() => {
         'patientId': patientId,
@@ -247,13 +250,10 @@ class CreateCareRequestInput {
         if (endDate != null) 'endDate': endDate,
         if (timeWindowStart != null) 'timeWindowStart': timeWindowStart,
         if (timeWindowEnd != null) 'timeWindowEnd': timeWindowEnd,
-        if (weekdays != null && weekdays!.isNotEmpty) 'weekdays': weekdays,
+        if (recurrenceDays != null && recurrenceDays!.isNotEmpty)
+          'recurrenceDays': recurrenceDays,
         'offeredRate': offeredRate,
         if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
-        if (promoCode != null && promoCode!.trim().isNotEmpty)
-          'promoCode': promoCode!.trim().toUpperCase(),
-        if (replaceExistingBookingId != null)
-          'replaceExistingBookingId': replaceExistingBookingId,
       };
 }
 
@@ -263,12 +263,14 @@ class AcceptOfferResult {
     required this.offerId,
     required this.bookingId,
     this.visitId,
+    this.agreedRate,
   });
 
   final String requestId;
   final String offerId;
   final String bookingId;
   final String? visitId;
+  final int? agreedRate;
 
   factory AcceptOfferResult.fromJson(Map<String, dynamic> j) =>
       AcceptOfferResult(
@@ -276,5 +278,6 @@ class AcceptOfferResult {
         offerId: j['offerId'] as String? ?? '',
         bookingId: j['bookingId'] as String? ?? '',
         visitId: j['visitId'] as String?,
+        agreedRate: (j['agreedRate'] as num?)?.toInt(),
       );
 }

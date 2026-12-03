@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -26,7 +27,7 @@ import '../data/customer_providers.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
 import '../domain/caregiver_directory.dart'
-    show AvailabilityBlock, AvailabilityWindow, CaregiverSearchItem;
+    show BusySlot, CaregiverSearchItem, PromoQuote, PublicCaregiver;
 import '../domain/customer_enums.dart';
 import '../domain/patient.dart';
 import 'caregiver_profile_screen.dart'
@@ -104,6 +105,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.ratePerVisit != null && widget.ratePerVisit! > 0) {
+      _offeredRateCtrl.text = (widget.ratePerVisit! / 100).round().toString();
+    }
     final draft = ref.read(customerQuickDraftProvider);
     _addressId = widget.initialAddressId ?? draft.addressId;
     if (!widget.initialImmediate) {
@@ -113,7 +117,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       if (hasDraftTime) {
         final parsedFrom = _parseTime(draft.timeFrom!);
         final parsedTo = _parseTime(draft.timeTo!);
-        final now = DateTime.now();
+        final now = ServerClock.pktNow();
         final isToday = _date.year == now.year &&
             _date.month == now.month &&
             _date.day == now.day;
@@ -144,7 +148,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   /// rounded up to the next 5-minute multiple (+1 hour duration) so the user
   /// never hits "choose a future time" while filling out the form.
   void _syncTimeForDate(DateTime d, {bool preserveIfFuture = false}) {
-    final now = DateTime.now();
+    final now = ServerClock.pktNow();
     final isToday =
         d.year == now.year && d.month == now.month && d.day == now.day;
     if (isToday) {
@@ -175,7 +179,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   }
 
   // Single / immediate date.
-  DateTime _date = DateTime.now();
+  DateTime _date = ServerClock.pktNow();
   // Recurring range.
   DateTime? _startDate;
   DateTime? _endDate;
@@ -186,6 +190,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   TimeOfDay _to = const TimeOfDay(hour: 11, minute: 0);
 
   final _promo = TextEditingController();
+  final _offeredRateCtrl = TextEditingController();
+  PromoQuote? _promoQuote;
+  bool _quotingPromo = false;
   _Picked? _prescription;
 
   bool _saving = false;
@@ -194,6 +201,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   @override
   void dispose() {
     _promo.dispose();
+    _offeredRateCtrl.dispose();
     super.dispose();
   }
 
@@ -361,17 +369,17 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       }
       if (_weekdays.isEmpty) return t('p4Pay.book.pickWeekday');
     } else if (_type == _BookType.single) {
-      final today = DateTime.now();
+      final today = ServerClock.pktNow();
       final chosen = DateTime(_date.year, _date.month, _date.day);
       if (chosen.isBefore(DateTime(today.year, today.month, today.day))) {
         return t('p4Customer.book.pastDate');
       }
       final window = _window;
-      final startMinutes = _minutesFromHhmm(window.$1);
-      if (chosen.year == today.year &&
-          chosen.month == today.month &&
-          chosen.day == today.day &&
-          startMinutes <= today.hour * 60 + today.minute) {
+      if (isPktSlotInPast(pktDateKey(_date), window.$2) ||
+          (chosen.year == today.year &&
+              chosen.month == today.month &&
+              chosen.day == today.day &&
+              _minutesFromHhmm(window.$1) <= today.hour * 60 + today.minute)) {
         return t('p4Customer.book.pastTime');
       }
     }
@@ -388,53 +396,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         (int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0);
   }
 
-  static const _jsDayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-  int _jsDayOf(DateTime d) => d.weekday % 7;
-
-  bool _isWindowCovered(
-    List<AvailabilityWindow> rules,
-    int jsDay,
-    String start,
-    String end,
-  ) {
-    if (rules.isEmpty) return true;
-    final s = _minutesFromHhmm(start);
-    final e = _minutesFromHhmm(end);
-    for (final r in rules) {
-      if (r.dayOfWeek == jsDay) {
-        if (_minutesFromHhmm(r.startTime) <= s &&
-            _minutesFromHhmm(r.endTime) >= e) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  String _availableDaysSummary(List<AvailabilityWindow> rules) {
-    final days = rules.map((r) => r.dayOfWeek).toSet().toList()..sort();
-    return days.map((d) => _jsDayShort[d.clamp(0, 6)]).join(', ');
-  }
-
-  String _dayAvailabilitySummary(List<AvailabilityWindow> rules, DateTime date) {
-    final jsDay = _jsDayOf(date);
-    final dayRules = rules.where((r) => r.dayOfWeek == jsDay).toList();
-    final dayName = _jsDayShort[jsDay];
-    if (dayRules.isEmpty) {
-      final avail = _availableDaysSummary(rules);
-      return avail.isEmpty
-          ? 'Not available on $dayName'
-          : 'Not available on $dayName · Available: $avail';
-    }
-    final ranges = dayRules
-        .map((r) => formatTimeRange12(r.startTime, r.endTime))
-        .join(', ');
-    return 'Available $dayName: $ranges';
-  }
-
-  /// Every date this booking would create — used for blackout checks and the
-  /// same occurrence expansion the API performs.
+  /// Every date this booking would create — used for busy-slot overlap checks.
   List<String> _occurrences() {
     if (_type == _BookType.immediate) return const [];
     if (_type == _BookType.single) return [_ymd(_date)];
@@ -448,38 +410,64 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     return out;
   }
 
-  /// Checks blackout dates and weekly hours for the chosen booking. Returns a
-  /// clear human message BEFORE the customer fills in / confirms the request,
-  /// matching the API's own availability guard so submit can't surprise them.
-  String? _availabilityError(
-    List<AvailabilityWindow> rules, [
-    List<AvailabilityBlock> blocks = const [],
-  ]) {
-    if (_type == _BookType.immediate) return null;
-    for (final date in _occurrences()) {
-      for (final b in blocks) {
-        if (b.covers(date)) {
-          return 'Caregiver is unavailable on $date. Please choose another date.';
-        }
-      }
-    }
-    if (rules.isEmpty) return null;
+  /// Checks committed [BusySlot]s on the caregiver's schedule for any overlap.
+  String? _busySlotsError(List<BusySlot> busySlots) {
+    if (_type == _BookType.immediate || busySlots.isEmpty) return null;
     final w = _window;
-    if (_type == _BookType.single) {
-      if (!_isWindowCovered(rules, _jsDayOf(_date), w.$1, w.$2)) {
-        return 'Caregiver is not available at this time. ${_dayAvailabilitySummary(rules, _date)}';
-      }
-      return null;
-    }
-    // Recurring: check each chosen ISO weekday (1=Mon..7=Sun → jsDay = d % 7).
-    for (final isoDay in _weekdays) {
-      final jsDay = isoDay % 7;
-      if (!_isWindowCovered(rules, jsDay, w.$1, w.$2)) {
-        final avail = _availableDaysSummary(rules);
-        return 'Caregiver is not available at this time on ${_jsDayShort[jsDay]} (Available: $avail)';
+    final dates = _occurrences();
+    for (final slot in busySlots) {
+      if (dates.contains(slot.date) &&
+          w.$1.compareTo(slot.timeWindowEnd) < 0 &&
+          w.$2.compareTo(slot.timeWindowStart) > 0) {
+        return 'Caregiver already has a booking on ${slot.date} (${formatTimeRange12(slot.timeWindowStart, slot.timeWindowEnd)}).';
       }
     }
     return null;
+  }
+
+  int? _effectiveOfferedRatePaisa(PublicCaregiver? profile) {
+    final raw = int.tryParse(_offeredRateCtrl.text.trim());
+    if (raw != null && raw > 0) return raw * 100;
+    return profile?.caregiver.ratePerVisit ?? widget.ratePerVisit;
+  }
+
+  String? _rateBracketError(Translate t, PublicCaregiver? profile) {
+    if (profile == null) return null;
+    final ratePaisa = _effectiveOfferedRatePaisa(profile);
+    if (ratePaisa == null) return null;
+    final minRate = profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit;
+    final maxRate = profile.caregiver.maxRatePerVisit ?? profile.caregiver.ratePerVisit;
+    if (ratePaisa < minRate || ratePaisa > maxRate) {
+      return t('p4Customer.book.rateOutOfRange', {
+        'min': '${(minRate / 100).round()}',
+        'max': '${(maxRate / 100).round()}',
+      });
+    }
+    return null;
+  }
+
+  Future<void> _previewPromo(PublicCaregiver? profile) async {
+    final code = _promo.text.trim();
+    if (code.isEmpty || _quotingPromo) {
+      setState(() => _promoQuote = null);
+      return;
+    }
+    setState(() => _quotingPromo = true);
+    try {
+      final quote = await ref.read(customerApiProvider).promoQuote(
+            code,
+            widget.caregiverId,
+            offeredRate: _effectiveOfferedRatePaisa(profile),
+          );
+      if (mounted) setState(() => _promoQuote = quote);
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() => _promoQuote = null);
+        AppToast.show(context, e.message, error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _quotingPromo = false);
+    }
   }
 
   String? _validateStep(
@@ -487,9 +475,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     Translate t,
     List<String> caregiverCities,
     List<Address> addresses,
-    List<AvailabilityWindow> rules, [
-    List<AvailabilityBlock> blocks = const [],
-  ]) {
+    List<BusySlot> busySlots,
+    PublicCaregiver? profile,
+  ) {
     if (step == 0) {
       if (_patientId == null) return t('p4Customer.book.selectPatient');
       if (_addressId == null) return t('p4Customer.book.selectAddress');
@@ -504,7 +492,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     }
     final baseErr = _validate(t, caregiverCities, addresses);
     if (baseErr != null) return baseErr;
-    return _availabilityError(rules, blocks);
+    final rateErr = _rateBracketError(t, profile);
+    if (rateErr != null) return rateErr;
+    return _busySlotsError(busySlots);
   }
 
   void _goToStep(
@@ -512,9 +502,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     Translate t,
     List<String> caregiverCities,
     List<Address> addresses,
-    List<AvailabilityWindow> rules, [
-    List<AvailabilityBlock> blocks = const [],
-  ]) {
+    List<BusySlot> busySlots,
+    PublicCaregiver? profile,
+  ) {
     if (target == _step || _saving) return;
     if (target < _step) {
       setState(() {
@@ -525,7 +515,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     }
     setState(() => _submitted = true);
     for (var s = _step; s < target; s++) {
-      final err = _validateStep(s, t, caregiverCities, addresses, rules, blocks);
+      final err = _validateStep(
+          s, t, caregiverCities, addresses, busySlots, profile);
       if (err != null) {
         AppToast.show(context, err, error: true);
         if (s != _step) setState(() => _step = s);
@@ -542,15 +533,15 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     Translate t,
     List<String> caregiverCities,
     List<Address> addresses,
-    List<AvailabilityWindow> rules, [
-    List<AvailabilityBlock> blocks = const [],
-  ]) =>
-      _goToStep(_step + 1, t, caregiverCities, addresses, rules, blocks);
-
+    List<BusySlot> busySlots,
+    PublicCaregiver? profile,
+  ) =>
+      _goToStep(
+          _step + 1, t, caregiverCities, addresses, busySlots, profile);
 
   int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
 
-  Future<void> _confirm() async {
+  Future<void> _confirm({String? replaceExistingBookingId}) async {
     final t = ref.read(translateProvider);
     setState(() => _submitted = true);
     final profile =
@@ -564,19 +555,17 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       AppToast.show(context, err, error: true);
       return;
     }
-    // Same check as the step guard, repeated at Confirm in case availability
-    // changed while the form was open — never let submit be the first notice.
-    final availErr = _availabilityError(
-      profile?.availabilityRules ?? const <AvailabilityWindow>[],
-      profile?.availabilityBlocks ?? const <AvailabilityBlock>[],
-    );
-    if (availErr != null) {
-      AppToast.show(context, availErr, error: true);
+    final rateErr = _rateBracketError(t, profile);
+    if (rateErr != null) {
+      AppToast.show(context, rateErr, error: true);
+      return;
+    }
+    final busyErr = _busySlotsError(profile?.busySlots ?? const <BusySlot>[]);
+    if (busyErr != null) {
+      AppToast.show(context, busyErr, error: true);
       return;
     }
     setState(() => _saving = true);
-    // ASAP must use the current clock, not a stale slot chosen minutes ago.
-    // Web does the same: now → now + 1 hour.
     var window = _window;
     final String start;
     final String end;
@@ -588,7 +577,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         end = _ymd(_endDate!);
         weekdays = _weekdays.toList()..sort();
       case _BookType.immediate:
-        final now = DateTime.now();
+        final now = ServerClock.pktNow();
         final later = now.add(const Duration(hours: 1));
         _date = now;
         window = (
@@ -605,6 +594,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         end = start;
     }
     final promo = _promo.text.trim();
+    final offeredRate = _effectiveOfferedRatePaisa(profile);
     try {
       final booking =
           await ref.read(customerApiProvider).createBooking(CreateBookingInput(
@@ -620,7 +610,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                 timeWindowStart: window.$1,
                 timeWindowEnd: window.$2,
                 weekdays: weekdays,
+                offeredRate: offeredRate,
                 promoCode: promo.isEmpty ? null : promo,
+                replaceExistingBookingId: replaceExistingBookingId,
               ));
       // Best-effort prescription upload against the fresh booking.
       final file = _prescription;
@@ -651,7 +643,84 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         }
       }
     } on ApiError catch (e) {
-      if (mounted) AppToast.show(context, e.message, error: true);
+      if (!mounted) return;
+      final visitId = e.details?['visitId'] as String?;
+      // `POST /customer/bookings` returns `existingBooking.id`; accept both the
+      // nested shape and a flat `blockingBookingId` for forward compatibility.
+      final existingBooking = e.details?['existingBooking'];
+      final blockingBookingId = (e.details?['blockingBookingId'] as String?) ??
+          (existingBooking is Map<String, dynamic>
+              ? existingBooking['id'] as String?
+              : null);
+      if (e.code == 'UNPAID_VISIT_PENDING' && visitId != null) {
+        final goPay = await showDialog<bool>(
+          context: context,
+          builder: (dCtx) => AlertDialog(
+            title: Text(t('p4Customer.liveRadar.unpaidBlockedTitle')),
+            content: Text(e.message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(false),
+                child: Text(t('common.actions.cancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(true),
+                child: Text(t('p4Customer.liveRadar.payNowCta')),
+              ),
+            ],
+          ),
+        );
+        if (goPay == true && mounted) {
+          context.push('/customer/visit/$visitId');
+        }
+      } else if (e.code == 'LIVE_VISIT_IN_PROGRESS' && visitId != null) {
+        final goVisit = await showDialog<bool>(
+          context: context,
+          builder: (dCtx) => AlertDialog(
+            title: Text(t('p4Customer.liveRadar.liveBlockedTitle')),
+            content: Text(e.message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(false),
+                child: Text(t('common.actions.cancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(true),
+                child: Text(t('p4Customer.liveRadar.openVisitCta')),
+              ),
+            ],
+          ),
+        );
+        if (goVisit == true && mounted) {
+          context.push('/customer/visit/$visitId');
+        }
+      } else if (e.code == 'REPLACEABLE_BOOKING_EXISTS' &&
+          blockingBookingId != null) {
+        final replace = await showDialog<bool>(
+          context: context,
+          builder: (dCtx) => AlertDialog(
+            title: Text(t('p4Customer.book.replaceBookingTitle')),
+            content: Text(e.message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(false),
+                child: Text(t('common.actions.cancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(true),
+                child: Text(t('p4Customer.book.replaceBookingCta')),
+              ),
+            ],
+          ),
+        );
+        if (replace == true && mounted) {
+          setState(() => _saving = false);
+          await _confirm(replaceExistingBookingId: blockingBookingId);
+          return;
+        }
+      } else {
+        AppToast.show(context, e.message, error: true);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -668,16 +737,24 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         ?.value;
     final caregiverCities =
         profile?.caregiver.serviceArea.cities ?? const <String>[];
-    final availabilityRules =
-        profile?.availabilityRules ?? const <AvailabilityWindow>[];
-    final availabilityBlocks =
-        profile?.availabilityBlocks ?? const <AvailabilityBlock>[];
+    final busySlots = profile?.busySlots ?? const <BusySlot>[];
     final canBookImmediate =
         widget.initialImmediate || (profile?.availableNow ?? false);
-    final availWarning = _availabilityError(availabilityRules, availabilityBlocks);
+    final busyWarning = _busySlotsError(busySlots);
+    final rateErr = _rateBracketError(t, profile);
+    final onActiveVisit = profile?.caregiver.onActiveVisit ?? false;
+    final perVisitPaisa = _effectiveOfferedRatePaisa(profile);
+    final discountPaisa = _promoQuote?.discountAmount ?? 0;
+    final netPerVisitPaisa = perVisitPaisa == null
+        ? null
+        : (perVisitPaisa - discountPaisa).clamp(0, perVisitPaisa);
     final c = context.care;
     final patientList = patients.asData?.value ?? const <PatientProfile>[];
     final addressList = addresses.asData?.value ?? const <Address>[];
+    if (_offeredRateCtrl.text.isEmpty && profile != null) {
+      _offeredRateCtrl.text =
+          (profile.caregiver.ratePerVisit / 100).round().toString();
+    }
     if ((_patientId == null && patientList.isNotEmpty) ||
         (_addressId == null && addressList.isNotEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -702,7 +779,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   active: _step == 0,
                   done: _step > 0,
                   onTap: () => _goToStep(
-                      0, t, caregiverCities, addressList, availabilityRules, availabilityBlocks),
+                      0, t, caregiverCities, addressList, busySlots, profile),
                 ),
                 const SizedBox(width: Space.sm),
                 _StepPill(
@@ -711,7 +788,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   active: _step == 1,
                   done: _step > 1,
                   onTap: () => _goToStep(
-                      1, t, caregiverCities, addressList, availabilityRules, availabilityBlocks),
+                      1, t, caregiverCities, addressList, busySlots, profile),
                 ),
                 const SizedBox(width: Space.sm),
                 _StepPill(
@@ -720,16 +797,21 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   active: _step == 2,
                   done: false,
                   onTap: () => _goToStep(
-                      2, t, caregiverCities, addressList, availabilityRules, availabilityBlocks),
+                      2, t, caregiverCities, addressList, busySlots, profile),
                 ),
               ],
             ),
           ),
-          // Upfront availability notice so the user never fills the whole form
-          // only to discover on Confirm that the caregiver isn't available.
-          if (availWarning != null && _step != 2) ...[
+          if (onActiveVisit && _step != 2) ...[
             _AvailabilityBanner(
-              text: availWarning,
+              text: t('p4Customer.caregiverProfile.onActiveVisitNotice'),
+              isWarning: false,
+            ),
+            const SizedBox(height: Space.sm),
+          ],
+          if ((busyWarning ?? rateErr) != null && _step != 2) ...[
+            _AvailabilityBanner(
+              text: (busyWarning ?? rateErr)!,
               isWarning: true,
             ),
             const SizedBox(height: Space.md),
@@ -1041,24 +1123,68 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     }),
                     onTo: (v) => setState(() => _to = v),
                   ),
-                  if (availabilityRules.isNotEmpty &&
-                      _type == _BookType.single &&
-                      availWarning == null) ...[
-                    const SizedBox(height: Space.sm),
-                    _AvailabilityBanner(
-                      text: _dayAvailabilitySummary(availabilityRules, _date),
-                      isWarning: false,
-                    ),
-                  ],
+                ],
+                if (profile != null) ...[
+                  const SizedBox(height: Space.xl),
+                  _SectionHead(t('p4Customer.book.offeredRateTitle')),
+                  AppTextField(
+                    hint: 'PKR',
+                    controller: _offeredRateCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    errorText: _submitted ? rateErr : null,
+                    onChanged: (_) => setState(() => _promoQuote = null),
+                  ),
+                  const SizedBox(height: 4),
+                  AppText(
+                    t('p4Customer.book.offeredRateRange', {
+                      'min':
+                          '${((profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit) / 100).round()}',
+                      'max':
+                          '${((profile.caregiver.maxRatePerVisit ?? profile.caregiver.ratePerVisit) / 100).round()}',
+                    }),
+                    variant: TypeVariant.caption,
+                    color: c.textMuted,
+                  ),
                 ],
                 const SizedBox(height: Space.xl),
                 _SectionHead(t('p4Pay.book.promoCode')),
-                AppTextField(
-                  hint: t('p4Pay.book.promoHint'),
-                  controller: _promo,
-                  prefix: Icon(LucideIcons.ticket, size: 18, color: c.textMuted),
-                  textInputAction: TextInputAction.done,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        hint: t('p4Pay.book.promoHint'),
+                        controller: _promo,
+                        prefix: Icon(LucideIcons.ticket,
+                            size: 18, color: c.textMuted),
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => setState(() => _promoQuote = null),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    AppButton(
+                      label: t('p4Customer.book.applyPromo'),
+                      variant: ButtonVariant.secondary,
+                      loading: _quotingPromo,
+                      onPressed:
+                          _quotingPromo ? null : () => _previewPromo(profile),
+                    ),
+                  ],
                 ),
+                if (_promoQuote != null) ...[
+                  const SizedBox(height: 4),
+                  AppText(
+                    t('p4Customer.book.promoApplied', {
+                      'code': _promoQuote!.code,
+                      'discount':
+                          '${(_promoQuote!.discountAmount / 100).round()}',
+                    }),
+                    variant: TypeVariant.caption,
+                    weight: AppFontWeight.bold,
+                    color: c.feedback('success700'),
+                  ),
+                ],
                 const SizedBox(height: Space.xl),
                 _SectionHead(t('p4Pay.book.prescription')),
                 _PrescriptionPicker(
@@ -1196,7 +1322,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           ),
           // The figure that matters, on a soft mint panel — the Confirm button
           // below stays the only solid teal element on the screen.
-          if (widget.ratePerVisit != null)
+          if (netPerVisitPaisa != null)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.md),
               child: Container(
@@ -1216,7 +1342,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         color: c.brand(800)),
                     const Spacer(),
                     AppText(
-                        'Rs ${((widget.ratePerVisit! / 100) * _visitCount()).round()}',
+                        'Rs ${((netPerVisitPaisa / 100) * _visitCount()).round()}',
                         variant: TypeVariant.title,
                         weight: AppFontWeight.extrabold,
                         color: c.brand(800),
@@ -1256,7 +1382,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                             _confirm();
                           } else {
                             _next(t, caregiverCities, addressList,
-                                availabilityRules, availabilityBlocks);
+                                busySlots, profile);
                           }
                         },
                 ),

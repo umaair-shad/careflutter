@@ -45,6 +45,16 @@ extension NotificationCategoryStyle on NotificationCategory {
 /// backend event names inherit a sensible style without a code change.
 NotificationCategory notificationCategory(String raw) {
   final e = raw.toLowerCase();
+  if (e.contains('cancel') ||
+      e.contains('declin') ||
+      e.contains('missed') ||
+      e.contains('alert') ||
+      e.contains('sos') ||
+      e.contains('emergency') ||
+      e.contains('warning') ||
+      e.contains('dispute')) {
+    return NotificationCategory.alert;
+  }
   if (e.contains('payout') ||
       e.contains('payment') ||
       e.contains('earning') ||
@@ -54,6 +64,7 @@ NotificationCategory notificationCategory(String raw) {
   }
   if (e.contains('booking') ||
       e.contains('request') ||
+      e.contains('offer') ||
       e.contains('appointment')) {
     return NotificationCategory.booking;
   }
@@ -69,16 +80,7 @@ NotificationCategory notificationCategory(String raw) {
       e.contains('feedback')) {
     return NotificationCategory.review;
   }
-  if (e.contains('cancel') ||
-      e.contains('declin') ||
-      e.contains('alert') ||
-      e.contains('sos') ||
-      e.contains('emergency') ||
-      e.contains('warning') ||
-      e.contains('dispute')) {
-    return NotificationCategory.alert;
-  }
-  if (e.contains('message') || e.contains('chat')) {
+  if (e.contains('message') || e.contains('chat') || e.contains('call')) {
     return NotificationCategory.message;
   }
   return NotificationCategory.system;

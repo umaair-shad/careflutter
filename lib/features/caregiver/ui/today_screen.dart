@@ -22,6 +22,7 @@ import '../domain/earnings.dart';
 import '../domain/enums.dart';
 import '../domain/paginated.dart';
 import '../domain/visit.dart';
+import 'caregiver_radar_panel.dart';
 
 typedef _TodayData = ({
   List<CaregiverVisitListItem> visits,
@@ -31,7 +32,7 @@ typedef _TodayData = ({
 
 final caregiverTodayProvider = FutureProvider.autoDispose<_TodayData>((ref) async {
   final api = ref.watch(caregiverApiProvider);
-  final today = _ymd(DateTime.now());
+  final today = pktDateKey();
   final visitsF = api.listVisits(date: today, sort: 'asc', limit: 100);
   final requestsF =
       api.listBookings(status: CaregiverBookingStatus.requested, limit: 1);
@@ -46,11 +47,8 @@ final caregiverTodayProvider = FutureProvider.autoDispose<_TodayData>((ref) asyn
   );
 });
 
-String _ymd(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
 String _period() {
-  final h = DateTime.now().hour;
+  final h = ServerClock.pktNow().hour;
   return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
 }
 
@@ -90,6 +88,8 @@ class TodayScreen extends ConsumerWidget {
       color: context.care.brand(700),
       onRefresh: () async {
         ref.invalidate(caregiverTodayProvider);
+        ref.invalidate(caregiverRadarProvider);
+        ref.invalidate(caregiverHasLiveVisitProvider);
         await ref.read(caregiverTodayProvider.future).catchError((_) => (
               visits: <CaregiverVisitListItem>[],
               requestCount: 0,
@@ -159,8 +159,11 @@ class _TodayBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const CaregiverRadarStatusCards(),
+        const SizedBox(height: Space.lg),
         Entrance(
           child: _TodayOverviewCard(
+            t: t,
             requestCount: data.requestCount,
             todayVisitsCount: ordered.length,
             earnings: data.earnings,
@@ -171,11 +174,13 @@ class _TodayBody extends StatelessWidget {
             onOpenEarnings: () => context.push('/caregiver/earnings'),
           ),
         ),
+        const SizedBox(height: Space.lg),
+        const CaregiverLiveRadarPanel(),
         const SizedBox(height: Space.xl),
         Entrance(
           delay: const Duration(milliseconds: 60),
           child: _SectionHead(
-            title: 'Up next',
+            title: t('p4Caregiver.today.upNext'),
             action: ordered.isEmpty ? null : t('p4Caregiver.today.seeAll'),
             onAction: () => ref.read(caregiverTabProvider.notifier).select(2),
           ),
@@ -216,7 +221,7 @@ String _rupeesShort(int paisa) {
 }
 
 String _todayShortDate() {
-  final now = DateTime.now();
+  final now = ServerClock.pktNow();
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -230,6 +235,7 @@ String _todayShortDate() {
 /// and a single primary CTA.
 class _TodayOverviewCard extends StatelessWidget {
   const _TodayOverviewCard({
+    required this.t,
     required this.requestCount,
     required this.todayVisitsCount,
     required this.earnings,
@@ -238,6 +244,7 @@ class _TodayOverviewCard extends StatelessWidget {
     required this.onOpenEarnings,
   });
 
+  final Translate t;
   final int requestCount;
   final int todayVisitsCount;
   final Earnings earnings;
@@ -317,7 +324,7 @@ class _TodayOverviewCard extends StatelessWidget {
               Expanded(
                 child: _OverviewMetricTile(
                   icon: LucideIcons.inbox,
-                  label: 'Requests',
+                  label: t('p4Caregiver.today.requests'),
                   value: '$requestCount',
                   tint: c.accent(600),
                   bg: c.accent(50),
@@ -328,7 +335,7 @@ class _TodayOverviewCard extends StatelessWidget {
               Expanded(
                 child: _OverviewMetricTile(
                   icon: LucideIcons.stethoscope,
-                  label: 'Today\'s visits',
+                  label: t('p4Caregiver.today.todaysVisits'),
                   value: '$todayVisitsCount',
                   tint: c.brand(700),
                   bg: c.brand(50),
@@ -340,8 +347,9 @@ class _TodayOverviewCard extends StatelessWidget {
           const SizedBox(height: Space.md),
           AppButton(
             label: hasRequests
-                ? 'Review requests ($requestCount)'
-                : 'View schedule',
+                ? t('p4Caregiver.today.reviewRequests',
+                    {'count': '$requestCount'})
+                : t('p4Caregiver.today.viewSchedule'),
             icon: hasRequests ? LucideIcons.inbox : LucideIcons.calendarDays,
             block: true,
             onPressed: hasRequests ? onOpenRequests : onOpenVisits,
@@ -558,7 +566,7 @@ class _UpcomingVisit extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppText(
-                    'View',
+                    t('p4Caregiver.today.view'),
                     variant: TypeVariant.caption,
                     weight: AppFontWeight.bold,
                     color: c.brand(700),
@@ -790,7 +798,7 @@ class _NoVisits extends StatelessWidget {
               align: TextAlign.center),
           const SizedBox(height: Space.lg),
           PressScale(
-            onTap: () => context.push('/caregiver/availability'),
+            onTap: () => context.push('/caregiver/profile'),
             child: Container(
               padding: const EdgeInsets.symmetric(
                   horizontal: Space.lg, vertical: Space.sm + 2),

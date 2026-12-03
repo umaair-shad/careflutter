@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,7 +65,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify Title — the caregiver tab is named "Account", same as the
+    // Verify Title â€” the caregiver tab is named "Account", same as the
     // customer role, so both roles read as one app.
     expect(find.text('Account'), findsOneWidget);
 

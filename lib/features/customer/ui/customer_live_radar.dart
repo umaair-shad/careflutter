@@ -1,0 +1,1664 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart' as ll;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/i18n/messages_provider.dart';
+import '../../../core/i18n/translate.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/realtime/realtime_service.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
+import '../../../core/util/time_format.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_fields.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/customer_providers.dart';
+import '../domain/address.dart';
+import '../domain/care_request.dart';
+import '../domain/caregiver_directory.dart';
+import '../domain/customer_enums.dart';
+import '../domain/patient.dart';
+
+String _formatPkr(int paisa) {
+  final r = (paisa / 100).round();
+  final s = r.abs().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+    buf.write(s[i]);
+  }
+  return 'PKR ${r < 0 ? '-' : ''}${buf.toString()}';
+}
+
+String _specialtyLabel(Translate t, Specialty? s) => switch (s) {
+      Specialty.doctor => t('p4Customer.findCare.filters.doctor'),
+      Specialty.nursing => t('p4Customer.findCare.filters.nursing'),
+      Specialty.physiotherapy => t('p4Customer.findCare.filters.physiotherapy'),
+      Specialty.postSurgeryCare => t('p4Customer.findCare.filters.postSurgery'),
+      Specialty.elderlyCare => t('p4Customer.findCare.filters.elderly'),
+      null => '',
+    };
+
+String _countdownMMSS(String isoExpiresAt) {
+  final exp = DateTime.tryParse(isoExpiresAt)?.toUtc();
+  if (exp == null) return '--:--';
+  final diff = exp.difference(ServerClock.nowUtc());
+  if (diff.isNegative) return '00:00';
+  final mins = diff.inMinutes.clamp(0, 99);
+  final secs = (diff.inSeconds % 60).clamp(0, 59);
+  return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+}
+
+String _radiusLabel(Translate t, int meters) {
+  if (meters >= 50000) return t('p4Customer.liveRadar.cityWideRadius');
+  final km = (meters / 1000).round();
+  return t('p4Customer.liveRadar.kmRadius', {'km': '$km'});
+}
+
+/// Top warning banner when the customer has a live visit or unpaid balance.
+class CustomerBookingGuardBanner extends ConsumerWidget {
+  const CustomerBookingGuardBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    final guard = ref.watch(customerBookingGuardProvider).value;
+    if (guard == null || !guard.isHardBlocked) return const SizedBox.shrink();
+
+    final targetRoute = guard.unpaidVisitId != null
+        ? '/customer/visit/${guard.unpaidVisitId}'
+        : guard.liveVisitId != null
+            ? '/customer/visit/${guard.liveVisitId}'
+            : guard.liveBookingId != null
+                ? '/customer/booking/${guard.liveBookingId}'
+                : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.md),
+      child: Container(
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: c.feedback('danger50'),
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: c.feedback('danger200')),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              LucideIcons.triangleAlert,
+              size: 18,
+              color: c.feedback('danger600'),
+            ),
+            const SizedBox(width: Space.sm + 2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    guard.hasUnpaidPayment
+                        ? t('p4Customer.liveRadar.unpaidBlockedTitle')
+                        : t('p4Customer.liveRadar.liveBlockedTitle'),
+                    weight: AppFontWeight.bold,
+                    color: c.feedback('danger700'),
+                  ),
+                  const SizedBox(height: 2),
+                  AppText(
+                    guard.hasUnpaidPayment
+                        ? t('p4Customer.liveRadar.unpaidBlockedBody')
+                        : t('p4Customer.liveRadar.liveBlockedBody'),
+                    variant: TypeVariant.caption,
+                    color: c.feedback('danger700'),
+                  ),
+                  if (targetRoute != null) ...[
+                    const SizedBox(height: Space.xs),
+                    GestureDetector(
+                      onTap: () => context.push(targetRoute),
+                      child: AppText(
+                        guard.hasUnpaidPayment
+                            ? t('p4Customer.liveRadar.payNowCta')
+                            : t('p4Customer.liveRadar.openVisitCta'),
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.extrabold,
+                        color: c.feedback('danger700'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive Customer Live Radar Workspace:
+/// - Active Broadcast Hero (dark emerald step tracker + ServerClock countdown + Boost + Cancel)
+/// - Live Radar Map (`FlutterMap` expanding radius ring + caregiver pins)
+/// - Incoming Caregiver Offers (`Accept` / `Decline`, Best Match badge, ETA bar)
+/// - New Live Request Composer (Specialty, Urgent / Scheduled / Recurring, Dynamic FeeGuide, Notes)
+class CustomerLiveRadarSection extends ConsumerStatefulWidget {
+  const CustomerLiveRadarSection({
+    super.key,
+    this.initialSpecialty,
+    this.initialAddressId,
+    this.initialUrgent,
+    this.showComposerWhenIdle = true,
+  });
+
+  final Specialty? initialSpecialty;
+  final String? initialAddressId;
+  final bool? initialUrgent;
+
+  /// Home screen passes false to keep the home simple; emergency/request
+  /// screen keeps the full composer visible when there is no active request.
+  final bool showComposerWhenIdle;
+
+  @override
+  ConsumerState<CustomerLiveRadarSection> createState() =>
+      _CustomerLiveRadarSectionState();
+}
+
+class _CustomerLiveRadarSectionState
+    extends ConsumerState<CustomerLiveRadarSection> {
+  late Specialty _specialty;
+  bool _urgent = true;
+  BookingType _bookingType = BookingType.single;
+  String? _patientId;
+  String? _addressId;
+  String? _customFeePkr;
+  DateTime _startDate = ServerClock.pktNow();
+  DateTime? _endDate;
+  final Set<int> _recurrenceDays = {1, 2, 3, 4, 5};
+  late TimeOfDay _from;
+  late TimeOfDay _to;
+  final _notesCtrl = TextEditingController();
+
+  bool _submitting = false;
+  bool _boosting = false;
+  bool _cancelling = false;
+  String? _acceptingOfferId;
+  String? _decliningOfferId;
+
+  List<NearbyCaregiver> _nearbyOnline = const [];
+  Timer? _tick;
+  Timer? _poll;
+  StreamSubscription<RealtimeEvent>? _rtSub;
+  String? _nearbyKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _specialty = widget.initialSpecialty ?? Specialty.doctor;
+    _addressId = widget.initialAddressId;
+    _urgent = widget.initialUrgent ?? true;
+    final pktNow = ServerClock.pktNow();
+    final def = _defaultPktWindow(pktNow);
+    _from = def.$1;
+    _to = def.$2;
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    _poll = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (!mounted) return;
+      if (ref.read(customerActiveRequestProvider).value != null) {
+        ref.invalidate(customerActiveRequestProvider);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _rtSub = ref.read(realtimeServiceProvider).events.listen((ev) {
+        if (!mounted) return;
+        if (ev.event.startsWith('care_offer.') ||
+            ev.event.startsWith('care_request.') ||
+            ev.event == 'entity.updated') {
+          ref.invalidate(customerActiveRequestProvider);
+          ref.invalidate(customerBookingGuardProvider);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    _tick?.cancel();
+    _poll?.cancel();
+    _rtSub?.cancel();
+    super.dispose();
+  }
+
+  (TimeOfDay, TimeOfDay) _defaultPktWindow(DateTime d) {
+    final now = ServerClock.pktNow();
+    final isToday =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    if (!isToday) {
+      return (
+        const TimeOfDay(hour: 10, minute: 0),
+        const TimeOfDay(hour: 11, minute: 0),
+      );
+    }
+    final buffered = now.add(const Duration(minutes: 15));
+    final rem = buffered.minute % 5;
+    final rounded = rem == 0
+        ? buffered
+        : buffered.add(Duration(minutes: 5 - rem));
+    if (rounded.day != now.day) {
+      return (
+        const TimeOfDay(hour: 23, minute: 45),
+        const TimeOfDay(hour: 23, minute: 59),
+      );
+    }
+    final end = rounded.add(const Duration(hours: 1));
+    return (
+      TimeOfDay(hour: rounded.hour, minute: rounded.minute),
+      end.day != now.day
+          ? const TimeOfDay(hour: 23, minute: 59)
+          : TimeOfDay(hour: end.hour, minute: end.minute),
+    );
+  }
+
+  String _hhmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  void _ensureNearbyLoaded(Address? addr, CareRequest? active) {
+    final lat = active?.lat ?? double.tryParse(addr?.latitude ?? '');
+    final lng = active?.lng ?? double.tryParse(addr?.longitude ?? '');
+    if (lat == null || lng == null || lat == 0 || lng == 0) return;
+    final key =
+        '${lat.toStringAsFixed(3)}:${lng.toStringAsFixed(3)}:${active?.specialty ?? _specialty.wire}:${active?.currentRadiusMeters ?? 50000}';
+    if (key == _nearbyKey) return;
+    _nearbyKey = key;
+    final sp = active != null
+        ? Specialty.from(active.specialty)
+        : _specialty;
+    ref
+        .read(customerApiProvider)
+        .caregiversNearby(
+          lat,
+          lng,
+          specialty: sp,
+          radiusMeters: active?.currentRadiusMeters ?? 50000,
+        )
+        .then((res) {
+      if (mounted) setState(() => _nearbyOnline = res.items);
+    }).catchError((_) {});
+  }
+
+  Future<void> _sendBroadcast({
+    required PatientProfile? patient,
+    required Address? address,
+    required FeeGuide? guide,
+  }) async {
+    final t = ref.read(translateProvider);
+    if (_submitting) return;
+    if (patient == null) {
+      AppToast.show(context, t('p4Customer.liveRadar.selectPatient'), error: true);
+      return;
+    }
+    if (address == null) {
+      AppToast.show(context, t('p4Customer.liveRadar.selectAddress'), error: true);
+      return;
+    }
+    final effectiveFeePaisa = _customFeePkr != null
+        ? (int.tryParse(_customFeePkr!.trim()) ?? 0) * 100
+        : (guide?.suggestedRate ?? 200000);
+    final minRate = guide?.minRate ?? 100000;
+    if (effectiveFeePaisa < minRate) {
+      AppToast.show(
+        context,
+        t('p4Customer.liveRadar.feeBelowMin', {'min': _formatPkr(minRate)}),
+        error: true,
+      );
+      return;
+    }
+
+    if (!_urgent) {
+      final startStr = pktDateKey(_startDate);
+      if (_bookingType == BookingType.single &&
+          isPktSlotInPast(startStr, _hhmm(_to))) {
+        AppToast.show(context, t('p4Customer.book.pastTime'), error: true);
+        return;
+      }
+      if (_bookingType == BookingType.recurring) {
+        final endD = _endDate ?? _startDate.add(const Duration(days: 7));
+        if (endD.isBefore(_startDate) || _recurrenceDays.isEmpty) {
+          AppToast.show(context, t('p4Pay.book.pickRange'), error: true);
+          return;
+        }
+      }
+    }
+
+    setState(() => _submitting = true);
+    try {
+      final startStr = pktDateKey(_startDate);
+      final endD = _endDate ?? _startDate.add(const Duration(days: 7));
+      final input = CreateCareRequestInput(
+        patientId: patient.id,
+        addressId: address.id,
+        specialty: _specialty,
+        bookingType: _urgent ? BookingType.single : _bookingType,
+        isUrgent: _urgent,
+        startDate: _urgent ? null : startStr,
+        endDate: _urgent
+            ? null
+            : (_bookingType == BookingType.recurring
+                ? pktDateKey(endD)
+                : startStr),
+        timeWindowStart: _urgent ? null : _hhmm(_from),
+        timeWindowEnd: _urgent ? null : _hhmm(_to),
+        recurrenceDays: (!_urgent && _bookingType == BookingType.recurring)
+            ? (_recurrenceDays.toList()..sort())
+            : null,
+        offeredRate: effectiveFeePaisa,
+        notes: _notesCtrl.text.trim(),
+      );
+      await ref.read(customerApiProvider).createCareRequest(input);
+      if (!mounted) return;
+      _notesCtrl.clear();
+      _customFeePkr = null;
+      ref.invalidate(customerActiveRequestProvider);
+      ref.invalidate(customerBookingGuardProvider);
+      AppToast.show(context, t('p4Customer.liveRadar.broadcastStarted'));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      _handleStructuredError(e);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _handleStructuredError(ApiError e) {
+    final visitId = e.details?['visitId'] as String?;
+    final bookingId = e.details?['bookingId'] as String?;
+    if ((e.code == 'UNPAID_VISIT_PENDING' ||
+            e.code == 'LIVE_VISIT_IN_PROGRESS') &&
+        (visitId != null || bookingId != null)) {
+      ref.invalidate(customerBookingGuardProvider);
+      AppToast.show(context, e.message, error: true);
+      context.push(
+        visitId != null
+            ? '/customer/visit/$visitId'
+            : '/customer/booking/$bookingId',
+      );
+      return;
+    }
+    AppToast.show(context, e.message, error: true);
+  }
+
+  Future<void> _boost(CareRequest req, int deltaPaisa) async {
+    if (_boosting) return;
+    setState(() => _boosting = true);
+    try {
+      await ref
+          .read(customerApiProvider)
+          .boostCareRequestRate(req.id, req.offeredRate + deltaPaisa);
+      if (!mounted) return;
+      ref.invalidate(customerActiveRequestProvider);
+      AppToast.show(
+        context,
+        ref.read(translateProvider)('p4Customer.liveRadar.fareBoosted'),
+      );
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _boosting = false);
+    }
+  }
+
+  Future<void> _cancelBroadcast(CareRequest req) async {
+    if (_cancelling) return;
+    setState(() => _cancelling = true);
+    try {
+      await ref.read(customerApiProvider).cancelCustomerRequest(req.id);
+      if (!mounted) return;
+      ref.invalidate(customerActiveRequestProvider);
+      ref.invalidate(customerBookingGuardProvider);
+      AppToast.show(
+        context,
+        ref.read(translateProvider)('p4Customer.liveRadar.broadcastCancelled'),
+      );
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
+  Future<void> _acceptOffer(CareRequest req, String offerId) async {
+    if (_acceptingOfferId != null) return;
+    setState(() => _acceptingOfferId = offerId);
+    try {
+      final res = await ref
+          .read(customerApiProvider)
+          .acceptCareOffer(req.id, offerId);
+      if (!mounted) return;
+      ref.invalidate(customerActiveRequestProvider);
+      ref.invalidate(customerBookingsProvider);
+      ref.invalidate(customerBookingGuardProvider);
+      AppToast.show(
+        context,
+        ref.read(translateProvider)('p4Customer.liveRadar.offerAccepted'),
+      );
+      context.push('/customer/booking/${res.bookingId}');
+    } on ApiError catch (e) {
+      if (mounted) _handleStructuredError(e);
+    } finally {
+      if (mounted) setState(() => _acceptingOfferId = null);
+    }
+  }
+
+  Future<void> _declineOffer(CareRequest req, String offerId) async {
+    if (_decliningOfferId != null) return;
+    setState(() => _decliningOfferId = offerId);
+    try {
+      await ref
+          .read(customerApiProvider)
+          .declineCareOffer(req.id, offerId);
+      if (!mounted) return;
+      ref.invalidate(customerActiveRequestProvider);
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _decliningOfferId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
+    final activeReq = ref.watch(customerActiveRequestProvider).value;
+    final patients =
+        ref.watch(customerPatientsProvider).value ?? const <PatientProfile>[];
+    final addresses =
+        ref.watch(customerAddressesProvider).value ?? const <Address>[];
+    final guard = ref.watch(customerBookingGuardProvider).value;
+
+    final resolvedPatient = patients.isEmpty
+        ? null
+        : patients.firstWhere(
+            (p) => p.id == _patientId,
+            orElse: () => patients.first,
+          );
+    final resolvedAddress = addresses.isEmpty
+        ? null
+        : addresses.firstWhere(
+            (a) => a.id == _addressId,
+            orElse: () => addresses.first,
+          );
+
+    final feeGuide = ref
+        .watch(customerFeeGuideProvider((
+          specialty: _specialty,
+          city: resolvedAddress?.city,
+        )))
+        .value;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ensureNearbyLoaded(resolvedAddress, activeReq);
+    });
+
+    final mapLat = activeReq?.lat ??
+        double.tryParse(resolvedAddress?.latitude ?? '') ??
+        31.5204;
+    final mapLng = activeReq?.lng ??
+        double.tryParse(resolvedAddress?.longitude ?? '') ??
+        74.3587;
+    final hasAddressCoords = activeReq != null ||
+        (resolvedAddress != null &&
+            (double.tryParse(resolvedAddress.latitude) ?? 0) != 0);
+
+    if (activeReq == null && !widget.showComposerWhenIdle) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (activeReq != null) ...[
+          _ActiveBroadcastHero(
+            req: activeReq,
+            boosting: _boosting,
+            cancelling: _cancelling,
+            onBoost: (deltaPaisa) => _boost(activeReq, deltaPaisa),
+            onCancel: () => _cancelBroadcast(activeReq),
+          ),
+          const SizedBox(height: Space.md),
+        ],
+        if (hasAddressCoords) ...[
+          _CustomerRadarMap(
+            lat: mapLat,
+            lng: mapLng,
+            radiusMeters: activeReq?.currentRadiusMeters ?? 5000,
+            broadcastActive: activeReq != null,
+            nearby: _nearbyOnline,
+            offers: activeReq?.offers ?? const [],
+            radiusLabel: _radiusLabel(
+              t,
+              activeReq?.currentRadiusMeters ?? 5000,
+            ),
+            onlineLabel: t('p4Customer.liveRadar.onlineCount', {
+              'count': '${_nearbyOnline.length}',
+            }),
+          ),
+          const SizedBox(height: Space.md),
+        ],
+        if (activeReq != null) ...[
+          _OffersReceivedSection(
+            req: activeReq,
+            acceptingOfferId: _acceptingOfferId,
+            decliningOfferId: _decliningOfferId,
+            onAccept: (offerId) => _acceptOffer(activeReq, offerId),
+            onDecline: (offerId) => _declineOffer(activeReq, offerId),
+          ),
+        ] else ...[
+          const CustomerBookingGuardBanner(),
+          _NewLiveRequestCard(
+            specialty: _specialty,
+            urgent: _urgent,
+            bookingType: _bookingType,
+            patients: patients,
+            addresses: addresses,
+            resolvedPatient: resolvedPatient,
+            resolvedAddress: resolvedAddress,
+            startDate: _startDate,
+            endDate: _endDate,
+            recurrenceDays: _recurrenceDays,
+            from: _from,
+            to: _to,
+            guide: feeGuide,
+            customFeePkr: _customFeePkr,
+            notesCtrl: _notesCtrl,
+            submitting: _submitting,
+            blocked: guard?.isHardBlocked ?? false,
+            onSpecialtyChanged: (sp) => setState(() {
+              _specialty = sp;
+              _customFeePkr = null;
+            }),
+            onUrgentChanged: (u) => setState(() => _urgent = u),
+            onBookingTypeChanged: (bt) => setState(() => _bookingType = bt),
+            onPatientChanged: (id) => setState(() => _patientId = id),
+            onAddressChanged: (id) => setState(() => _addressId = id),
+            onStartDateChanged: (d) => setState(() {
+              _startDate = d;
+              final def = _defaultPktWindow(d);
+              _from = def.$1;
+              _to = def.$2;
+            }),
+            onEndDateChanged: (d) => setState(() => _endDate = d),
+            onToggleWeekday: (iso) => setState(() {
+              if (!_recurrenceDays.add(iso) && _recurrenceDays.length > 1) {
+                _recurrenceDays.remove(iso);
+              }
+            }),
+            onFromChanged: (v) => setState(() => _from = v),
+            onToChanged: (v) => setState(() => _to = v),
+            onFeeChanged: (v) => setState(() => _customFeePkr = v),
+            onSubmit: () => _sendBroadcast(
+              patient: resolvedPatient,
+              address: resolvedAddress,
+              guide: feeGuide,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ActiveBroadcastHero extends ConsumerWidget {
+  const _ActiveBroadcastHero({
+    required this.req,
+    required this.boosting,
+    required this.cancelling,
+    required this.onBoost,
+    required this.onCancel,
+  });
+
+  final CareRequest req;
+  final bool boosting;
+  final bool cancelling;
+  final ValueChanged<int> onBoost;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final sp = Specialty.from(req.specialty);
+    final countdown = _countdownMMSS(req.expiresAt);
+    final patientName = req.patient?.name ?? '';
+
+    final steps = [
+      t('p4Customer.liveRadar.stepSent'),
+      t('p4Customer.liveRadar.stepMatched'),
+      '${t('p4Customer.liveRadar.stepOffers')} (${req.offers.length})',
+      t('p4Customer.liveRadar.stepConfirm'),
+      t('p4Customer.liveRadar.stepOnWay'),
+    ];
+    final activeStep = req.offers.isNotEmpty ? 2 : 1;
+
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B3B32),
+        borderRadius: BorderRadius.circular(Radii.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_specialtyLabel(t, sp).toUpperCase()} · ${req.isUrgent ? t('p4Customer.liveRadar.urgentNow') : (req.startDate ?? '')}',
+                      style: const TextStyle(
+                        color: Color(0xFF6EE7B7),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      t('p4Customer.liveRadar.heroTitle', {
+                        'count': '${req.offers.length}',
+                        'patient': patientName,
+                      }),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${req.city} · ${_formatPkr(req.offeredRate)}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFFBBF24),
+                    width: 3,
+                  ),
+                ),
+                child: Text(
+                  countdown,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF34D399),
+                  foregroundColor: const Color(0xFF06241E),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                ),
+                onPressed: boosting ? null : () => onBoost(20000),
+                icon: const Icon(LucideIcons.plus, size: 14),
+                label: const Text('Rs 200',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF34D399),
+                  foregroundColor: const Color(0xFF06241E),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                ),
+                onPressed: boosting ? null : () => onBoost(50000),
+                icon: const Icon(LucideIcons.plus, size: 14),
+                label: const Text('Rs 500',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                ),
+                onPressed: cancelling ? null : onCancel,
+                icon: const Icon(LucideIcons.x, size: 14),
+                label: Text(
+                  t('p4Customer.liveRadar.cancelBroadcast'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Divider(color: Colors.white.withValues(alpha: 0.15)),
+          const SizedBox(height: Space.sm),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < steps.length; i++)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < activeStep
+                            ? const Color(0xFF34D399)
+                            : i == activeStep
+                                ? const Color(0xFFFBBF24)
+                                : Colors.white.withValues(alpha: 0.15),
+                      ),
+                      child: i < activeStep
+                          ? const Icon(LucideIcons.check,
+                              size: 11, color: Color(0xFF06241E))
+                          : Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: i == activeStep
+                                    ? const Color(0xFF1E1502)
+                                    : Colors.white70,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      steps[i],
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerRadarMap extends StatefulWidget {
+  const _CustomerRadarMap({
+    required this.lat,
+    required this.lng,
+    required this.radiusMeters,
+    required this.broadcastActive,
+    required this.nearby,
+    required this.offers,
+    required this.radiusLabel,
+    required this.onlineLabel,
+  });
+
+  final double lat;
+  final double lng;
+  final int radiusMeters;
+  final bool broadcastActive;
+  final List<NearbyCaregiver> nearby;
+  final List<CareOfferWithCaregiver> offers;
+  final String radiusLabel;
+  final String onlineLabel;
+
+  @override
+  State<_CustomerRadarMap> createState() => _CustomerRadarMapState();
+}
+
+class _CustomerRadarMapState extends State<_CustomerRadarMap> {
+  final _ctrl = MapController();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final center = ll.LatLng(widget.lat, widget.lng);
+    final urlTemplate = c.isDark
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.card),
+      child: Container(
+        height: 210,
+        decoration: BoxDecoration(
+          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
+        child: Stack(
+          children: [
+            FlutterMap(
+              mapController: _ctrl,
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: widget.radiusMeters >= 15000 ? 11.4 : 12.6,
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                ),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: urlTemplate,
+                  subdomains: c.isDark ? const ['a', 'b', 'c', 'd'] : const [],
+                  userAgentPackageName: 'pk.caresaath.careflutter',
+                ),
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: center,
+                      radius: widget.radiusMeters.toDouble(),
+                      useRadiusInMeter: true,
+                      color: (widget.broadcastActive
+                              ? c.brand(600)
+                              : c.brand(500))
+                          .withValues(alpha: 0.09),
+                      borderColor: c.brand(700).withValues(alpha: 0.45),
+                      borderStrokeWidth: 1.5,
+                    ),
+                  ],
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: center,
+                      width: 24,
+                      height: 24,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: c.text,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                        ),
+                      ),
+                    ),
+                    for (final o in widget.offers)
+                      if (o.caregiverLat != null && o.caregiverLng != null)
+                        Marker(
+                          point: ll.LatLng(o.caregiverLat!, o.caregiverLng!),
+                          width: 90,
+                          height: 40,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.pill),
+                                  border: Border.all(color: c.brand(700)),
+                                ),
+                                child: Text(
+                                  '${o.etaMinutes} min',
+                                  style: TextStyle(
+                                    color: c.brand(800),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: c.accent(500),
+                                  shape: BoxShape.circle,
+                                  border:
+                                      Border.all(color: Colors.white, width: 2),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    if (widget.offers.isEmpty)
+                      for (final cg in widget.nearby)
+                        if (cg.lat != null && cg.lng != null)
+                          Marker(
+                            point: ll.LatLng(cg.lat!, cg.lng!),
+                            width: 110,
+                            height: 40,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.brand(700),
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.pill),
+                                  ),
+                                  child: Text(
+                                    '${cg.caregiver.user.fullName.split(' ').first} · ${cg.etaMinutes}m',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: c.feedback('success600'),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: Colors.white, width: 2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ],
+                ),
+              ],
+            ),
+            Positioned.directional(
+              textDirection: Directionality.of(context),
+              top: 10,
+              start: 10,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: c.surface.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                  border: Border.all(color: c.border),
+                ),
+                child: AppText(
+                  '${widget.radiusLabel} · ${widget.onlineLabel}',
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OffersReceivedSection extends ConsumerWidget {
+  const _OffersReceivedSection({
+    required this.req,
+    required this.acceptingOfferId,
+    required this.decliningOfferId,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final CareRequest req;
+  final String? acceptingOfferId;
+  final String? decliningOfferId;
+  final ValueChanged<String> onAccept;
+  final ValueChanged<String> onDecline;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            AppText(
+              '${t('p4Customer.liveRadar.offersTitle')} (${req.offers.length})',
+              variant: TypeVariant.body,
+              weight: AppFontWeight.extrabold,
+            ),
+            AppText(
+              t('p4Customer.liveRadar.sortedBestMatch'),
+              variant: TypeVariant.caption,
+              color: c.textMuted,
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.sm),
+        if (req.offers.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(Space.lg),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.card),
+              border: Border.all(color: c.border),
+            ),
+            child: AppText(
+              t('p4Customer.liveRadar.waitingOffers'),
+              variant: TypeVariant.small,
+              color: c.textMuted,
+              align: TextAlign.center,
+            ),
+          )
+        else
+          for (var i = 0; i < req.offers.length; i++) ...[
+            if (i > 0) const SizedBox(height: Space.sm),
+            _OfferCard(
+              offer: req.offers[i],
+              requestRate: req.offeredRate,
+              isBestMatch: i == 0,
+              accepting: acceptingOfferId == req.offers[i].id,
+              declining: decliningOfferId == req.offers[i].id,
+              busyAny: acceptingOfferId != null || decliningOfferId != null,
+              onAccept: () => onAccept(req.offers[i].id),
+              onDecline: () => onDecline(req.offers[i].id),
+            ),
+          ],
+      ],
+    );
+  }
+}
+
+class _OfferCard extends ConsumerWidget {
+  const _OfferCard({
+    required this.offer,
+    required this.requestRate,
+    required this.isBestMatch,
+    required this.accepting,
+    required this.declining,
+    required this.busyAny,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final CareOfferWithCaregiver offer;
+  final int requestRate;
+  final bool isBestMatch;
+  final bool accepting;
+  final bool declining;
+  final bool busyAny;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    final cg = offer.caregiver;
+    final km = (offer.distanceMeters / 1000).toStringAsFixed(1);
+    final etaFraction = (1.0 - (offer.etaMinutes / 45.0)).clamp(0.15, 0.95);
+    final matched = offer.offeredRate <= requestRate;
+    final sp = Specialty.from(cg.specialty);
+
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(
+          color: isBestMatch ? c.brand(600) : c.border,
+          width: isBestMatch ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: c.brand(700),
+                child: Text(
+                  cg.fullName.isEmpty
+                      ? 'C'
+                      : cg.fullName.substring(0, 1).toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.sm + 2),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppText(cg.fullName, weight: AppFontWeight.bold),
+                        if (isBestMatch)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.accent(50),
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                            ),
+                            child: AppText(
+                              t('p4Customer.liveRadar.bestMatch'),
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: c.accent(700),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    AppText(
+                      '${_specialtyLabel(t, sp)} · ★ ${cg.ratingAverage} (${cg.ratingCount}) · $km km',
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: etaFraction,
+                              minHeight: 5,
+                              backgroundColor: c.surfaceMuted,
+                              valueColor: AlwaysStoppedAnimation(c.brand(700)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        AppText(
+                          '~${offer.etaMinutes} min',
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.semibold,
+                          color: c.textMuted,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  AppText(
+                    _formatPkr(offer.offeredRate),
+                    weight: AppFontWeight.extrabold,
+                    numeric: true,
+                  ),
+                  AppText(
+                    matched
+                        ? t('p4Customer.liveRadar.matchedFare')
+                        : t('p4Customer.liveRadar.counterFare'),
+                    variant: TypeVariant.caption,
+                    color: c.textSubtle,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if ((offer.note ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            Container(
+              padding: const EdgeInsets.all(Space.sm),
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(Radii.sm),
+              ),
+              child: AppText(
+                offer.note!,
+                variant: TypeVariant.caption,
+                color: c.textMuted,
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.md),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: t('p4Customer.liveRadar.declineOffer'),
+                  variant: ButtonVariant.secondary,
+                  loading: declining,
+                  onPressed: busyAny ? null : onDecline,
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: AppButton(
+                  label: t('p4Customer.liveRadar.acceptOffer'),
+                  loading: accepting,
+                  onPressed: busyAny ? null : onAccept,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewLiveRequestCard extends ConsumerStatefulWidget {
+  const _NewLiveRequestCard({
+    required this.specialty,
+    required this.urgent,
+    required this.bookingType,
+    required this.patients,
+    required this.addresses,
+    required this.resolvedPatient,
+    required this.resolvedAddress,
+    required this.startDate,
+    required this.endDate,
+    required this.recurrenceDays,
+    required this.from,
+    required this.to,
+    required this.guide,
+    required this.customFeePkr,
+    required this.notesCtrl,
+    required this.submitting,
+    required this.blocked,
+    required this.onSpecialtyChanged,
+    required this.onUrgentChanged,
+    required this.onBookingTypeChanged,
+    required this.onPatientChanged,
+    required this.onAddressChanged,
+    required this.onStartDateChanged,
+    required this.onEndDateChanged,
+    required this.onToggleWeekday,
+    required this.onFromChanged,
+    required this.onToChanged,
+    required this.onFeeChanged,
+    required this.onSubmit,
+  });
+
+  final Specialty specialty;
+  final bool urgent;
+  final BookingType bookingType;
+  final List<PatientProfile> patients;
+  final List<Address> addresses;
+  final PatientProfile? resolvedPatient;
+  final Address? resolvedAddress;
+  final DateTime startDate;
+  final DateTime? endDate;
+  final Set<int> recurrenceDays;
+  final TimeOfDay from;
+  final TimeOfDay to;
+  final FeeGuide? guide;
+  final String? customFeePkr;
+  final TextEditingController notesCtrl;
+  final bool submitting;
+  final bool blocked;
+  final ValueChanged<Specialty> onSpecialtyChanged;
+  final ValueChanged<bool> onUrgentChanged;
+  final ValueChanged<BookingType> onBookingTypeChanged;
+  final ValueChanged<String> onPatientChanged;
+  final ValueChanged<String> onAddressChanged;
+  final ValueChanged<DateTime> onStartDateChanged;
+  final ValueChanged<DateTime> onEndDateChanged;
+  final ValueChanged<int> onToggleWeekday;
+  final ValueChanged<TimeOfDay> onFromChanged;
+  final ValueChanged<TimeOfDay> onToChanged;
+  final ValueChanged<String> onFeeChanged;
+  final VoidCallback onSubmit;
+
+  @override
+  ConsumerState<_NewLiveRequestCard> createState() =>
+      _NewLiveRequestCardState();
+}
+
+class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
+  final _feeInputCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _feeInputCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(translateProvider);
+    final c = context.care;
+    final guide = widget.guide;
+    final presets = guide?.presets ?? const [150000, 200000, 300000];
+    final suggestedPaisa = guide?.suggestedRate ?? presets.first;
+    final activePaisa = widget.customFeePkr != null
+        ? (int.tryParse(widget.customFeePkr!.trim()) ?? 0) * 100
+        : suggestedPaisa;
+
+    if (widget.customFeePkr == null) {
+      final defText = (suggestedPaisa / 100).round().toString();
+      if (_feeInputCtrl.text != defText) _feeInputCtrl.text = defText;
+    }
+
+    const weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppText(
+            t('p4Customer.liveRadar.composerTitle'),
+            variant: TypeVariant.lead,
+            weight: AppFontWeight.extrabold,
+          ),
+          const SizedBox(height: Space.sm),
+          Wrap(
+            spacing: Space.xs,
+            runSpacing: Space.xs,
+            children: [
+              for (final sp in Specialty.values)
+                ChoiceChip(
+                  label: Text(_specialtyLabel(t, sp)),
+                  selected: widget.specialty == sp,
+                  onSelected: (_) => widget.onSpecialtyChanged(sp),
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.sm,
+            ),
+            decoration: BoxDecoration(
+              color: c.accent(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(color: c.accent(200)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        t('p4Customer.liveRadar.urgentToggleTitle'),
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.bold,
+                      ),
+                      AppText(
+                        t('p4Customer.liveRadar.urgentToggleSub'),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+                Switch.adaptive(
+                  value: widget.urgent,
+                  activeTrackColor: c.accent(600),
+                  onChanged: widget.onUrgentChanged,
+                ),
+              ],
+            ),
+          ),
+          if (!widget.urgent) ...[
+            const SizedBox(height: Space.md),
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Text(t('p4Pay.book.type.single')),
+                    selected: widget.bookingType == BookingType.single,
+                    onSelected: (_) =>
+                        widget.onBookingTypeChanged(BookingType.single),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Text(t('p4Pay.book.type.recurring')),
+                    selected: widget.bookingType == BookingType.recurring,
+                    onSelected: (_) =>
+                        widget.onBookingTypeChanged(BookingType.recurring),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: AppDateField(
+                    label: t('p4Pay.book.startDate'),
+                    value: widget.startDate,
+                    firstDate: ServerClock.pktNow(),
+                    lastDate:
+                        ServerClock.pktNow().add(const Duration(days: 60)),
+                    onChanged: widget.onStartDateChanged,
+                  ),
+                ),
+                if (widget.bookingType == BookingType.recurring) ...[
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: AppDateField(
+                      label: t('p4Pay.book.endDate'),
+                      value: widget.endDate ??
+                          widget.startDate.add(const Duration(days: 7)),
+                      firstDate: widget.startDate,
+                      lastDate:
+                          ServerClock.pktNow().add(const Duration(days: 60)),
+                      onChanged: widget.onEndDateChanged,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (widget.bookingType == BookingType.recurring) ...[
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var d = 1; d <= 7; d++)
+                    FilterChip(
+                      label: Text(weekdayShort[d - 1]),
+                      selected: widget.recurrenceDays.contains(d),
+                      onSelected: (_) => widget.onToggleWeekday(d),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: widget.from,
+                      );
+                      if (picked != null) widget.onFromChanged(picked);
+                    },
+                    icon: const Icon(LucideIcons.clock, size: 15),
+                    label: Text(formatTimeOfDay12(widget.from)),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: widget.to,
+                      );
+                      if (picked != null) widget.onToChanged(picked);
+                    },
+                    icon: const Icon(LucideIcons.clock, size: 15),
+                    label: Text(formatTimeOfDay12(widget.to)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: Space.md),
+          if (widget.patients.isNotEmpty)
+            AppSelectField<String>(
+              label: t('p4Customer.book.patient'),
+              title: t('p4Customer.book.patient'),
+              placeholder: t('p4Customer.liveRadar.selectPatient'),
+              value: widget.resolvedPatient?.id,
+              options: [
+                for (final p in widget.patients)
+                  (value: p.id, label: p.name),
+              ],
+              onChanged: widget.onPatientChanged,
+            )
+          else
+            AppButton(
+              label: t('p4Customer.book.addPatient'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => context.push('/customer/account/patients'),
+            ),
+          const SizedBox(height: Space.md),
+          if (widget.addresses.isNotEmpty)
+            AppSelectField<String>(
+              label: t('p4Customer.book.address'),
+              title: t('p4Customer.book.address'),
+              placeholder: t('p4Customer.liveRadar.selectAddress'),
+              value: widget.resolvedAddress?.id,
+              options: [
+                for (final a in widget.addresses)
+                  (
+                    value: a.id,
+                    label: (a.label?.isNotEmpty == true)
+                        ? '${a.label!} — ${a.addressLine}'
+                        : a.addressLine,
+                  ),
+              ],
+              onChanged: widget.onAddressChanged,
+            )
+          else
+            AppButton(
+              label: t('p4Customer.book.addAddress'),
+              variant: ButtonVariant.secondary,
+              onPressed: () => context.push('/customer/account/addresses'),
+            ),
+          const SizedBox(height: Space.md),
+          AppText(
+            t('p4Customer.liveRadar.yourOfferLabel'),
+            variant: TypeVariant.caption,
+            weight: AppFontWeight.bold,
+            color: c.textMuted,
+          ),
+          const SizedBox(height: Space.xs),
+          Wrap(
+            spacing: Space.xs,
+            runSpacing: Space.xs,
+            children: [
+              for (final preset in presets)
+                ChoiceChip(
+                  label: Text('${(preset / 100).round()}'),
+                  selected: activePaisa == preset,
+                  onSelected: (_) {
+                    final rText = (preset / 100).round().toString();
+                    _feeInputCtrl.text = rText;
+                    widget.onFeeChanged(rText);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.xs),
+          AppTextField(
+            controller: _feeInputCtrl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            hint: 'PKR',
+            onChanged: widget.onFeeChanged,
+          ),
+          if (guide != null) ...[
+            const SizedBox(height: 4),
+            AppText(
+              t('p4Customer.liveRadar.marketRange', {
+                'min': '${(guide.minRate / 100).round()}',
+                'max': '${(guide.maxRate / 100).round()}',
+              }),
+              variant: TypeVariant.caption,
+              color: c.textMuted,
+            ),
+          ],
+          const SizedBox(height: Space.md),
+          AppTextField(
+            label: t('p4Customer.liveRadar.symptomsLabel'),
+            hint: t('p4Customer.liveRadar.symptomsHint'),
+            controller: widget.notesCtrl,
+            maxLines: 2,
+          ),
+          const SizedBox(height: Space.lg),
+          AppButton(
+            label: t('p4Customer.liveRadar.sendLiveRequest'),
+            icon: LucideIcons.radio,
+            block: true,
+            loading: widget.submitting,
+            onPressed:
+                (widget.submitting || widget.blocked) ? null : widget.onSubmit,
+          ),
+        ],
+      ),
+    );
+  }
+}

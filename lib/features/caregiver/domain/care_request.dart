@@ -1,4 +1,4 @@
-/// A live or scheduled broadcast request returned by `GET /care-requests/radar`.
+/// A live or scheduled broadcast request returned by `GET /caregiver/care-requests/radar`.
 class CaregiverRadarRequest {
   const CaregiverRadarRequest({
     required this.id,
@@ -15,13 +15,16 @@ class CaregiverRadarRequest {
     this.minRatePerVisit,
     this.maxRatePerVisit,
     required this.visitCount,
-    required this.scheduledDate,
-    required this.timeWindowStart,
-    required this.timeWindowEnd,
+    this.startDate,
+    this.endDate,
+    this.timeWindowStart,
+    this.timeWindowEnd,
+    this.recurrenceDays = const [],
     required this.distanceMeters,
     required this.etaMinutes,
     required this.currentRadiusMeters,
     required this.expiresAt,
+    this.createdAt,
     this.notes,
     this.myOffer,
   });
@@ -40,15 +43,20 @@ class CaregiverRadarRequest {
   final int? minRatePerVisit;
   final int? maxRatePerVisit;
   final int visitCount;
-  final String scheduledDate;
-  final String timeWindowStart;
-  final String timeWindowEnd;
+  final String? startDate;
+  final String? endDate;
+  final String? timeWindowStart;
+  final String? timeWindowEnd;
+  final List<int> recurrenceDays;
   final int distanceMeters;
   final int etaMinutes;
   final int currentRadiusMeters;
   final String expiresAt;
+  final String? createdAt;
   final String? notes;
   final CareOfferSummary? myOffer;
+
+  String get scheduledDate => startDate ?? '';
 
   factory CaregiverRadarRequest.fromJson(Map<String, dynamic> j) =>
       CaregiverRadarRequest(
@@ -66,13 +74,19 @@ class CaregiverRadarRequest {
         minRatePerVisit: (j['minRatePerVisit'] as num?)?.toInt(),
         maxRatePerVisit: (j['maxRatePerVisit'] as num?)?.toInt(),
         visitCount: (j['visitCount'] as num?)?.toInt() ?? 1,
-        scheduledDate: j['scheduledDate'] as String? ?? '',
-        timeWindowStart: j['timeWindowStart'] as String? ?? '',
-        timeWindowEnd: j['timeWindowEnd'] as String? ?? '',
+        startDate:
+            (j['startDate'] as String?) ?? (j['scheduledDate'] as String?),
+        endDate: j['endDate'] as String?,
+        timeWindowStart: j['timeWindowStart'] as String?,
+        timeWindowEnd: j['timeWindowEnd'] as String?,
+        recurrenceDays: ((j['recurrenceDays'] as List?) ?? const [])
+            .map((e) => (e as num).toInt())
+            .toList(growable: false),
         distanceMeters: (j['distanceMeters'] as num?)?.toInt() ?? 0,
         etaMinutes: (j['etaMinutes'] as num?)?.toInt() ?? 1,
         currentRadiusMeters: (j['currentRadiusMeters'] as num?)?.toInt() ?? 5000,
         expiresAt: j['expiresAt'] as String? ?? '',
+        createdAt: j['createdAt'] as String?,
         notes: j['notes'] as String?,
         myOffer: j['myOffer'] == null
             ? null
@@ -91,7 +105,7 @@ class CareOfferSummary {
 
   final String id;
   final int offeredRate;
-  final String status; // 'PENDING' | 'DECLINED' | 'ACCEPTED' | 'EXPIRED'
+  final String status; // 'PENDING' | 'REJECTED' | 'DECLINED' | 'ACCEPTED' | 'EXPIRED'
   final String expiresAt;
   final String? note;
 
@@ -108,23 +122,31 @@ class CaregiverRadarResponse {
   const CaregiverRadarResponse({
     required this.online,
     required this.availableNow,
-    this.lat,
-    this.lng,
+    this.acceptingImmediate = false,
+    this.busyUrgent = false,
+    this.caregiverLat,
+    this.caregiverLng,
     required this.items,
   });
 
   final bool online;
   final bool availableNow;
-  final double? lat;
-  final double? lng;
+  final bool acceptingImmediate;
+  final bool busyUrgent;
+  final double? caregiverLat;
+  final double? caregiverLng;
   final List<CaregiverRadarRequest> items;
 
   factory CaregiverRadarResponse.fromJson(Map<String, dynamic> j) =>
       CaregiverRadarResponse(
         online: j['online'] as bool? ?? false,
         availableNow: j['availableNow'] as bool? ?? false,
-        lat: (j['lat'] as num?)?.toDouble(),
-        lng: (j['lng'] as num?)?.toDouble(),
+        acceptingImmediate: j['acceptingImmediate'] as bool? ?? false,
+        busyUrgent: j['busyUrgent'] as bool? ?? false,
+        caregiverLat:
+            (j['caregiverLat'] as num?)?.toDouble() ?? (j['lat'] as num?)?.toDouble(),
+        caregiverLng:
+            (j['caregiverLng'] as num?)?.toDouble() ?? (j['lng'] as num?)?.toDouble(),
         items: ((j['items'] as List?) ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(CaregiverRadarRequest.fromJson)
@@ -152,7 +174,7 @@ class CareOfferResult {
   final String? note;
 
   factory CareOfferResult.fromJson(Map<String, dynamic> j) => CareOfferResult(
-        id: j['id'] as String,
+        id: j['id'] as String? ?? '',
         requestId: j['requestId'] as String? ?? '',
         caregiverId: j['caregiverId'] as String? ?? '',
         offeredRate: (j['offeredRate'] as num?)?.toInt() ?? 0,

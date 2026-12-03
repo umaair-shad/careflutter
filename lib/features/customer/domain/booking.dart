@@ -274,3 +274,43 @@ class RescheduleInput {
         'timeWindowEnd': timeWindowEnd,
       };
 }
+
+/// GET `/customer/bookings/active-guard` response (`CustomerBookingGuard`).
+class CustomerBookingGuard {
+  const CustomerBookingGuard({
+    this.blockedByLiveVisit = false,
+    this.hasUnpaidPayment = false,
+    this.unpaidVisitId,
+    this.liveBookingId,
+    this.liveVisitId,
+    this.blockingBookingId,
+    this.blockingCaregiverName,
+    this.openCareRequestId,
+  });
+
+  final bool blockedByLiveVisit;
+  final bool hasUnpaidPayment;
+  final String? unpaidVisitId;
+  final String? liveBookingId;
+  final String? liveVisitId;
+  final String? blockingBookingId;
+  final String? blockingCaregiverName;
+  final String? openCareRequestId;
+
+  bool get isHardBlocked => blockedByLiveVisit || hasUnpaidPayment;
+
+  factory CustomerBookingGuard.fromJson(Map<String, dynamic> j) {
+    final bb = j['blockingBooking'] as Map<String, dynamic>?;
+    final ocr = j['openCareRequest'] as Map<String, dynamic>?;
+    return CustomerBookingGuard(
+      blockedByLiveVisit: j['blockedByLiveVisit'] as bool? ?? false,
+      hasUnpaidPayment: j['hasUnpaidPayment'] as bool? ?? false,
+      unpaidVisitId: j['unpaidVisitId'] as String?,
+      liveBookingId: j['liveBookingId'] as String?,
+      liveVisitId: j['liveVisitId'] as String?,
+      blockingBookingId: bb?['id'] as String?,
+      blockingCaregiverName: bb?['caregiverName'] as String?,
+      openCareRequestId: ocr?['id'] as String?,
+    );
+  }
+}

@@ -115,7 +115,7 @@ void main() {
     final r = await api.getRadar();
     expect(r.online, true);
     expect(a.calls.single.method, 'GET');
-    expect(a.calls.single.path, '/care-requests/radar');
+    expect(a.calls.single.path, '/caregiver/care-requests/radar');
   });
 
   test('setAvailableNow PUTs /caregiver/available-now', () async {
@@ -233,7 +233,7 @@ void main() {
 
     await api.withdrawCareOffer('req-1');
     expect(a.calls.single.method, 'DELETE');
-    expect(a.calls.single.path, '/care-requests/req-1/offer');
+    expect(a.calls.single.path, '/caregiver/care-requests/req-1/offers/mine');
   });
 
   test('error responses surface as ApiError with server message', () async {

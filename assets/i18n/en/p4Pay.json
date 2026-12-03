@@ -52,6 +52,7 @@
     "payCash": "Pay with cash",
     "payCard": "Pay with card",
     "confirmCash": "Confirm cash",
+    "waitArrivalToConfirmCash": "You can confirm cash once the caregiver arrives and checks in.",
     "paid": "Paid",
     "awaitingCaregiver": "Waiting for the caregiver to confirm they received the cash.",
     "cardProcessing": "Card payment was started in your browser.",

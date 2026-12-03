@@ -177,11 +177,16 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            tooltip: t('p4Customer.visitDetail.callCaregiver'),
-            onPressed: _call,
-            icon: Icon(LucideIcons.phone, color: context.care.primaryText),
-          ),
+          if (async.asData?.value != null &&
+              async.asData!.value.booking.booking.status == 'CONFIRMED' &&
+              async.asData!.value.visit.status != 'COMPLETED' &&
+              async.asData!.value.visit.status != 'CANCELLED' &&
+              async.asData!.value.visit.status != 'DECLINED')
+            IconButton(
+              tooltip: t('p4Customer.visitDetail.callCaregiver'),
+              onPressed: _call,
+              icon: Icon(LucideIcons.phone, color: context.care.primaryText),
+            ),
           IconButton(
             tooltip: t('p4Customer.visitDetail.safetyTooltip'),
             onPressed: _safety,
@@ -247,7 +252,12 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
                 ? null
                 : double.tryParse(cg.ratingAverage),
             ratingCount: cg?.ratingCount,
-            onCall: _call,
+            onCall: (b.status == 'CONFIRMED' &&
+                    !completed &&
+                    !cancelled &&
+                    v.status != 'DECLINED')
+                ? _call
+                : null,
           ),
           const SizedBox(height: Space.xl),
           if (onTheWay &&
@@ -961,6 +971,16 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
 
     if (p != null && p.status == 'PENDING') {
       final awaitingCaregiver = p.customerConfirmedAt != null;
+      const cashConfirmStatuses = {
+        'CHECKED_IN',
+        'IN_PROGRESS',
+        'CHECKED_OUT',
+        'COMPLETED',
+      };
+      final visitArrived =
+          cashConfirmStatuses.contains(widget.detail.visit.status);
+      final canCancelUnconfirmedCash =
+          p.customerConfirmedAt == null && p.caregiverConfirmedAt == null;
       if (p.method == 'CASH') {
         return _wrap(
           child: Column(
@@ -970,7 +990,7 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
               const SizedBox(height: Space.md),
               if (awaitingCaregiver)
                 _note(c, t('p4Pay.pay.awaitingCaregiver'))
-              else
+              else if (visitArrived)
                 AppButton(
                   label: t('p4Pay.pay.confirmCash'),
                   variant: ButtonVariant.success,
@@ -978,7 +998,19 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
                   block: true,
                   loading: _busy,
                   onPressed: _busy ? null : () => _confirmCash(p.id),
+                )
+              else
+                _note(c, t('p4Pay.pay.waitArrivalToConfirmCash')),
+              if (canCancelUnconfirmedCash) ...[
+                const SizedBox(height: Space.sm),
+                AppButton(
+                  label: t('p4Pay.pay.cancelPayment'),
+                  variant: ButtonVariant.dangerOutline,
+                  icon: LucideIcons.x,
+                  block: true,
+                  onPressed: _busy ? null : () => _cancelGateway(p.id),
                 ),
+              ],
             ],
           ),
         );

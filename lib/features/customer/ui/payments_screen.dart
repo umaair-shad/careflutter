@@ -503,7 +503,21 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
         _serviceLabel(t, widget.entry.visit.booking.booking.serviceType);
     final patient = widget.entry.visit.booking.patient.name.trim();
     final isPending = p.status == 'PENDING';
-    final canConfirmCash = isPending && p.method == 'CASH';
+    final visitStatus = widget.entry.visit.visit.status;
+    const cashConfirmStatuses = {
+      'CHECKED_IN',
+      'IN_PROGRESS',
+      'CHECKED_OUT',
+      'COMPLETED',
+    };
+    final canConfirmCash = isPending &&
+        p.method == 'CASH' &&
+        p.customerConfirmedAt == null &&
+        cashConfirmStatuses.contains(visitStatus);
+    final canCancelCash = isPending &&
+        p.method == 'CASH' &&
+        p.customerConfirmedAt == null &&
+        p.caregiverConfirmedAt == null;
     final canConfirmCard = isPending && p.method == 'CARD';
 
     final rows = <Widget>[
@@ -511,6 +525,8 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
       if (patient.isNotEmpty)
         _row(c, t('p4Customer.bookingDetail.patient'), patient),
       _row(c, t('p4Pay.payments.method'), _methodLabel(t, p.method)),
+      _row(c, t('p4Pay.payments.caregiverShare'), _rupees(p.caregiverAmount)),
+      _row(c, t('p4Pay.payments.commission'), _rupees(p.commissionAmount)),
       _row(c, t('p4Pay.payments.total'), _rupees(p.amount), strong: true),
       if (p.paidAt != null)
         _row(c, t('p4Pay.payments.paidOn'), _fmtDate(p.paidAt!)),
@@ -567,16 +583,16 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
             loading: _busy,
             onPressed: _busy ? null : () => _confirm(canConfirmCash),
           ),
-          if (canConfirmCard) ...[
-            const SizedBox(height: Space.sm),
-            AppButton(
-              label: t('p4CustomerB.payments.cancelBtn'),
-              variant: ButtonVariant.dangerOutline,
-              icon: LucideIcons.x,
-              block: true,
-              onPressed: _busy ? null : _cancelPendingCard,
-            ),
-          ],
+        ],
+        if (canConfirmCard || canCancelCash) ...[
+          const SizedBox(height: Space.sm),
+          AppButton(
+            label: t('p4CustomerB.payments.cancelBtn'),
+            variant: ButtonVariant.dangerOutline,
+            icon: LucideIcons.x,
+            block: true,
+            onPressed: _busy ? null : _cancelPendingCard,
+          ),
         ],
         if (p.status == 'PAID') ...[
           const SizedBox(height: Space.lg),

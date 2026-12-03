@@ -143,6 +143,7 @@ class Booking {
     required this.cancelReason,
     required this.createdAt,
     required this.updatedAt,
+    this.isImmediate = false,
   });
 
   final String id;
@@ -169,6 +170,7 @@ class Booking {
   final String? cancelReason;
   final String createdAt;
   final String updatedAt;
+  final bool isImmediate;
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
         id: j['id'] as String,
@@ -196,6 +198,7 @@ class Booking {
         cancelReason: j['cancelReason'] as String?,
         createdAt: j['createdAt'] as String,
         updatedAt: j['updatedAt'] as String,
+        isImmediate: j['isImmediate'] as bool? ?? false,
       );
 }
 
