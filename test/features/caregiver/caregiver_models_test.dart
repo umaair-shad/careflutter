@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:caresaath/features/caregiver/domain/availability.dart';
 import 'package:caresaath/features/caregiver/domain/booking.dart';
+import 'package:caresaath/features/caregiver/domain/care_request.dart';
 import 'package:caresaath/features/caregiver/domain/caregiver_profile.dart';
 import 'package:caresaath/features/caregiver/domain/earnings.dart';
 import 'package:caresaath/features/caregiver/domain/enums.dart';
@@ -125,30 +125,40 @@ void main() {
     expect(mp.availableNow, false);
   });
 
-  test('Availability parses rules and blocks', () {
-    final a = Availability.fromJson({
-      'rules': [
+  test('CaregiverRadarResponse parses live requests and counter-offer bounds', () {
+    final r = CaregiverRadarResponse.fromJson({
+      'online': true,
+      'availableNow': true,
+      'lat': 31.52,
+      'lng': 74.35,
+      'items': [
         {
-          'id': 'r1',
-          'caregiverId': 'cg1',
-          'dayOfWeek': 1,
-          'startTime': '09:00',
-          'endTime': '17:00',
-        }
-      ],
-      'blocks': [
-        {
-          'id': 'b1',
-          'caregiverId': 'cg1',
-          'startDate': '2026-02-01T00:00:00.000Z',
-          'endDate': '2026-02-03T00:00:00.000Z',
-          'reason': 'Leave',
-          'createdAt': '2026-01-15T00:00:00.000Z',
+          'id': 'req1',
+          'specialty': 'NURSING',
+          'bookingType': 'SINGLE',
+          'isUrgent': true,
+          'city': 'Lahore',
+          'addressPreview': 'Lahore',
+          'lat': 31.521,
+          'lng': 74.358,
+          'patientFirstName': 'Ali',
+          'offeredRate': 150000,
+          'minRatePerVisit': 120000,
+          'maxRatePerVisit': 200000,
+          'visitCount': 1,
+          'scheduledDate': '2026-12-04',
+          'timeWindowStart': '10:00',
+          'timeWindowEnd': '11:00',
+          'distanceMeters': 1200,
+          'etaMinutes': 5,
+          'currentRadiusMeters': 5000,
+          'expiresAt': '2026-12-04T10:00:00.000Z',
         }
       ],
     });
-    expect(a.rules.single.dayOfWeek, 1);
-    expect(a.blocks.single.reason, 'Leave');
+    expect(r.online, true);
+    expect(r.items.single.patientFirstName, 'Ali');
+    expect(r.items.single.offeredRate, 150000);
   });
 
   test('CaregiverBookingListItem parses booking + patient + visits', () {

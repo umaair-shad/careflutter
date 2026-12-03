@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../core/i18n/settings_controller.dart' show sharedPreferencesProvider;
+import '../../../core/i18n/settings_controller.dart'
+    show settingsProvider, sharedPreferencesProvider;
 import '../../../core/network/api_error.dart';
 import '../../../core/push/push_unregister.dart';
 import '../../../core/session/jwt.dart';
@@ -121,9 +122,15 @@ class AuthController extends Notifier<AuthState> {
   Future<void> _restoreSession(String? saved) async {
     if (saved == 'customer' && _repo.customerStore.get() != null) {
       final me = await _repo.customerApi.getMe(AppRole.customer);
+      await ref
+          .read(settingsProvider.notifier)
+          .syncFromServerLanguage(me.preferredLanguage);
       state = AuthState(booting: false, role: AppRole.customer, me: me);
     } else if (saved == 'caregiver' && _repo.caregiverStore.get() != null) {
       final me = await _repo.caregiverApi.getMe(AppRole.caregiver);
+      await ref
+          .read(settingsProvider.notifier)
+          .syncFromServerLanguage(me.preferredLanguage);
       state = AuthState(booting: false, role: AppRole.caregiver, me: me);
     } else {
       state = const AuthState(booting: false);
@@ -167,6 +174,9 @@ class AuthController extends Notifier<AuthState> {
         .storeFor(role)
         .set(Session(accessToken: access, refreshToken: refresh, phone: phone));
     final me = await _repo.apiFor(role).getMe(role);
+    await ref
+        .read(settingsProvider.notifier)
+        .syncFromServerLanguage(me.preferredLanguage);
     await _prefs.setString(_roleKey, role.name);
     await _prefs.setString(_lastRoleKey, role.name);
     // Bump the epoch last: post-login permission wiring sees a fully signed-in
@@ -216,6 +226,9 @@ class AuthController extends Notifier<AuthState> {
       }
     }
     final me = await _repo.apiFor(role).getMe(role);
+    await ref
+        .read(settingsProvider.notifier)
+        .syncFromServerLanguage(me.preferredLanguage);
     state = state.copyWith(me: me);
   }
 

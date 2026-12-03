@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/state/auth_controller.dart';
 import '../../features/caregiver/data/caregiver_providers.dart';
-import '../../features/caregiver/ui/availability_screen.dart';
 import '../../features/caregiver/ui/cg_notifications_screen.dart';
 import '../../features/caregiver/ui/cg_profile_screen.dart' as cgprofile;
 import '../../features/caregiver/ui/cg_visit_detail_screen.dart' as cgvisit;
@@ -11,7 +10,6 @@ import '../../features/caregiver/ui/earnings_screen.dart';
 import '../../features/caregiver/ui/more_screen.dart';
 import '../../features/caregiver/ui/reports_screen.dart';
 import '../../features/caregiver/ui/requests_screen.dart' as cgreq;
-import '../../features/caregiver/ui/service_areas_card.dart';
 import '../../features/caregiver/ui/status_screen.dart';
 import '../../features/caregiver/ui/today_screen.dart' as cgtoday;
 import '../../features/caregiver/ui/visits_screen.dart';
@@ -132,6 +130,19 @@ void _apply(Ref ref, RealtimeEvent event) {
 
   if (event.event == 'message.reaction') {
     _invalidateChat(ref);
+    return;
+  }
+
+  if (event.event == 'care_request.new' ||
+      event.event == 'care_request.updated' ||
+      event.event == 'care_request.closed' ||
+      event.event == 'care_request.won' ||
+      event.event == 'care_offer.received' ||
+      event.event == 'care_offer.declined') {
+    ref.invalidate(caregiverRadarProvider);
+    ref.invalidate(caregiverPendingRequestsCountProvider);
+    _invalidateBookings(ref);
+    _invalidateNotifications(ref);
   }
 }
 
@@ -140,8 +151,8 @@ void _invalidateProfileCaches(Ref ref) {
   ref.invalidate(cgprofile.caregiverProfileProvider);
   ref.invalidate(cgStatusProfileProvider);
   ref.invalidate(cgShareStatusProvider);
-  ref.invalidate(caregiverServiceAreasProvider);
-  ref.invalidate(caregiverAvailabilityProvider);
+  ref.invalidate(caregiverAvailableNowProvider);
+  ref.invalidate(caregiverRadarProvider);
   ref.invalidate(caregiverSafetyReportsProvider);
   ref.invalidate(caregiverReportableVisitsProvider);
   ref.invalidate(cuprofile.caregiverProfileProvider);

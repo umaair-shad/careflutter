@@ -206,7 +206,9 @@ class CreateBookingInput {
     required this.timeWindowStart,
     required this.timeWindowEnd,
     this.weekdays,
+    this.offeredRate,
     this.promoCode,
+    this.replaceExistingBookingId,
   });
 
   final String patientId;
@@ -214,7 +216,7 @@ class CreateBookingInput {
   final String addressId;
   final BookingType? type;
 
-  /// ASAP / emergency booking: skips the availability-hours check.
+  /// ASAP / emergency booking: skips schedule checks.
   final bool? isImmediate;
 
   /// YYYY-MM-DD.
@@ -227,7 +229,11 @@ class CreateBookingInput {
 
   /// Recurring only: 1 = Monday … 7 = Sunday.
   final List<int>? weekdays;
+
+  /// Custom fee per visit in paisa, bounded by caregiver [minRatePerVisit, maxRatePerVisit].
+  final int? offeredRate;
   final String? promoCode;
+  final String? replaceExistingBookingId;
 
   Map<String, dynamic> toJson() => {
         'patientId': patientId,
@@ -240,7 +246,10 @@ class CreateBookingInput {
         'timeWindowStart': timeWindowStart,
         'timeWindowEnd': timeWindowEnd,
         if (weekdays != null) 'weekdays': weekdays,
+        if (offeredRate != null) 'offeredRate': offeredRate,
         if (promoCode != null) 'promoCode': promoCode,
+        if (replaceExistingBookingId != null)
+          'replaceExistingBookingId': replaceExistingBookingId,
       };
 }
 

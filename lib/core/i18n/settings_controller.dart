@@ -104,6 +104,15 @@ class SettingsController extends Notifier<Settings> {
     _refresh();
   }
 
+  /// Sync preferredLanguage (`"EN"` | `"UR"`) from the backend only when the
+  /// device does not have an explicit stored preference yet.
+  Future<void> syncFromServerLanguage(String? pref) async {
+    if (pref == null || _prefs.containsKey(_langKey)) return;
+    final next = pref.toUpperCase() == 'UR' ? AppLocale.ur : AppLocale.en;
+    await _prefs.setString(_langKey, next.name);
+    _refresh();
+  }
+
   Future<void> setTextSize(TextSize s) async {
     await _prefs.setString(_sizeKey, s.name);
     _refresh();

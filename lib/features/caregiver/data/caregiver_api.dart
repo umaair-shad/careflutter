@@ -7,6 +7,7 @@ import '../../settings/domain/notification_prefs.dart';
 import '../domain/api_results.dart';
 import '../domain/availability.dart';
 import '../domain/booking.dart';
+import '../domain/care_request.dart';
 import '../domain/caregiver_profile.dart';
 import '../domain/earnings.dart';
 import '../domain/enums.dart';
@@ -107,16 +108,6 @@ class CaregiverApi implements NotificationPrefsApi {
         return SignedUrl.fromJson(res.data!);
       });
 
-  /// GET /caregiver/service-areas
-  Future<List<CaregiverServiceArea>> serviceAreas() => _call(() async {
-        final res =
-            await _dio.get<List<dynamic>>('/caregiver/service-areas');
-        return (res.data ?? const [])
-            .map((e) =>
-                CaregiverServiceArea.fromJson(e as Map<String, dynamic>))
-            .toList();
-      });
-
   /// PATCH /customer/me — the only route that sets the display name and the
   /// preferred app language; it works for any role (there is no `/caregiver/me`).
   /// The response is a partial `Me` (no `role`), so this just fires the update;
@@ -135,62 +126,7 @@ class CaregiverApi implements NotificationPrefsApi {
             },
           ));
 
-  /// PUT /caregiver/service-areas — full replace.
-  Future<List<CaregiverServiceArea>> setServiceAreas(
-          List<ServiceAreaInput> areas) =>
-      _call(() async {
-        final res = await _dio.put<List<dynamic>>(
-          '/caregiver/service-areas',
-          data: {'areas': areas.map((a) => a.toJson()).toList()},
-        );
-        return (res.data ?? const [])
-            .map((e) =>
-                CaregiverServiceArea.fromJson(e as Map<String, dynamic>))
-            .toList();
-      });
-
-  // ---- Availability -------------------------------------------------------
-
-  /// GET /caregiver/availability
-  Future<Availability> getAvailability() => _call(() async {
-        final res =
-            await _dio.get<Map<String, dynamic>>('/caregiver/availability');
-        return Availability.fromJson(res.data!);
-      });
-
-  /// PUT /caregiver/availability — full replace.
-  Future<Availability> putAvailability(List<AvailabilityRuleInput> rules) =>
-      _call(() async {
-        final res = await _dio.put<Map<String, dynamic>>(
-          '/caregiver/availability',
-          data: {'rules': rules.map((r) => r.toJson()).toList()},
-        );
-        return Availability.fromJson(res.data!);
-      });
-
-  /// POST /caregiver/availability/blocks
-  Future<AvailabilityBlock> addAvailabilityBlock({
-    required String startDate,
-    required String endDate,
-    String? reason,
-  }) =>
-      _call(() async {
-        final res = await _dio.post<Map<String, dynamic>>(
-          '/caregiver/availability/blocks',
-          data: {
-            'startDate': startDate,
-            'endDate': endDate,
-            'reason': ?reason,
-          },
-        );
-        return AvailabilityBlock.fromJson(res.data!);
-      });
-
-  /// DELETE /caregiver/availability/blocks/:id
-  Future<void> deleteAvailabilityBlock(String id) =>
-      _call(() => _dio.delete('/caregiver/availability/blocks/$id'));
-
-  /// PUT /caregiver/available-now — opt in/out of immediate requests.
+  /// PUT /caregiver/available-now — opt in/out of immediate/emergency requests.
   Future<AvailableNowStatus> setAvailableNow(bool available) =>
       _call(() async {
         final res = await _dio.put<Map<String, dynamic>>(
@@ -200,9 +136,41 @@ class CaregiverApi implements NotificationPrefsApi {
         return AvailableNowStatus.fromJson(res.data!);
       });
 
-  /// Profile location is intentionally never written from the app. Service areas
-  /// are saved only through [setServiceAreas]; a visit's live GPS goes to the
-  /// visit-specific Redis/ETA channel below and is not stored in Postgres.
+  /// PATCH /caregiver/location — updates online live-radar GPS coordinates.
+  Future<void> updateLocation(double lat, double lng) => _call(() => _dio.patch(
+        '/caregiver/location',
+        data: {'lat': lat, 'lng': lng},
+      ));
+
+  // ---- Live Radar & Care Requests -----------------------------------------
+
+  /// GET /care-requests/radar
+  Future<CaregiverRadarResponse> getRadar() => _call(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/care-requests/radar');
+        return CaregiverRadarResponse.fromJson(res.data!);
+      });
+
+  /// POST /care-requests/:id/offer
+  Future<CareOfferResult> submitCareOffer(
+    String requestId, {
+    required int offeredRate,
+    String? note,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/care-requests/$requestId/offer',
+          data: {
+            'offeredRate': offeredRate,
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          },
+        );
+        return CareOfferResult.fromJson(res.data!);
+      });
+
+  /// DELETE /care-requests/:id/offer
+  Future<void> withdrawCareOffer(String requestId) =>
+      _call(() => _dio.delete('/care-requests/$requestId/offer'));
 
   // ---- Bookings -----------------------------------------------------------
 
@@ -237,6 +205,16 @@ class CaregiverApi implements NotificationPrefsApi {
       _call(() async {
         final res = await _dio.post<Map<String, dynamic>>(
           '/caregiver/bookings/$id/decline',
+          data: reason != null ? {'reason': reason} : <String, dynamic>{},
+        );
+        return BookingDetail.fromJson(res.data!);
+      });
+
+  /// PATCH /caregiver/bookings/:id/cancel — cancel confirmed booking pre-travel.
+  Future<BookingDetail> cancelBooking(String id, {String? reason}) =>
+      _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/caregiver/bookings/$id/cancel',
           data: reason != null ? {'reason': reason} : <String, dynamic>{},
         );
         return BookingDetail.fromJson(res.data!);

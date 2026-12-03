@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import '../session/jwt.dart';
 import '../session/session_store.dart';
+import '../util/time_format.dart';
 import 'api_error.dart';
 
 /// Dio interceptor replicating the RN token-refresh contract
@@ -55,8 +56,16 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
+  void onResponse(
+      Response<dynamic> response, ResponseInterceptorHandler handler) {
+    ServerClock.capture(response.headers.value('date'));
+    handler.next(response);
+  }
+
+  @override
   Future<void> onError(
       DioException err, ErrorInterceptorHandler handler) async {
+    ServerClock.capture(err.response?.headers.value('date'));
     final ro = err.requestOptions;
 
     // The backend runs on a free tier that parks the dyno when idle. The first
@@ -107,7 +116,7 @@ class AuthInterceptor extends Interceptor {
     }
 
     // Business 401 or any other error.
-    return handler.reject(err.copyWith(error: ApiError(status, message)));
+    return handler.reject(err.copyWith(error: _toApiError(err)));
   }
 
   Future<Response<dynamic>> _retry(RequestOptions ro) {
@@ -164,8 +173,19 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
-  ApiError _toApiError(DioException e) =>
-      _isConnectionError(e) ? networkError : ApiError(e.response?.statusCode ?? 0, _messageOf(e.response));
+  ApiError _toApiError(DioException e) {
+    if (_isConnectionError(e)) return networkError;
+    final res = e.response;
+    final status = res?.statusCode ?? 0;
+    final data = res?.data;
+    final code = data is Map && data['code'] is String
+        ? data['code'] as String
+        : null;
+    final details = data is Map && data['details'] is Map
+        ? Map<String, dynamic>.from(data['details'] as Map)
+        : null;
+    return ApiError(status, _messageOf(res), code: code, details: details);
+  }
 
   static bool _isConnectionError(DioException e) {
     switch (e.type) {

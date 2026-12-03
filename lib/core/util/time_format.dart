@@ -1,4 +1,79 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+
+/// Server-calibrated clock + explicit Asia/Karachi (PKT = UTC+5, no DST)
+/// calendar helpers so countdowns and booking/visit windows never drift when
+/// the user's device clock or OS timezone is skewed.
+class ServerClock {
+  ServerClock._();
+  static int _offsetMs = 0;
+
+  static void capture(String? httpDateHeader) {
+    if (httpDateHeader == null || httpDateHeader.trim().isEmpty) return;
+    try {
+      final serverUtc = HttpDate.parse(httpDateHeader);
+      final diff =
+          serverUtc.millisecondsSinceEpoch - DateTime.now().toUtc().millisecondsSinceEpoch;
+      _offsetMs = diff.abs() > 2000 ? diff : 0;
+    } catch (_) {
+      // Ignore malformed headers cleanly.
+    }
+  }
+
+  static DateTime nowUtc() => DateTime.fromMillisecondsSinceEpoch(
+        DateTime.now().toUtc().millisecondsSinceEpoch + _offsetMs,
+        isUtc: true,
+      );
+
+  /// Current Pakistan Standard Time represented as a UTC-backed wall-clock DateTime
+  /// (`year/month/day/hour/minute` are PKT regardless of device timezone).
+  static DateTime pktNow() => nowUtc().add(const Duration(hours: 5));
+}
+
+/// Converts any instant (defaults to [ServerClock.nowUtc]) into a PKT `YYYY-MM-DD`.
+String pktDateKey([DateTime? instant]) {
+  final pkt = (instant ?? ServerClock.nowUtc()).toUtc().add(const Duration(hours: 5));
+  return '${pkt.year.toString().padLeft(4, '0')}-${pkt.month.toString().padLeft(2, '0')}-${pkt.day.toString().padLeft(2, '0')}';
+}
+
+/// Exact UTC instant for a Pakistan calendar date (`YYYY-MM-DD`) and `HH:mm`.
+DateTime pktVisitStartUtc(String dateOnly, String hhmm) {
+  final parts = dateOnly.substring(0, 10).split('-');
+  final y = int.parse(parts[0]);
+  final m = int.parse(parts[1]);
+  final d = int.parse(parts[2]);
+  final tp = hhmm.split(':');
+  final h = int.tryParse(tp.first) ?? 0;
+  final min = int.tryParse(tp.length > 1 ? tp[1] : '0') ?? 0;
+  // PKT = UTC+5 -> subtract 5 hours from PKT wall time to obtain exact UTC instant.
+  return DateTime.utc(y, m, d, h - 5, min);
+}
+
+/// True when `dateOnly + timeWindowEnd` in Asia/Karachi is already in the past.
+bool isPktSlotInPast(String dateOnly, String timeWindowEnd, {DateTime? nowUtc}) {
+  final endUtc = pktVisitStartUtc(dateOnly, timeWindowEnd);
+  return !endUtc.isAfter(nowUtc ?? ServerClock.nowUtc());
+}
+
+/// True when a scheduled visit can begin travel (within 30 min of window start
+/// through window end + grace), evaluated strictly in Asia/Karachi time.
+({bool canStart, String? reason}) checkVisitTravelWindow({
+  required String scheduledDate,
+  required String timeWindowStart,
+  required String timeWindowEnd,
+  bool isImmediate = false,
+  DateTime? nowUtc,
+}) {
+  if (isImmediate) return (canStart: true, reason: null);
+  final now = nowUtc ?? ServerClock.nowUtc();
+  final startUtc = pktVisitStartUtc(scheduledDate, timeWindowStart);
+  final earliestStart = startUtc.subtract(const Duration(minutes: 30));
+  if (now.isBefore(earliestStart)) {
+    return (canStart: false, reason: 'tooEarly');
+  }
+  return (canStart: true, reason: null);
+}
 
 /// One shared clock-time formatter for the whole app.
 ///

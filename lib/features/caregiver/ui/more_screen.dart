@@ -97,11 +97,6 @@ class MoreScreen extends ConsumerWidget {
                       label: t('p4CaregiverB.more.earnings'),
                       onTap: () => context.push('/caregiver/earnings')),
                   _MenuRow(
-                      icon: LucideIcons.calendarClock,
-                      iconTone: IconTone.blue,
-                      label: t('p4CaregiverB.more.availability'),
-                      onTap: () => context.push('/caregiver/availability')),
-                  _MenuRow(
                       icon: LucideIcons.fileText,
                       iconTone: IconTone.violet,
                       label: t('p4CaregiverB.more.reports'),

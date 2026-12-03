@@ -27,7 +27,6 @@ import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/caregiver_profile.dart';
 import '../domain/enums.dart';
-import 'service_areas_card.dart';
 
 /// GET /caregiver/profile — the signed-in caregiver's profile.
 final caregiverProfileProvider =
@@ -161,7 +160,6 @@ class _CgProfileScreenState extends ConsumerState<CgProfileScreen> {
           ? null
           : () async {
               ref.invalidate(caregiverProfileProvider);
-              ref.invalidate(caregiverServiceAreasProvider);
               await ref.read(caregiverProfileProvider.future);
             },
       trailing: async.hasValue && !_editing
@@ -710,12 +708,31 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
           ),
         ),
         const SizedBox(height: Space.xl),
-        // Service & coverage areas (read-only on Profile Detail; edit in Edit Profile).
+        // Whole-city coverage (read-only on Profile Detail; edit in Edit Profile).
         _SectionHead(title: t('p4CaregiverB.profile.serviceAreas')),
         const SizedBox(height: Space.md),
         Entrance(
           delay: const Duration(milliseconds: 260),
-          child: ServiceAreasCard(cities: cities, readOnly: true),
+          child: Container(
+            padding: const EdgeInsets.all(Space.lg),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.card),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              children: [
+                Icon(LucideIcons.globe, size: 18, color: c.brand(700)),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: AppText(
+                    cities.isEmpty ? 'Lahore' : cities.join(', '),
+                    weight: AppFontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: Space.xl),
         // Documents.
@@ -1278,8 +1295,6 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
               ],
             ],
           ),
-          const SizedBox(height: Space.md),
-          ServiceAreasCard(cities: _cities.toList()),
         ],
 
         // Tab 3: License & Credentials

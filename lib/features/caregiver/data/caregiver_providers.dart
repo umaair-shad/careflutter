@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../domain/availability.dart';
+import '../domain/care_request.dart';
 import '../domain/enums.dart';
 import 'caregiver_api.dart';
 
@@ -44,6 +46,23 @@ final caregiverUpcomingVisitsCountProvider =
     VisitStatus.inProgress,
   };
   return res.items.where((v) => active.contains(v.visit.status)).length;
+});
+
+/// GET /care-requests/radar — live care requests & current online radar fix.
+final caregiverRadarProvider =
+    FutureProvider.autoDispose<CaregiverRadarResponse>((ref) async {
+  return ref.watch(caregiverApiProvider).getRadar();
+});
+
+/// GET /caregiver/profile `acceptingImmediate` / `availableNow` state.
+final caregiverAvailableNowProvider =
+    FutureProvider.autoDispose<AvailableNowStatus>((ref) async {
+  final p = await ref.watch(caregiverApiProvider).getProfile();
+  return AvailableNowStatus(
+    acceptingImmediate: p.acceptingImmediate,
+    availableNow: p.availableNow,
+    locationUpdatedAt: null,
+  );
 });
 
 /// Unread in-app notifications — the badge in the shared home header. Uses the

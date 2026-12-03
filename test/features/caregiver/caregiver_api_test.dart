@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:caresaath/core/network/api_error.dart';
 import 'package:caresaath/features/caregiver/data/caregiver_api.dart';
-import 'package:caresaath/features/caregiver/domain/availability.dart';
 import 'package:caresaath/features/caregiver/domain/caregiver_profile.dart';
 import 'package:caresaath/features/caregiver/domain/enums.dart';
 import 'package:caresaath/features/caregiver/domain/medical_order.dart';
@@ -103,21 +102,20 @@ void main() {
     expect(body, {'ratePerVisit': 300000, 'bio': 'Updated'});
   });
 
-  test('putAvailability PUTs /caregiver/availability wrapping rules', () async {
-    final a = RecordingAdapter((o) => (200, {'rules': [], 'blocks': []}));
+  test('getRadar GETs /care-requests/radar', () async {
+    final a = RecordingAdapter((o) => (200, {
+          'online': true,
+          'availableNow': true,
+          'lat': 31.52,
+          'lng': 74.35,
+          'items': [],
+        }));
     final api = apiWith(a);
 
-    await api.putAvailability(const [
-      AvailabilityRuleInput(dayOfWeek: 1, startTime: '09:00', endTime: '17:00'),
-    ]);
-    expect(a.calls.single.method, 'PUT');
-    expect(a.calls.single.path, '/caregiver/availability');
-    final body = a.calls.single.body as Map;
-    expect((body['rules'] as List).single, {
-      'dayOfWeek': 1,
-      'startTime': '09:00',
-      'endTime': '17:00',
-    });
+    final r = await api.getRadar();
+    expect(r.online, true);
+    expect(a.calls.single.method, 'GET');
+    expect(a.calls.single.path, '/care-requests/radar');
   });
 
   test('setAvailableNow PUTs /caregiver/available-now', () async {
@@ -229,13 +227,13 @@ void main() {
     expect((a.calls.single.body as Map)['ids'], ['n1', 'n2', 'n3']);
   });
 
-  test('deleteAvailabilityBlock DELETEs the block path', () async {
+  test('withdrawCareOffer DELETEs /care-requests/:id/offer', () async {
     final a = RecordingAdapter((o) => (200, {'ok': true}));
     final api = apiWith(a);
 
-    await api.deleteAvailabilityBlock('b1');
+    await api.withdrawCareOffer('req-1');
     expect(a.calls.single.method, 'DELETE');
-    expect(a.calls.single.path, '/caregiver/availability/blocks/b1');
+    expect(a.calls.single.path, '/care-requests/req-1/offer');
   });
 
   test('error responses surface as ApiError with server message', () async {

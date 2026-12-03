@@ -50,6 +50,30 @@ class AvailabilityBlock {
       isoDate.compareTo(endDate) <= 0;
 }
 
+/// A committed time window on a public caregiver profile (`busySlots`).
+class BusySlot {
+  const BusySlot({
+    required this.date,
+    required this.timeWindowStart,
+    required this.timeWindowEnd,
+  });
+
+  final String date;
+  final String timeWindowStart;
+  final String timeWindowEnd;
+
+  factory BusySlot.fromJson(Map<String, dynamic> j) => BusySlot(
+        date: (j['date'] as String? ?? '').slice(0, 10),
+        timeWindowStart: j['timeWindowStart'] as String? ?? '',
+        timeWindowEnd: j['timeWindowEnd'] as String? ?? '',
+      );
+}
+
+extension on String {
+  String slice(int start, int end) =>
+      length >= end ? substring(start, end) : this;
+}
+
 /// GET `/caregivers` item (`CaregiverSearchItem`): a public, approved caregiver.
 /// `ratePerVisit` is paisa; `ratingAverage` is a Decimal string.
 class CaregiverSearchItem {
@@ -59,6 +83,7 @@ class CaregiverSearchItem {
     required this.ratePerVisit,
     this.minRatePerVisit,
     this.maxRatePerVisit,
+    this.onActiveVisit = false,
     this.experienceYears,
     this.bio,
     required this.ratingAverage,
@@ -74,6 +99,7 @@ class CaregiverSearchItem {
   final int ratePerVisit;
   final int? minRatePerVisit;
   final int? maxRatePerVisit;
+  final bool onActiveVisit;
   final int? experienceYears;
   final String? bio;
   final String ratingAverage;
@@ -90,6 +116,7 @@ class CaregiverSearchItem {
         ratePerVisit: (j['ratePerVisit'] as num?)?.toInt() ?? 0,
         minRatePerVisit: (j['minRatePerVisit'] as num?)?.toInt(),
         maxRatePerVisit: (j['maxRatePerVisit'] as num?)?.toInt(),
+        onActiveVisit: j['onActiveVisit'] as bool? ?? false,
         experienceYears: (j['experienceYears'] as num?)?.toInt(),
         bio: j['bio'] as String?,
         ratingAverage: j['ratingAverage'] as String? ?? '0',
@@ -134,10 +161,11 @@ class PublicCaregiver {
     required this.licenseNumber,
     required this.licenseBody,
     required this.createdAt,
-    required this.availabilityRules,
+    this.availabilityRules = const [],
     this.availableNow = false,
     this.availabilityBlocks = const [],
     this.serviceAreas = const [],
+    this.busySlots = const [],
   });
 
   final CaregiverSearchItem caregiver;
@@ -148,6 +176,7 @@ class PublicCaregiver {
   final bool availableNow;
   final List<AvailabilityBlock> availabilityBlocks;
   final List<PublicServiceArea> serviceAreas;
+  final List<BusySlot> busySlots;
 
   factory PublicCaregiver.fromJson(Map<String, dynamic> j) => PublicCaregiver(
         caregiver: CaregiverSearchItem.fromJson(j),
@@ -166,6 +195,10 @@ class PublicCaregiver {
             .whereType<Map<String, dynamic>>()
             .map(PublicServiceArea.fromJson)
             .toList(growable: false),
+        busySlots: ((j['busySlots'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(BusySlot.fromJson)
+            .toList(growable: false),
       );
 }
 
@@ -177,18 +210,24 @@ class NearbyCaregiver {
     required this.distanceMeters,
     required this.etaMinutes,
     required this.availableNow,
+    this.lat,
+    this.lng,
   });
 
   final CaregiverSearchItem caregiver;
   final num distanceMeters;
   final num etaMinutes;
   final bool availableNow;
+  final double? lat;
+  final double? lng;
 
   factory NearbyCaregiver.fromJson(Map<String, dynamic> j) => NearbyCaregiver(
         caregiver: CaregiverSearchItem.fromJson(j),
         distanceMeters: (j['distanceMeters'] as num?) ?? 0,
         etaMinutes: (j['etaMinutes'] as num?) ?? 0,
         availableNow: j['availableNow'] as bool? ?? false,
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
       );
 }
 

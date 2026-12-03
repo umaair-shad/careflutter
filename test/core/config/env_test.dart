@@ -20,7 +20,7 @@ void main() {
     expect(Env.isRelease, isFalse);
   });
 
-  test('apiAccessKey has default value', () {
-    expect(Env.apiAccessKey, isNotEmpty);
+  test('apiAccessKey defaults to empty when no --dart-define is provided', () {
+    expect(Env.apiAccessKey, isEmpty);
   });
 }

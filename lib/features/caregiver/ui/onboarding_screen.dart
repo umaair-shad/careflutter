@@ -14,7 +14,6 @@ import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/text_format.dart';
-import '../../../core/util/time_format.dart';
 import '../../../shared/motion/entrance.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_fields.dart';
@@ -25,58 +24,11 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
-import '../domain/availability.dart';
 import '../domain/caregiver_profile.dart';
 import '../domain/enums.dart';
 
 /// Pilot launch is Lahore only (matches web `CITY_OPTIONS`).
 const List<String> _cities = ['Lahore'];
-
-/// Well-known Lahore coverage zones with approximate centre coordinates
-/// (exact parity with web `LAHORE_AREAS` in `shared/lib/options.ts`).
-class _LahoreArea {
-  const _LahoreArea(this.label, this.lat, this.lng);
-  final String label;
-  final double lat;
-  final double lng;
-}
-
-const List<_LahoreArea> _lahoreAreas = [
-  _LahoreArea('Johar Town', 31.4697, 74.2728),
-  _LahoreArea('DHA (Defence)', 31.4704, 74.412),
-  _LahoreArea('Gulberg', 31.5204, 74.3587),
-  _LahoreArea('Model Town', 31.4818, 74.32),
-  _LahoreArea('Allama Iqbal Town', 31.51, 74.28),
-  _LahoreArea('Garden Town', 31.493, 74.314),
-  _LahoreArea('Faisal Town', 31.485, 74.308),
-  _LahoreArea('Wapda Town', 31.43, 74.26),
-  _LahoreArea('Bahria Town', 31.3684, 74.181),
-  _LahoreArea('Cantt', 31.5497, 74.3936),
-  _LahoreArea('Township', 31.458, 74.31),
-  _LahoreArea('Samanabad', 31.538, 74.302),
-  _LahoreArea('Shadman', 31.544, 74.326),
-  _LahoreArea('Walled City (Old Lahore)', 31.582, 74.31),
-];
-
-const List<({int value, String label})> _radiusOptions = [
-  (value: 3000, label: '3 km'),
-  (value: 5000, label: '5 km'),
-  (value: 10000, label: '10 km'),
-  (value: 15000, label: '15 km'),
-];
-
-/// Monday-first display order; backend API uses 0 = Sunday … 6 = Saturday.
-const List<int> _weekDays = [1, 2, 3, 4, 5, 6, 0];
-
-const Map<int, String> _dayLabels = {
-  1: 'Monday',
-  2: 'Tuesday',
-  3: 'Wednesday',
-  4: 'Thursday',
-  5: 'Friday',
-  6: 'Saturday',
-  0: 'Sunday',
-};
 
 LicenseBody _defaultLicenseBody(Specialty s) => switch (s) {
       Specialty.doctor => LicenseBody.pmdc,
@@ -116,8 +68,7 @@ class _UpperCaseTextFormatter extends TextInputFormatter {
 /// 4-step Caregiver onboarding wizard (FR-CG1/CG3), matching the web flow:
 ///   0. About (Full name, CNIC)
 ///   1. Credentials (Specialty, License body, License number, Expiry, Experience)
-///   2. Services & Hours (Lahore city, Lahore areas + radius, Standard/Min/Max
-///      rates, Bio, Weekly availability)
+///   2. Services & Rates (City, Standard/Min/Max rates, Bio)
 ///   3. Verification Documents (License, CNIC copy, Certificate)
 class CaregiverOnboardingScreen extends ConsumerStatefulWidget {
   const CaregiverOnboardingScreen({super.key});
@@ -146,17 +97,12 @@ class _CaregiverOnboardingScreenState
   DateTime? _licenseExpiry;
   final _experience = TextEditingController();
 
-  // Step 2 — Services, Rates & Availability
+  // Step 2 — Services & Rates
   String _city = 'Lahore';
-  final Set<String> _selectedAreas = {};
-  int _radiusMeters = 5000;
   final _rate = TextEditingController();
   final _minRate = TextEditingController();
   final _maxRate = TextEditingController();
   final _bio = TextEditingController();
-  final Map<int, ({String start, String end})?> _week = {
-    for (final d in _weekDays) d: null,
-  };
 
   // Step 3 — Documents
   final List<CaregiverDocument> _docs = [];
@@ -311,8 +257,7 @@ class _CaregiverOnboardingScreenState
   }
 
   /// Registers the caregiver profile, refreshes the JWT to CAREGIVER (without
-  /// leaving onboarding yet), persists Lahore service areas + weekly hours, and
-  /// advances to Step 4 (Documents).
+  /// leaving onboarding yet), and advances to Step 4 (Documents).
   Future<void> _registerProfile() async {
     setState(() => _saving = true);
 
@@ -358,8 +303,8 @@ class _CaregiverOnboardingScreenState
       }
 
       // 3. Refresh caregiver session token so subsequent CAREGIVER-only routes
-      //    (service-areas, availability, documents) carry the CAREGIVER claim,
-      //    without calling reloadMe() yet (which would swap away Step 4).
+      //    (documents, photo) carry the CAREGIVER claim, without calling
+      //    reloadMe() yet (which would swap away Step 4).
       final repo = ref.read(authRepositoryProvider);
       final currentSession = repo.caregiverStore.get();
       if (currentSession != null) {
@@ -369,40 +314,6 @@ class _CaregiverOnboardingScreenState
           accessToken: refreshed.accessToken,
           refreshToken: refreshed.refreshToken,
         ));
-      }
-
-      // 4. Persist selected Lahore sub-city areas & weekly availability
-      //    (best-effort — can also be refined later in Profile / Availability).
-      try {
-        if (_city == 'Lahore' && _selectedAreas.isNotEmpty) {
-          final areaInputs = _selectedAreas
-              .map((label) => _lahoreAreas.firstWhere((a) => a.label == label))
-              .map((a) => ServiceAreaInput(
-                    city: 'Lahore',
-                    label: a.label,
-                    lat: a.lat,
-                    lng: a.lng,
-                    radiusMeters: _radiusMeters,
-                  ))
-              .toList();
-          await api.setServiceAreas(areaInputs);
-        }
-        final rules = <AvailabilityRuleInput>[];
-        for (final dow in _weekDays) {
-          final win = _week[dow];
-          if (win != null) {
-            rules.add(AvailabilityRuleInput(
-              dayOfWeek: dow,
-              startTime: win.start,
-              endTime: win.end,
-            ));
-          }
-        }
-        if (rules.isNotEmpty) {
-          await api.putAvailability(rules);
-        }
-      } catch (_) {
-        // Non-fatal: caregiver can edit areas/hours later from their profile.
       }
 
       if (!mounted) return;
@@ -441,7 +352,7 @@ class _CaregiverOnboardingScreenState
     }
   }
 
-  // ---- Pickers (Expiry Date, Time, Documents) -----------------------------
+  // ---- Pickers (Expiry Date & Documents) ----------------------------------
 
   Future<void> _pickExpiryDate() async {
     final now = DateTime.now();
@@ -454,25 +365,6 @@ class _CaregiverOnboardingScreenState
     if (picked != null && mounted) {
       setState(() => _licenseExpiry = picked);
     }
-  }
-
-  Future<void> _pickDayTime(int dow, bool isStart) async {
-    final current = _week[dow];
-    if (current == null) return;
-    final parts = (isStart ? current.start : current.end).split(':');
-    final initial = TimeOfDay(
-      hour: int.tryParse(parts[0]) ?? (isStart ? 9 : 17),
-      minute: int.tryParse(parts[1]) ?? 0,
-    );
-    final picked = await showTimePicker(context: context, initialTime: initial);
-    if (picked == null || !mounted) return;
-    final formatted =
-        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-    setState(() {
-      _week[dow] = isStart
-          ? (start: formatted, end: current.end)
-          : (start: current.start, end: formatted);
-    });
   }
 
   Future<void> _addDocument(DocType type) async {
@@ -843,7 +735,7 @@ class _CaregiverOnboardingScreenState
     );
   }
 
-  // ---- Step 2: Services, Rates & Availability -----------------------------
+  // ---- Step 2: Services & Rates -------------------------------------------
 
   Widget _buildServicesStep(Translate t, CareColors c) {
     final bracketError = _err(_rateBracketError);
@@ -851,7 +743,7 @@ class _CaregiverOnboardingScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Card 1: City & Lahore Areas
+        // Card 1: City
         _FormCard(
           children: [
             AppSelectField<String>(
@@ -865,48 +757,6 @@ class _CaregiverOnboardingScreenState
               ],
               onChanged: (v) => setState(() => _city = v),
             ),
-            if (_city == 'Lahore') ...[
-              const SizedBox(height: Space.lg),
-              AppText(
-                t('p4Caregiver.onboarding.serviceAreas'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-              ),
-              const SizedBox(height: 2),
-              AppText(
-                t('p4Caregiver.onboarding.serviceAreasHint'),
-                variant: TypeVariant.caption,
-                color: c.textMuted,
-              ),
-              const SizedBox(height: Space.sm),
-              Wrap(
-                spacing: Space.xs,
-                runSpacing: Space.xs,
-                children: [
-                  for (final area in _lahoreAreas)
-                    _AreaChip(
-                      label: area.label,
-                      selected: _selectedAreas.contains(area.label),
-                      onTap: () => setState(() {
-                        if (!_selectedAreas.add(area.label)) {
-                          _selectedAreas.remove(area.label);
-                        }
-                      }),
-                    ),
-                ],
-              ),
-              if (_selectedAreas.isNotEmpty) ...[
-                const SizedBox(height: Space.lg),
-                AppSelectField<int>(
-                  label: t('p4Caregiver.onboarding.serviceRadius'),
-                  title: t('p4Caregiver.onboarding.serviceRadius'),
-                  placeholder: '5 km',
-                  value: _radiusMeters,
-                  options: _radiusOptions,
-                  onChanged: (v) => setState(() => _radiusMeters = v),
-                ),
-              ],
-            ],
           ],
         ),
 
@@ -972,40 +822,6 @@ class _CaregiverOnboardingScreenState
               controller: _bio,
               keyboardType: TextInputType.multiline,
             ),
-          ],
-        ),
-
-        const SizedBox(height: Space.lg),
-
-        // Card 3: Weekly Availability
-        _FormCard(
-          children: [
-            AppText(
-              t('p4Caregiver.onboarding.weeklyHours'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-            ),
-            const SizedBox(height: 2),
-            AppText(
-              t('p4Caregiver.onboarding.weeklyHoursHint'),
-              variant: TypeVariant.caption,
-              color: c.textMuted,
-            ),
-            const SizedBox(height: Space.md),
-            for (var i = 0; i < _weekDays.length; i++) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
-              _DayHoursRow(
-                day: _dayLabels[_weekDays[i]]!,
-                window: _week[_weekDays[i]],
-                dayOffLabel: t('p4Caregiver.onboarding.dayOff'),
-                onToggle: (on) => setState(() {
-                  _week[_weekDays[i]] =
-                      on ? (start: '09:00', end: '17:00') : null;
-                }),
-                onTapStart: () => _pickDayTime(_weekDays[i], true),
-                onTapEnd: () => _pickDayTime(_weekDays[i], false),
-              ),
-            ],
           ],
         ),
       ],
@@ -1080,138 +896,6 @@ class _StepProgressBar extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _AreaChip extends StatelessWidget {
-  const _AreaChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? c.brand(600) : c.surfaceMuted,
-          borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(
-            color: selected ? c.brand(600) : c.border,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              const Icon(LucideIcons.check, size: 13, color: Colors.white),
-              const SizedBox(width: 4),
-            ],
-            AppText(
-              label,
-              variant: TypeVariant.caption,
-              weight: AppFontWeight.semibold,
-              color: selected ? Colors.white : c.text,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DayHoursRow extends StatelessWidget {
-  const _DayHoursRow({
-    required this.day,
-    required this.window,
-    required this.dayOffLabel,
-    required this.onToggle,
-    required this.onTapStart,
-    required this.onTapEnd,
-  });
-
-  final String day;
-  final ({String start, String end})? window;
-  final String dayOffLabel;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onTapStart;
-  final VoidCallback onTapEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final on = window != null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Switch.adaptive(
-            value: on,
-            activeTrackColor: c.brand(600),
-            onChanged: onToggle,
-          ),
-          const SizedBox(width: 4),
-          SizedBox(
-            width: 86,
-            child: AppText(
-              day,
-              variant: TypeVariant.small,
-              weight: AppFontWeight.semibold,
-              color: on ? c.text : c.textMuted,
-              maxLines: 1,
-            ),
-          ),
-          const Spacer(),
-          if (on) ...[
-            _TimePill(label: formatTime12(window!.start), onTap: onTapStart),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: AppText('–', variant: TypeVariant.small, color: c.textMuted),
-            ),
-            _TimePill(label: formatTime12(window!.end), onTap: onTapEnd),
-          ] else
-            AppText(dayOffLabel,
-                variant: TypeVariant.caption, color: c.textMuted),
-        ],
-      ),
-    );
-  }
-}
-
-class _TimePill extends StatelessWidget {
-  const _TimePill({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: c.surfaceMuted,
-          borderRadius: BorderRadius.circular(Radii.sm),
-          border: Border.all(color: c.border),
-        ),
-        child: AppText(
-          label,
-          variant: TypeVariant.caption,
-          weight: AppFontWeight.bold,
-          numeric: true,
-        ),
-      ),
     );
   }
 }

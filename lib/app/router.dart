@@ -26,7 +26,6 @@ import '../features/customer/ui/patient_form_screen.dart';
 import '../features/customer/ui/patients_screen.dart';
 import '../features/customer/ui/payments_screen.dart';
 import '../features/customer/ui/visit_detail_screen.dart';
-import '../features/caregiver/ui/availability_screen.dart';
 import '../features/caregiver/ui/caregiver_root.dart';
 import '../features/caregiver/ui/cg_notifications_screen.dart';
 import '../features/caregiver/ui/cg_profile_screen.dart';
@@ -206,9 +205,6 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
           path: '/caregiver/earnings',
           builder: (c, s) => const EarningsScreen()),
-      GoRoute(
-          path: '/caregiver/availability',
-          builder: (c, s) => const AvailabilityScreen()),
       GoRoute(
           path: '/caregiver/profile',
           builder: (c, s) => CgProfileScreen(

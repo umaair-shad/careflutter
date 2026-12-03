@@ -152,7 +152,8 @@ List<InlineSpan> _buildInlineSpans(
           recognizer: TapGestureRecognizer()
             ..onTap = () {
               final uri = Uri.tryParse(href);
-              if (uri != null) {
+              const allowed = {'http', 'https', 'mailto', 'tel'};
+              if (uri != null && allowed.contains(uri.scheme.toLowerCase())) {
                 launchUrl(uri, mode: LaunchMode.externalApplication);
               }
             },

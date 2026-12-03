@@ -7,6 +7,7 @@ import '../../auth/domain/me.dart';
 import '../../settings/domain/notification_prefs.dart';
 import '../domain/address.dart';
 import '../domain/booking.dart';
+import '../domain/care_request.dart';
 import '../domain/caregiver_directory.dart';
 import '../domain/customer_enums.dart';
 import '../domain/dispute.dart';
@@ -216,15 +217,97 @@ class CustomerApi implements NotificationPrefsApi {
         return Paginated.fromJson(res.data!, NearbyCaregiver.fromJson);
       });
 
-  /// GET /promos/quote?code=&caregiverId=
-  Future<PromoQuote> promoQuote(String code, String caregiverId) =>
+  /// GET /promos/quote?code=&caregiverId=&offeredRate=
+  Future<PromoQuote> promoQuote(
+    String code,
+    String caregiverId, {
+    int? offeredRate,
+  }) =>
       _call(() async {
         final res = await _dio.get<Map<String, dynamic>>(
           '/promos/quote',
-          queryParameters: {'code': code, 'caregiverId': caregiverId},
+          queryParameters: _query({
+            'code': code,
+            'caregiverId': caregiverId,
+            'offeredRate': offeredRate,
+          }),
         );
         return PromoQuote.fromJson(res.data!);
       });
+
+  // ---- Unified Live Care Requests -----------------------------------------
+
+  /// GET /care-requests/fee-guide
+  Future<FeeGuide> feeGuide({
+    required Specialty specialty,
+    String? city,
+  }) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/care-requests/fee-guide',
+          queryParameters: _query({'specialty': specialty.wire, 'city': city}),
+        );
+        return FeeGuide.fromJson(res.data!);
+      });
+
+  /// POST /care-requests
+  Future<CareRequest> createCareRequest(CreateCareRequestInput dto) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/care-requests',
+          data: dto.toJson(),
+        );
+        return CareRequest.fromJson(res.data!);
+      });
+
+  /// GET /care-requests
+  Future<List<CareRequest>> listCareRequests() => _call(() async {
+        final res = await _dio.get<List<dynamic>>('/care-requests');
+        return _list(res.data, CareRequest.fromJson);
+      });
+
+  /// GET /care-requests/:id
+  Future<CareRequest> getCareRequest(String id) => _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>('/care-requests/$id');
+        return CareRequest.fromJson(res.data!);
+      });
+
+  /// PATCH /care-requests/:id/rate
+  Future<CareRequest> boostCareRequestRate(String id, int offeredRate) =>
+      _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/care-requests/$id/rate',
+          data: {'offeredRate': offeredRate},
+        );
+        return CareRequest.fromJson(res.data!);
+      });
+
+  /// PATCH /care-requests/:id/cancel
+  Future<CareRequest> cancelCareRequest(String id) => _call(() async {
+        final res =
+            await _dio.patch<Map<String, dynamic>>('/care-requests/$id/cancel');
+        return CareRequest.fromJson(res.data!);
+      });
+
+  /// POST /care-requests/:id/offers/:offerId/accept
+  Future<AcceptOfferResult> acceptCareOffer(
+    String requestId,
+    String offerId, {
+    String? replaceExistingBookingId,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/care-requests/$requestId/offers/$offerId/accept',
+          data: {
+            'replaceExistingBookingId': ?replaceExistingBookingId,
+          },
+        );
+        return AcceptOfferResult.fromJson(res.data!);
+      });
+
+  /// POST /care-requests/:id/offers/:offerId/decline
+  Future<void> declineCareOffer(String requestId, String offerId) => _call(() =>
+      _dio.post('/care-requests/$requestId/offers/$offerId/decline', data: {}));
 
   // ---- Bookings ------------------------------------------------------------
 
