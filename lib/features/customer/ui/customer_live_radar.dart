@@ -645,8 +645,6 @@ class _ActiveBroadcastHero extends ConsumerWidget {
 
     Future<void> promptRaiseFare() async {
       final currentPkr = (req.offeredRate / 100).round();
-      final ctrl = TextEditingController(text: '${currentPkr + 200}');
-      String? errText;
       final newPkr = await showModalBottomSheet<int>(
         context: context,
         isScrollControlled: true,
@@ -654,95 +652,8 @@ class _ActiveBroadcastHero extends ConsumerWidget {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        builder: (ctx) {
-          final sheetCare = ctx.care;
-          return StatefulBuilder(
-            builder: (sheetCtx, setSheetState) {
-              void submit() {
-                final v = int.tryParse(ctrl.text.trim());
-                if (v == null || v <= currentPkr) {
-                  setSheetState(() {
-                    errText =
-                        'Enter an amount higher than PKR $currentPkr';
-                  });
-                  return;
-                }
-                if (v > 500000) {
-                  setSheetState(() {
-                    errText = 'Enter an amount up to PKR 500,000';
-                  });
-                  return;
-                }
-                Navigator.of(sheetCtx).pop(v);
-              }
-
-              return Padding(
-                padding: EdgeInsets.fromLTRB(
-                  Space.lg,
-                  Space.md,
-                  Space.lg,
-                  MediaQuery.viewInsetsOf(sheetCtx).bottom + Space.xl,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: sheetCare.border,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: Space.md),
-                    const AppText(
-                      'Raise Fare',
-                      variant: TypeVariant.title,
-                      weight: AppFontWeight.extrabold,
-                    ),
-                    const SizedBox(height: 4),
-                    AppText(
-                      'Current offer: PKR $currentPkr',
-                      variant: TypeVariant.small,
-                      color: sheetCare.textMuted,
-                    ),
-                    const SizedBox(height: Space.lg),
-                    TextField(
-                      controller: ctrl,
-                      autofocus: true,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: (_) {
-                        if (errText != null) {
-                          setSheetState(() => errText = null);
-                        }
-                      },
-                      onSubmitted: (_) => submit(),
-                      decoration: InputDecoration(
-                        labelText: 'New offer (PKR)',
-                        prefixText: 'PKR ',
-                        errorText: errText,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: Space.lg),
-                    AppButton(
-                      label: 'Update Fare',
-                      block: true,
-                      onPressed: submit,
-                    ),
-                  ],
-                ),
-              );
-            },
-          );
-        },
+        builder: (_) => _RaiseFareSheet(currentPkr: currentPkr),
       );
-      ctrl.dispose();
       if (newPkr != null && newPkr > currentPkr) {
         onBoost((newPkr - currentPkr) * 100);
       }
@@ -865,6 +776,113 @@ class _ActiveBroadcastHero extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RaiseFareSheet extends StatefulWidget {
+  const _RaiseFareSheet({required this.currentPkr});
+  final int currentPkr;
+
+  @override
+  State<_RaiseFareSheet> createState() => _RaiseFareSheetState();
+}
+
+class _RaiseFareSheetState extends State<_RaiseFareSheet> {
+  late final TextEditingController _ctrl;
+  String? _errText;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: '${widget.currentPkr + 200}');
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = int.tryParse(_ctrl.text.trim());
+    if (v == null || v <= widget.currentPkr) {
+      setState(() {
+        _errText = 'Enter an amount higher than PKR ${widget.currentPkr}';
+      });
+      return;
+    }
+    if (v > 500000) {
+      setState(() {
+        _errText = 'Enter an amount up to PKR 500,000';
+      });
+      return;
+    }
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.md,
+        Space.lg,
+        MediaQuery.viewInsetsOf(context).bottom + Space.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: c.border,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          const AppText(
+            'Raise Fare',
+            variant: TypeVariant.title,
+            weight: AppFontWeight.extrabold,
+          ),
+          const SizedBox(height: 4),
+          AppText(
+            'Current offer: PKR ${widget.currentPkr}',
+            variant: TypeVariant.small,
+            color: c.textMuted,
+          ),
+          const SizedBox(height: Space.lg),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_errText != null) setState(() => _errText = null);
+            },
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'New offer (PKR)',
+              prefixText: 'PKR ',
+              errorText: _errText,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          AppButton(
+            label: 'Update Fare',
+            block: true,
+            onPressed: _submit,
           ),
         ],
       ),
