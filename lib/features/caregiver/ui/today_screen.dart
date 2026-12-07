@@ -47,11 +47,6 @@ final caregiverTodayProvider = FutureProvider.autoDispose<_TodayData>((ref) asyn
   );
 });
 
-String _period() {
-  final h = ServerClock.pktNow().hour;
-  return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
-}
-
 const _activeStatuses = {
   VisitStatus.enRoute,
   VisitStatus.checkedIn,
@@ -80,43 +75,49 @@ class TodayScreen extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final me = ref.watch(authControllerProvider.select((s) => s.me));
     final full = me?.fullName.trim() ?? '';
+    final c = context.care;
     final async = ref.watch(caregiverTodayProvider);
     final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
-    final topPad = MediaQuery.of(context).padding.top;
 
-    return RefreshIndicator(
-      color: context.care.brand(700),
-      onRefresh: () async {
-        ref.invalidate(caregiverTodayProvider);
-        ref.invalidate(caregiverRadarProvider);
-        ref.invalidate(caregiverHasLiveVisitProvider);
-        await ref.read(caregiverTodayProvider.future).catchError((_) => (
-              visits: <CaregiverVisitListItem>[],
-              requestCount: 0,
-              earnings: const Earnings(
-                availableAmount: 0,
-                availableCount: 0,
-                pendingAmount: 0,
-                pendingCount: 0,
-                lifetimeEarnings: 0,
-                lifetimeCommission: 0,
-                lifetimeVisits: 0,
-                recentPayoutRequests: [],
-              ),
-            ));
-      },
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          // The same shared header the customer role sees — one design, both roles.
-          HomeHeader(
-            name: full,
-            greeting: t('p4Caregiver.today.greeting', {'period': _period()}),
-            subtitle: t('p4Caregiver.today.subtitle'),
-            unreadCount: unread,
-            topPadding: topPad,
-            notificationRoute: '/caregiver/notifications',
-          ),
+    return ColoredBox(
+      color: c.headerBg,
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: c.bg,
+          child: RefreshIndicator(
+            color: c.brand(700),
+            onRefresh: () async {
+              ref.invalidate(caregiverTodayProvider);
+              ref.invalidate(caregiverRadarProvider);
+              ref.invalidate(caregiverHasLiveVisitProvider);
+              await ref.read(caregiverTodayProvider.future).catchError((_) => (
+                    visits: <CaregiverVisitListItem>[],
+                    requestCount: 0,
+                    earnings: const Earnings(
+                      availableAmount: 0,
+                      availableCount: 0,
+                      pendingAmount: 0,
+                      pendingCount: 0,
+                      lifetimeEarnings: 0,
+                      lifetimeCommission: 0,
+                      lifetimeVisits: 0,
+                      recentPayoutRequests: [],
+                    ),
+                  ));
+            },
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                // The same shared header the customer role sees — one design, both roles.
+                HomeHeader(
+                  name: full,
+                  greeting: '',
+                  subtitle: t('p4Caregiver.today.subtitle'),
+                  unreadCount: unread,
+                  topPadding: 0,
+                  notificationRoute: '/caregiver/notifications',
+                ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -131,6 +132,9 @@ class TodayScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+          ),
+        ),
       ),
     );
   }

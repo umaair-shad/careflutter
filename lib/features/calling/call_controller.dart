@@ -88,8 +88,13 @@ class CallState {
     required this.phase,
     this.callId,
     this.visitId,
+    this.teleconsultationId,
     this.peerName,
     this.peerPhotoUrl,
+    this.video = false,
+    this.cameraOff = false,
+    this.hasLocalVideo = false,
+    this.hasRemoteVideo = false,
     this.ringing = false,
     this.calleeOnline = false,
     this.reconnecting = false,
@@ -105,8 +110,13 @@ class CallState {
   final CallPhase phase;
   final String? callId;
   final String? visitId;
+  final String? teleconsultationId;
   final String? peerName;
   final String? peerPhotoUrl;
+  final bool video;
+  final bool cameraOff;
+  final bool hasLocalVideo;
+  final bool hasRemoteVideo;
 
   /// Caller side: the server acknowledged the invite and confirmed the callee
   /// is online and ringing. Drives the "ringing / waiting for answer" state.
@@ -150,8 +160,13 @@ class CallState {
     CallPhase? phase,
     String? callId,
     String? visitId,
+    String? teleconsultationId,
     String? peerName,
     String? peerPhotoUrl,
+    bool? video,
+    bool? cameraOff,
+    bool? hasLocalVideo,
+    bool? hasRemoteVideo,
     bool? ringing,
     bool? calleeOnline,
     bool? reconnecting,
@@ -165,8 +180,13 @@ class CallState {
       phase: phase ?? this.phase,
       callId: callId ?? this.callId,
       visitId: visitId ?? this.visitId,
+      teleconsultationId: teleconsultationId ?? this.teleconsultationId,
       peerName: peerName ?? this.peerName,
       peerPhotoUrl: peerPhotoUrl ?? this.peerPhotoUrl,
+      video: video ?? this.video,
+      cameraOff: cameraOff ?? this.cameraOff,
+      hasLocalVideo: hasLocalVideo ?? this.hasLocalVideo,
+      hasRemoteVideo: hasRemoteVideo ?? this.hasRemoteVideo,
       ringing: ringing ?? this.ringing,
       calleeOnline: calleeOnline ?? this.calleeOnline,
       reconnecting: reconnecting ?? this.reconnecting,
@@ -189,11 +209,11 @@ class CallState {
 class CallController extends Notifier<CallState> with WidgetsBindingObserver {
   RTCPeerConnection? _pc;
   MediaStream? _localStream;
-
-  /// Held purely to keep the inbound audio stream/track alive for the call's
-  /// duration so the native layer keeps routing it; never read back.
-  // ignore: unused_field
   MediaStream? _remoteStream;
+
+  final RTCVideoRenderer localRenderer = RTCVideoRenderer();
+  final RTCVideoRenderer remoteRenderer = RTCVideoRenderer();
+  bool _renderersReady = false;
 
   /// Offer held from a `call:incoming` until the user accepts.
   Map<String, dynamic>? _pendingOffer;
@@ -262,6 +282,11 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
       _cancelCallTimers();
       _backgroundTimer?.cancel();
       _disposeMedia();
+      if (_renderersReady) {
+        localRenderer.dispose();
+        remoteRenderer.dispose();
+        _renderersReady = false;
+      }
     });
 
     return const CallState.idle();
@@ -280,31 +305,73 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
   /// builds the peer connection, creates the offer and emits `call:invite`
   /// (the server resolves the callee from the visit — `calleeId` is omitted).
   Future<void> startCall(String visitId, {String? peerName, String? peerPhotoUrl}) async {
+    await _startCallInternal(
+      visitId: visitId,
+      peerName: peerName,
+      peerPhotoUrl: peerPhotoUrl,
+      video: false,
+    );
+  }
+
+  /// Places a WebRTC video (or audio) call for a Doctor Teleconsultation.
+  /// Mirrors web `call-context.tsx` `startCall({ teleconsultationId, calleeId, video: true })`.
+  Future<void> startTeleconsultCall({
+    required String teleconsultationId,
+    String? calleeId,
+    String? peerName,
+    String? peerPhotoUrl,
+    bool video = true,
+  }) async {
+    await _startCallInternal(
+      teleconsultationId: teleconsultationId,
+      calleeId: calleeId,
+      peerName: peerName,
+      peerPhotoUrl: peerPhotoUrl,
+      video: video,
+    );
+  }
+
+  Future<void> _startCallInternal({
+    String? visitId,
+    String? teleconsultationId,
+    String? calleeId,
+    String? peerName,
+    String? peerPhotoUrl,
+    required bool video,
+  }) async {
     if (state.phase != CallPhase.idle) return;
 
     if (!await _ensureMic()) {
       _flashEnded(CallEndReason.micPermission);
       return;
     }
+    var useVideo = video;
+    if (useVideo) {
+      final camOk = await _ensureCamera();
+      if (!camOk) useVideo = false;
+    }
 
     state = CallState(
       phase: CallPhase.outgoing,
       visitId: visitId,
+      teleconsultationId: teleconsultationId,
       peerName: peerName,
       peerPhotoUrl: peerPhotoUrl,
+      video: useVideo,
+      speakerOn: useVideo,
     );
 
-    // Give up if the server never acknowledges the invite (socket down, bad
-    // visit id, etc.). `call:outgoing` replaces this with the ring-window timer.
     _armRingTimer(_ringAckTimeout, _onRingTimedOut);
 
     try {
-      await _openPeerConnection();
+      await _openPeerConnection(video: useVideo);
       final offer = await _pc!.createOffer({});
       await _pc!.setLocalDescription(offer);
 
       _rt.emit('call:invite', {
-        'visitId': visitId,
+        'visitId': ?visitId,
+        'teleconsultationId': ?teleconsultationId,
+        'calleeId': ?calleeId,
         'callerName': ?peerName,
         'sdp': offer.toMap(),
       });
@@ -328,11 +395,20 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
       reject();
       return;
     }
+    var useVideo = state.video;
+    if (useVideo) {
+      final camOk = await _ensureCamera();
+      if (!camOk) useVideo = false;
+    }
 
-    state = state.copyWith(phase: CallPhase.connecting);
+    state = state.copyWith(
+      phase: CallPhase.connecting,
+      video: useVideo,
+      speakerOn: useVideo ? true : state.speakerOn,
+    );
 
     try {
-      await _openPeerConnection();
+      await _openPeerConnection(video: useVideo);
       await _pc!.setRemoteDescription(
         RTCSessionDescription(offer['sdp'] as String?, offer['type'] as String?),
       );
@@ -385,6 +461,30 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
       state = state.copyWith(speakerOn: next);
     } catch (e) {
       debugPrint('[call] setSpeakerphoneOn failed: $e');
+    }
+  }
+
+  /// Toggles the local camera video track on/off during a video call.
+  void toggleCamera() {
+    final stream = _localStream;
+    if (stream == null || !state.video) return;
+    final nextOff = !state.cameraOff;
+    for (final track in stream.getVideoTracks()) {
+      track.enabled = !nextOff;
+    }
+    state = state.copyWith(cameraOff: nextOff);
+  }
+
+  /// Flips between front and rear camera during a video call.
+  Future<void> switchCamera() async {
+    final stream = _localStream;
+    if (stream == null || !state.video) return;
+    final tracks = stream.getVideoTracks();
+    if (tracks.isEmpty) return;
+    try {
+      await Helper.switchCamera(tracks.first);
+    } catch (e) {
+      debugPrint('[call] switchCamera failed: $e');
     }
   }
 
@@ -446,13 +546,19 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
     }
 
     _pendingOffer = _asMap(d['sdp']);
+    final sdpText = _pendingOffer?['sdp'] as String? ?? '';
+    final isVideo = d['video'] == true ||
+        d['teleconsultationId'] != null ||
+        sdpText.contains('m=video');
     _remoteDescriptionSet = false;
     state = CallState(
       phase: CallPhase.incoming,
       callId: callId,
       visitId: d['visitId'] as String?,
+      teleconsultationId: d['teleconsultationId'] as String?,
       peerName: d['callerName'] as String?,
       peerPhotoUrl: d['callerPhotoUrl'] as String?,
+      video: isVideo,
     );
     // Safety net if call:missed/ended never reaches this device.
     _armRingTimer(_incomingTimeout, _onIncomingTimedOut);
@@ -530,16 +636,43 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
 
   // ---- Peer connection ------------------------------------------------------
 
-  Future<void> _openPeerConnection() async {
+  Future<void> _ensureRenderers() async {
+    if (_renderersReady) return;
+    await localRenderer.initialize();
+    await remoteRenderer.initialize();
+    _renderersReady = true;
+  }
+
+  Future<void> _openPeerConnection({required bool video}) async {
+    if (video) {
+      await _ensureRenderers();
+      try {
+        await Helper.setSpeakerphoneOn(true);
+      } catch (_) {}
+    }
     final iceServers = await ref.read(iceApiProvider).getIceServers();
     final pc = await createPeerConnection({
       'iceServers': iceServers,
       'sdpSemantics': 'unified-plan',
     });
 
-    final stream = await navigator.mediaDevices
-        .getUserMedia({'audio': true, 'video': false});
+    final stream = await navigator.mediaDevices.getUserMedia({
+      'audio': true,
+      'video': video
+          ? {
+              'facingMode': 'user',
+              'width': {'ideal': 640},
+              'height': {'ideal': 480},
+            }
+          : false,
+    });
     _localStream = stream;
+    if (video && _renderersReady) {
+      localRenderer.srcObject = stream;
+      state = state.copyWith(
+        hasLocalVideo: stream.getVideoTracks().isNotEmpty,
+      );
+    }
     for (final track in stream.getTracks()) {
       await pc.addTrack(track, stream);
     }
@@ -558,10 +691,14 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
 
     pc.onTrack = (event) {
       if (event.streams.isNotEmpty) {
-        // Holding the remote stream keeps the inbound audio track alive; on
-        // mobile the native layer routes it to the earpiece/speaker — no
-        // renderer is needed for an audio-only call.
         _remoteStream = event.streams.first;
+        if (_renderersReady && state.video) {
+          remoteRenderer.srcObject = _remoteStream;
+        }
+        if (event.track.kind == 'video' ||
+            (_remoteStream?.getVideoTracks().isNotEmpty ?? false)) {
+          state = state.copyWith(hasRemoteVideo: true);
+        }
       }
     };
 
@@ -752,6 +889,10 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
   }
 
   void _disposeMedia() {
+    if (_renderersReady) {
+      localRenderer.srcObject = null;
+      remoteRenderer.srcObject = null;
+    }
     final local = _localStream;
     if (local != null) {
       for (final track in local.getTracks()) {
@@ -782,6 +923,11 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
 
   Future<bool> _ensureMic() async {
     final status = await Permission.microphone.request();
+    return status.isGranted;
+  }
+
+  Future<bool> _ensureCamera() async {
+    final status = await Permission.camera.request();
     return status.isGranted;
   }
 }

@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,12 +72,6 @@ const _pkBanks = <String>[
 ];
 const _walletProviders = <String>[
   'JazzCash',
-  'Easypaisa',
-  'SadaPay',
-  'NayaPay',
-  'Zindigi',
-  'UPaisa',
-  'Konnect by HBL',
 ];
 
 String _rupees(int paisa) {
@@ -209,16 +202,18 @@ class _EarningsBody extends ConsumerWidget {
     }
     final ok = await showAppSheet<bool>(
       context: context,
-      title: t('p4CaregiverB.earnings.dialog.requestTitle'),
-      body: (_) => _RequestPayoutDialog(
-        accounts: accounts,
+      title: 'Withdraw earnings instantly',
+      body: (_) => _InstantWithdrawSheet(
+        account: accounts.first,
         available: earnings.availableAmount,
+        owedCommission: earnings.owedCommissionAmount,
+        delayMins: earnings.autoReleaseDelayMinutes,
       ),
     );
     if (ok == true && context.mounted) {
       ref.invalidate(caregiverEarningsProvider);
       ref.invalidate(caregiverPayoutsProvider);
-      AppToast.show(context, t('p4CaregiverB.earnings.payoutRequested'));
+      AppToast.show(context, 'Payout sent straight to your account.');
     }
   }
 
@@ -294,9 +289,50 @@ class _EarningsBody extends ConsumerWidget {
             onRequest: () => _requestPayout(context, ref, accounts),
           ),
         ),
+        if (earnings.owedCommissionAmount > 0) ...[
+          const SizedBox(height: Space.md),
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: context.care.accent(50),
+              borderRadius: BorderRadius.circular(Radii.card),
+              border: Border.all(color: context.care.accent(200)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const TintedIcon(
+                  icon: LucideIcons.triangleAlert,
+                  tone: IconTone.amber,
+                  size: 38,
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        'Commission owed from cash visits: ${_rupees(earnings.owedCommissionAmount)}',
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.bold,
+                        color: context.care.accent(800),
+                      ),
+                      const SizedBox(height: 2),
+                      AppText(
+                        'From ${earnings.owedCommissionCount} cash visit(s). Automatically deducted when you withdraw online earnings.',
+                        variant: TypeVariant.caption,
+                        color: context.care.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: Space.lg),
         // Four plain facts in one mint language (web parity):
-        // Available, Pending, Paid out, Commission.
+        // Available, Commission owed, Paid out, Platform commission.
         Row(
           children: [
             Expanded(
@@ -315,10 +351,10 @@ class _EarningsBody extends ConsumerWidget {
               child: Entrance(
                 delay: const Duration(milliseconds: 110),
                 child: _StatCard(
-                  icon: LucideIcons.clock,
+                  icon: LucideIcons.triangleAlert,
                   tone: IconTone.amber,
-                  label: t('p4CgEarn.stat.pending'),
-                  value: _rupees(earnings.pendingAmount),
+                  label: 'Commission owed',
+                  value: _rupees(earnings.owedCommissionAmount),
                 ),
               ),
             ),
@@ -354,12 +390,12 @@ class _EarningsBody extends ConsumerWidget {
         ),
         const SizedBox(height: Space.xl),
 
-        // Payout accounts.
+        // Single active payout account (JazzCash or Bank Account).
         _SectionHead(
-          title: t('p4CaregiverB.earnings.payoutAccounts'),
-          action: t('p4CaregiverB.earnings.addAccount'),
-          actionIcon: LucideIcons.plus,
-          onAction: () => _addAccount(context, ref),
+          title: 'Payout account',
+          action: accounts.isEmpty ? t('p4CaregiverB.earnings.addAccount') : null,
+          actionIcon: accounts.isEmpty ? LucideIcons.plus : null,
+          onAction: accounts.isEmpty ? () => _addAccount(context, ref) : null,
         ),
         const SizedBox(height: Space.md),
         accountsAsync.when(
@@ -373,20 +409,27 @@ class _EarningsBody extends ConsumerWidget {
               return _InfoPanel(
                 icon: LucideIcons.landmark,
                 tone: IconTone.blue,
-                text: t('p4CaregiverB.earnings.noAccounts'),
+                text: 'Add one JazzCash or Bank account to receive instant withdrawals.',
               );
             }
-            return _ListCard(
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var i = 0; i < items.length; i++)
-                  Entrance(
-                    delay: Duration(milliseconds: 70 * i),
-                    child: _AccountRow(
+                _ListCard(
+                  children: [
+                    _AccountRow(
                       t: t,
-                      account: items[i],
-                      onTap: () => _manageAccount(context, ref, items[i]),
+                      account: items.first,
+                      onTap: () => _manageAccount(context, ref, items.first),
                     ),
-                  ),
+                  ],
+                ),
+                const SizedBox(height: Space.xs),
+                AppText(
+                  'Only one payout account can be active at a time. Remove this account first to switch to another.',
+                  variant: TypeVariant.caption,
+                  color: context.care.textMuted,
+                ),
               ],
             );
           },
@@ -858,64 +901,37 @@ class _InfoPanel extends StatelessWidget {
   }
 }
 
-/// Requests a payout of a caregiver-entered amount (default = full available)
-/// to a chosen account.
-class _RequestPayoutDialog extends ConsumerStatefulWidget {
-  const _RequestPayoutDialog({required this.accounts, required this.available});
-  final List<PayoutAccount> accounts;
+/// Instant self-service withdrawal sheet (zero admin approval): shows gross
+/// available earnings, any owed cash-visit commission deduction, and net amount
+/// sent straight to the caregiver's single active JazzCash / Bank account.
+class _InstantWithdrawSheet extends ConsumerStatefulWidget {
+  const _InstantWithdrawSheet({
+    required this.account,
+    required this.available,
+    required this.owedCommission,
+    required this.delayMins,
+  });
+  final PayoutAccount account;
   final int available;
+  final int owedCommission;
+  final int delayMins;
 
   @override
-  ConsumerState<_RequestPayoutDialog> createState() =>
-      _RequestPayoutDialogState();
+  ConsumerState<_InstantWithdrawSheet> createState() =>
+      _InstantWithdrawSheetState();
 }
 
-class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
-  late String _accountId = widget.accounts.first.id;
-  late final TextEditingController _amount =
-      TextEditingController(text: _rupeesPlain(widget.available));
+class _InstantWithdrawSheetState extends ConsumerState<_InstantWithdrawSheet> {
   bool _busy = false;
   String? _error;
 
-  static String _rupeesPlain(int paisa) {
-    final r = paisa / 100;
-    return r == r.roundToDouble() ? r.round().toString() : r.toStringAsFixed(2);
-  }
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    super.dispose();
-  }
-
-  int? _parsePaisa() {
-    final raw = _amount.text.trim().replaceAll(',', '');
-    final rupees = double.tryParse(raw);
-    if (rupees == null) return null;
-    return (rupees * 100).round();
-  }
-
   Future<void> _submit() async {
-    final t = ref.read(translateProvider);
-    final paisa = _parsePaisa();
-    if (paisa == null || paisa <= 0) {
-      setState(() => _error = t('p4CgEarn.amountInvalid'));
-      return;
-    }
-    if (paisa > widget.available) {
-      setState(() => _error = t('p4CgEarn.amountTooHigh',
-          {'max': _rupees(widget.available)}));
-      return;
-    }
     setState(() {
       _error = null;
       _busy = true;
     });
     try {
-      await ref.read(caregiverApiProvider).requestPayout(
-            payoutAccountId: _accountId,
-            amount: paisa,
-          );
+      await ref.read(caregiverApiProvider).withdrawInstant();
       if (mounted) Navigator.of(context).pop(true);
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -930,70 +946,89 @@ class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
   Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
+    final deducted = widget.available < widget.owedCommission
+        ? widget.available
+        : widget.owedCommission;
+    final netSent = widget.available - deducted;
+
     return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppTextField(
-              label: t('p4CgEarn.amount'),
-              controller: _amount,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              prefix: Padding(
-                padding: const EdgeInsets.only(left: 14, right: 8),
-                child: Center(
-                  widthFactor: 1,
-                  child: AppText('Rs',
-                      weight: AppFontWeight.bold, color: c.textMuted),
-                ),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(Space.md),
+          decoration: BoxDecoration(
+            color: c.surfaceMuted,
+            borderRadius: BorderRadius.circular(Radii.card),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppText('Available online earnings',
+                      variant: TypeVariant.small, color: c.textMuted),
+                  AppText(_rupees(widget.available),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.bold,
+                      numeric: true),
+                ],
               ),
-              errorText: _error,
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-            ),
-            const SizedBox(height: Space.xs),
-            Row(
-              children: [
-                Expanded(
-                  child: AppText(
-                      t('p4CgEarn.maxHelper',
-                          {'max': _rupees(widget.available)}),
-                      variant: TypeVariant.caption,
-                      color: c.textMuted),
-                ),
-                InkWell(
-                  onTap: () => setState(() {
-                    _amount.text = _rupeesPlain(widget.available);
-                    _error = null;
-                  }),
-                  borderRadius: BorderRadius.circular(Radii.sm),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: AppText(t('p4CgEarn.useMax'),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.extrabold,
-                        color: c.brand(700)),
-                  ),
+              if (deducted > 0) ...[
+                const SizedBox(height: Space.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    AppText('Owed cash commission',
+                        variant: TypeVariant.small, color: c.accent(800)),
+                    AppText('- ${_rupees(deducted)}',
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.bold,
+                        color: c.accent(800),
+                        numeric: true),
+                  ],
                 ),
               ],
-            ),
-            const SizedBox(height: Space.lg),
-            AppSelectField<String>(
-              label: t('p4CaregiverB.earnings.dialog.payoutAccount'),
-              value: _accountId,
-              title: t('p4CaregiverB.earnings.dialog.chooseAccount'),
-              options: [
-                for (final a in widget.accounts)
-                  (value: a.id, label: '${a.accountTitle} · ${a.accountNumber}'),
-              ],
-              onChanged: (v) => setState(() => _accountId = v),
-            ),
-            const SizedBox(height: Space.xl),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: Divider(height: 1, color: c.border),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppText('Net sent now',
+                      variant: TypeVariant.body, weight: AppFontWeight.bold),
+                  AppText(_rupees(netSent),
+                      variant: TypeVariant.lead,
+                      weight: AppFontWeight.extrabold,
+                      color: c.brand(700),
+                      numeric: true),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        AppText(
+          'Destination: ${widget.account.provider} ${widget.account.accountNumber} (${widget.account.accountTitle})',
+          variant: TypeVariant.small,
+          weight: AppFontWeight.semibold,
+        ),
+        const SizedBox(height: Space.xs),
+        AppText(
+          'Verified automatically (${widget.delayMins} min after visit completion, no open dispute) and sent straight to your account — zero admin approval wait.',
+          variant: TypeVariant.caption,
+          color: c.textMuted,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: Space.sm),
+          AppText(_error!,
+              variant: TypeVariant.small,
+              color: c.feedback('danger600'),
+              weight: AppFontWeight.semibold),
+        ],
+        const SizedBox(height: Space.xl),
         Row(
           children: [
             Expanded(
@@ -1006,9 +1041,9 @@ class _RequestPayoutDialogState extends ConsumerState<_RequestPayoutDialog> {
             const SizedBox(width: Space.md),
             Expanded(
               child: AppButton(
-                label: _busy
-                    ? t('p4CaregiverB.earnings.dialog.requesting')
-                    : t('p4CaregiverB.earnings.dialog.confirm'),
+                label: netSent > 0
+                    ? 'Send ${_rupees(netSent)}'
+                    : 'Settle commission',
                 variant: ButtonVariant.primary,
                 loading: _busy,
                 onPressed: _busy ? null : _submit,

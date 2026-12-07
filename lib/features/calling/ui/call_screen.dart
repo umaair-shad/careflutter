@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/i18n/messages_provider.dart';
@@ -47,41 +48,164 @@ class CallScreen extends ConsumerWidget {
       child: Material(
         color: Colors.transparent,
         child: Container(
-          color: CareColors.brandFixed(900),
-          // SafeArea keeps every control below the notch/status bar; the extra
-          // top padding only starts *after* that inset, so the cutout stays clear.
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Space.xl, Space.xxxl, Space.xl, Space.xl),
-              child: Column(
-                children: [
-                  const Spacer(flex: 2),
-                  Avatar(
-                    name: name,
-                    photoUrl: state.peerPhotoUrl,
-                    size: 132,
-                    onDark: true,
-                    initialsVariant: TypeVariant.display,
+          color: state.video
+              ? const Color(0xFF0A1413)
+              : CareColors.brandFixed(900),
+          child: state.video
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (state.hasRemoteVideo)
+                      RTCVideoView(
+                        notifier.remoteRenderer,
+                        objectFit:
+                            RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                      )
+                    else
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Avatar(
+                              name: name,
+                              photoUrl: state.peerPhotoUrl,
+                              size: 112,
+                              onDark: true,
+                              initialsVariant: TypeVariant.display,
+                            ),
+                            const SizedBox(height: Space.lg),
+                            AppText(
+                              name,
+                              variant: TypeVariant.h2,
+                              weight: AppFontWeight.bold,
+                              color: const Color(0xFFFFFFFF),
+                              align: TextAlign.center,
+                            ),
+                            const SizedBox(height: Space.sm),
+                            _StatusLine(state: state, t: t),
+                          ],
+                        ),
+                      ),
+                    // Top gradient + peer name & timer
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(
+                            Space.lg, Space.md, Space.lg, Space.xl),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xAA000000), Color(0x00000000)],
+                          ),
+                        ),
+                        child: SafeArea(
+                          bottom: false,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AppText(
+                                      name,
+                                      variant: TypeVariant.title,
+                                      weight: AppFontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                    if (state.hasRemoteVideo)
+                                      _StatusLine(state: state, t: t),
+                                  ],
+                                ),
+                              ),
+                              if (state.hasLocalVideo && !state.cameraOff)
+                                ClipRRect(
+                                  borderRadius:
+                                      BorderRadius.circular(Radii.card),
+                                  child: Container(
+                                    width: 104,
+                                    height: 144,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF142423),
+                                      border: Border.all(
+                                        color: const Color(0x55FFFFFF),
+                                        width: 1.5,
+                                      ),
+                                      borderRadius:
+                                          BorderRadius.circular(Radii.card),
+                                    ),
+                                    child: RTCVideoView(
+                                      notifier.localRenderer,
+                                      mirror: true,
+                                      objectFit: RTCVideoViewObjectFit
+                                          .RTCVideoViewObjectFitCover,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Bottom gradient + video controls
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(
+                            Space.xl, Space.xl, Space.xl, Space.xl),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [Color(0xCC000000), Color(0x00000000)],
+                          ),
+                        ),
+                        child: SafeArea(
+                          top: false,
+                          child: _Controls(
+                              state: state, notifier: notifier, t: t),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        Space.xl, Space.xxxl, Space.xl, Space.xl),
+                    child: Column(
+                      children: [
+                        const Spacer(flex: 2),
+                        Avatar(
+                          name: name,
+                          photoUrl: state.peerPhotoUrl,
+                          size: 132,
+                          onDark: true,
+                          initialsVariant: TypeVariant.display,
+                        ),
+                        const SizedBox(height: Space.xl),
+                        AppText(
+                          name,
+                          variant: TypeVariant.h1,
+                          weight: AppFontWeight.bold,
+                          color: const Color(0xFFFFFFFF),
+                          align: TextAlign.center,
+                          maxLines: null,
+                        ),
+                        const SizedBox(height: Space.md),
+                        _StatusLine(state: state, t: t),
+                        const Spacer(flex: 3),
+                        _Controls(state: state, notifier: notifier, t: t),
+                        const SizedBox(height: Space.lg),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: Space.xl),
-                  AppText(
-                    name,
-                    variant: TypeVariant.h1,
-                    weight: AppFontWeight.bold,
-                    color: const Color(0xFFFFFFFF),
-                    align: TextAlign.center,
-                    maxLines: null,
-                  ),
-                  const SizedBox(height: Space.md),
-                  _StatusLine(state: state, t: t),
-                  const Spacer(flex: 3),
-                  _Controls(state: state, notifier: notifier, t: t),
-                  const SizedBox(height: Space.lg),
-                ],
-              ),
-            ),
-          ),
+                ),
         ),
       ),
     );
@@ -156,7 +280,7 @@ class _Controls extends StatelessWidget {
             onTap: notifier.reject,
           ),
           _RoundAction(
-            icon: LucideIcons.phone,
+            icon: state.video ? LucideIcons.video : LucideIcons.phone,
             label: t('p4Call.actions.accept'),
             color: const Color(0xFF15803D),
             onTap: notifier.accept,
@@ -181,15 +305,33 @@ class _Controls extends StatelessWidget {
               active: state.muted,
               onTap: ended ? null : notifier.toggleMute,
             ),
-            const SizedBox(width: Space.xxxl),
-            _ToggleAction(
-              icon: state.speakerOn
-                  ? LucideIcons.volume2
-                  : LucideIcons.volume1,
-              label: t('p4Call.actions.speaker'),
-              active: state.speakerOn,
-              onTap: ended ? null : notifier.toggleSpeaker,
-            ),
+            if (state.video) ...[
+              const SizedBox(width: Space.xl),
+              _ToggleAction(
+                icon:
+                    state.cameraOff ? LucideIcons.videoOff : LucideIcons.video,
+                label: state.cameraOff ? 'Cam off' : 'Camera',
+                active: state.cameraOff,
+                onTap: ended ? null : notifier.toggleCamera,
+              ),
+              const SizedBox(width: Space.xl),
+              _ToggleAction(
+                icon: LucideIcons.switchCamera,
+                label: 'Flip',
+                active: false,
+                onTap: ended || state.cameraOff ? null : notifier.switchCamera,
+              ),
+            ] else ...[
+              const SizedBox(width: Space.xxxl),
+              _ToggleAction(
+                icon: state.speakerOn
+                    ? LucideIcons.volume2
+                    : LucideIcons.volume1,
+                label: t('p4Call.actions.speaker'),
+                active: state.speakerOn,
+                onTap: ended ? null : notifier.toggleSpeaker,
+              ),
+            ],
           ],
         ),
         const SizedBox(height: Space.xxxl),

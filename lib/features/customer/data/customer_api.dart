@@ -20,6 +20,7 @@ import '../domain/payment.dart';
 import '../domain/profile.dart';
 import '../domain/review.dart';
 import '../domain/safety.dart';
+import '../domain/teleconsultation.dart';
 import '../domain/visit.dart';
 import '../domain/visit_location.dart';
 
@@ -485,18 +486,81 @@ class CustomerApi implements NotificationPrefsApi {
         return Uint8List.fromList(res.data ?? const []);
       });
 
+  // ---- Teleconsultations (Doctor-only) -------------------------------------
+
+  /// GET /teleconsultations/doctors
+  Future<List<TeleconsultDoctor>> listTeleconsultDoctors() => _call(() async {
+        final res = await _dio
+            .get<Map<String, dynamic>>('/teleconsultations/doctors');
+        return _list(res.data?['items'], TeleconsultDoctor.fromJson);
+      });
+
+  /// GET /teleconsultations
+  Future<List<TeleconsultationSummary>> listMyTeleconsultations() =>
+      _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/teleconsultations',
+          queryParameters: {'limit': 30},
+        );
+        return _list(res.data?['items'], TeleconsultationSummary.fromJson);
+      });
+
+  /// POST /teleconsultations
+  Future<CreateTeleconsultationResult> createTeleconsultation({
+    required String doctorId,
+    required String patientId,
+    required String mode,
+    String? scheduledStartAt,
+    required String chiefComplaint,
+    required bool consentAccepted,
+    required String paymentMethod,
+    String? promoCode,
+    String? mobileNumber,
+    String? cnicLast6,
+  }) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/teleconsultations',
+          data: {
+            'doctorId': doctorId,
+            'patientId': patientId,
+            'mode': mode,
+            'scheduledStartAt': ?scheduledStartAt,
+            'chiefComplaint': chiefComplaint,
+            'consentAccepted': consentAccepted,
+            'paymentMethod': paymentMethod,
+            if (promoCode != null && promoCode.isNotEmpty)
+              'promoCode': promoCode,
+            if (mobileNumber != null && mobileNumber.isNotEmpty)
+              'mobileNumber': mobileNumber,
+            if (cnicLast6 != null && cnicLast6.isNotEmpty)
+              'cnicLast6': cnicLast6,
+          },
+        );
+        return CreateTeleconsultationResult.fromJson(res.data!);
+      });
+
   // ---- Payments ------------------------------------------------------------
 
-  /// POST /customer/payments. CASH returns the bare payment; a gateway method
-  /// returns the payment plus a checkout URL.
+  /// POST /customer/payments. CASH returns the bare payment; JAZZCASH with
+  /// mobile+CNIC settles directly via MWALLET; CARD returns a checkout form/URL.
   Future<InitiatePaymentResult> initiatePayment({
     required String visitId,
     required PaymentMethod method,
+    String? mobileNumber,
+    String? cnicLast6,
   }) =>
       _call(() async {
         final res = await _dio.post<Map<String, dynamic>>(
           '/customer/payments',
-          data: {'visitId': visitId, 'method': method.wire},
+          data: {
+            'visitId': visitId,
+            'method': method.wire,
+            if (mobileNumber != null && mobileNumber.isNotEmpty)
+              'mobileNumber': mobileNumber,
+            if (cnicLast6 != null && cnicLast6.isNotEmpty)
+              'cnicLast6': cnicLast6,
+          },
         );
         return InitiatePaymentResult.fromJson(res.data!);
       });

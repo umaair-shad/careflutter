@@ -19,6 +19,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/emergency_services.dart';
+import '../../../shared/widgets/hosted_checkout_sheet.dart';
 import '../../../shared/widgets/map_embed.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/segmented.dart';
@@ -768,7 +769,9 @@ class VisitPaymentPanel extends ConsumerStatefulWidget {
 
 class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
     with WidgetsBindingObserver {
-  PaymentMethod _method = PaymentMethod.cash;
+  PaymentMethod _method = PaymentMethod.jazzcash;
+  final _jcMobile = TextEditingController();
+  final _jcCnic = TextEditingController();
   bool _busy = false;
   String? _launchedPaymentId;
 
@@ -781,6 +784,8 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _jcMobile.dispose();
+    _jcCnic.dispose();
     super.dispose();
   }
 
@@ -888,17 +893,48 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
 
   Future<void> _pay() async {
     final t = ref.read(translateProvider);
+    final mobileDigits = _jcMobile.text.replaceAll(RegExp(r'\D'), '');
+    final cnicDigits = _jcCnic.text.replaceAll(RegExp(r'\D'), '');
+    if (_method == PaymentMethod.jazzcash &&
+        (mobileDigits.length < 10 || cnicDigits.length != 6)) {
+      AppToast.show(
+        context,
+        'Enter your JazzCash mobile number (03XXXXXXXXX) and last 6 digits of CNIC.',
+        error: true,
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final res = await ref
-          .read(customerApiProvider)
-          .initiatePayment(visitId: widget.visitId, method: _method);
+      final res = await ref.read(customerApiProvider).initiatePayment(
+            visitId: widget.visitId,
+            method: _method,
+            mobileNumber:
+                _method == PaymentMethod.jazzcash ? mobileDigits : null,
+            cnicLast6: _method == PaymentMethod.jazzcash ? cnicDigits : null,
+          );
       if (!mounted) return;
-      if (res.checkoutUrl != null) {
+      if (res.checkoutForm != null) {
+        final paid = await HostedCheckoutSheet.open(
+          context,
+          actionUrl: res.checkoutForm!.actionUrl,
+          fields: res.checkoutForm!.fields,
+          title: 'JazzCash Card Checkout',
+        );
+        if (mounted && paid == true) {
+          AppToast.show(context, t('p4Pay.pay.paymentVerified'));
+        } else if (mounted && paid == false) {
+          AppToast.show(context, t('p4Pay.pay.paymentCancelled'), error: true);
+        }
+      } else if (res.checkoutUrl != null) {
         _launchedPaymentId = res.payment.id;
         final uri = Uri.parse(res.checkoutUrl!);
         await launchUrl(uri, mode: LaunchMode.externalApplication);
         if (mounted) AppToast.show(context, t('p4Pay.pay.checkoutOpened'));
+      } else if (res.payment.status == 'PAID') {
+        AppToast.show(context, t('p4Pay.pay.paymentVerified'));
+      } else if (res.pendingMessage != null) {
+        AppToast.show(context, res.pendingMessage!);
       } else {
         AppToast.show(context, t('p4Pay.pay.cashStarted'));
       }
@@ -1043,7 +1079,7 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
       );
     }
 
-    // No payment yet — clean 2-card method selector (Cash / Card) matching our theme.
+    // No payment yet — clean 3-card selector (JazzCash / Bank Card / Cash).
     return _wrap(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1056,47 +1092,63 @@ class _VisitPaymentPanelState extends ConsumerState<VisitPaymentPanel>
             children: [
               Expanded(
                 child: _PayMethodCard(
-                  icon: LucideIcons.banknote,
-                  label: t('p4Pay.pay.cash'),
-                  selected: _method == PaymentMethod.cash,
-                  onTap: () => setState(() => _method = PaymentMethod.cash),
+                  icon: LucideIcons.smartphone,
+                  label: t('p4Pay.pay.jazzcash'),
+                  selected: _method == PaymentMethod.jazzcash,
+                  onTap: () => setState(() => _method = PaymentMethod.jazzcash),
                 ),
               ),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: _PayMethodCard(
                   icon: LucideIcons.creditCard,
-                  label: t('p4Pay.pay.card'),
+                  label: 'Bank card',
                   selected: _method == PaymentMethod.card,
                   onTap: () => setState(() => _method = PaymentMethod.card),
                 ),
               ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: _PayMethodCard(
+                  icon: LucideIcons.banknote,
+                  label: t('p4Pay.pay.cash'),
+                  selected: _method == PaymentMethod.cash,
+                  onTap: () => setState(() => _method = PaymentMethod.cash),
+                ),
+              ),
             ],
           ),
+          if (_method == PaymentMethod.jazzcash) ...[
+            const SizedBox(height: Space.md),
+            AppTextField(
+              label: 'JazzCash mobile number',
+              hint: '03123456789',
+              controller: _jcMobile,
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: Space.sm),
+            AppTextField(
+              label: 'CNIC (last 6 digits)',
+              hint: '345678',
+              controller: _jcCnic,
+              keyboardType: TextInputType.number,
+            ),
+          ],
           const SizedBox(height: Space.md),
           AppButton(
             label: _method == PaymentMethod.cash
                 ? t('p4Pay.pay.payCash')
-                : t('p4Pay.pay.payCard'),
+                : _method == PaymentMethod.jazzcash
+                    ? 'Pay ${_rupees(_amount)} via JazzCash'
+                    : 'Pay ${_rupees(_amount)} by Bank Card',
             icon: _method == PaymentMethod.cash
                 ? LucideIcons.banknote
-                : LucideIcons.creditCard,
+                : _method == PaymentMethod.jazzcash
+                    ? LucideIcons.smartphone
+                    : LucideIcons.creditCard,
             block: true,
             loading: _busy,
             onPressed: _busy ? null : _pay,
-          ),
-          const SizedBox(height: Space.sm),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(LucideIcons.smartphone, size: 12, color: c.textSubtle),
-              const SizedBox(width: 5),
-              AppText(
-                '${t('p4Pay.pay.jazzcash')} & ${t('p4Pay.pay.easypaisa')} · ${t('p4Pay.pay.comingSoon')}',
-                variant: TypeVariant.caption,
-                color: c.textMuted,
-              ),
-            ],
           ),
         ],
       ),

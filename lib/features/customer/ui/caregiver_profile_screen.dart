@@ -12,6 +12,7 @@ import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/avatar_photo_editor.dart';
 import '../../../shared/widgets/premium.dart';
@@ -19,11 +20,31 @@ import '../../../shared/widgets/states.dart';
 import '../data/customer_providers.dart';
 import '../domain/booking.dart';
 import '../domain/caregiver_directory.dart';
+import '../domain/teleconsultation.dart';
 import '../domain/visit.dart';
+import 'teleconsult_booking_sheet.dart';
 
 final caregiverProfileProvider = FutureProvider.autoDispose
     .family<PublicCaregiver, String>((ref, id) {
   return ref.watch(customerApiProvider).getCaregiver(id);
+});
+
+final _teleconsultDoctorsProvider =
+    FutureProvider.autoDispose<List<TeleconsultDoctor>>((ref) async {
+  try {
+    return await ref.watch(customerApiProvider).listTeleconsultDoctors();
+  } catch (_) {
+    return const [];
+  }
+});
+
+final _myTeleconsultsProvider =
+    FutureProvider.autoDispose<List<TeleconsultationSummary>>((ref) async {
+  try {
+    return await ref.watch(customerApiProvider).listMyTeleconsultations();
+  } catch (_) {
+    return const [];
+  }
 });
 
 String specialtyLabel(Translate t, String s) => switch (s) {
@@ -158,8 +179,17 @@ class CaregiverProfileScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: Space.md),
                         ],
-                        // 4. Your Past Visits with this Caregiver
-                        _RecentVisits(t: t, caregiverId: caregiverId),
+                        // 4. Video Teleconsultation card (doctors only)
+                        if (cg.specialty == 'DOCTOR') ...[
+                          _TeleconsultDoctorCard(doctorId: caregiverId),
+                          const SizedBox(height: Space.md),
+                        ],
+                        // 5. Your Past Visits & Teleconsultations with this Caregiver
+                        _RecentVisits(
+                          t: t,
+                          caregiverId: caregiverId,
+                          isDoctor: cg.specialty == 'DOCTOR',
+                        ),
                       ],
                     ),
                   ),
@@ -701,35 +731,172 @@ class _StatGrid extends StatelessWidget {
   }
 }
 
-/// Recent visits the customer has had with this caregiver, derived from the
-/// existing bookings provider (matched on `caregiverId`). Hidden when none.
+/// Video teleconsultation card shown on a doctor's profile screen when the
+/// doctor has teleconsultation enabled. Opens [TeleconsultBookingSheet].
+class _TeleconsultDoctorCard extends ConsumerWidget {
+  const _TeleconsultDoctorCard({required this.doctorId});
+  final String doctorId;
+
+  String _rupees(int paisa) {
+    final r = (paisa / 100).round();
+    final s = r.abs().toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+      buf.write(s[i]);
+    }
+    return 'Rs $buf';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final doctors = ref.watch(_teleconsultDoctorsProvider).asData?.value;
+    if (doctors == null) return const SizedBox.shrink();
+    TeleconsultDoctor? doc;
+    for (final d in doctors) {
+      if (d.id == doctorId) {
+        doc = d;
+        break;
+      }
+    }
+    if (doc == null) return const SizedBox.shrink();
+    final target = doc;
+
+    return Container(
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: c.brand(200)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(LucideIcons.video, size: 19, color: c.brand(700)),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        AppText('Video teleconsultation',
+                            weight: AppFontWeight.bold),
+                        if (target.teleconsultAvailableNow) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: c.feedback('success50'),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: AppText(
+                              'Online',
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: c.feedback('success700'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    AppText(
+                      '${target.teleconsultDurationMin} min video call · digital prescription',
+                      variant: TypeVariant.caption,
+                      color: c.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              AppText(
+                _rupees(target.teleconsultRate),
+                variant: TypeVariant.lead,
+                weight: AppFontWeight.extrabold,
+                color: c.brand(700),
+                numeric: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          AppButton(
+            label: 'Book video consult',
+            icon: LucideIcons.video,
+            variant: ButtonVariant.secondary,
+            block: true,
+            onPressed: () async {
+              final ok = await showAppSheet<bool>(
+                context: context,
+                title: 'Video teleconsultation',
+                body: (_) => TeleconsultBookingSheet(doctor: target),
+              );
+              if (ok == true) {
+                ref.invalidate(_myTeleconsultsProvider);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recent visits & teleconsultations the customer has had with this caregiver.
 class _RecentVisits extends ConsumerWidget {
-  const _RecentVisits({required this.t, required this.caregiverId});
+  const _RecentVisits({
+    required this.t,
+    required this.caregiverId,
+    this.isDoctor = false,
+  });
   final Translate t;
   final String caregiverId;
+  final bool isDoctor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final bookings = ref.watch(customerBookingsProvider).value;
-    if (bookings == null) return const SizedBox.shrink();
+    final teleconsults = isDoctor
+        ? (ref.watch(_myTeleconsultsProvider).asData?.value ?? const [])
+            .where((tc) => tc.doctorId == caregiverId)
+            .toList()
+        : const <TeleconsultationSummary>[];
+    if (bookings == null && teleconsults.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     final rows = <({Visit v, Booking b})>[];
-    for (final item in bookings) {
+    for (final item in bookings ?? const <CustomerBookingListItem>[]) {
       if (item.booking.caregiverId != caregiverId) continue;
       for (final v in item.visits) {
         rows.add((v: v, b: item.booking));
       }
     }
-    if (rows.isEmpty) return const SizedBox.shrink();
+    if (rows.isEmpty && teleconsults.isEmpty) return const SizedBox.shrink();
     rows.sort((a, b) => b.v.scheduledDate.compareTo(a.v.scheduledDate));
-    final recent = rows.take(3).toList();
+    final recentVisits = rows.take(3).toList();
+    final recentTc = teleconsults.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(
-            title: t('p4Lists.caregiverProfile.recentVisitsTitle')),
+          title: isDoctor
+              ? 'Recent visits & teleconsultations'
+              : t('p4Lists.caregiverProfile.recentVisitsTitle'),
+        ),
         Container(
           decoration: BoxDecoration(
             color: c.surface,
@@ -738,19 +905,92 @@ class _RecentVisits extends ConsumerWidget {
           ),
           child: Column(
             children: [
-              for (var i = 0; i < recent.length; i++) ...[
+              for (var i = 0; i < recentVisits.length; i++) ...[
                 if (i > 0)
                   Divider(
                       height: 1,
                       color: c.border,
                       indent: Space.lg,
                       endIndent: Space.lg),
-                _RecentVisitRow(t: t, v: recent[i].v),
+                _RecentVisitRow(t: t, v: recentVisits[i].v),
+              ],
+              for (var i = 0; i < recentTc.length; i++) ...[
+                if (recentVisits.isNotEmpty || i > 0)
+                  Divider(
+                      height: 1,
+                      color: c.border,
+                      indent: Space.lg,
+                      endIndent: Space.lg),
+                _RecentTeleconsultRow(tc: recentTc[i]),
               ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RecentTeleconsultRow extends StatelessWidget {
+  const _RecentTeleconsultRow({required this.tc});
+  final TeleconsultationSummary tc;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    final dt = DateTime.tryParse(tc.scheduledStartAt ?? tc.createdAt)?.toLocal();
+    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final dateText = dt != null ? '${dt.day} ${m[dt.month - 1]}' : tc.createdAt;
+    return InkWell(
+      onTap: () => context.push('/customer/teleconsultation/${tc.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
+            child: Icon(LucideIcons.video, size: 19, color: c.brand(700)),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText(dateText, weight: AppFontWeight.bold, maxLines: 1),
+                const SizedBox(height: 1),
+                AppText(
+                  'Video consult · ${tc.mode == 'INSTANT' ? 'Instant' : 'Scheduled'}',
+                  variant: TypeVariant.small,
+                  color: c.textMuted,
+                  maxLines: 1,
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.brand(50),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: AppText(
+              tc.status.replaceAll('_', ' '),
+              variant: TypeVariant.caption,
+              weight: AppFontWeight.bold,
+              color: c.brand(700),
+            ),
+          ),
+          const SizedBox(width: Space.xs),
+          Icon(LucideIcons.chevronRight, size: 16, color: c.textMuted),
+        ],
+      ),
+      ),
     );
   }
 }

@@ -91,6 +91,13 @@ class MoreScreen extends ConsumerWidget {
               children: [
                 const _SectionHeader('WORK'),
                 _MenuGroup(children: [
+                  if (specialty == Specialty.doctor)
+                    _MenuRow(
+                        icon: LucideIcons.video,
+                        iconTone: IconTone.emerald,
+                        label: 'Video Teleconsultations',
+                        onTap: () =>
+                            context.push('/caregiver/teleconsultations')),
                   _MenuRow(
                       icon: LucideIcons.wallet,
                       iconTone: IconTone.emerald,

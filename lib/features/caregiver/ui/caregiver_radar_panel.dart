@@ -1244,7 +1244,7 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                   const SizedBox(width: Space.sm),
                   Expanded(
                     child: AppButton(
-                      label: t('p4Caregiver.radar.accept'),
+                      label: 'Offer ${_formatPkr(req.offeredRate)}',
                       loading: _sending,
                       onPressed: _sending
                           ? null

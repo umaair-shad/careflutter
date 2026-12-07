@@ -38,34 +38,40 @@ class HomeScreen extends ConsumerWidget {
     final activeRequest = ref.watch(customerActiveRequestProvider).value;
     final firstName = (me?.fullName.trim() ?? '').split(' ').first;
 
-    return RefreshIndicator(
-      color: c.brand(700),
-      onRefresh: () async {
-        ref.invalidate(customerBookingsProvider);
-        ref.invalidate(customerActiveRequestProvider);
-        ref.invalidate(customerBookingGuardProvider);
-        ref.invalidate(customerAddressesProvider);
-        ref.invalidate(customerPatientsProvider);
-        ref.invalidate(customerUnreadCountProvider);
-        await Future.wait([
-          ref.read(authControllerProvider.notifier).reloadMe(),
-          ref
-              .read(customerBookingsProvider.future)
-              .catchError((_) => <CustomerBookingListItem>[]),
-        ]);
-      },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        children: [
-          HomeHeader(
-            name: firstName,
-            greeting: t('customerA.home.greeting', {'period': _period()}),
-            subtitle: '',
-            unreadCount: unread,
-            topPadding: MediaQuery.of(context).padding.top,
-            notificationRoute: '/customer/notifications',
-          ),
+    return ColoredBox(
+      color: c.headerBg,
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: c.bg,
+          child: RefreshIndicator(
+            color: c.brand(700),
+            onRefresh: () async {
+              ref.invalidate(customerBookingsProvider);
+              ref.invalidate(customerActiveRequestProvider);
+              ref.invalidate(customerBookingGuardProvider);
+              ref.invalidate(customerAddressesProvider);
+              ref.invalidate(customerPatientsProvider);
+              ref.invalidate(customerUnreadCountProvider);
+              await Future.wait([
+                ref.read(authControllerProvider.notifier).reloadMe(),
+                ref
+                    .read(customerBookingsProvider.future)
+                    .catchError((_) => <CustomerBookingListItem>[]),
+              ]);
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: [
+                HomeHeader(
+                  name: firstName,
+                  greeting: '',
+                  subtitle: '',
+                  unreadCount: unread,
+                  topPadding: 0,
+                  notificationRoute: '/customer/notifications',
+                ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -100,13 +106,11 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+          ),
+        ),
+      ),
     );
   }
-}
-
-String _period() {
-  final h = DateTime.now().hour;
-  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
 }
 
 class _PrimaryRequestCta extends StatelessWidget {

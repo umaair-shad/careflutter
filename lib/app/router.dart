@@ -32,6 +32,9 @@ import '../features/caregiver/ui/cg_profile_screen.dart';
 import '../features/caregiver/ui/cg_visit_detail_screen.dart';
 import '../features/caregiver/ui/earnings_screen.dart';
 import '../features/caregiver/ui/reports_screen.dart';
+import '../features/teleconsultation/ui/customer_teleconsult_detail_screen.dart';
+import '../features/teleconsultation/ui/doctor_teleconsult_detail_screen.dart';
+import '../features/teleconsultation/ui/doctor_teleconsults_screen.dart';
 import '../features/chat/ui/chat_thread_screen.dart';
 import '../features/legal/ui/about_screen.dart';
 import '../features/legal/ui/privacy_screen.dart';
@@ -165,6 +168,12 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
           path: '/customer/payments', builder: (c, s) => const PaymentsScreen()),
       GoRoute(
+        path: '/customer/teleconsultation/:id',
+        builder: (c, s) => CustomerTeleconsultDetailScreen(
+          id: s.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
           path: '/customer/notifications',
           builder: (c, s) => const NotificationsScreen()),
       GoRoute(
@@ -205,6 +214,16 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
           path: '/caregiver/earnings',
           builder: (c, s) => const EarningsScreen()),
+      GoRoute(
+        path: '/caregiver/teleconsultations',
+        builder: (c, s) => const DoctorTeleconsultsScreen(),
+      ),
+      GoRoute(
+        path: '/caregiver/teleconsultation/:id',
+        builder: (c, s) => DoctorTeleconsultDetailScreen(
+          id: s.pathParameters['id']!,
+        ),
+      ),
       GoRoute(
           path: '/caregiver/profile',
           builder: (c, s) => CgProfileScreen(

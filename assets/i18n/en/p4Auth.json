@@ -14,7 +14,7 @@
     "sentTo": "Sent on WhatsApp to {phone}",
     "verifyBadge": "Verify your number",
     "doorstepBadge": "Care at your doorstep",
-    "invalidPhone": "Enter a valid Pakistani WhatsApp number (03xx xxxxxxx)",
+    "invalidPhone": "Enter a valid Pakistani WhatsApp number (300 xxxxxxx)",
     "adminDialogTitle": "Admin login is on web only",
     "adminDialogBody": "Admin accounts are managed on the CareSaath web console. Please sign in on the web, or use a Customer or Caregiver number in this app.",
     "adminDialogAction": "Use another number"

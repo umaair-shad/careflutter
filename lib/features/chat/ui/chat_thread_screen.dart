@@ -526,11 +526,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: t('p4Chat.thread.call'),
-            icon: Icon(LucideIcons.phone, color: c.primaryText),
-            onPressed: _startCall,
-          ),
+          if (canSend)
+            IconButton(
+              tooltip: t('p4Chat.thread.call'),
+              icon: Icon(LucideIcons.phone, color: c.primaryText),
+              onPressed: _startCall,
+            ),
         ],
       ),
       body: Column(

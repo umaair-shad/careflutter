@@ -115,24 +115,49 @@ class CustomerPaymentWithVisit {
       );
 }
 
-/// POST `/customer/payments` response (`InitiatePaymentResult`). CASH returns
-/// the bare [CustomerPayment] ([checkoutUrl] is null); a gateway method returns
-/// the payment plus a hosted-checkout URL the customer is redirected to.
+/// Signed HTML form payload for JazzCash Hosted Checkout (Bank Cards).
+class HostedCheckoutForm {
+  const HostedCheckoutForm({required this.actionUrl, required this.fields});
+
+  final String actionUrl;
+  final Map<String, String> fields;
+
+  factory HostedCheckoutForm.fromJson(Map<String, dynamic> j) {
+    final raw = (j['fields'] as Map<String, dynamic>?) ?? const {};
+    return HostedCheckoutForm(
+      actionUrl: j['actionUrl'] as String? ?? '',
+      fields: raw.map((k, v) => MapEntry(k, v?.toString() ?? '')),
+    );
+  }
+}
+
+/// POST `/customer/payments` response (`InitiatePaymentResult`).
 class InitiatePaymentResult {
-  const InitiatePaymentResult({required this.payment, this.checkoutUrl});
+  const InitiatePaymentResult({
+    required this.payment,
+    this.checkoutUrl,
+    this.checkoutForm,
+    this.pendingMessage,
+  });
 
   final CustomerPayment payment;
   final String? checkoutUrl;
+  final HostedCheckoutForm? checkoutForm;
+  final String? pendingMessage;
 
-  bool get requiresCheckout => checkoutUrl != null;
+  bool get requiresCheckout => checkoutUrl != null || checkoutForm != null;
 
   factory InitiatePaymentResult.fromJson(Map<String, dynamic> j) {
-    // Gateway shape: { payment, checkoutUrl }. Cash shape: the bare payment row.
-    if (j['checkoutUrl'] != null && j['payment'] is Map) {
+    if (j['payment'] is Map) {
       return InitiatePaymentResult(
         payment:
             CustomerPayment.fromJson(j['payment'] as Map<String, dynamic>),
         checkoutUrl: j['checkoutUrl'] as String?,
+        checkoutForm: j['checkoutForm'] is Map
+            ? HostedCheckoutForm.fromJson(
+                j['checkoutForm'] as Map<String, dynamic>)
+            : null,
+        pendingMessage: j['pendingMessage'] as String?,
       );
     }
     return InitiatePaymentResult(payment: CustomerPayment.fromJson(j));

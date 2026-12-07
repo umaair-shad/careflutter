@@ -1083,6 +1083,15 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             onPressed: _busy ? null : _checkIn,
           ),
         );
+        buttons.add(
+          AppButton(
+            label: t('p4Caregiver.detail.cancelBookingAction'),
+            icon: LucideIcons.x,
+            variant: ButtonVariant.dangerOutline,
+            block: true,
+            onPressed: _busy ? null : () => _cancelConfirmedBooking(detail),
+          ),
+        );
       case VisitStatus.checkedIn:
       case VisitStatus.inProgress:
         buttons.add(

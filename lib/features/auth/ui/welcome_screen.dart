@@ -81,8 +81,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: Space.xl),
-                  _Headline(t('mobile.welcome.tagline')),
                 ],
               ),
             ),
@@ -162,38 +160,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Headline extends StatelessWidget {
-  const _Headline(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    // Paint the trailing "at home." / last clause in gold where present.
-    final idx = text.lastIndexOf(',');
-    final head = idx > 0 ? text.substring(0, idx + 1) : text;
-    final tail = idx > 0 ? text.substring(idx + 1) : '';
-    return Text.rich(
-      TextSpan(
-        style: TextStyle(
-          fontFamily: kFontFamily,
-          fontSize: 30,
-          height: 1.15,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          color: Colors.white,
-        ),
-        children: [
-          TextSpan(text: head),
-          if (tail.isNotEmpty)
-            TextSpan(
-                text: tail,
-                style: TextStyle(color: CareColors.accentFixed(400))),
         ],
       ),
     );

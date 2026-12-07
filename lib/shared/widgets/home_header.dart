@@ -111,14 +111,16 @@ class HomeHeader extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: Space.xl),
-                    AppText('$greeting,',
-                        variant: TypeVariant.title,
-                        weight: AppFontWeight.regular,
-                        color: c.headerMuted,
-                        maxLines: 2),
+                    if (greeting.trim().isNotEmpty || name.isNotEmpty)
+                      const SizedBox(height: Space.lg),
+                    if (greeting.trim().isNotEmpty)
+                      AppText('$greeting,',
+                          variant: TypeVariant.title,
+                          weight: AppFontWeight.regular,
+                          color: c.headerMuted,
+                          maxLines: 2),
                     if (name.isNotEmpty) ...[
-                      const SizedBox(height: 2),
+                      if (greeting.trim().isNotEmpty) const SizedBox(height: 2),
                       AppText(name,
                           variant: TypeVariant.h1,
                           weight: AppFontWeight.extrabold,
