@@ -647,6 +647,7 @@ class _ActiveBroadcastHero extends ConsumerWidget {
       final currentPkr = (req.offeredRate / 100).round();
       final newPkr = await showModalBottomSheet<int>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         backgroundColor: context.care.surface,
         shape: const RoundedRectangleBorder(
@@ -821,6 +822,7 @@ class _RaiseFareSheetState extends State<_RaiseFareSheet> {
       });
       return;
     }
+    FocusScope.of(context).unfocus();
     Navigator.of(context).pop(v);
   }
 
