@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -21,6 +22,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../teleconsultation/data/teleconsult_api.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/care_request.dart';
 import '../domain/enums.dart';
@@ -74,6 +76,10 @@ class _CaregiverRadarStatusCardsState
     extends ConsumerState<CaregiverRadarStatusCards> {
   bool _togglingActive = false;
   bool _togglingUrgent = false;
+  bool _togglingTeleconsult = false;
+  bool? _optimisticActive;
+  bool? _optimisticEmergency;
+  bool _teleconsultOn = false;
 
   static const _cityCenters = <String, ({double lat, double lng})>{
     'Lahore': (lat: 31.5204, lng: 74.3587),
@@ -113,7 +119,10 @@ class _CaregiverRadarStatusCardsState
       return;
     }
 
-    setState(() => _togglingActive = true);
+    setState(() {
+      _togglingActive = true;
+      _optimisticActive = next;
+    });
     try {
       final api = ref.read(caregiverApiProvider);
       if (!next) {
@@ -126,7 +135,8 @@ class _CaregiverRadarStatusCardsState
         LocationFailure? fail;
         final loc = await ref
             .read(locationServiceProvider)
-            .current(onError: (f) => fail = f);
+            .current(onError: (f) => fail = f)
+            .timeout(const Duration(seconds: 6), onTimeout: () => null);
         if (!mounted) return;
         if (loc == null) {
           final fallback = _fallbackCityCenter();
@@ -150,8 +160,11 @@ class _CaregiverRadarStatusCardsState
             );
             if (useCity == true && mounted) {
               await _goOnlineWithCoords(fallback.lat, fallback.lng);
+            } else if (mounted) {
+              setState(() => _optimisticActive = null);
             }
           } else {
+            if (mounted) setState(() => _optimisticActive = null);
             AppToast.show(
               context,
               fail?.message ?? t('p4Caregiver.radar.gpsRequired'),
@@ -163,9 +176,13 @@ class _CaregiverRadarStatusCardsState
         await _goOnlineWithCoords(loc.lat, loc.lng);
       }
     } on ApiError catch (e) {
-      if (mounted) AppToast.show(context, e.message, error: true);
+      if (mounted) {
+        setState(() => _optimisticActive = null);
+        AppToast.show(context, e.message, error: true);
+      }
     } catch (_) {
       if (mounted) {
+        setState(() => _optimisticActive = null);
         AppToast.show(
           context,
           ref.read(translateProvider)('p4Caregiver.radar.gpsRequired'),
@@ -173,22 +190,66 @@ class _CaregiverRadarStatusCardsState
         );
       }
     } finally {
-      if (mounted) setState(() => _togglingActive = false);
+      if (mounted) {
+        setState(() {
+          _togglingActive = false;
+          _optimisticActive = null;
+        });
+      }
     }
   }
 
   Future<void> _setEmergencyVisits(bool next) async {
     if (_togglingUrgent) return;
-    setState(() => _togglingUrgent = true);
+    setState(() {
+      _togglingUrgent = true;
+      _optimisticEmergency = next;
+    });
     try {
       await ref.read(caregiverApiProvider).setAvailableNow(next);
       if (!mounted) return;
       ref.invalidate(caregiverProfileProvider);
       ref.invalidate(caregiverRadarProvider);
     } on ApiError catch (e) {
-      if (mounted) AppToast.show(context, e.message, error: true);
+      if (mounted) {
+        setState(() => _optimisticEmergency = null);
+        AppToast.show(context, e.message, error: true);
+      }
     } finally {
-      if (mounted) setState(() => _togglingUrgent = false);
+      if (mounted) {
+        setState(() {
+          _togglingUrgent = false;
+          _optimisticEmergency = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _setTeleconsult(bool next) async {
+    if (_togglingTeleconsult) return;
+    final prev = _teleconsultOn;
+    setState(() {
+      _togglingTeleconsult = true;
+      _teleconsultOn = next;
+    });
+    try {
+      await ref
+          .read(caregiverTeleconsultApiProvider)
+          .updateAvailability(acceptingTeleconsult: next);
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        next
+            ? 'Teleconsultation enabled.'
+            : 'Teleconsultation paused.',
+      );
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() => _teleconsultOn = prev);
+        AppToast.show(context, e.message, error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _togglingTeleconsult = false);
     }
   }
 
@@ -202,8 +263,11 @@ class _CaregiverRadarStatusCardsState
 
     final isApproved =
         profile?.profile.verificationStatus == VerificationStatus.approved;
-    final isActive = (radar?.online ?? false) || (profile?.locationActive ?? false);
-    final urgentOn = profile?.acceptingImmediate ?? false;
+    final isDoctor = profile?.profile.specialty == Specialty.doctor;
+    final isActive = _optimisticActive ??
+        ((radar?.online ?? false) || (profile?.locationActive ?? false));
+    final emergencyOn =
+        _optimisticEmergency ?? (profile?.acceptingImmediate ?? false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -299,6 +363,7 @@ class _CaregiverRadarStatusCardsState
               const SizedBox(height: Space.md),
               CaregiverSlideToToggle(
                 active: isActive,
+                loading: _togglingActive,
                 disabled: _togglingActive || !isApproved,
                 lockedOffline: hasLiveVisit,
                 activateLabel: t('p4Caregiver.radar.slideToGoOnline'),
@@ -317,60 +382,139 @@ class _CaregiverRadarStatusCardsState
           ),
         ),
         const SizedBox(height: Space.md),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.md,
-            vertical: Space.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(Radii.card),
-            border: Border.all(color: c.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(Space.md),
                 decoration: BoxDecoration(
-                  color: urgentOn ? c.brand(50) : c.surfaceMuted,
-                  borderRadius: BorderRadius.circular(Radii.md),
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(Radii.card),
+                  border: Border.all(
+                    color: emergencyOn ? c.brand(300) : c.border,
+                  ),
                 ),
-                child: Icon(
-                  LucideIcons.zap,
-                  size: 18,
-                  color: urgentOn ? c.brand(700) : c.textMuted,
-                ),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppText(
-                      t('p4Caregiver.radar.emergencyTitle'),
-                      weight: AppFontWeight.bold,
+                    Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: emergencyOn ? c.brand(50) : c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(Radii.sm),
+                          ),
+                          child: Icon(
+                            LucideIcons.zap,
+                            size: 16,
+                            color: emergencyOn ? c.brand(700) : c.textMuted,
+                          ),
+                        ),
+                        const Spacer(),
+                        Transform.scale(
+                          scale: 0.85,
+                          child: Switch.adaptive(
+                            value: emergencyOn,
+                            activeTrackColor: c.brand(700),
+                            onChanged: (_togglingUrgent || profile == null)
+                                ? null
+                                : _setEmergencyVisits,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: Space.xs),
+                    const AppText(
+                      'Emergency Visits',
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1,
+                    ),
                     AppText(
-                      urgentOn
-                          ? t('p4Caregiver.radar.emergencyOn')
-                          : t('p4Caregiver.radar.emergencyOff'),
+                      emergencyOn ? 'Accepting ASAP' : 'Scheduled only',
                       variant: TypeVariant.caption,
                       color: c.textMuted,
+                      maxLines: 1,
                     ),
                   ],
                 ),
               ),
-              Switch.adaptive(
-                value: urgentOn,
-                activeTrackColor: c.brand(700),
-                onChanged: (_togglingUrgent || profile == null)
-                    ? null
-                    : _setEmergencyVisits,
+            ),
+            if (isDoctor) ...[
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.card),
+                  onTap: () => context.push('/caregiver/teleconsultations'),
+                  child: Container(
+                    padding: const EdgeInsets.all(Space.md),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(Radii.card),
+                      border: Border.all(
+                        color: _teleconsultOn ? c.brand(300) : c.border,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: _teleconsultOn
+                                    ? c.brand(50)
+                                    : c.surfaceMuted,
+                                borderRadius: BorderRadius.circular(Radii.sm),
+                              ),
+                              child: Icon(
+                                LucideIcons.video,
+                                size: 16,
+                                color: _teleconsultOn
+                                    ? c.brand(700)
+                                    : c.textMuted,
+                              ),
+                            ),
+                            const Spacer(),
+                            Transform.scale(
+                              scale: 0.85,
+                              child: Switch.adaptive(
+                                value: _teleconsultOn,
+                                activeTrackColor: c.brand(700),
+                                onChanged:
+                                    (_togglingTeleconsult || !isApproved)
+                                        ? null
+                                        : _setTeleconsult,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.xs),
+                        const AppText(
+                          'Teleconsultation',
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1,
+                        ),
+                        AppText(
+                          _teleconsultOn
+                              ? 'Available · Tap setup'
+                              : 'Tap to manage',
+                          variant: TypeVariant.caption,
+                          color: c.textMuted,
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
-          ),
+          ],
         ),
       ],
     );
@@ -382,6 +526,7 @@ class CaregiverSlideToToggle extends StatefulWidget {
   const CaregiverSlideToToggle({
     super.key,
     required this.active,
+    this.loading = false,
     required this.disabled,
     required this.lockedOffline,
     required this.activateLabel,
@@ -390,6 +535,7 @@ class CaregiverSlideToToggle extends StatefulWidget {
   });
 
   final bool active;
+  final bool loading;
   final bool disabled;
   final bool lockedOffline;
   final String activateLabel;
@@ -471,8 +617,11 @@ class _CaregiverSlideToToggleState extends State<CaregiverSlideToToggle> {
                         align: TextAlign.center,
                       ),
                     ),
-                    Positioned.directional(
-                      textDirection: Directionality.of(context),
+                    AnimatedPositionedDirectional(
+                      duration: _dragOffset == 0
+                          ? const Duration(milliseconds: 180)
+                          : Duration.zero,
+                      curve: Curves.easeOutCubic,
                       start: pad + visualPos,
                       top: (height - knobSize) / 2,
                       child: Container(
@@ -489,19 +638,27 @@ class _CaregiverSlideToToggleState extends State<CaregiverSlideToToggle> {
                             ),
                           ],
                         ),
-                        child: Icon(
-                          widget.lockedOffline
-                              ? LucideIcons.lock
-                              : widget.active
-                                  ? (isRtl
-                                      ? LucideIcons.chevronRight
-                                      : LucideIcons.chevronLeft)
-                                  : (isRtl
-                                      ? LucideIcons.chevronLeft
-                                      : LucideIcons.chevronRight),
-                          size: 16,
-                          color: c.brand(700),
-                        ),
+                        child: widget.loading
+                            ? Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: c.brand(700),
+                                ),
+                              )
+                            : Icon(
+                                widget.lockedOffline
+                                    ? LucideIcons.lock
+                                    : widget.active
+                                        ? (isRtl
+                                            ? LucideIcons.chevronRight
+                                            : LucideIcons.chevronLeft)
+                                        : (isRtl
+                                            ? LucideIcons.chevronLeft
+                                            : LucideIcons.chevronRight),
+                                size: 16,
+                                color: c.brand(700),
+                              ),
                       ),
                     ),
                   ],
@@ -1227,24 +1384,16 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                     child: AppButton(
                       label: t('p4Caregiver.radar.decline'),
                       variant: ButtonVariant.secondary,
-                      onPressed:
-                          _sending ? null : widget.onDismiss,
+                      onPressed: _sending ? null : widget.onDismiss,
                     ),
                   ),
                   const SizedBox(width: Space.sm),
                   Expanded(
+                    flex: 2,
                     child: AppButton(
-                      label: t('p4Caregiver.radar.counter'),
-                      variant: ButtonVariant.secondary,
-                      onPressed: _sending
-                          ? null
-                          : () => _openCounterSheet(minAllowed, maxAllowed),
-                    ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: AppButton(
-                      label: 'Offer ${_formatPkr(req.offeredRate)}',
+                      label: canDirectAccept
+                          ? 'Accept ${_formatPkr(req.offeredRate)}'
+                          : 'Offer Counter',
                       loading: _sending,
                       onPressed: _sending
                           ? null
@@ -1259,6 +1408,19 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                   ),
                 ],
               ),
+              if (canDirectAccept) ...[
+                const SizedBox(height: Space.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _sending
+                        ? null
+                        : () => _openCounterSheet(minAllowed, maxAllowed),
+                    icon: const Icon(LucideIcons.pencil, size: 14),
+                    label: const Text('Send Custom Offer'),
+                  ),
+                ),
+              ],
             ],
           ],
         ),

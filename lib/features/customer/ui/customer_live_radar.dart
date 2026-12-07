@@ -1579,9 +1579,11 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
               vertical: Space.sm,
             ),
             decoration: BoxDecoration(
-              color: c.accent(50),
+              color: widget.urgent ? c.brand(50) : c.surfaceMuted,
               borderRadius: BorderRadius.circular(Radii.md),
-              border: Border.all(color: c.accent(200)),
+              border: Border.all(
+                color: widget.urgent ? c.brand(300) : c.border,
+              ),
             ),
             child: Row(
               children: [
@@ -1604,7 +1606,7 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
                 ),
                 Switch.adaptive(
                   value: widget.urgent,
-                  activeTrackColor: c.accent(600),
+                  activeTrackColor: c.brand(700),
                   onChanged: widget.onUrgentChanged,
                 ),
               ],
@@ -1612,26 +1614,70 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
           ),
           if (!widget.urgent) ...[
             const SizedBox(height: Space.md),
-            Row(
-              children: [
-                Expanded(
-                  child: ChoiceChip(
-                    label: Text(t('p4Pay.book.type.single')),
-                    selected: widget.bookingType == BookingType.single,
-                    onSelected: (_) =>
-                        widget.onBookingTypeChanged(BookingType.single),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(Radii.md),
+                border: Border.all(color: c.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () =>
+                          widget.onBookingTypeChanged(BookingType.single),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: widget.bookingType == BookingType.single
+                              ? c.brand(700)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(Radii.sm),
+                        ),
+                        child: Center(
+                          child: AppText(
+                            t('p4Pay.book.type.single'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: widget.bookingType == BookingType.single
+                                ? Colors.white
+                                : c.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: ChoiceChip(
-                    label: Text(t('p4Pay.book.type.recurring')),
-                    selected: widget.bookingType == BookingType.recurring,
-                    onSelected: (_) =>
-                        widget.onBookingTypeChanged(BookingType.recurring),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () =>
+                          widget.onBookingTypeChanged(BookingType.recurring),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: widget.bookingType == BookingType.recurring
+                              ? c.brand(700)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(Radii.sm),
+                        ),
+                        child: Center(
+                          child: AppText(
+                            t('p4Pay.book.type.recurring'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: widget.bookingType == BookingType.recurring
+                                ? Colors.white
+                                : c.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: Space.sm),
             Row(
