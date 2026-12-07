@@ -656,6 +656,9 @@ class _ActiveBroadcastHero extends ConsumerWidget {
         builder: (_) => _RaiseFareSheet(currentPkr: currentPkr),
       );
       if (newPkr != null && newPkr > currentPkr) {
+        // Wait for the bottom-sheet pop animation to finish cleanly before
+        // triggering a parent rebuild / toast overlay.
+        await Future<void>.delayed(const Duration(milliseconds: 220));
         onBoost((newPkr - currentPkr) * 100);
       }
     }
@@ -822,7 +825,7 @@ class _RaiseFareSheetState extends State<_RaiseFareSheet> {
       });
       return;
     }
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context).pop(v);
   }
 
@@ -865,7 +868,6 @@ class _RaiseFareSheetState extends State<_RaiseFareSheet> {
           const SizedBox(height: Space.lg),
           TextField(
             controller: _ctrl,
-            autofocus: true,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
