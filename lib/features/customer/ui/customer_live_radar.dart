@@ -939,28 +939,14 @@ class _CustomerRadarMapState extends State<_CustomerRadarMap>
     super.dispose();
   }
 
-  String _shortProviderName(String fullName, String specialty) {
-    final parts = fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return specialty == 'DOCTOR' ? 'Dr.' : 'Caregiver';
-    final first = parts.first;
-    final isDrPrefix = RegExp(r'^dr\.?$', caseSensitive: false).hasMatch(first);
-    if (isDrPrefix) {
-      return parts.length > 1 ? 'Dr. ${parts[1]}' : 'Dr.';
-    }
-    return specialty == 'DOCTOR' ? 'Dr. $first' : first;
-  }
-
-  ll.LatLng _spreadPoint(double lat, double lng, int dupIndex) {
-    if (dupIndex <= 0) return ll.LatLng(lat, lng);
-    final angle = (dupIndex * 2.399963229728653); // golden angle
-    final r = 0.0014 * (1 + (dupIndex ~/ 6) * 0.65);
+  ll.LatLng _spreadPoint(double lat, double lng, int dupIndex, int groupSize) {
+    if (groupSize <= 1) return ll.LatLng(lat, lng);
+    final angle = (2 * math.pi * dupIndex) / groupSize - math.pi / 4;
+    final radiusDeg =
+        0.0085 + (groupSize > 2 ? (groupSize - 2) * 0.0018 : 0.0);
     return ll.LatLng(
-      lat + r * math.sin(angle),
-      lng + r * math.cos(angle),
+      lat + math.sin(angle) * radiusDeg * 0.78,
+      lng + math.cos(angle) * radiusDeg,
     );
   }
 
@@ -972,28 +958,53 @@ class _CustomerRadarMapState extends State<_CustomerRadarMap>
         ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
         : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-    // Deduplicate & spread overlapping pins so every online doctor is visible.
+    // Bucket nearby/co-located pins (~110m grid) and spread them into a clean
+    // ring so ETA pills never overlap on top of each other.
     final offerCgIds = widget.offers.map((o) => o.caregiverId).toSet();
-    final coordCounts = <String, int>{};
-    ll.LatLng nextPoint(double lat, double lng) {
-      final key = '${lat.toStringAsFixed(4)}:${lng.toStringAsFixed(4)}';
-      final idx = coordCounts[key] ?? 0;
-      coordCounts[key] = idx + 1;
-      return _spreadPoint(lat, lng, idx);
-    }
-
-    final offerMarkers = <({CareOfferWithCaregiver offer, ll.LatLng pt})>[
+    final rawPins = <({
+      double lat,
+      double lng,
+      int etaMinutes,
+      bool isOffer,
+    })>[
       for (final o in widget.offers)
         if (o.caregiverLat != null && o.caregiverLng != null)
-          (offer: o, pt: nextPoint(o.caregiverLat!, o.caregiverLng!)),
-    ];
-    final nearbyMarkers = <({NearbyCaregiver cg, ll.LatLng pt})>[
+          (
+            lat: o.caregiverLat!,
+            lng: o.caregiverLng!,
+            etaMinutes: o.etaMinutes,
+            isOffer: true,
+          ),
       for (final cg in widget.nearby)
         if (!offerCgIds.contains(cg.caregiver.id) &&
             cg.lat != null &&
             cg.lng != null)
-          (cg: cg, pt: nextPoint(cg.lat!, cg.lng!)),
+          (
+            lat: cg.lat!,
+            lng: cg.lng!,
+            etaMinutes: cg.etaMinutes.round(),
+            isOffer: false,
+          ),
     ];
+
+    final buckets = <String, List<int>>{};
+    for (var i = 0; i < rawPins.length; i++) {
+      final p = rawPins[i];
+      final key = '${(p.lat * 1000).round()}:${(p.lng * 1000).round()}';
+      buckets.putIfAbsent(key, () => []).add(i);
+    }
+
+    final placedPins = <({ll.LatLng pt, int etaMinutes, bool isOffer})>[];
+    for (final indices in buckets.values) {
+      for (var j = 0; j < indices.length; j++) {
+        final p = rawPins[indices[j]];
+        placedPins.add((
+          pt: _spreadPoint(p.lat, p.lng, j, indices.length),
+          etaMinutes: p.etaMinutes < 1 ? 1 : p.etaMinutes,
+          isOffer: p.isOffer,
+        ));
+      }
+    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(Radii.card),
@@ -1049,77 +1060,49 @@ class _CustomerRadarMapState extends State<_CustomerRadarMap>
                         ),
                       ),
                     ),
-                    for (final item in offerMarkers)
+                    for (final item in placedPins)
                       Marker(
                         point: item.pt,
-                        width: 112,
-                        height: 48,
+                        width: 78,
+                        height: 54,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
+                                horizontal: 6,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: item.isOffer ? Colors.white : c.brand(700),
                                 borderRadius:
                                     BorderRadius.circular(Radii.pill),
-                                border: Border.all(color: c.brand(700)),
+                                border: Border.all(
+                                  color: item.isOffer
+                                      ? c.brand(700)
+                                      : Colors.white,
+                                  width: 1.2,
+                                ),
                               ),
                               child: Text(
-                                '${_shortProviderName(item.offer.caregiver.fullName, item.offer.caregiver.specialty)} · ${item.offer.etaMinutes}m',
+                                '${item.etaMinutes} min far',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: c.brand(800),
-                                  fontSize: 10,
+                                  color: item.isOffer
+                                      ? c.brand(800)
+                                      : Colors.white,
+                                  fontSize: 9.5,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
                             const SizedBox(height: 2),
-                            _PulsingDot(
+                            _PulsingMedicalPin(
                               animation: _pulseCtrl,
-                              color: c.accent(500),
-                            ),
-                          ],
-                        ),
-                      ),
-                    for (final item in nearbyMarkers)
-                      Marker(
-                        point: item.pt,
-                        width: 120,
-                        height: 48,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.brand(700),
-                                borderRadius:
-                                    BorderRadius.circular(Radii.pill),
-                              ),
-                              child: Text(
-                                '${_shortProviderName(item.cg.caregiver.user.fullName, item.cg.caregiver.specialty)} · ${item.cg.etaMinutes}m',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            _PulsingDot(
-                              animation: _pulseCtrl,
-                              color: c.feedback('success600'),
+                              color: item.isOffer
+                                  ? c.accent(500)
+                                  : c.brand(700),
                             ),
                           ],
                         ),
@@ -1154,21 +1137,21 @@ class _CustomerRadarMapState extends State<_CustomerRadarMap>
   }
 }
 
-class _PulsingDot extends StatelessWidget {
-  const _PulsingDot({required this.animation, required this.color});
+class _PulsingMedicalPin extends StatelessWidget {
+  const _PulsingMedicalPin({required this.animation, required this.color});
   final Animation<double> animation;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 22,
-      height: 22,
+      width: 32,
+      height: 32,
       child: AnimatedBuilder(
         animation: animation,
         builder: (_, _) {
           final t = animation.value;
-          final ringSize = 10 + (12 * t);
+          final ringSize = 20 + (12 * t);
           return Stack(
             alignment: Alignment.center,
             children: [
@@ -1177,16 +1160,28 @@ class _PulsingDot extends StatelessWidget {
                 height: ringSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: color.withValues(alpha: (1 - t) * 0.45),
+                  color: const Color(0xFF10B981).withValues(alpha: (1 - t) * 0.45),
                 ),
               ),
               Container(
-                width: 11,
-                height: 11,
+                width: 24,
+                height: 24,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x44000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  LucideIcons.stethoscope,
+                  size: 12,
+                  color: Colors.white,
                 ),
               ),
             ],
