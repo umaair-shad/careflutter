@@ -260,7 +260,8 @@ class _DoctorTeleconsultDetailScreenState
   Widget build(BuildContext context) {
     final c = context.care;
     return AppScreen(
-      title: 'Consultation Room',
+      title: 'Teleconsultation',
+      showBack: true,
       onRefresh: () => _load(silent: true),
       child: _loading
           ? const Center(

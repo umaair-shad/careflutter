@@ -70,7 +70,6 @@ class TodayScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
     final c = context.care;
     final async = ref.watch(caregiverTodayProvider);
     final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
@@ -109,7 +108,7 @@ class TodayScreen extends ConsumerWidget {
                 HomeHeader(
                   name: '',
                   greeting: '',
-                  subtitle: t('p4Caregiver.today.subtitle'),
+                  subtitle: '',
                   unreadCount: unread,
                   topPadding: 0,
                   notificationRoute: '/caregiver/notifications',
@@ -243,7 +242,6 @@ class _UpcomingVisit extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
@@ -469,7 +467,6 @@ class _VisitRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),

@@ -78,11 +78,6 @@ class MoreScreen extends ConsumerWidget {
               onEdit: () => context.push('/caregiver/profile'),
             ),
           ),
-          const SizedBox(height: Space.lg),
-          const Entrance(
-            delay: Duration(milliseconds: 50),
-            child: _WorkStatusGroup(),
-          ),
           const SizedBox(height: Space.xl),
           Entrance(
             delay: const Duration(milliseconds: 70),
@@ -95,7 +90,7 @@ class MoreScreen extends ConsumerWidget {
                     _MenuRow(
                         icon: LucideIcons.video,
                         iconTone: IconTone.emerald,
-                        label: 'Video Teleconsultations',
+                        label: 'Teleconsultations',
                         onTap: () =>
                             context.push('/caregiver/teleconsultations')),
                   _MenuRow(

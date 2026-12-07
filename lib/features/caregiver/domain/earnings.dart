@@ -25,14 +25,15 @@ class PayoutAccount {
   final String updatedAt;
 
   factory PayoutAccount.fromJson(Map<String, dynamic> j) => PayoutAccount(
-        id: j['id'] as String,
-        caregiverId: j['caregiverId'] as String,
-        type: PayoutAccountType.fromWire(j['type'] as String),
-        provider: j['provider'] as String,
-        accountTitle: j['accountTitle'] as String,
+        id: j['id'] as String? ?? '',
+        caregiverId: j['caregiverId'] as String? ?? '',
+        type: PayoutAccountType.fromWire(
+            (j['type'] as String?) ?? 'MOBILE_WALLET'),
+        provider: j['provider'] as String? ?? '',
+        accountTitle: j['accountTitle'] as String? ?? '',
         accountNumber: j['accountNumber'] as String? ?? '',
-        createdAt: j['createdAt'] as String,
-        updatedAt: j['updatedAt'] as String,
+        createdAt: j['createdAt'] as String? ?? '',
+        updatedAt: j['updatedAt'] as String? ?? '',
       );
 }
 
@@ -85,15 +86,15 @@ class PayoutRequestRow {
   final String? note;
 
   factory PayoutRequestRow.fromJson(Map<String, dynamic> j) => PayoutRequestRow(
-        id: j['id'] as String,
-        caregiverId: j['caregiverId'] as String,
-        payoutAccountId: j['payoutAccountId'] as String,
+        id: j['id'] as String? ?? '',
+        caregiverId: j['caregiverId'] as String? ?? '',
+        payoutAccountId: j['payoutAccountId'] as String? ?? '',
         amount: (j['amount'] as num?)?.toInt() ?? 0,
         grossAmount: (j['grossAmount'] as num?)?.toInt() ?? 0,
         commissionDeducted: (j['commissionDeducted'] as num?)?.toInt() ?? 0,
         isAutomatic: j['isAutomatic'] as bool? ?? false,
-        status: PayoutStatus.fromWire(j['status'] as String),
-        requestedAt: j['requestedAt'] as String,
+        status: PayoutStatus.fromWire((j['status'] as String?) ?? 'REQUESTED'),
+        requestedAt: j['requestedAt'] as String? ?? '',
         processedAt: j['processedAt'] as String?,
         transferredAt: j['transferredAt'] as String?,
         caregiverConfirmedAt: j['caregiverConfirmedAt'] as String?,
@@ -119,8 +120,9 @@ class CaregiverPayoutRequest {
   factory CaregiverPayoutRequest.fromJson(Map<String, dynamic> j) =>
       CaregiverPayoutRequest(
         request: PayoutRequestRow.fromJson(j),
-        payoutAccount:
-            PayoutAccount.fromJson(j['payoutAccount'] as Map<String, dynamic>),
+        payoutAccount: PayoutAccount.fromJson(
+          (j['payoutAccount'] as Map<String, dynamic>?) ?? const {},
+        ),
       );
 }
 

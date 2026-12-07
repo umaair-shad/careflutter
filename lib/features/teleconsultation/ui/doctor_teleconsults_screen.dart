@@ -38,7 +38,7 @@ class _DoctorTeleconsultsScreenState
   bool _busyAction = false;
 
   bool _accepting = false;
-  final _feeCtrl = TextEditingController(text: '1200');
+  final _feeCtrl = TextEditingController(text: '500');
   final _durationCtrl = TextEditingController(text: '20');
   int _newDay = 1;
   final _newStartCtrl = TextEditingController(text: '10:00');
@@ -103,7 +103,15 @@ class _DoctorTeleconsultsScreenState
 
   Future<void> _saveAvailability({bool? nextAccepting}) async {
     final acceptingVal = nextAccepting ?? _accepting;
-    final feePkr = int.tryParse(_feeCtrl.text.trim()) ?? 1200;
+    final feePkr = int.tryParse(_feeCtrl.text.trim()) ?? 500;
+    if (feePkr < 100 || feePkr > 500) {
+      AppToast.show(
+        context,
+        'Teleconsultation fee must be between PKR 100 and PKR 500.',
+        error: true,
+      );
+      return;
+    }
     final duration = int.tryParse(_durationCtrl.text.trim()) ?? 20;
     setState(() => _savingSettings = true);
     try {
@@ -196,7 +204,8 @@ class _DoctorTeleconsultsScreenState
   Widget build(BuildContext context) {
     final c = context.care;
     return AppScreen(
-      title: 'Video Teleconsultations',
+      title: 'Teleconsultations',
+      showBack: true,
       onRefresh: () => _load(silent: true),
       child: _loading
           ? const Center(
@@ -260,7 +269,7 @@ class _DoctorTeleconsultsScreenState
                               children: [
                                 Expanded(
                                   child: AppTextField(
-                                    label: 'Fee (PKR)',
+                                    label: 'Fee (PKR 100–500)',
                                     controller: _feeCtrl,
                                     keyboardType: TextInputType.number,
                                     inputFormatters: [

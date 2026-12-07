@@ -97,13 +97,26 @@ class _CaregiverRadarStatusCardsState
     return null;
   }
 
+  Future<void> _refreshRadarAndProfile() async {
+    await Future.wait<void>([
+      ref
+          .refresh(caregiverProfileProvider.future)
+          .then<void>((_) {})
+          .catchError((_) {}),
+      ref
+          .refresh(caregiverRadarProvider.future)
+          .then<void>((_) {})
+          .catchError((_) {}),
+    ]);
+  }
+
   Future<void> _goOnlineWithCoords(double lat, double lng) async {
     final t = ref.read(translateProvider);
     final api = ref.read(caregiverApiProvider);
     await api.updateLocation(lat, lng);
     if (!mounted) return;
-    ref.invalidate(caregiverProfileProvider);
-    ref.invalidate(caregiverRadarProvider);
+    await _refreshRadarAndProfile();
+    if (!mounted) return;
     AppToast.show(context, t('p4Caregiver.radar.onlineToast'));
   }
 
@@ -128,8 +141,8 @@ class _CaregiverRadarStatusCardsState
       if (!next) {
         await api.stopLocation();
         if (!mounted) return;
-        ref.invalidate(caregiverProfileProvider);
-        ref.invalidate(caregiverRadarProvider);
+        await _refreshRadarAndProfile();
+        if (!mounted) return;
         AppToast.show(context, t('p4Caregiver.radar.offlineToast'));
       } else {
         LocationFailure? fail;
@@ -208,8 +221,7 @@ class _CaregiverRadarStatusCardsState
     try {
       await ref.read(caregiverApiProvider).setAvailableNow(next);
       if (!mounted) return;
-      ref.invalidate(caregiverProfileProvider);
-      ref.invalidate(caregiverRadarProvider);
+      await _refreshRadarAndProfile();
     } on ApiError catch (e) {
       if (mounted) {
         setState(() => _optimisticEmergency = null);
@@ -273,7 +285,7 @@ class _CaregiverRadarStatusCardsState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(Space.md),
+          padding: const EdgeInsets.all(Space.sm + 4),
           decoration: BoxDecoration(
             color: c.surface,
             borderRadius: BorderRadius.circular(Radii.card),
@@ -285,28 +297,28 @@ class _CaregiverRadarStatusCardsState
               Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
                       color: isActive ? c.brand(700) : c.surfaceMuted,
-                      borderRadius: BorderRadius.circular(Radii.md),
+                      borderRadius: BorderRadius.circular(Radii.sm),
                     ),
                     child: Icon(
                       LucideIcons.radio,
-                      size: 18,
+                      size: 16,
                       color: isActive ? Colors.white : c.textMuted,
                     ),
                   ),
-                  const SizedBox(width: Space.md),
+                  const SizedBox(width: Space.sm + 2),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppText(
                           t('p4Caregiver.radar.activeNowTitle'),
+                          variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
                         ),
-                        const SizedBox(height: 2),
                         AppText(
                           hasLiveVisit
                               ? t('p4Caregiver.radar.activeVisitLock')
@@ -315,15 +327,16 @@ class _CaregiverRadarStatusCardsState
                                   : t('p4Caregiver.radar.activeNowHint'),
                           variant: TypeVariant.caption,
                           color: c.textMuted,
+                          maxLines: 1,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: Space.sm),
+                  const SizedBox(width: Space.xs),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: 8,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: isActive
@@ -335,8 +348,8 @@ class _CaregiverRadarStatusCardsState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 7,
-                          height: 7,
+                          width: 6,
+                          height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isActive
@@ -344,7 +357,7 @@ class _CaregiverRadarStatusCardsState
                                 : c.textSubtle,
                           ),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         AppText(
                           isActive
                               ? t('p4Caregiver.radar.onlineBadge')
@@ -360,7 +373,7 @@ class _CaregiverRadarStatusCardsState
                   ),
                 ],
               ),
-              const SizedBox(height: Space.md),
+              const SizedBox(height: Space.sm + 2),
               CaregiverSlideToToggle(
                 active: isActive,
                 loading: _togglingActive,
@@ -381,12 +394,15 @@ class _CaregiverRadarStatusCardsState
             ],
           ),
         ),
-        const SizedBox(height: Space.md),
+        const SizedBox(height: Space.sm),
         Row(
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.all(Space.md),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.sm + 2,
+                  vertical: Space.sm,
+                ),
                 decoration: BoxDecoration(
                   color: c.surface,
                   borderRadius: BorderRadius.circular(Radii.card),
@@ -400,35 +416,39 @@ class _CaregiverRadarStatusCardsState
                     Row(
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 28,
+                          height: 28,
                           decoration: BoxDecoration(
                             color: emergencyOn ? c.brand(50) : c.surfaceMuted,
                             borderRadius: BorderRadius.circular(Radii.sm),
                           ),
                           child: Icon(
                             LucideIcons.zap,
-                            size: 16,
+                            size: 14,
                             color: emergencyOn ? c.brand(700) : c.textMuted,
                           ),
                         ),
                         const Spacer(),
-                        Transform.scale(
-                          scale: 0.85,
-                          child: Switch.adaptive(
-                            value: emergencyOn,
-                            activeTrackColor: c.brand(700),
-                            onChanged: (_togglingUrgent || profile == null)
-                                ? null
-                                : _setEmergencyVisits,
+                        SizedBox(
+                          height: 28,
+                          child: Transform.scale(
+                            scale: 0.78,
+                            alignment: Alignment.centerRight,
+                            child: Switch.adaptive(
+                              value: emergencyOn,
+                              activeTrackColor: c.brand(700),
+                              onChanged: (_togglingUrgent || profile == null)
+                                  ? null
+                                  : _setEmergencyVisits,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: Space.xs),
+                    const SizedBox(height: 6),
                     const AppText(
                       'Emergency Visits',
-                      variant: TypeVariant.small,
+                      variant: TypeVariant.caption,
                       weight: AppFontWeight.bold,
                       maxLines: 1,
                     ),
@@ -449,7 +469,10 @@ class _CaregiverRadarStatusCardsState
                   borderRadius: BorderRadius.circular(Radii.card),
                   onTap: () => context.push('/caregiver/teleconsultations'),
                   child: Container(
-                    padding: const EdgeInsets.all(Space.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.sm + 2,
+                      vertical: Space.sm,
+                    ),
                     decoration: BoxDecoration(
                       color: c.surface,
                       borderRadius: BorderRadius.circular(Radii.card),
@@ -463,8 +486,8 @@ class _CaregiverRadarStatusCardsState
                         Row(
                           children: [
                             Container(
-                              width: 32,
-                              height: 32,
+                              width: 28,
+                              height: 28,
                               decoration: BoxDecoration(
                                 color: _teleconsultOn
                                     ? c.brand(50)
@@ -473,36 +496,40 @@ class _CaregiverRadarStatusCardsState
                               ),
                               child: Icon(
                                 LucideIcons.video,
-                                size: 16,
+                                size: 14,
                                 color: _teleconsultOn
                                     ? c.brand(700)
                                     : c.textMuted,
                               ),
                             ),
                             const Spacer(),
-                            Transform.scale(
-                              scale: 0.85,
-                              child: Switch.adaptive(
-                                value: _teleconsultOn,
-                                activeTrackColor: c.brand(700),
-                                onChanged:
-                                    (_togglingTeleconsult || !isApproved)
-                                        ? null
-                                        : _setTeleconsult,
+                            SizedBox(
+                              height: 28,
+                              child: Transform.scale(
+                                scale: 0.78,
+                                alignment: Alignment.centerRight,
+                                child: Switch.adaptive(
+                                  value: _teleconsultOn,
+                                  activeTrackColor: c.brand(700),
+                                  onChanged:
+                                      (_togglingTeleconsult || !isApproved)
+                                          ? null
+                                          : _setTeleconsult,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: Space.xs),
+                        const SizedBox(height: 6),
                         const AppText(
                           'Teleconsultation',
-                          variant: TypeVariant.small,
+                          variant: TypeVariant.caption,
                           weight: AppFontWeight.bold,
                           maxLines: 1,
                         ),
                         AppText(
                           _teleconsultOn
-                              ? 'Available · Tap setup'
+                              ? 'Available · Setup'
                               : 'Tap to manage',
                           variant: TypeVariant.caption,
                           color: c.textMuted,
@@ -553,8 +580,8 @@ class _CaregiverSlideToToggleState extends State<CaregiverSlideToToggle> {
   Widget build(BuildContext context) {
     final c = context.care;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    const height = 46.0;
-    const knobSize = 38.0;
+    const height = 40.0;
+    const knobSize = 32.0;
     const pad = 4.0;
 
     return LayoutBuilder(
