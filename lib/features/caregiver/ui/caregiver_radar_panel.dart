@@ -80,6 +80,28 @@ class _CaregiverRadarStatusCardsState
   bool? _optimisticActive;
   bool? _optimisticEmergency;
   bool? _optimisticTeleconsult;
+  StreamSubscription<RealtimeEvent>? _rtSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _rtSub = ref.read(realtimeServiceProvider).events.listen((ev) {
+        if (!mounted) return;
+        if (ev.event == 'caregiver.presence') {
+          ref.invalidate(caregiverProfileProvider);
+          ref.invalidate(caregiverRadarProvider);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _rtSub?.cancel();
+    super.dispose();
+  }
 
   static const _cityCenters = <String, ({double lat, double lng})>{
     'Lahore': (lat: 31.5204, lng: 74.3587),
