@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
@@ -242,6 +241,7 @@ class _UpcomingVisit extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
@@ -467,6 +467,7 @@ class _VisitRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translateProvider);
     final c = context.care;
     return PressScale(
       onTap: () => context.push('/caregiver/visit/${item.visit.id}'),
@@ -557,22 +558,6 @@ class _NoVisits extends StatelessWidget {
               variant: TypeVariant.small,
               color: c.textMuted,
               align: TextAlign.center),
-          const SizedBox(height: Space.lg),
-          PressScale(
-            onTap: () => context.push('/caregiver/profile'),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: Space.lg, vertical: Space.sm + 2),
-              decoration: BoxDecoration(
-                color: CareColors.brandFixed(700),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: AppText(t('p4Caregiver.today.setAvailability'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.bold,
-                  color: Colors.white),
-            ),
-          ),
         ],
       ),
     );

@@ -79,7 +79,7 @@ class _CaregiverRadarStatusCardsState
   bool _togglingTeleconsult = false;
   bool? _optimisticActive;
   bool? _optimisticEmergency;
-  bool _teleconsultOn = false;
+  bool? _optimisticTeleconsult;
 
   static const _cityCenters = <String, ({double lat, double lng})>{
     'Lahore': (lat: 31.5204, lng: 74.3587),
@@ -239,29 +239,32 @@ class _CaregiverRadarStatusCardsState
 
   Future<void> _setTeleconsult(bool next) async {
     if (_togglingTeleconsult) return;
-    final prev = _teleconsultOn;
     setState(() {
       _togglingTeleconsult = true;
-      _teleconsultOn = next;
+      _optimisticTeleconsult = next;
     });
     try {
       await ref
           .read(caregiverTeleconsultApiProvider)
           .updateAvailability(acceptingTeleconsult: next);
       if (!mounted) return;
+      ref.invalidate(caregiverProfileProvider);
       AppToast.show(
         context,
-        next
-            ? 'Teleconsultation enabled.'
-            : 'Teleconsultation paused.',
+        next ? 'Teleconsultation enabled.' : 'Teleconsultation paused.',
       );
     } on ApiError catch (e) {
       if (mounted) {
-        setState(() => _teleconsultOn = prev);
+        setState(() => _optimisticTeleconsult = null);
         AppToast.show(context, e.message, error: true);
       }
     } finally {
-      if (mounted) setState(() => _togglingTeleconsult = false);
+      if (mounted) {
+        setState(() {
+          _togglingTeleconsult = false;
+          _optimisticTeleconsult = null;
+        });
+      }
     }
   }
 
@@ -280,6 +283,8 @@ class _CaregiverRadarStatusCardsState
         ((radar?.online ?? false) || (profile?.locationActive ?? false));
     final emergencyOn =
         _optimisticEmergency ?? (profile?.acceptingImmediate ?? false);
+    final teleconsultOn =
+        _optimisticTeleconsult ?? (profile?.acceptingTeleconsult ?? false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -477,7 +482,7 @@ class _CaregiverRadarStatusCardsState
                       color: c.surface,
                       borderRadius: BorderRadius.circular(Radii.card),
                       border: Border.all(
-                        color: _teleconsultOn ? c.brand(300) : c.border,
+                        color: teleconsultOn ? c.brand(300) : c.border,
                       ),
                     ),
                     child: Column(
@@ -489,7 +494,7 @@ class _CaregiverRadarStatusCardsState
                               width: 28,
                               height: 28,
                               decoration: BoxDecoration(
-                                color: _teleconsultOn
+                                color: teleconsultOn
                                     ? c.brand(50)
                                     : c.surfaceMuted,
                                 borderRadius: BorderRadius.circular(Radii.sm),
@@ -497,7 +502,7 @@ class _CaregiverRadarStatusCardsState
                               child: Icon(
                                 LucideIcons.video,
                                 size: 14,
-                                color: _teleconsultOn
+                                color: teleconsultOn
                                     ? c.brand(700)
                                     : c.textMuted,
                               ),
@@ -509,7 +514,7 @@ class _CaregiverRadarStatusCardsState
                                 scale: 0.78,
                                 alignment: Alignment.centerRight,
                                 child: Switch.adaptive(
-                                  value: _teleconsultOn,
+                                  value: teleconsultOn,
                                   activeTrackColor: c.brand(700),
                                   onChanged:
                                       (_togglingTeleconsult || !isApproved)
@@ -528,9 +533,7 @@ class _CaregiverRadarStatusCardsState
                           maxLines: 1,
                         ),
                         AppText(
-                          _teleconsultOn
-                              ? 'Available · Setup'
-                              : 'Tap to manage',
+                          teleconsultOn ? 'Available · View' : 'Tap to manage',
                           variant: TypeVariant.caption,
                           color: c.textMuted,
                           maxLines: 1,

@@ -34,6 +34,7 @@ import '../features/caregiver/ui/earnings_screen.dart';
 import '../features/caregiver/ui/reports_screen.dart';
 import '../features/teleconsultation/ui/customer_teleconsult_detail_screen.dart';
 import '../features/teleconsultation/ui/doctor_teleconsult_detail_screen.dart';
+import '../features/teleconsultation/ui/doctor_teleconsult_settings_screen.dart';
 import '../features/teleconsultation/ui/doctor_teleconsults_screen.dart';
 import '../features/chat/ui/chat_thread_screen.dart';
 import '../features/legal/ui/about_screen.dart';
@@ -217,6 +218,10 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/caregiver/teleconsultations',
         builder: (c, s) => const DoctorTeleconsultsScreen(),
+      ),
+      GoRoute(
+        path: '/caregiver/teleconsultations/settings',
+        builder: (c, s) => const DoctorTeleconsultSettingsScreen(),
       ),
       GoRoute(
         path: '/caregiver/teleconsultation/:id',
