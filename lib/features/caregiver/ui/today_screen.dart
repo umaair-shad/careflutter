@@ -15,7 +15,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
-import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/earnings.dart';
@@ -73,8 +72,6 @@ class TodayScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translateProvider);
-    final me = ref.watch(authControllerProvider.select((s) => s.me));
-    final full = me?.fullName.trim() ?? '';
     final c = context.care;
     final async = ref.watch(caregiverTodayProvider);
     final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
@@ -111,7 +108,7 @@ class TodayScreen extends ConsumerWidget {
               children: [
                 // The same shared header the customer role sees — one design, both roles.
                 HomeHeader(
-                  name: full,
+                  name: '',
                   greeting: '',
                   subtitle: t('p4Caregiver.today.subtitle'),
                   unreadCount: unread,

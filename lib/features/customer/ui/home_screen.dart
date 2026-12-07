@@ -33,10 +33,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final me = ref.watch(authControllerProvider.select((s) => s.me));
     final unread = ref.watch(customerUnreadCountProvider).value ?? 0;
     final activeRequest = ref.watch(customerActiveRequestProvider).value;
-    final firstName = (me?.fullName.trim() ?? '').split(' ').first;
 
     return ColoredBox(
       color: c.headerBg,
@@ -65,7 +63,7 @@ class HomeScreen extends ConsumerWidget {
               padding: EdgeInsets.zero,
               children: [
                 HomeHeader(
-                  name: firstName,
+                  name: '',
                   greeting: '',
                   subtitle: '',
                   unreadCount: unread,

@@ -646,48 +646,75 @@ class _ActiveBroadcastHero extends ConsumerWidget {
     Future<void> promptRaiseFare() async {
       final currentPkr = (req.offeredRate / 100).round();
       final ctrl = TextEditingController(text: '${currentPkr + 200}');
-      final newPkr = await showDialog<int>(
+      final newPkr = await showModalBottomSheet<int>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Raise Fare'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Current offer: PKR $currentPkr',
-                style: TextStyle(color: context.care.textMuted, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'New offer (PKR)',
-                  prefixText: 'PKR ',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final v = int.tryParse(ctrl.text.trim());
-                if (v != null && v > currentPkr) {
-                  Navigator.of(ctx).pop(v);
-                }
-              },
-              child: const Text('Update Fare'),
-            ),
-          ],
+        isScrollControlled: true,
+        backgroundColor: context.care.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
+        builder: (ctx) {
+          final sheetCare = ctx.care;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              Space.lg,
+              Space.md,
+              Space.lg,
+              MediaQuery.viewInsetsOf(ctx).bottom + Space.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: sheetCare.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                const AppText(
+                  'Raise Fare',
+                  variant: TypeVariant.title,
+                  weight: AppFontWeight.extrabold,
+                ),
+                const SizedBox(height: 4),
+                AppText(
+                  'Current offer: PKR $currentPkr',
+                  variant: TypeVariant.small,
+                  color: sheetCare.textMuted,
+                ),
+                const SizedBox(height: Space.lg),
+                TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'New offer (PKR)',
+                    prefixText: 'PKR ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+                AppButton(
+                  label: 'Update Fare',
+                  block: true,
+                  onPressed: () {
+                    final v = int.tryParse(ctrl.text.trim());
+                    if (v != null && v > currentPkr) {
+                      Navigator.of(ctx).pop(v);
+                    }
+                  },
+                ),
+              ],
+            ),
+          );
+        },
       );
       ctrl.dispose();
       if (newPkr != null && newPkr > currentPkr) {
