@@ -84,7 +84,9 @@ class _LiveKitTeleconsultCallScreenState
         ..on<LocalTrackUnpublishedEvent>((_) => _refresh());
 
       await room.connect(widget.serverUrl, widget.token);
-      await room.setSpeakerOn(true).catchError((_) {});
+      await AudioManager.instance
+          .setSpeakerOutputPreferred(true)
+          .catchError((_) {});
 
       try {
         await room.localParticipant?.setMicrophoneEnabled(true);
@@ -196,7 +198,7 @@ class _LiveKitTeleconsultCallScreenState
     if (room == null) return;
     final next = !_speakerOn;
     try {
-      await room.setSpeakerOn(next);
+      await AudioManager.instance.setSpeakerOutputPreferred(next);
       if (mounted) setState(() => _speakerOn = next);
     } catch (_) {}
   }
