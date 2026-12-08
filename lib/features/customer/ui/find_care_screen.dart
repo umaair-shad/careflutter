@@ -605,6 +605,10 @@ class _CaregiverCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.sm + 2),
+            Divider(height: 1, color: c.border),
+            const SizedBox(height: Space.sm + 2),
+            // Full-width footer: rating on the left, city centred, price at
+            // the far right.
             Row(
               children: [
                 Icon(Icons.star_rounded, size: 14, color: c.accent(500)),
@@ -620,28 +624,28 @@ class _CaregiverCard extends StatelessWidget {
                   variant: TypeVariant.caption,
                   color: c.textMuted,
                 ),
-              ],
-            ),
-            const SizedBox(height: Space.sm + 2),
-            Divider(height: 1, color: c.border),
-            const SizedBox(height: Space.sm + 2),
-            Row(
-              children: [
-                if (city != null) ...[
-                  Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: AppText(
-                      city,
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.semibold,
-                      color: c.textMuted,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-                const Spacer(),
+                Expanded(
+                  child: city == null
+                      ? const SizedBox.shrink()
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(LucideIcons.mapPin,
+                                size: 13, color: c.textMuted),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: AppText(
+                                city,
+                                variant: TypeVariant.caption,
+                                weight: AppFontWeight.semibold,
+                                color: c.textMuted,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
                 AppText(
                   'PKR $rate',
                   variant: TypeVariant.body,
@@ -650,8 +654,6 @@ class _CaregiverCard extends StatelessWidget {
                   numeric: true,
                   maxLines: 1,
                 ),
-                const SizedBox(width: 6),
-                Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
               ],
             ),
           ],

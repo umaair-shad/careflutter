@@ -155,7 +155,7 @@ class _PrimaryRequestCta extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           AppText(
-            'Find the nearest available caregiver starting from 500 m.',
+            'Find the nearest available caregiver.',
             variant: TypeVariant.small,
             color: CareColors.brandFixed(100),
           ),

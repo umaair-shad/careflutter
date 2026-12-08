@@ -1889,16 +1889,15 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (widget.patients.length > 1 ||
-                          widget.addresses.length > 1 ||
-                          _showWhoWhere)
+                      if (!_showWhoWhere &&
+                          (widget.patients.length > 1 ||
+                              widget.addresses.length > 1))
                         GestureDetector(
-                          onTap: () =>
-                              setState(() => _showWhoWhere = !_showWhoWhere),
+                          onTap: () => setState(() => _showWhoWhere = true),
                           child: Padding(
                             padding: const EdgeInsets.only(left: 8),
                             child: AppText(
-                              _showWhoWhere ? 'Done' : 'Change',
+                              'Change',
                               variant: TypeVariant.caption,
                               weight: AppFontWeight.bold,
                               color: c.brand(700),
@@ -1936,6 +1935,14 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
                           ),
                       ],
                       onChanged: widget.onAddressChanged,
+                    ),
+                    const SizedBox(height: Space.md),
+                    AppButton(
+                      label: 'Done',
+                      variant: ButtonVariant.secondary,
+                      block: true,
+                      onPressed: () =>
+                          setState(() => _showWhoWhere = false),
                     ),
                   ],
                 ],
