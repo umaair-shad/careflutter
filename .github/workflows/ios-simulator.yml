@@ -41,6 +41,31 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Generate firebase_options.dart stub (file is gitignored)
+        # ubuntu runner has no PlistBuddy; tests only need the symbol to exist.
+        run: |
+          cat > lib/firebase_options.dart <<'EOF'
+          // Stub generated in CI. lib/firebase_options.dart is gitignored.
+          // ignore_for_file: type=lint
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+          class DefaultFirebaseOptions {
+            const DefaultFirebaseOptions._();
+
+            // Dummy options so tests compile and can construct FirebaseOptions.
+            // Real values come from the GOOGLE_SERVICE_INFO_PLIST_B64 secret.
+            static FirebaseOptions get currentPlatform => ios;
+
+            static const FirebaseOptions ios = FirebaseOptions(
+              apiKey: 'ci-stub',
+              appId: '1:000000000000:ios:0000000000000000',
+              messagingSenderId: '000000000000',
+              projectId: 'ci-stub',
+            );
+          }
+          EOF
+          echo "Wrote stub lib/firebase_options.dart"
+
       - name: Install Flutter dependencies
         run: flutter pub get
 
@@ -62,15 +87,64 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Configure Firebase for iOS (optional secrets)
+      - name: Configure Firebase options (file is gitignored, generate it)
         env:
           GOOGLE_SERVICE_INFO_PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
         run: |
           if [ -n "$GOOGLE_SERVICE_INFO_PLIST_B64" ]; then
             echo "$GOOGLE_SERVICE_INFO_PLIST_B64" | base64 --decode > ios/Runner/GoogleService-Info.plist
             echo "Restored ios/Runner/GoogleService-Info.plist from secret."
+          fi
+          if [ -f ios/Runner/GoogleService-Info.plist ]; then
+            PLIST="ios/Runner/GoogleService-Info.plist"
+            API_KEY=$(/usr/libexec/PlistBuddy -c "Print :API_KEY" "$PLIST")
+            APP_ID=$(/usr/libexec/PlistBuddy -c "Print :GOOGLE_APP_ID" "$PLIST")
+            SENDER_ID=$(/usr/libexec/PlistBuddy -c "Print :GCM_SENDER_ID" "$PLIST")
+            PROJECT_ID=$(/usr/libexec/PlistBuddy -c "Print :PROJECT_ID" "$PLIST")
+            STORAGE_BUCKET=$(/usr/libexec/PlistBuddy -c "Print :STORAGE_BUCKET" "$PLIST" 2>/dev/null || echo "")
+            BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :BUNDLE_ID" "$PLIST")
+            cat > lib/firebase_options.dart <<EOF
+          // Generated in CI from ios/Runner/GoogleService-Info.plist.
+          // ignore_for_file: type=lint
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+          class DefaultFirebaseOptions {
+            const DefaultFirebaseOptions._();
+
+            static FirebaseOptions get currentPlatform => ios;
+
+            static const FirebaseOptions ios = FirebaseOptions(
+              apiKey: '$API_KEY',
+              appId: '$APP_ID',
+              messagingSenderId: '$SENDER_ID',
+              projectId: '$PROJECT_ID',
+              storageBucket: '$STORAGE_BUCKET',
+              iosBundleId: '$BUNDLE_ID',
+            );
+          }
+          EOF
+            echo "Generated lib/firebase_options.dart from GoogleService-Info.plist."
           else
-            echo "No Firebase plist secret; using committed config."
+            cat > lib/firebase_options.dart <<'EOF'
+          // Stub generated when Firebase secrets are not configured in GitHub Actions.
+          // ignore_for_file: type=lint
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+          class DefaultFirebaseOptions {
+            const DefaultFirebaseOptions._();
+
+            // Dummy options so the app compiles and boots in the simulator.
+            static FirebaseOptions get currentPlatform => ios;
+
+            static const FirebaseOptions ios = FirebaseOptions(
+              apiKey: 'ci-stub',
+              appId: '1:000000000000:ios:0000000000000000',
+              messagingSenderId: '000000000000',
+              projectId: 'ci-stub',
+            );
+          }
+          EOF
+            echo "::warning::Firebase secrets not set; building without FCM push notifications."
           fi
 
       - name: Install Flutter dependencies
