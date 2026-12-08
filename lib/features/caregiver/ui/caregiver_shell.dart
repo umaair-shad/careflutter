@@ -98,7 +98,7 @@ class _CaregiverShellState extends ConsumerState<CaregiverShell> {
               Expanded(
                 child: AppText(
                   isInstant
-                      ? 'Incoming Video Consult'
+                      ? 'Incoming Teleconsult'
                       : 'New Scheduled Consult',
                   variant: TypeVariant.title,
                   weight: AppFontWeight.extrabold,

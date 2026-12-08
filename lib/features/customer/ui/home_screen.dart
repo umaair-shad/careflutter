@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -35,7 +36,12 @@ class HomeScreen extends ConsumerWidget {
     final unread = ref.watch(customerUnreadCountProvider).value ?? 0;
     final activeRequest = ref.watch(customerActiveRequestProvider).value;
 
-    return ColoredBox(
+    // Own the status-bar strip: the auth HeroBand pins white status-bar
+    // icons and that style outlives it, so this region (which covers the
+    // strip) re-applies the right one — dark icons on the light header.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: c.isDark ? kLightStatusBar : kDarkStatusBar,
+      child: ColoredBox(
       color: c.headerBg,
       child: SafeArea(
         bottom: false,
@@ -106,6 +112,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -153,70 +160,67 @@ class _PrimaryRequestCta extends StatelessWidget {
             color: CareColors.brandFixed(100),
           ),
           const SizedBox(height: Space.md),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: PressScale(
-                  onTap: () => context.push('/customer/emergency'),
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(Radii.md),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(LucideIcons.radio,
-                            size: 16, color: CareColors.brandFixed(800)),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: AppText(
-                            t.has('p4Customer.home.requestCareCta')
-                                ? t('p4Customer.home.requestCareCta')
-                                : t('p4Customer.home.quickCare.ctaSchedule'),
-                            variant: TypeVariant.small,
-                            weight: AppFontWeight.extrabold,
-                            color: CareColors.brandFixed(900),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+              PressScale(
+                onTap: () => context.push('/customer/emergency'),
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(LucideIcons.radio,
+                          size: 16, color: CareColors.brandFixed(800)),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: AppText(
+                          t.has('p4Customer.home.requestCareCta')
+                              ? t('p4Customer.home.requestCareCta')
+                              : t('p4Customer.home.quickCare.ctaSchedule'),
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.extrabold,
+                          color: CareColors.brandFixed(900),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: PressScale(
-                  onTap: () => context.push('/customer/teleconsults'),
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(Radii.md),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(LucideIcons.video,
-                            size: 15, color: Colors.white),
-                        const SizedBox(width: 6),
-                        const Flexible(
-                          child: AppText(
-                            'Video',
-                            variant: TypeVariant.small,
-                            weight: AppFontWeight.bold,
-                            color: Colors.white,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+              const SizedBox(height: Space.sm),
+              PressScale(
+                onTap: () => context.push('/customer/teleconsults'),
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(LucideIcons.video,
+                          size: 15, color: Colors.white),
+                      const SizedBox(width: 6),
+                      const Flexible(
+                        child: AppText(
+                          'Teleconsultation',
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          color: Colors.white,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

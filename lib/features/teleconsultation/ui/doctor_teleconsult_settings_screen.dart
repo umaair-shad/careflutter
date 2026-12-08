@@ -126,7 +126,7 @@ class _DoctorTeleconsultSettingsScreenState
                     const SizedBox(width: Space.sm),
                     const Expanded(
                       child: AppText(
-                        'Available for Video Consults',
+                        'Available for Teleconsults',
                         variant: TypeVariant.lead,
                         weight: AppFontWeight.bold,
                       ),
@@ -142,7 +142,7 @@ class _DoctorTeleconsultSettingsScreenState
                 ),
                 const SizedBox(height: Space.xs),
                 AppText(
-                  'Turn this ON whenever you are available to accept instant on-demand patient video consultations.',
+                  'Turn this ON whenever you are available to accept instant on-demand patient teleconsultations.',
                   variant: TypeVariant.small,
                   color: c.textMuted,
                 ),

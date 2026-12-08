@@ -75,6 +75,11 @@ class TeleconsultApi {
         (d) => TeleconsultDetail.fromJson(d as Map<String, dynamic>),
       );
 
+  Future<Map<String, dynamic>> getVideoToken(String id) => _call(
+        () => _dio.post('/teleconsultations/$id/video-token', data: const {}),
+        (d) => Map<String, dynamic>.from(d as Map),
+      );
+
   Future<TeleconsultDetail> endCall(String id) => _call(
         () => _dio.post('/teleconsultations/$id/end-call', data: const {}),
         (d) => TeleconsultDetail.fromJson(d as Map<String, dynamic>),

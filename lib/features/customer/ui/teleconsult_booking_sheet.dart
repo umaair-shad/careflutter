@@ -207,7 +207,7 @@ class _TeleconsultBookingSheetState
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: AppText(
-              'I consent to an online video consultation (for emergencies call 1122).',
+              'I consent to an online teleconsultation (for emergencies call 1122).',
               variant: TypeVariant.caption,
               color: c.textMuted,
             ),

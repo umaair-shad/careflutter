@@ -823,7 +823,7 @@ class _TeleconsultDoctorCard extends ConsumerWidget {
           ),
           const SizedBox(height: Space.md),
           AppButton(
-            label: 'Book video consult',
+            label: 'Book teleconsult',
             icon: LucideIcons.video,
             variant: ButtonVariant.secondary,
             block: true,
@@ -956,7 +956,7 @@ class _RecentTeleconsultRow extends StatelessWidget {
                 AppText(dateText, weight: AppFontWeight.bold, maxLines: 1),
                 const SizedBox(height: 1),
                 AppText(
-                  'Video consult · ${tc.mode == 'INSTANT' ? 'Instant' : 'Scheduled'}',
+                  'Teleconsult · ${tc.mode == 'INSTANT' ? 'Instant' : 'Scheduled'}',
                   variant: TypeVariant.small,
                   color: c.textMuted,
                   maxLines: 1,

@@ -14,9 +14,9 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../calling/call_controller.dart';
 import '../data/teleconsult_api.dart';
 import '../domain/teleconsult_models.dart';
+import 'livekit_call_screen.dart';
 
 /// Customer teleconsultation detail room — mirrors web
 /// `/customer/teleconsultations/[id]`.
@@ -83,12 +83,36 @@ class _CustomerTeleconsultDetailScreenState
   }
 
   Future<void> _joinVideoCall(TeleconsultDetail tc) async {
-    await ref.read(callControllerProvider.notifier).startTeleconsultCall(
-          teleconsultationId: tc.id,
-          calleeId: tc.doctorUserId.isNotEmpty ? tc.doctorUserId : null,
-          peerName: tc.formattedDoctorName,
-          video: true,
-        );
+    setState(() => _busy = true);
+    try {
+      final creds =
+          await ref.read(customerTeleconsultApiProvider).getVideoToken(tc.id);
+      if (!mounted) return;
+      final url = creds['url']?.toString() ?? '';
+      final token = creds['token']?.toString() ?? '';
+      if (url.isEmpty || token.isEmpty) {
+        AppToast.show(context, 'Video room credentials unavailable.',
+            error: true);
+        return;
+      }
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => LiveKitTeleconsultCallScreen(
+            serverUrl: url,
+            token: token,
+            peerName: tc.formattedDoctorName,
+          ),
+        ),
+      );
+      if (mounted) await _load(silent: true);
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _cancel(TeleconsultDetail tc) async {

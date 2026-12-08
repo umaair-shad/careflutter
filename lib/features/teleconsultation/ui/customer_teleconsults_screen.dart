@@ -13,8 +13,8 @@ import '../../../shared/widgets/app_text.dart';
 import '../data/teleconsult_api.dart';
 import '../domain/teleconsult_models.dart';
 
-/// Customer-facing Video Consultations list — what the home "Video" button
-/// opens. Read-only: tap a row to open the teleconsultation detail.
+/// Customer-facing Teleconsultations list — what the home "Teleconsultation"
+/// button opens. Read-only: tap a row to open the teleconsultation detail.
 class CustomerTeleconsultsScreen extends ConsumerStatefulWidget {
   const CustomerTeleconsultsScreen({super.key});
 
@@ -87,7 +87,7 @@ class _CustomerTeleconsultsScreenState
         .toList(growable: false);
 
     return AppScreen(
-      title: 'Video Consultations',
+      title: 'Teleconsultations',
       showBack: true,
       onRefresh: () => _load(silent: true),
       child: _loading
@@ -147,8 +147,8 @@ class _CustomerTeleconsultsScreenState
                             const SizedBox(height: Space.sm),
                             AppText(
                               _items.isEmpty
-                                  ? 'No video consultations yet.'
-                                  : 'No video consultations match your filter.',
+                                  ? 'No teleconsultations yet.'
+                                  : 'No teleconsultations match your filter.',
                               variant: TypeVariant.small,
                               color: c.textMuted,
                               align: TextAlign.center,

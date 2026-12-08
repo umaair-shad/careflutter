@@ -15,10 +15,10 @@ import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/toast.dart';
-import '../../calling/call_controller.dart';
 import '../../caregiver/ui/customer_rating_report_section.dart';
 import '../data/teleconsult_api.dart';
 import '../domain/teleconsult_models.dart';
+import 'livekit_call_screen.dart';
 
 /// Doctor teleconsultation room — mirrors web
 /// `/caregiver/teleconsultations/[id]`.
@@ -118,12 +118,36 @@ class _DoctorTeleconsultDetailScreenState
   }
 
   Future<void> _startVideoCall(TeleconsultDetail tc) async {
-    await ref.read(callControllerProvider.notifier).startTeleconsultCall(
-          teleconsultationId: tc.id,
-          calleeId: tc.customerId,
-          peerName: tc.patientName,
-          video: true,
-        );
+    setState(() => _busy = true);
+    try {
+      final creds =
+          await ref.read(caregiverTeleconsultApiProvider).getVideoToken(tc.id);
+      if (!mounted) return;
+      final url = creds['url']?.toString() ?? '';
+      final token = creds['token']?.toString() ?? '';
+      if (url.isEmpty || token.isEmpty) {
+        AppToast.show(context, 'Video room credentials unavailable.',
+            error: true);
+        return;
+      }
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => LiveKitTeleconsultCallScreen(
+            serverUrl: url,
+            token: token,
+            peerName: tc.patientName,
+          ),
+        ),
+      );
+      if (mounted) await _load(silent: true);
+    } on ApiError catch (e) {
+      if (mounted) AppToast.show(context, e.message, error: true);
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _endCallSession(TeleconsultDetail tc) async {
@@ -298,7 +322,7 @@ class _DoctorTeleconsultDetailScreenState
                 children: [
                   Expanded(
                     child: AppText(
-                      '${tc.mode} Video Consultation',
+                      '${tc.mode} Teleconsultation',
                       variant: TypeVariant.caption,
                       weight: AppFontWeight.bold,
                       color: c.brand(700),
