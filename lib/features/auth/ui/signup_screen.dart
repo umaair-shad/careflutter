@@ -13,6 +13,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/phone.dart';
 import '../../../shared/motion/entrance.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -47,10 +48,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _agreed = false;
   bool _loading = false;
   int _otpGeneration = 0;
+  AppRole? _roleSel;
 
+  /// Role picked in the form's radio group; falls back to the route's extra
+  /// (when opened from Login) and finally to the customer default.
   AppRole get _role {
     final extra = GoRouterState.of(context).extra;
-    return extra is AppRole ? extra : AppRole.customer;
+    final base = extra is AppRole ? extra : AppRole.customer;
+    return _roleSel ?? base;
   }
 
   @override
@@ -139,9 +144,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(translateProvider);
     final c = context.care;
-    final roleLabel = _role == AppRole.caregiver
-        ? t('mobile.welcome.caregiverTitle')
-        : t('mobile.welcome.customerTitle');
 
     return AuthScaffold(
       hero: AuthHero(
@@ -149,22 +151,30 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ? t('shared.login.checkPhone')
             : t('mobile.login.createAccount'),
         subtitle: null,
-        onBack: () => _otpStep
-            ? setState(() => _otpStep = false)
-            : (context.canPop() ? context.pop() : context.go('/welcome')),
+        badge: _otpStep ? null : t('p4Auth.signup.securityBadge'),
+        badgeIcon: _otpStep ? null : LucideIcons.shieldCheck,
+        onBack: _otpStep
+            ? () => setState(() => _otpStep = false)
+            : (context.canPop() ? () => context.pop() : null),
       ),
-      body: _otpStep ? _otpBody(t, c) : _formBody(t, c, roleLabel),
+      body: _otpStep ? _otpBody(t, c) : _formBody(t, c),
       footer: _otpStep ? _otpFooter(t, c) : _formFooter(t, c),
     );
   }
 
-  Widget _formBody(Translate t, CareColors c, String roleLabel) {
+  Widget _formBody(Translate t, CareColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: staggered([
         _FormCard(
           children: [
-            _RolePill(label: roleLabel, caregiver: _role == AppRole.caregiver),
+            _RoleSelector(
+              label: t('p4Auth.signup.chooseRole'),
+              customerLabel: t('p4Auth.signup.roleCustomer'),
+              caregiverLabel: t('p4Auth.signup.roleCaregiver'),
+              selected: _role,
+              onChanged: (r) => setState(() => _roleSel = r),
+            ),
             const SizedBox(height: Space.lg),
             AppTextField(
               label: t('p4Auth.signup.fullName'),
@@ -324,8 +334,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 }
 
-/// The white form panel the signup fields sit in: a bordered surface, no
-/// shadow (the teal hero above is the screen's only filled element).
+/// The white form panel the signup fields sit in: a bordered surface with a
+/// soft lift shadow (the teal hero above is the screen's only filled element).
 class _FormCard extends StatelessWidget {
   const _FormCard({required this.children});
   final List<Widget> children;
@@ -339,6 +349,13 @@ class _FormCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -376,38 +393,121 @@ class _FlagPrefix extends StatelessWidget {
   }
 }
 
-class _RolePill extends StatelessWidget {
-  const _RolePill({required this.label, required this.caregiver});
+/// In-form role picker: two radio-style cards (Care Taker / Caregiver) so the
+/// account is created with the role the user picks here.
+class _RoleSelector extends StatelessWidget {
+  const _RoleSelector({
+    required this.label,
+    required this.customerLabel,
+    required this.caregiverLabel,
+    required this.selected,
+    required this.onChanged,
+  });
+
   final String label;
-  final bool caregiver;
+  final String customerLabel;
+  final String caregiverLabel;
+  final AppRole selected;
+  final ValueChanged<AppRole> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final c = context.care;
-    final tint = caregiver ? c.accent(600) : c.brand(700);
-    final bg = caregiver ? c.accent(50) : c.brand(50);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppText(label,
+            variant: TypeVariant.small,
+            weight: AppFontWeight.semibold,
+            color: c.textMuted),
+        const SizedBox(height: Space.sm),
+        Row(
+          children: [
+            Expanded(
+              child: _RoleOption(
+                icon: LucideIcons.stethoscope,
+                label: customerLabel,
+                selected: selected == AppRole.customer,
+                onTap: () => onChanged(AppRole.customer),
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: _RoleOption(
+                icon: LucideIcons.heartHandshake,
+                label: caregiverLabel,
+                selected: selected == AppRole.caregiver,
+                onTap: () => onChanged(AppRole.caregiver),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A single selectable role card with a trailing radio dot.
+class _RoleOption extends StatelessWidget {
+  const _RoleOption({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.care;
+    return PressScale(
+      onTap: onTap,
+      scale: 0.98,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 12),
         decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(999),
+          color: selected ? c.brand(50) : c.surface,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          border: Border.all(
+            color: selected ? c.brand(400) : c.borderStrong,
+            width: selected ? 2 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-                caregiver
-                    ? LucideIcons.heartHandshake
-                    : LucideIcons.stethoscope,
-                size: 15,
-                color: tint),
-            const SizedBox(width: 6),
-            AppText(label,
+            Icon(icon,
+                size: 17, color: selected ? c.brand(700) : c.textMuted),
+            const SizedBox(width: Space.xs + 2),
+            Expanded(
+              child: AppText(
+                label,
                 variant: TypeVariant.small,
                 weight: AppFontWeight.bold,
-                color: tint),
+                color: selected ? c.brand(700) : c.text,
+                maxLines: 1,
+              ),
+            ),
+            const SizedBox(width: Space.xs),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? c.brand(700) : c.surface,
+                border: Border.all(
+                  color: selected ? c.brand(700) : c.borderStrong,
+                  width: selected ? 5 : 1.5,
+                ),
+              ),
+            ),
           ],
         ),
       ),

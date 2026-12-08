@@ -11,8 +11,8 @@ void main() {
     expect(r(const AuthState(booting: true)), '/splash');
   });
 
-  test('signed out -> welcome (role choice)', () {
-    expect(r(const AuthState(booting: false)), '/welcome');
+  test('signed out -> login', () {
+    expect(r(const AuthState(booting: false)), '/login');
   });
 
   test('signed out + not seen onboarding -> /onboarding', () {

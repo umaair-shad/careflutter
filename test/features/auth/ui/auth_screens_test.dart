@@ -18,7 +18,6 @@ import 'package:caresaath/features/auth/domain/me.dart';
 import 'package:caresaath/features/auth/domain/token_pair.dart';
 import 'package:caresaath/features/auth/state/auth_controller.dart';
 import 'package:caresaath/features/auth/ui/login_screen.dart';
-import 'package:caresaath/features/auth/ui/welcome_screen.dart';
 import 'package:caresaath/shared/widgets/otp_field.dart';
 
 class MockAuthApi extends Mock implements AuthApi {}
@@ -66,48 +65,6 @@ Widget appWith(ProviderContainer c, GoRouter router) {
 
 void main() {
   setUpAll(() => registerFallbackValue(AppRole.customer));
-
-  testWidgets('Welcome shows both role choices and opens signup', (tester) async {
-    final api = MockAuthApi();
-    final c = await buildScope(api);
-    final router = GoRouter(initialLocation: '/welcome', routes: [
-      GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
-      GoRoute(
-          path: '/signup',
-          builder: (context, state) => const Scaffold(body: Text('SIGNUP PAGE'))),
-    ]);
-    await tester.pumpWidget(appWith(c, router));
-    await tester.pumpAndSettle();
-
-    expect(find.text('I need care'), findsOneWidget);
-    expect(find.text('I give care'), findsOneWidget);
-
-    // Verify R1: license council badge text and Selected badge pills are absent
-    expect(
-        find.text(
-            "Every nurse and physio's license is checked with the council"),
-        findsNothing);
-    expect(find.text('Selected'), findsNothing);
-
-    // Tapping caregiver role updates selection without rendering a Selected pill
-    await tester.tap(find.text('I give care'));
-    await tester.pumpAndSettle();
-    expect(find.text('Selected'), findsNothing);
-    expect(find.text('Continue as Care Provider'), findsOneWidget);
-
-    // Switch back to customer role
-    await tester.tap(find.text('I need care'));
-    await tester.pumpAndSettle();
-    expect(find.text('Selected'), findsNothing);
-
-    // Customer is selected; Continue navigates to signup.
-    final cta = find.text('Continue as Care Seeker');
-    await tester.ensureVisible(cta);
-    await tester.pumpAndSettle();
-    await tester.tap(cta);
-    await tester.pumpAndSettle();
-    expect(find.text('SIGNUP PAGE'), findsOneWidget);
-  });
 
   testWidgets('Login sends an OTP then verifies the code', skip: true,
       (tester) async {
