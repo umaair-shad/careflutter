@@ -82,7 +82,7 @@ class TeleconsultApi {
 
   Future<TeleconsultDetail> submitClinicalRecord(
     String id, {
-    required String chiefComplaint,
+    String? chiefComplaint,
     required String assessment,
     required String notes,
     List<TeleconsultMedicine> medicines = const [],
@@ -99,7 +99,7 @@ class TeleconsultApi {
         () => _dio.post(
           '/teleconsultations/$id/clinical-record',
           data: {
-            'chiefComplaint': chiefComplaint,
+            'chiefComplaint': ?chiefComplaint,
             'assessment': assessment,
             'notes': notes,
             'medicines': medicines.map((m) => m.toJson()).toList(),

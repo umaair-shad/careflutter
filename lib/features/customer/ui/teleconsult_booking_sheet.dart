@@ -39,16 +39,8 @@ class TeleconsultBookingSheet extends ConsumerStatefulWidget {
 
 class _TeleconsultBookingSheetState
     extends ConsumerState<TeleconsultBookingSheet> {
-  late String _mode =
-      widget.doctor.teleconsultAvailableNow ? 'INSTANT' : 'SCHEDULED';
-  late String _selectedSlot = widget.doctor.upcomingSlots.isNotEmpty
-      ? widget.doctor.upcomingSlots.first.startAt
-      : '';
-  DateTime _customDateTime =
-      DateTime.now().add(const Duration(minutes: 30));
   String _patientId = '';
   String _paymentMethod = 'JAZZCASH';
-  final _complaint = TextEditingController();
   final _mobile = TextEditingController();
   final _cnic = TextEditingController();
   final _promo = TextEditingController();
@@ -57,41 +49,15 @@ class _TeleconsultBookingSheetState
 
   @override
   void dispose() {
-    _complaint.dispose();
     _mobile.dispose();
     _cnic.dispose();
     _promo.dispose();
     super.dispose();
   }
 
-  Future<void> _pickCustomDateTime() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _customDateTime.isAfter(now) ? _customDateTime : now,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 30)),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_customDateTime),
-    );
-    if (time == null || !mounted) return;
-    setState(() {
-      _customDateTime =
-          DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    });
-  }
-
   Future<void> _submit() async {
     if (_patientId.isEmpty) {
       AppToast.show(context, 'Please add or select a patient first.',
-          error: true);
-      return;
-    }
-    if (_complaint.text.trim().length < 5) {
-      AppToast.show(context, 'Please briefly describe your symptoms.',
           error: true);
       return;
     }
@@ -112,18 +78,12 @@ class _TeleconsultBookingSheetState
       return;
     }
 
-    final scheduledIso = widget.doctor.upcomingSlots.isNotEmpty
-        ? _selectedSlot
-        : _customDateTime.toUtc().toIso8601String();
-
     setState(() => _busy = true);
     try {
       final res = await ref.read(customerApiProvider).createTeleconsultation(
             doctorId: widget.doctor.id,
             patientId: _patientId,
-            mode: _mode,
-            scheduledStartAt: _mode == 'SCHEDULED' ? scheduledIso : null,
-            chiefComplaint: _complaint.text.trim(),
+            mode: 'INSTANT',
             consentAccepted: _consent,
             paymentMethod: _paymentMethod,
             promoCode: _promo.text.trim().isEmpty ? null : _promo.text.trim(),
@@ -169,8 +129,6 @@ class _TeleconsultBookingSheetState
     if (_patientId.isEmpty && patients.isNotEmpty) {
       _patientId = patients.first.id;
     }
-    final hasSlots = widget.doctor.upcomingSlots.isNotEmpty;
-
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,62 +139,6 @@ class _TeleconsultBookingSheetState
             variant: TypeVariant.small,
             color: c.textMuted,
           ),
-          const SizedBox(height: Space.md),
-          Row(
-            children: [
-              Expanded(
-                child: _ChoicePill(
-                  icon: LucideIcons.zap,
-                  label: 'Instant call',
-                  selected: _mode == 'INSTANT',
-                  enabled: widget.doctor.teleconsultAvailableNow,
-                  onTap: () => setState(() => _mode = 'INSTANT'),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: _ChoicePill(
-                  icon: LucideIcons.calendar,
-                  label: 'Scheduled',
-                  selected: _mode == 'SCHEDULED',
-                  enabled: true,
-                  onTap: () => setState(() => _mode = 'SCHEDULED'),
-                ),
-              ),
-            ],
-          ),
-          if (_mode == 'SCHEDULED') ...[
-            const SizedBox(height: Space.md),
-            if (hasSlots)
-              DropdownButtonFormField<String>(
-                initialValue: _selectedSlot.isNotEmpty ? _selectedSlot : null,
-                decoration: const InputDecoration(labelText: 'Choose slot'),
-                items: widget.doctor.upcomingSlots
-                    .map((s) => DropdownMenuItem(
-                          value: s.startAt,
-                          child: Text(
-                            DateTime.tryParse(s.startAt)
-                                    ?.toLocal()
-                                    .toString()
-                                    .substring(0, 16) ??
-                                s.startAt,
-                          ),
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() => _selectedSlot = v);
-                },
-              )
-            else
-              AppButton(
-                label:
-                    'Time: ${_customDateTime.day}/${_customDateTime.month} at ${_customDateTime.hour.toString().padLeft(2, '0')}:${_customDateTime.minute.toString().padLeft(2, '0')}',
-                icon: LucideIcons.clock,
-                variant: ButtonVariant.secondary,
-                block: true,
-                onPressed: _pickCustomDateTime,
-              ),
-          ],
           const SizedBox(height: Space.md),
           if (patients.isNotEmpty)
             DropdownButtonFormField<String>(
@@ -252,13 +154,6 @@ class _TeleconsultBookingSheetState
                 if (v != null) setState(() => _patientId = v);
               },
             ),
-          const SizedBox(height: Space.md),
-          AppTextField(
-            label: 'Symptoms / Chief Complaint',
-            hint: 'Describe symptoms, duration, and current medications…',
-            controller: _complaint,
-            maxLines: 2,
-          ),
           const SizedBox(height: Space.md),
           Row(
             children: [

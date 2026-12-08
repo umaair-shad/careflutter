@@ -511,7 +511,7 @@ class CustomerApi implements NotificationPrefsApi {
     required String patientId,
     required String mode,
     String? scheduledStartAt,
-    required String chiefComplaint,
+    String? chiefComplaint,
     required bool consentAccepted,
     required String paymentMethod,
     String? promoCode,
@@ -526,7 +526,7 @@ class CustomerApi implements NotificationPrefsApi {
             'patientId': patientId,
             'mode': mode,
             'scheduledStartAt': ?scheduledStartAt,
-            'chiefComplaint': chiefComplaint,
+            'chiefComplaint': ?chiefComplaint,
             'consentAccepted': consentAccepted,
             'paymentMethod': paymentMethod,
             if (promoCode != null && promoCode.isNotEmpty)

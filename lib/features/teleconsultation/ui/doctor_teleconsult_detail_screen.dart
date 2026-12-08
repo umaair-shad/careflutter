@@ -41,7 +41,6 @@ class _DoctorTeleconsultDetailScreenState
   bool _busy = false;
 
   final _chatCtrl = TextEditingController();
-  final _complaintCtrl = TextEditingController();
   final _assessmentCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _followUpCtrl = TextEditingController();
@@ -66,7 +65,6 @@ class _DoctorTeleconsultDetailScreenState
   void dispose() {
     _pollTimer?.cancel();
     _chatCtrl.dispose();
-    _complaintCtrl.dispose();
     _assessmentCtrl.dispose();
     _notesCtrl.dispose();
     _followUpCtrl.dispose();
@@ -95,9 +93,6 @@ class _DoctorTeleconsultDetailScreenState
       ]);
       if (!mounted) return;
       final tc = results[0] as TeleconsultDetail;
-      if (_complaintCtrl.text.isEmpty && tc.chiefComplaint.isNotEmpty) {
-        _complaintCtrl.text = tc.chiefComplaint;
-      }
       setState(() {
         _detail = tc;
         _messages = results[1] as List<TeleconsultChatMessage>;
@@ -178,9 +173,6 @@ class _DoctorTeleconsultDetailScreenState
 
       await ref.read(caregiverTeleconsultApiProvider).submitClinicalRecord(
             tc.id,
-            chiefComplaint: (_complaintCtrl.text.trim().isEmpty
-                    ? tc.chiefComplaint
-                    : _complaintCtrl.text.trim()),
             assessment: _assessmentCtrl.text.trim(),
             notes: _notesCtrl.text.trim(),
             medicines: meds,
@@ -335,11 +327,12 @@ class _DoctorTeleconsultDetailScreenState
                 weight: AppFontWeight.extrabold,
               ),
               const SizedBox(height: 4),
-              AppText(
-                'Chief complaint: ${tc.chiefComplaint}',
-                variant: TypeVariant.small,
-                color: c.textMuted,
-              ),
+              if (tc.chiefComplaint.isNotEmpty)
+                AppText(
+                  'Chief complaint: ${tc.chiefComplaint}',
+                  variant: TypeVariant.small,
+                  color: c.textMuted,
+                ),
               if ((tc.patientMedicalContext ?? '').isNotEmpty) ...[
                 const SizedBox(height: 4),
                 AppText(
@@ -448,11 +441,6 @@ class _DoctorTeleconsultDetailScreenState
                   weight: AppFontWeight.bold,
                 ),
                 const SizedBox(height: Space.md),
-                AppTextField(
-                  label: 'Chief Complaint',
-                  controller: _complaintCtrl,
-                ),
-                const SizedBox(height: Space.sm),
                 AppTextField(
                   label: 'Assessment / Diagnosis *',
                   controller: _assessmentCtrl,
