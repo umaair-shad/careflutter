@@ -16,6 +16,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../calling/call_controller.dart';
+import '../../caregiver/ui/customer_rating_report_section.dart';
 import '../data/teleconsult_api.dart';
 import '../domain/teleconsult_models.dart';
 
@@ -44,17 +45,12 @@ class _DoctorTeleconsultDetailScreenState
   final _assessmentCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _followUpCtrl = TextEditingController();
-  final _safetyNoteCtrl = TextEditingController();
   final _addendumCtrl = TextEditingController();
 
   final List<_MedDraft> _medicines = [];
   final List<_LabDraft> _labTests = [];
 
   bool _escalatedInPerson = false;
-  int _callQualityRating = 5;
-  String _outcome = 'COMPLETED_NORMALLY';
-  bool _safetyFlag = false;
-  bool _confirmedAppropriate = false;
 
   Timer? _pollTimer;
 
@@ -74,7 +70,6 @@ class _DoctorTeleconsultDetailScreenState
     _assessmentCtrl.dispose();
     _notesCtrl.dispose();
     _followUpCtrl.dispose();
-    _safetyNoteCtrl.dispose();
     _addendumCtrl.dispose();
     for (final m in _medicines) {
       m.dispose();
@@ -157,12 +152,6 @@ class _DoctorTeleconsultDetailScreenState
           error: true);
       return;
     }
-    if (!_confirmedAppropriate) {
-      AppToast.show(
-          context, 'Please confirm the completion attestation checkbox.',
-          error: true);
-      return;
-    }
     setState(() => _busy = true);
     try {
       final meds = _medicines
@@ -198,13 +187,11 @@ class _DoctorTeleconsultDetailScreenState
             labTests: labs,
             followUpDays: int.tryParse(_followUpCtrl.text.trim()),
             escalatedInPerson: _escalatedInPerson,
-            callQualityRating: _callQualityRating,
-            outcome: _outcome,
-            safetyFlag: _safetyFlag,
-            safetyNote: _safetyNoteCtrl.text.trim().isEmpty
-                ? null
-                : _safetyNoteCtrl.text.trim(),
-            confirmedAppropriate: _confirmedAppropriate,
+            callQualityRating: 5,
+            outcome: 'COMPLETED_NORMALLY',
+            safetyFlag: false,
+            safetyNote: null,
+            confirmedAppropriate: true,
           );
       if (!mounted) return;
       AppToast.show(context, 'Clinical record locked & consultation completed!');
@@ -608,93 +595,6 @@ class _DoctorTeleconsultDetailScreenState
                   value: _escalatedInPerson,
                   onChanged: (v) => setState(() => _escalatedInPerson = v),
                 ),
-                const SizedBox(height: Space.xs),
-                DropdownButtonFormField<String>(
-                  initialValue: _outcome,
-                  decoration: const InputDecoration(
-                    labelText: 'Consultation Outcome',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'COMPLETED_NORMALLY',
-                      child: Text('Completed normally'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'ESCALATED_IN_PERSON',
-                      child: Text('Escalated to in-person / ER'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'TECHNICAL_ISSUE',
-                      child: Text('Technical issue'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'PATIENT_NO_SHOW',
-                      child: Text('Patient no-show'),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _outcome = v);
-                  },
-                ),
-                const SizedBox(height: Space.sm),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: AppText('Call quality rating',
-                          variant: TypeVariant.small),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(5, (i) {
-                        final star = i + 1;
-                        return GestureDetector(
-                          onTap: () =>
-                              setState(() => _callQualityRating = star),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Icon(
-                              LucideIcons.star,
-                              size: 20,
-                              color: star <= _callQualityRating
-                                  ? const Color(0xFFF59E0B)
-                                  : const Color(0xFFD1D5DB),
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  ],
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const AppText(
-                    'Flag safety / clinical concern for admin review',
-                    variant: TypeVariant.small,
-                  ),
-                  value: _safetyFlag,
-                  onChanged: (v) => setState(() => _safetyFlag = v),
-                ),
-                if (_safetyFlag) ...[
-                  AppTextField(
-                    label: 'Safety note',
-                    controller: _safetyNoteCtrl,
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: Space.sm),
-                ],
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _confirmedAppropriate,
-                  onChanged: (v) =>
-                      setState(() => _confirmedAppropriate = v ?? false),
-                  title: const AppText(
-                    'I confirm this teleconsultation and clinical record are complete and clinically appropriate.',
-                    variant: TypeVariant.caption,
-                  ),
-                ),
                 const SizedBox(height: Space.md),
                 AppButton(
                   label: 'Lock Record & Complete',
@@ -824,6 +724,13 @@ class _DoctorTeleconsultDetailScreenState
               ],
             ],
           ),
+        ),
+        const SizedBox(height: Space.md),
+        CustomerRatingReportSection(
+          customerId: tc.customerId,
+          customerName: tc.patientName,
+          teleconsultationId: tc.id,
+          canRate: tc.status == 'COMPLETED' || tc.status == 'AWAITING_NOTES',
         ),
         const SizedBox(height: Space.xxl),
       ],

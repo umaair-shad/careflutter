@@ -41,9 +41,6 @@ class _CustomerTeleconsultDetailScreenState
   final _chatCtrl = TextEditingController();
   final _commentCtrl = TextEditingController();
   int _overallRating = 5;
-  int _clarityRating = 5;
-  int _callQualityRating = 5;
-  bool _receivedPrescription = true;
 
   Timer? _pollTimer;
 
@@ -128,9 +125,9 @@ class _CustomerTeleconsultDetailScreenState
       await ref.read(customerTeleconsultApiProvider).submitReview(
             tc.id,
             overallRating: _overallRating,
-            clarityRating: _clarityRating,
-            callQualityRating: _callQualityRating,
-            receivedPrescription: _receivedPrescription,
+            clarityRating: _overallRating,
+            callQualityRating: _overallRating,
+            receivedPrescription: true,
             comment: _commentCtrl.text.trim().isEmpty
                 ? null
                 : _commentCtrl.text.trim(),
@@ -319,34 +316,14 @@ class _CustomerTeleconsultDetailScreenState
                 ),
                 const SizedBox(height: Space.md),
                 _StarRow(
-                  label: 'Overall experience',
+                  label: 'Rating',
                   value: _overallRating,
                   onChanged: (v) => setState(() => _overallRating = v),
                 ),
                 const SizedBox(height: Space.sm),
-                _StarRow(
-                  label: 'Doctor clarity',
-                  value: _clarityRating,
-                  onChanged: (v) => setState(() => _clarityRating = v),
-                ),
-                const SizedBox(height: Space.sm),
-                _StarRow(
-                  label: 'Video call quality',
-                  value: _callQualityRating,
-                  onChanged: (v) => setState(() => _callQualityRating = v),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const AppText(
-                    'Received clear prescription / advice',
-                    variant: TypeVariant.small,
-                  ),
-                  value: _receivedPrescription,
-                  onChanged: (v) => setState(() => _receivedPrescription = v),
-                ),
                 AppTextField(
                   controller: _commentCtrl,
-                  hint: 'Optional feedback...',
+                  hint: 'Write your notes or feedback...',
                   maxLines: 2,
                 ),
                 const SizedBox(height: Space.md),

@@ -1,10 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
+import '../../../core/realtime/realtime_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/toast.dart';
 import '../../chat/data/chat_providers.dart';
+import '../../teleconsultation/data/teleconsult_api.dart';
 import '../data/caregiver_providers.dart';
 import 'cg_messages_screen.dart';
 import 'more_screen.dart';
@@ -14,9 +24,14 @@ import 'visits_screen.dart';
 
 /// The caregiver app shell (post-approval): five tabs behind the shared bottom
 /// navigation bar. Selected tab in [caregiverTabProvider].
-class CaregiverShell extends ConsumerWidget {
+class CaregiverShell extends ConsumerStatefulWidget {
   const CaregiverShell({super.key});
 
+  @override
+  ConsumerState<CaregiverShell> createState() => _CaregiverShellState();
+}
+
+class _CaregiverShellState extends ConsumerState<CaregiverShell> {
   static const _tabs = [
     TodayScreen(),
     RequestsScreen(),
@@ -25,8 +40,123 @@ class CaregiverShell extends ConsumerWidget {
     MoreScreen(),
   ];
 
+  StreamSubscription<RealtimeEvent>? _rtSub;
+  final Set<String> _shownTeleconsultIds = {};
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _rtSub = ref
+        .read(realtimeServiceProvider)
+        .events
+        .listen(_onRealtimeEvent);
+  }
+
+  @override
+  void dispose() {
+    _rtSub?.cancel();
+    super.dispose();
+  }
+
+  void _onRealtimeEvent(RealtimeEvent event) {
+    if (!mounted) return;
+    if (event.event != 'teleconsult.requested') return;
+    final data = event.data is Map
+        ? Map<String, dynamic>.from(event.data as Map)
+        : const <String, dynamic>{};
+    final id = data['teleconsultationId']?.toString();
+    if (id == null || id.isEmpty || _shownTeleconsultIds.contains(id)) return;
+    _shownTeleconsultIds.add(id);
+
+    final patientName = data['patientName']?.toString() ?? 'Patient';
+    final amountPaisa = (data['amount'] as num?)?.toInt() ?? 0;
+    final mode = data['mode']?.toString() ?? 'INSTANT';
+    final isInstant = mode == 'INSTANT';
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        final c = ctx.care;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.xl),
+          ),
+          title: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.brand(50),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: Icon(LucideIcons.video, color: c.brand(700), size: 20),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: AppText(
+                  isInstant
+                      ? 'Incoming Video Consult'
+                      : 'New Scheduled Consult',
+                  variant: TypeVariant.title,
+                  weight: AppFontWeight.extrabold,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppText(
+                '$patientName booked a paid teleconsultation (PKR ${(amountPaisa / 100).round()}).',
+                variant: TypeVariant.body,
+                color: c.text,
+              ),
+              const SizedBox(height: Space.xs),
+              AppText(
+                isInstant
+                    ? 'Accept now to open the consultation room and start the video call.'
+                    : 'Open the consultation room to review details.',
+                variant: TypeVariant.small,
+                color: c.textMuted,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Later'),
+            ),
+            AppButton(
+              label: isInstant ? 'Accept & Open' : 'Open Room',
+              icon: LucideIcons.video,
+              onPressed: () async {
+                Navigator.of(ctx).pop();
+                if (isInstant) {
+                  try {
+                    await ref
+                        .read(caregiverTeleconsultApiProvider)
+                        .accept(id);
+                  } catch (e) {
+                    if (mounted) {
+                      AppToast.show(context, e.toString(), error: true);
+                    }
+                  }
+                }
+                if (mounted) context.push('/caregiver/teleconsults/$id');
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.care;
     final t = ref.watch(translateProvider);
     final index = ref.watch(caregiverTabProvider);
@@ -40,13 +170,11 @@ class CaregiverShell extends ConsumerWidget {
       (icon: LucideIcons.user, label: nav('account')),
     ];
 
-    // Pending-requests badge on Requests (index 1) and unread-chat badge on
-    // Messages (index 3); 0 while loading / on error.
     final pending =
         ref.watch(caregiverPendingRequestsCountProvider).asData?.value ?? 0;
-    // Unread badge counts conversations, not individual messages.
     final unread = ref.watch(unreadConversationCountProvider);
-    final visits = ref.watch(caregiverUpcomingVisitsCountProvider).asData?.value ?? 0;
+    final visits =
+        ref.watch(caregiverUpcomingVisitsCountProvider).asData?.value ?? 0;
     final badges = <int>[0, pending, visits, unread, 0];
 
     return Scaffold(

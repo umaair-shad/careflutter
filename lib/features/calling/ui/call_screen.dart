@@ -55,7 +55,7 @@ class CallScreen extends ConsumerWidget {
               ? Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (state.hasRemoteVideo)
+                    if (state.hasRemoteVideo && !state.remoteCameraOff)
                       RTCVideoView(
                         notifier.remoteRenderer,
                         objectFit:

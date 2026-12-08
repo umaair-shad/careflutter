@@ -93,6 +93,7 @@ class CallState {
     this.peerPhotoUrl,
     this.video = false,
     this.cameraOff = false,
+    this.remoteCameraOff = false,
     this.hasLocalVideo = false,
     this.hasRemoteVideo = false,
     this.ringing = false,
@@ -115,6 +116,7 @@ class CallState {
   final String? peerPhotoUrl;
   final bool video;
   final bool cameraOff;
+  final bool remoteCameraOff;
   final bool hasLocalVideo;
   final bool hasRemoteVideo;
 
@@ -165,6 +167,7 @@ class CallState {
     String? peerPhotoUrl,
     bool? video,
     bool? cameraOff,
+    bool? remoteCameraOff,
     bool? hasLocalVideo,
     bool? hasRemoteVideo,
     bool? ringing,
@@ -185,6 +188,7 @@ class CallState {
       peerPhotoUrl: peerPhotoUrl ?? this.peerPhotoUrl,
       video: video ?? this.video,
       cameraOff: cameraOff ?? this.cameraOff,
+      remoteCameraOff: remoteCameraOff ?? this.remoteCameraOff,
       hasLocalVideo: hasLocalVideo ?? this.hasLocalVideo,
       hasRemoteVideo: hasRemoteVideo ?? this.hasRemoteVideo,
       ringing: ringing ?? this.ringing,
@@ -365,14 +369,17 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
 
     try {
       await _openPeerConnection(video: useVideo);
-      final offer = await _pc!.createOffer({});
+      final offer = await _pc!.createOffer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': useVideo,
+      });
       await _pc!.setLocalDescription(offer);
 
       _rt.emit('call:invite', {
         'visitId': ?visitId,
         'teleconsultationId': ?teleconsultationId,
         'calleeId': ?calleeId,
-        'callerName': ?peerName,
+        'video': useVideo,
         'sdp': offer.toMap(),
       });
     } catch (e) {
@@ -415,7 +422,10 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
       _remoteDescriptionSet = true;
       _flushRemoteCandidates();
 
-      final answer = await _pc!.createAnswer({});
+      final answer = await _pc!.createAnswer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': useVideo,
+      });
       await _pc!.setLocalDescription(answer);
 
       _rt.emit('call:answer', {'callId': callId, 'sdp': answer.toMap()});
@@ -464,15 +474,78 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
     }
   }
 
-  /// Toggles the local camera video track on/off during a video call.
-  void toggleCamera() {
-    final stream = _localStream;
-    if (stream == null || !state.video) return;
+  /// Toggles the local camera on/off during a video call, stopping & releasing
+  /// the hardware video track when off and notifying the remote peer.
+  Future<void> toggleCamera() async {
+    if (!state.video) return;
     final nextOff = !state.cameraOff;
-    for (final track in stream.getVideoTracks()) {
-      track.enabled = !nextOff;
+    final pc = _pc;
+    final stream = _localStream;
+
+    if (nextOff) {
+      if (pc != null) {
+        final senders = await pc.getSenders();
+        for (final s in senders) {
+          if (s.track?.kind == 'video') {
+            await s.replaceTrack(null);
+          }
+        }
+      }
+      if (stream != null) {
+        for (final track in List<MediaStreamTrack>.from(stream.getVideoTracks())) {
+          track.enabled = false;
+          await track.stop();
+          await stream.removeTrack(track);
+        }
+      }
+      if (_renderersReady) localRenderer.srcObject = null;
+      state = state.copyWith(cameraOff: true, hasLocalVideo: false);
+      if (state.callId != null) {
+        _rt.emit('call:media-state', {'callId': state.callId, 'cameraOff': true});
+      }
+      return;
     }
-    state = state.copyWith(cameraOff: nextOff);
+
+    try {
+      final camStream = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': {
+          'facingMode': 'user',
+          'width': {'ideal': 640},
+          'height': {'ideal': 480},
+        },
+      });
+      final newTracks = camStream.getVideoTracks();
+      if (newTracks.isEmpty) return;
+      final newTrack = newTracks.first;
+      if (stream != null) {
+        await stream.addTrack(newTrack);
+      } else {
+        _localStream = camStream;
+      }
+      if (pc != null) {
+        final senders = await pc.getSenders();
+        RTCRtpSender? videoSender;
+        for (final s in senders) {
+          if (s.track == null || s.track?.kind == 'video') {
+            videoSender = s;
+            break;
+          }
+        }
+        if (videoSender != null) {
+          await videoSender.replaceTrack(newTrack);
+        } else {
+          await pc.addTrack(newTrack, _localStream!);
+        }
+      }
+      if (_renderersReady) localRenderer.srcObject = _localStream;
+      state = state.copyWith(cameraOff: false, hasLocalVideo: true);
+      if (state.callId != null) {
+        _rt.emit('call:media-state', {'callId': state.callId, 'cameraOff': false});
+      }
+    } catch (e) {
+      debugPrint('[call] toggleCamera on failed: $e');
+    }
   }
 
   /// Flips between front and rear camera during a video call.
@@ -513,6 +586,10 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
         _onAnswered(data);
       case 'call:ice-candidate':
         _onRemoteCandidate(data);
+      case 'call:media-state':
+        if (_matchesActiveCall(data) && data['cameraOff'] is bool) {
+          state = state.copyWith(remoteCameraOff: data['cameraOff'] as bool);
+        }
       case 'call:ended':
         _clearCallNotification(data);
         if (_matchesActiveCall(data)) _teardown(reason: CallEndReason.ended);
@@ -689,16 +766,19 @@ class CallController extends Notifier<CallState> with WidgetsBindingObserver {
       }
     };
 
-    pc.onTrack = (event) {
+    pc.onTrack = (event) async {
       if (event.streams.isNotEmpty) {
         _remoteStream = event.streams.first;
-        if (_renderersReady && state.video) {
-          remoteRenderer.srcObject = _remoteStream;
-        }
-        if (event.track.kind == 'video' ||
-            (_remoteStream?.getVideoTracks().isNotEmpty ?? false)) {
-          state = state.copyWith(hasRemoteVideo: true);
-        }
+      } else {
+        _remoteStream ??= await createLocalMediaStream('remote');
+        await _remoteStream!.addTrack(event.track);
+      }
+      if (_renderersReady && state.video) {
+        remoteRenderer.srcObject = _remoteStream;
+      }
+      if (event.track.kind == 'video' ||
+          (_remoteStream?.getVideoTracks().isNotEmpty ?? false)) {
+        state = state.copyWith(hasRemoteVideo: true);
       }
     };
 

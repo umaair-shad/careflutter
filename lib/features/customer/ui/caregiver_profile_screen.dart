@@ -302,18 +302,9 @@ class _CategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.care;
     return Container(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.only(top: Space.lg, bottom: Space.xs),
       decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.xl),
-        border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.isDark ? 0.2 : 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border(top: BorderSide(color: c.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

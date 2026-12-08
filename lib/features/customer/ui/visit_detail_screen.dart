@@ -83,15 +83,6 @@ String _serviceLabel(Translate t, String s) => switch (s) {
   _ => s,
 };
 
-String _specialtyLabel(Translate t, String s) => switch (s) {
-  'NURSING' => t('p4Customer.visitDetail.role.nurse'),
-  'PHYSIOTHERAPY' => t('p4Customer.visitDetail.role.physiotherapist'),
-  'POST_SURGERY_CARE' => t('p4Customer.visitDetail.role.postSurgery'),
-  'ELDERLY_CARE' => t('p4Customer.visitDetail.role.elderly'),
-  'DOCTOR' => t('p4Customer.visitDetail.role.doctor'),
-  _ => s,
-};
-
 String _fmtDate(String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
@@ -218,6 +209,7 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
     final onTheWay = v.status == 'EN_ROUTE' || v.status == 'CHECKED_IN';
     // Name/rating for the header card come from the public caregiver profile.
     final publicCg = ref.watch(caregiverProfileProvider(b.caregiverId)).value;
+    final c = context.care;
     final cg = publicCg?.caregiver;
 
     return RefreshIndicator(
@@ -289,23 +281,56 @@ class _VisitDetailScreenState extends ConsumerState<VisitDetailScreen> {
               ),
             ),
           const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Customer.visitDetail.caregiver'),
-            child: _Tile(
-              icon: LucideIcons.shieldPlus,
-              title: _specialtyLabel(t, b.serviceType),
-              subtitle: t('p4Customer.visitDetail.yourCaregiver'),
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(Radii.lg),
+              border: Border.all(color: c.border),
             ),
-          ),
-          const SizedBox(height: Space.lg),
-          _Section(
-            title: t('p4Customer.visitDetail.patient'),
-            child: _Tile(
-              icon: LucideIcons.user,
-              title: detail.booking.patient.name.isEmpty
-                  ? t('p4Customer.visitDetail.patientFallback')
-                  : detail.booking.patient.name,
-              subtitle: detail.booking.address.city,
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Icon(LucideIcons.user, size: 18, color: c.brand(700)),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        detail.booking.patient.name.isEmpty
+                            ? t('p4Customer.visitDetail.patientFallback')
+                            : detail.booking.patient.name,
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.extrabold,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      AppText(
+                        [
+                          if (detail.booking.address.addressLine.isNotEmpty)
+                            detail.booking.address.addressLine,
+                          if (detail.booking.address.city.isNotEmpty)
+                            detail.booking.address.city,
+                        ].join(' · '),
+                        variant: TypeVariant.caption,
+                        color: c.textMuted,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           if (!cancelled) ...[
@@ -2153,68 +2178,6 @@ class _Section extends StatelessWidget {
         ),
         child,
       ],
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.title, this.subtitle});
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return Container(
-      padding: const EdgeInsets.all(Space.md + 2),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: c.isDark
-                ? Colors.black.withValues(alpha: 0.28)
-                : c.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.brand(50),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-            child: Icon(icon, color: c.brand(700), size: 22),
-          ),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(title, weight: AppFontWeight.bold, maxLines: 1),
-                if (subtitle != null && subtitle!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  AppText(
-                    subtitle!,
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 2,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

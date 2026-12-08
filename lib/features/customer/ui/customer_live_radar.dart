@@ -14,6 +14,7 @@ import '../../../core/i18n/translate.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/realtime/realtime_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
@@ -61,8 +62,11 @@ String _countdownMMSS(String isoExpiresAt) {
 
 String _radiusLabel(Translate t, int meters) {
   if (meters >= 50000) return t('p4Customer.liveRadar.cityWideRadius');
-  final km = (meters / 1000).round();
-  return t('p4Customer.liveRadar.kmRadius', {'km': '$km'});
+  if (meters < 1000) return '${meters}m';
+  final kmStr = meters % 1000 == 0
+      ? '${meters ~/ 1000}'
+      : (meters / 1000).toStringAsFixed(1);
+  return t('p4Customer.liveRadar.kmRadius', {'km': kmStr});
 }
 
 /// Top warning banner when the customer has a live visit or unpaid balance.
@@ -544,13 +548,13 @@ class _CustomerLiveRadarSectionState
           _CustomerRadarMap(
             lat: mapLat,
             lng: mapLng,
-            radiusMeters: activeReq?.currentRadiusMeters ?? 5000,
+            radiusMeters: activeReq?.currentRadiusMeters ?? 500,
             broadcastActive: activeReq != null,
             nearby: _nearbyOnline,
             offers: activeReq?.offers ?? const [],
             radiusLabel: _radiusLabel(
               t,
-              activeReq?.currentRadiusMeters ?? 5000,
+              activeReq?.currentRadiusMeters ?? 500,
             ),
             onlineLabel: t('p4Customer.liveRadar.onlineCount', {
               'count': '${_nearbyOnline.length}',
@@ -621,6 +625,28 @@ class _CustomerLiveRadarSectionState
   }
 }
 
+String _searchStageMessage(int radiusMeters, int offersCount) {
+  if (offersCount > 0) {
+    return '$offersCount specialist${offersCount == 1 ? '' : 's'} responded — review & confirm below';
+  }
+  if (radiusMeters <= 500) {
+    return 'Checking nearest specialists within 500 m…';
+  }
+  if (radiusMeters <= 1000) {
+    return 'Expanding radar to 1 km around you…';
+  }
+  if (radiusMeters <= 2000) {
+    return 'Widening search to 2 km for a faster match…';
+  }
+  if (radiusMeters <= 5000) {
+    return 'Searching verified specialists within 5 km…';
+  }
+  if (radiusMeters < 50000) {
+    return 'Expanding across nearby areas (${(radiusMeters / 1000).round()} km)…';
+  }
+  return 'Searching all available specialists across your city…';
+}
+
 class _ActiveBroadcastHero extends ConsumerWidget {
   const _ActiveBroadcastHero({
     required this.req,
@@ -666,8 +692,22 @@ class _ActiveBroadcastHero extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: const Color(0xFF0B3B32),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            CareColors.brandFixed(900),
+            CareColors.brandFixed(800),
+          ],
+        ),
         borderRadius: BorderRadius.circular(Radii.xl),
+        boxShadow: [
+          BoxShadow(
+            color: CareColors.brandFixed(900).withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -706,6 +746,16 @@ class _ActiveBroadcastHero extends ConsumerWidget {
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _searchStageMessage(
+                          req.currentRadiusMeters, req.offers.length),
+                      style: const TextStyle(
+                        color: Color(0xFFA7F3D0),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -1020,7 +1070,13 @@ class _CustomerRadarMapState extends State<_CustomerRadarMap>
               mapController: _ctrl,
               options: MapOptions(
                 initialCenter: center,
-                initialZoom: widget.radiusMeters >= 15000 ? 11.4 : 12.6,
+                initialZoom: widget.radiusMeters <= 1000
+                    ? 14.8
+                    : widget.radiusMeters <= 3000
+                        ? 13.6
+                        : widget.radiusMeters >= 15000
+                            ? 11.4
+                            : 12.6,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
@@ -1519,6 +1575,8 @@ class _NewLiveRequestCard extends ConsumerStatefulWidget {
 
 class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
   final _feeInputCtrl = TextEditingController();
+  bool _showWhoWhere = false;
+  bool _showNotes = false;
 
   @override
   void dispose() {
@@ -1565,10 +1623,32 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
             runSpacing: Space.xs,
             children: [
               for (final sp in Specialty.values)
-                ChoiceChip(
-                  label: Text(_specialtyLabel(t, sp)),
-                  selected: widget.specialty == sp,
-                  onSelected: (_) => widget.onSpecialtyChanged(sp),
+                GestureDetector(
+                  onTap: () => widget.onSpecialtyChanged(sp),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: widget.specialty == sp
+                          ? c.brand(800)
+                          : c.surfaceMuted,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(
+                        color: widget.specialty == sp
+                            ? c.brand(800)
+                            : c.border,
+                      ),
+                    ),
+                    child: AppText(
+                      _specialtyLabel(t, sp),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.bold,
+                      color: widget.specialty == sp ? Colors.white : c.text,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -1757,47 +1837,109 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
             ),
           ],
           const SizedBox(height: Space.md),
-          if (widget.patients.isNotEmpty)
-            AppSelectField<String>(
-              label: t('p4Customer.book.patient'),
-              title: t('p4Customer.book.patient'),
-              placeholder: t('p4Customer.liveRadar.selectPatient'),
-              value: widget.resolvedPatient?.id,
-              options: [
-                for (final p in widget.patients)
-                  (value: p.id, label: p.name),
-              ],
-              onChanged: widget.onPatientChanged,
-            )
-          else
+          if (widget.patients.isEmpty)
             AppButton(
               label: t('p4Customer.book.addPatient'),
               variant: ButtonVariant.secondary,
               onPressed: () => context.push('/customer/account/patients'),
-            ),
-          const SizedBox(height: Space.md),
-          if (widget.addresses.isNotEmpty)
-            AppSelectField<String>(
-              label: t('p4Customer.book.address'),
-              title: t('p4Customer.book.address'),
-              placeholder: t('p4Customer.liveRadar.selectAddress'),
-              value: widget.resolvedAddress?.id,
-              options: [
-                for (final a in widget.addresses)
-                  (
-                    value: a.id,
-                    label: (a.label?.isNotEmpty == true)
-                        ? '${a.label!} — ${a.addressLine}'
-                        : a.addressLine,
-                  ),
-              ],
-              onChanged: widget.onAddressChanged,
             )
-          else
+          else if (widget.addresses.isEmpty)
             AppButton(
               label: t('p4Customer.book.addAddress'),
               variant: ButtonVariant.secondary,
               onPressed: () => context.push('/customer/account/addresses'),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(Space.md),
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(Radii.md),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(LucideIcons.user, size: 14, color: c.brand(700)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: AppText(
+                          widget.resolvedPatient?.name ?? '—',
+                          variant: TypeVariant.small,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AppText('·', variant: TypeVariant.small, color: c.textMuted),
+                      const SizedBox(width: 6),
+                      Icon(LucideIcons.mapPin, size: 14, color: c.brand(700)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: AppText(
+                          widget.resolvedAddress?.label?.isNotEmpty == true
+                              ? widget.resolvedAddress!.label!
+                              : (widget.resolvedAddress?.addressLine ?? '—'),
+                          variant: TypeVariant.small,
+                          color: c.textMuted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (widget.patients.length > 1 ||
+                          widget.addresses.length > 1 ||
+                          _showWhoWhere)
+                        GestureDetector(
+                          onTap: () =>
+                              setState(() => _showWhoWhere = !_showWhoWhere),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: AppText(
+                              _showWhoWhere ? 'Done' : 'Change',
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              color: c.brand(700),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (_showWhoWhere) ...[
+                    const SizedBox(height: Space.md),
+                    AppSelectField<String>(
+                      label: t('p4Customer.book.patient'),
+                      title: t('p4Customer.book.patient'),
+                      placeholder: t('p4Customer.liveRadar.selectPatient'),
+                      value: widget.resolvedPatient?.id,
+                      options: [
+                        for (final p in widget.patients)
+                          (value: p.id, label: p.name),
+                      ],
+                      onChanged: widget.onPatientChanged,
+                    ),
+                    const SizedBox(height: Space.sm),
+                    AppSelectField<String>(
+                      label: t('p4Customer.book.address'),
+                      title: t('p4Customer.book.address'),
+                      placeholder: t('p4Customer.liveRadar.selectAddress'),
+                      value: widget.resolvedAddress?.id,
+                      options: [
+                        for (final a in widget.addresses)
+                          (
+                            value: a.id,
+                            label: (a.label?.isNotEmpty == true)
+                                ? '${a.label!} — ${a.addressLine}'
+                                : a.addressLine,
+                          ),
+                      ],
+                      onChanged: widget.onAddressChanged,
+                    ),
+                  ],
+                ],
+              ),
             ),
           const SizedBox(height: Space.md),
           AppText(
@@ -1812,14 +1954,36 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
             runSpacing: Space.xs,
             children: [
               for (final preset in presets)
-                ChoiceChip(
-                  label: Text('${(preset / 100).round()}'),
-                  selected: activePaisa == preset,
-                  onSelected: (_) {
+                GestureDetector(
+                  onTap: () {
                     final rText = (preset / 100).round().toString();
                     _feeInputCtrl.text = rText;
                     widget.onFeeChanged(rText);
                   },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: activePaisa == preset
+                          ? c.brand(800)
+                          : c.surfaceMuted,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(
+                        color: activePaisa == preset
+                            ? c.brand(800)
+                            : c.border,
+                      ),
+                    ),
+                    child: AppText(
+                      _formatPkr(preset),
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: activePaisa == preset ? Colors.white : c.text,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -1835,20 +1999,44 @@ class _NewLiveRequestCardState extends ConsumerState<_NewLiveRequestCard> {
             const SizedBox(height: 4),
             AppText(
               t('p4Customer.liveRadar.marketRange', {
-                'min': '${(guide.minRate / 100).round()}',
-                'max': '${(guide.maxRate / 100).round()}',
+                'min': _formatPkr(guide.minRate),
+                'max': _formatPkr(guide.maxRate),
               }),
               variant: TypeVariant.caption,
               color: c.textMuted,
             ),
           ],
           const SizedBox(height: Space.md),
-          AppTextField(
-            label: t('p4Customer.liveRadar.symptomsLabel'),
-            hint: t('p4Customer.liveRadar.symptomsHint'),
-            controller: widget.notesCtrl,
-            maxLines: 2,
-          ),
+          if (_showNotes || widget.notesCtrl.text.trim().isNotEmpty)
+            AppTextField(
+              label: t('p4Customer.liveRadar.symptomsLabel'),
+              hint: t('p4Customer.liveRadar.symptomsHint'),
+              controller: widget.notesCtrl,
+              maxLines: 2,
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GestureDetector(
+                onTap: () => setState(() => _showNotes = true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.plus, size: 15, color: c.brand(700)),
+                      const SizedBox(width: 6),
+                      AppText(
+                        t('p4Customer.liveRadar.symptomsLabel'),
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.bold,
+                        color: c.brand(700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: Space.lg),
           AppButton(
             label: t('p4Customer.liveRadar.sendLiveRequest'),

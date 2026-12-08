@@ -22,6 +22,18 @@ import '../data/customer_providers.dart';
 ///
 /// A menu has no single dominant element, so it carries no teal hero: the
 /// warmth comes from the mint avatar well and the uniform mint icon chips.
+final _customerMyRatingProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>?>((ref) async {
+  try {
+    final res = await ref
+        .read(customerDioProvider)
+        .get<dynamic>('/customer/my-rating');
+    return res.data is Map ? Map<String, dynamic>.from(res.data as Map) : null;
+  } catch (_) {
+    return null;
+  }
+});
+
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -40,6 +52,7 @@ class AccountScreen extends ConsumerWidget {
         ref.invalidate(customerPatientsProvider);
         ref.invalidate(customerAddressesProvider);
         ref.invalidate(customerUnreadCountProvider);
+        ref.invalidate(_customerMyRatingProvider);
         await ref.read(authControllerProvider.notifier).reloadMe();
       },
       child: Column(
@@ -57,6 +70,40 @@ class AccountScreen extends ConsumerWidget {
               onEdit: () => context.push('/customer/edit-profile'),
             ),
           ),
+          Consumer(builder: (context, ref, _) {
+            final rating = ref.watch(_customerMyRatingProvider).value;
+            final count = (rating?['ratingCount'] as num?)?.toInt() ?? 0;
+            final avg = (rating?['ratingAverage'] as num?)?.toDouble() ?? 0;
+            if (count <= 0) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: Space.md),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.md,
+                  vertical: Space.sm + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: c.accent(50),
+                  borderRadius: BorderRadius.circular(Radii.lg),
+                  border: Border.all(color: c.accent(200)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.star_rounded, size: 20, color: c.accent(500)),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: AppText(
+                        'Your Caregiver Rating: ${avg.toStringAsFixed(1)} ★ ($count ${count == 1 ? 'review' : 'reviews'})',
+                        variant: TypeVariant.small,
+                        weight: AppFontWeight.extrabold,
+                        color: c.accent(700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
           const SizedBox(height: Space.xl),
           Entrance(
             delay: const Duration(milliseconds: 60),

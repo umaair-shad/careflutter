@@ -17,6 +17,7 @@ import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/caregiver_profile.dart';
+import 'suspension_appeal_card.dart';
 
 /// GET /caregiver/profile — carries the strike count and credential reviews that
 /// a rejected / suspended caregiver needs (the `Me` ref only has the status).
@@ -173,7 +174,14 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                     switch (status) {
                       _CgStatus.pending => const _PendingBody(),
                       _CgStatus.rejected => const _RejectedBody(),
-                      _CgStatus.suspended => const _SuspendedBody(),
+                      _CgStatus.suspended => const Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SuspendedBody(),
+                            SizedBox(height: Space.lg),
+                            SuspensionAppealCard(),
+                          ],
+                        ),
                     },
                     const SizedBox(height: Space.xxl),
                     AppButton(
@@ -183,7 +191,7 @@ class _State extends ConsumerState<CaregiverStatusScreen> {
                       loading: _checking,
                       onPressed: _check,
                     ),
-                    if (status != _CgStatus.pending) ...[
+                    if (status == _CgStatus.rejected) ...[
                       const SizedBox(height: Space.md),
                       AppButton(
                         label: t('p4CgVisit.status.contactSupport'),

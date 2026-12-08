@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/premium.dart';
 import '../../../shared/widgets/states.dart';
+import '../../auth/state/auth_controller.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/earnings.dart';
@@ -67,11 +68,30 @@ String _service(Translate t, Specialty s) => switch (s) {
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
+  String _timeGreeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final async = ref.watch(caregiverTodayProvider);
     final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
+    final me = ref.watch(authControllerProvider.select((s) => s.me));
+    final firstName = (me?.fullName ?? '').trim().split(' ').first;
+    final todayVisits = async.value?.visits.length ?? 0;
+    final pendingReqs = async.value?.requestCount ?? 0;
+    final subtitle = todayVisits > 0 || pendingReqs > 0
+        ? [
+            if (todayVisits > 0)
+              '$todayVisits ${todayVisits == 1 ? 'visit' : 'visits'} today',
+            if (pendingReqs > 0)
+              '$pendingReqs pending ${pendingReqs == 1 ? 'request' : 'requests'}',
+          ].join(' · ')
+        : 'Ready for incoming care requests';
 
     return ColoredBox(
       color: c.headerBg,
@@ -105,9 +125,9 @@ class TodayScreen extends ConsumerWidget {
               children: [
                 // The same shared header the customer role sees — one design, both roles.
                 HomeHeader(
-                  name: '',
-                  greeting: '',
-                  subtitle: '',
+                  name: firstName,
+                  greeting: _timeGreeting(),
+                  subtitle: subtitle,
                   unreadCount: unread,
                   topPadding: 0,
                   notificationRoute: '/caregiver/notifications',
