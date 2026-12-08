@@ -18,24 +18,15 @@ import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
-import '../domain/address.dart';
 import '../domain/booking.dart';
-import '../domain/customer_enums.dart';
 import '../domain/visit.dart';
 import '../domain/visit_location.dart';
 import 'customer_live_radar.dart';
 
 /// Customer home: simple, post-login only.
-/// Greeting + one primary CTA + active visit status + active live request.
+/// Logo header + one primary CTA + active visit status + active live request.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
-
-  String _timeGreeting() {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,18 +34,6 @@ class HomeScreen extends ConsumerWidget {
     final t = ref.watch(translateProvider);
     final unread = ref.watch(customerUnreadCountProvider).value ?? 0;
     final activeRequest = ref.watch(customerActiveRequestProvider).value;
-    final user = ref.watch(authControllerProvider).me;
-    final addresses =
-        ref.watch(customerAddressesProvider).value ?? const <Address>[];
-    final firstName = (user?.fullName ?? '').trim().split(' ').first;
-    final primaryAddr = addresses.isNotEmpty ? addresses.first : null;
-    final locationSubtitle = primaryAddr != null
-        ? [
-            if ((primaryAddr.label ?? '').trim().isNotEmpty)
-              primaryAddr.label!.trim(),
-            if (primaryAddr.city.trim().isNotEmpty) primaryAddr.city.trim(),
-          ].join(' · ')
-        : 'Verified home care at your doorstep';
 
     return ColoredBox(
       color: c.headerBg,
@@ -83,9 +62,9 @@ class HomeScreen extends ConsumerWidget {
               padding: EdgeInsets.zero,
               children: [
                 HomeHeader(
-                  name: firstName,
-                  greeting: _timeGreeting(),
-                  subtitle: locationSubtitle,
+                  name: '',
+                  greeting: '',
+                  subtitle: '',
                   unreadCount: unread,
                   topPadding: 0,
                   notificationRoute: '/customer/notifications',
@@ -102,8 +81,6 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: Space.lg),
                 ],
                 _PrimaryRequestCta(t: t),
-                const SizedBox(height: Space.lg),
-                _SpecialtyQuickRow(t: t),
                 const SizedBox(height: Space.xl),
                 SectionHeader(
                   title: t('p4Customer.home.upcomingTitle'),
@@ -163,35 +140,6 @@ class _PrimaryRequestCta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(Radii.pill),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(LucideIcons.shieldCheck,
-                        size: 12, color: CareColors.brandFixed(200)),
-                    const SizedBox(width: 5),
-                    AppText(
-                      'PMDC & PNC Verified',
-                      variant: TypeVariant.caption,
-                      weight: AppFontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.sm),
           AppText(
             t('p4Customer.home.quickCare.title'),
             variant: TypeVariant.h2,
@@ -208,7 +156,6 @@ class _PrimaryRequestCta extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: PressScale(
                   onTap: () => context.push('/customer/emergency'),
                   child: Container(
@@ -242,7 +189,6 @@ class _PrimaryRequestCta extends StatelessWidget {
               ),
               const SizedBox(width: Space.sm),
               Expanded(
-                flex: 2,
                 child: PressScale(
                   onTap: () => context.push('/customer/teleconsults'),
                   child: Container(
@@ -282,105 +228,6 @@ class _PrimaryRequestCta extends StatelessWidget {
   }
 }
 
-class _SpecialtyQuickRow extends ConsumerWidget {
-  const _SpecialtyQuickRow({required this.t});
-  final Translate t;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.care;
-    final items = [
-      (
-        spec: Specialty.doctor,
-        label: t('p4Lists.findCare.filterDoctor'),
-        icon: LucideIcons.stethoscope,
-      ),
-      (
-        spec: Specialty.nursing,
-        label: t('p4Customer.findCare.filters.nursing'),
-        icon: LucideIcons.heartPulse,
-      ),
-      (
-        spec: Specialty.physiotherapy,
-        label: t('p4Customer.findCare.filters.physiotherapy'),
-        icon: LucideIcons.activity,
-      ),
-      (
-        spec: Specialty.postSurgeryCare,
-        label: t('p4Customer.findCare.filters.postSurgery'),
-        icon: LucideIcons.shieldCheck,
-      ),
-      (
-        spec: Specialty.elderlyCare,
-        label: t('p4Customer.findCare.filters.elderly'),
-        icon: LucideIcons.heartHandshake,
-      ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppText(
-          'Browse by specialty',
-          variant: TypeVariant.small,
-          weight: AppFontWeight.extrabold,
-          color: c.text,
-        ),
-        const SizedBox(height: Space.sm),
-        SizedBox(
-          height: 88,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return PressScale(
-                onTap: () {
-                  ref
-                      .read(customerSpecialtyFilterProvider.notifier)
-                      .select(item.spec);
-                  ref.read(customerTabProvider.notifier).select(1);
-                },
-                child: SizedBox(
-                  width: 78,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: c.surface,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: c.border),
-                        ),
-                        child: Icon(item.icon, size: 22, color: c.brand(700)),
-                      ),
-                      const SizedBox(height: 6),
-                      AppText(
-                        item.label,
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: c.text,
-                        align: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A tappable banner shown when the customer has a live visit (caregiver
-/// en route or on-site), linking straight to that visit. Hidden otherwise.
 class _ActiveVisitBanner extends ConsumerWidget {
   const _ActiveVisitBanner({required this.t});
   final Translate t;
