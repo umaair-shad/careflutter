@@ -352,7 +352,7 @@ class _CustomerTeleconsultDetailScreenState
                 ),
                 const SizedBox(height: Space.md),
                 AppButton(
-                  label: 'Submit Review',
+                  label: 'Submit',
                   block: true,
                   loading: _busy,
                   onPressed: _busy ? null : () => _submitReview(tc),

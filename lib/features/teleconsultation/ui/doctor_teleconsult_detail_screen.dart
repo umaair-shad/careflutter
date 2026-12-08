@@ -140,6 +140,12 @@ class _DoctorTeleconsultDetailScreenState
           ),
         ),
       );
+      if (mounted && (tc.status == 'IN_CALL' || tc.status == 'CONFIRMED')) {
+        await ref
+            .read(caregiverTeleconsultApiProvider)
+            .endCall(tc.id)
+            .catchError((_) => tc);
+      }
       if (mounted) await _load(silent: true);
     } on ApiError catch (e) {
       if (mounted) AppToast.show(context, e.message, error: true);
@@ -609,7 +615,7 @@ class _DoctorTeleconsultDetailScreenState
                 ),
                 const SizedBox(height: Space.md),
                 AppButton(
-                  label: 'Lock Record & Complete',
+                  label: 'Submit',
                   icon: LucideIcons.shieldCheck,
                   block: true,
                   loading: _busy,
