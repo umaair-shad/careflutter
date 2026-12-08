@@ -306,7 +306,7 @@ class _DoctorTeleconsultDetailScreenState
                 children: [
                   Expanded(
                     child: AppText(
-                      '${tc.mode} · ${tc.durationMinutes} min',
+                      '${tc.mode} Video Consultation',
                       variant: TypeVariant.caption,
                       weight: AppFontWeight.bold,
                       color: c.brand(700),

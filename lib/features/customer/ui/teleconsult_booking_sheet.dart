@@ -177,7 +177,7 @@ class _TeleconsultBookingSheetState
         mainAxisSize: MainAxisSize.min,
         children: [
           AppText(
-            '${widget.doctor.fullName} · ${_fmtPkr(widget.doctor.teleconsultRate)} · ${widget.doctor.teleconsultDurationMin} min',
+            '${widget.doctor.fullName} · ${_fmtPkr(widget.doctor.teleconsultRate)}',
             variant: TypeVariant.small,
             color: c.textMuted,
           ),

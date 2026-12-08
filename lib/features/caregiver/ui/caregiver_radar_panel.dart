@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:latlong2/latlong.dart' as ll;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/i18n/messages_provider.dart';
@@ -555,7 +553,7 @@ class _CaregiverRadarStatusCardsState
                           maxLines: 1,
                         ),
                         AppText(
-                          teleconsultOn ? 'Available · View' : 'Tap to manage',
+                          teleconsultOn ? 'Available Â· View' : 'Tap to manage',
                           variant: TypeVariant.caption,
                           color: c.textMuted,
                           maxLines: 1,
@@ -798,9 +796,6 @@ class _CaregiverLiveRadarPanelState
           return const SizedBox.shrink();
         }
 
-        final cgLat = radar.caregiverLat;
-        final cgLng = radar.caregiverLng;
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -824,21 +819,6 @@ class _CaregiverLiveRadarPanelState
                 ],
               ),
               const SizedBox(height: Space.sm),
-            ],
-            if (cgLat != null && cgLng != null) ...[
-              _CaregiverRadarMap(
-                caregiverLat: cgLat,
-                caregiverLng: cgLng,
-                youLabel: t('p4Caregiver.radar.youOnline'),
-                pins: visible,
-                selectedId: _selectedId,
-                onSelectPin: (id) => setState(() => _selectedId = id),
-                recenterLabel: t('p4Caregiver.radar.recenter'),
-                countLabel: t('p4Caregiver.radar.requestsNearYou', {
-                  'count': '${visible.length}',
-                }),
-              ),
-              const SizedBox(height: Space.md),
             ],
             if (visible.isEmpty)
               Container(
@@ -884,249 +864,6 @@ class _CaregiverLiveRadarPanelState
           ],
         );
       },
-    );
-  }
-}
-
-class _CaregiverRadarMap extends StatefulWidget {
-  const _CaregiverRadarMap({
-    required this.caregiverLat,
-    required this.caregiverLng,
-    required this.youLabel,
-    required this.pins,
-    required this.selectedId,
-    required this.onSelectPin,
-    required this.recenterLabel,
-    required this.countLabel,
-  });
-
-  final double caregiverLat;
-  final double caregiverLng;
-  final String youLabel;
-  final List<CaregiverRadarRequest> pins;
-  final String? selectedId;
-  final ValueChanged<String> onSelectPin;
-  final String recenterLabel;
-  final String countLabel;
-
-  @override
-  State<_CaregiverRadarMap> createState() => _CaregiverRadarMapState();
-}
-
-class _CaregiverRadarMapState extends State<_CaregiverRadarMap> {
-  final _mapCtrl = MapController();
-
-  void _recenter() {
-    try {
-      _mapCtrl.move(ll.LatLng(widget.caregiverLat, widget.caregiverLng), 12.8);
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final center = ll.LatLng(widget.caregiverLat, widget.caregiverLng);
-    final urlTemplate = c.isDark
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.card),
-      child: Container(
-        height: 220,
-        decoration: BoxDecoration(
-          border: Border.all(color: c.border),
-          borderRadius: BorderRadius.circular(Radii.card),
-        ),
-        child: Stack(
-          children: [
-            FlutterMap(
-              mapController: _mapCtrl,
-              options: MapOptions(
-                initialCenter: center,
-                initialZoom: 12.8,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: urlTemplate,
-                  subdomains: c.isDark ? const ['a', 'b', 'c', 'd'] : const [],
-                  userAgentPackageName: 'pk.caresaath.careflutter',
-                ),
-                CircleLayer(
-                  circles: [
-                    CircleMarker(
-                      point: center,
-                      radius: 5000,
-                      useRadiusInMeter: true,
-                      color: c.brand(600).withValues(alpha: 0.08),
-                      borderColor: c.brand(600).withValues(alpha: 0.45),
-                      borderStrokeWidth: 1.5,
-                    ),
-                  ],
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: center,
-                      width: 110,
-                      height: 44,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.text,
-                              borderRadius: BorderRadius.circular(Radii.pill),
-                            ),
-                            child: Text(
-                              widget.youLabel,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: c.brand(700),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final req in widget.pins)
-                      Marker(
-                        point: ll.LatLng(req.lat, req.lng),
-                        width: 96,
-                        height: 44,
-                        child: GestureDetector(
-                          onTap: () => widget.onSelectPin(req.id),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.pill),
-                                  border: Border.all(
-                                    color: widget.selectedId == req.id
-                                        ? c.brand(700)
-                                        : c.border,
-                                    width:
-                                        widget.selectedId == req.id ? 2 : 1,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.14),
-                                      blurRadius: 6,
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  _formatPkr(req.offeredRate),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: c.brand(800),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: req.isUrgent
-                                      ? c.accent(600)
-                                      : c.brand(500),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1.8,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              top: 10,
-              start: 10,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: c.surface.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(Radii.pill),
-                  border: Border.all(color: c.border),
-                ),
-                child: AppText(
-                  widget.countLabel,
-                  variant: TypeVariant.caption,
-                  weight: AppFontWeight.bold,
-                ),
-              ),
-            ),
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              top: 10,
-              end: 10,
-              child: InkWell(
-                onTap: _recenter,
-                borderRadius: BorderRadius.circular(Radii.pill),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.surface.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.crosshair, size: 13, color: c.text),
-                      const SizedBox(width: 4),
-                      AppText(
-                        widget.recenterLabel,
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1238,14 +975,14 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
     final when = req.isUrgent
         ? t('p4Caregiver.radar.nowLabel')
         : req.bookingType == 'RECURRING'
-            ? '${req.visitCount}x · ${start12.isNotEmpty ? start12 : req.scheduledDate}'
-            : [req.scheduledDate, start12].where((e) => e.isNotEmpty).join(' · ');
+            ? '${req.visitCount}x Â· ${start12.isNotEmpty ? start12 : req.scheduledDate}'
+            : [req.scheduledDate, start12].where((e) => e.isNotEmpty).join(' Â· ');
     final subParts = [
       if ((req.notes ?? '').trim().isNotEmpty) req.notes!.trim(),
       '$km km',
       if (req.addressPreview.isNotEmpty) req.addressPreview,
       when,
-    ].join(' · ');
+    ].join(' Â· ');
 
     final countdown = _countdownLabel(req.expiresAt);
     final initials = req.patientFirstName.isEmpty
@@ -1297,7 +1034,7 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           AppText(
-                            '${req.patientFirstName} · ${_specialtyLabel(t, req.specialty)}',
+                            '${req.patientFirstName} Â· ${_specialtyLabel(t, req.specialty)}',
                             weight: AppFontWeight.bold,
                           ),
                           Container(
@@ -1368,7 +1105,7 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                     ),
                     AppText(
                       req.visitCount > 1
-                          ? '/ visit · ${req.visitCount}x'
+                          ? '/ visit Â· ${req.visitCount}x'
                           : t('p4Caregiver.radar.offeredFee'),
                       variant: TypeVariant.caption,
                       color: c.textSubtle,

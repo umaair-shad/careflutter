@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -12,7 +11,6 @@ import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_screen.dart';
 import '../../../shared/widgets/app_text.dart';
-import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../caregiver/ui/cg_profile_screen.dart';
 import '../data/teleconsult_api.dart';
@@ -179,15 +177,6 @@ class _DoctorTeleconsultSettingsScreenState
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: Space.md),
-                AppTextField(
-                  label: 'Session Duration (minutes)',
-                  controller: _durationCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
                 ),
                 const SizedBox(height: Space.md),
                 AppButton(
