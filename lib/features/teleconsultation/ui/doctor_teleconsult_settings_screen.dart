@@ -163,12 +163,12 @@ class _DoctorTeleconsultSettingsScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const AppText(
-                              'Platform-Fixed Consultation Fee',
+                              'Consultation Fee',
                               variant: TypeVariant.caption,
                               weight: AppFontWeight.bold,
                             ),
                             AppText(
-                              'PKR $fixedPkr per consultation (set by CareSaath Admin)',
+                              'PKR $fixedPkr',
                               variant: TypeVariant.small,
                               color: c.textMuted,
                             ),
