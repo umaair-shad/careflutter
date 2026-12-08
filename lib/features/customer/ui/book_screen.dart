@@ -431,17 +431,53 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     return profile?.caregiver.ratePerVisit ?? widget.ratePerVisit;
   }
 
+  List<int> _buildRatePresets(int ratePerVisit, int minRate, int? maxRate) {
+    final out = <int>{minRate, ratePerVisit};
+    if (maxRate != null && maxRate > minRate) {
+      final span = maxRate - minRate;
+      if (span >= 40000) {
+        final rawStep = (span / 3 / 10000).round() * 10000;
+        final step = rawStep < 10000 ? 10000 : rawStep;
+        for (var v = minRate + step; v < maxRate; v += step) {
+          if (out.length >= 4) break;
+          out.add(v);
+        }
+      }
+      out.add(maxRate);
+    } else if (maxRate == null) {
+      final base = minRate > ratePerVisit ? minRate : ratePerVisit;
+      out.add(base + 20000);
+      out.add(base + 50000);
+      out.add(base + 100000);
+    }
+    return out.toList()..sort();
+  }
+
   String? _rateBracketError(Translate t, PublicCaregiver? profile) {
     if (profile == null) return null;
     final ratePaisa = _effectiveOfferedRatePaisa(profile);
     if (ratePaisa == null) return null;
-    final minRate = profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit;
-    final maxRate = profile.caregiver.maxRatePerVisit ?? profile.caregiver.ratePerVisit;
-    if (ratePaisa < minRate || ratePaisa > maxRate) {
+    final minRate =
+        profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit;
+    final maxRate = profile.caregiver.maxRatePerVisit;
+    if (ratePaisa < minRate) {
+      return maxRate != null
+          ? t('p4Customer.book.rateOutOfRange', {
+              'min': '${(minRate / 100).round()}',
+              'max': '${(maxRate / 100).round()}',
+            })
+          : t('p4Customer.book.rateBelowMin', {
+              'min': '${(minRate / 100).round()}',
+            });
+    }
+    if (maxRate != null && ratePaisa > maxRate) {
       return t('p4Customer.book.rateOutOfRange', {
         'min': '${(minRate / 100).round()}',
         'max': '${(maxRate / 100).round()}',
       });
+    }
+    if (ratePaisa > 50000000) {
+      return t('p4Customer.book.rateTooHigh');
     }
     return null;
   }
@@ -1127,6 +1163,50 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                 if (profile != null) ...[
                   const SizedBox(height: Space.xl),
                   _SectionHead(t('p4Customer.book.offeredRateTitle')),
+                  Builder(builder: (context) {
+                    final minRate = profile.caregiver.minRatePerVisit ??
+                        profile.caregiver.ratePerVisit;
+                    final maxRate = profile.caregiver.maxRatePerVisit;
+                    final presets = _buildRatePresets(
+                      profile.caregiver.ratePerVisit,
+                      minRate,
+                      maxRate,
+                    );
+                    if (presets.length <= 1) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: Space.sm),
+                      child: Wrap(
+                        spacing: Space.xs,
+                        runSpacing: Space.xs,
+                        children: presets.map((presetPaisa) {
+                          final selected = perVisitPaisa == presetPaisa;
+                          final pkr = (presetPaisa / 100).round();
+                          return ChoiceChip(
+                            label: AppText(
+                              'PKR $pkr',
+                              variant: TypeVariant.caption,
+                              weight: AppFontWeight.bold,
+                              numeric: true,
+                              color: selected ? Colors.white : c.text,
+                            ),
+                            selected: selected,
+                            selectedColor: c.brand(600),
+                            backgroundColor: c.surface,
+                            side: BorderSide(
+                              color: selected ? c.brand(600) : c.border,
+                            ),
+                            showCheckmark: false,
+                            onSelected: (_) {
+                              setState(() {
+                                _offeredRateCtrl.text = '$pkr';
+                                _promoQuote = null;
+                              });
+                            },
+                          );
+                        }).toList(growable: false),
+                      ),
+                    );
+                  }),
                   AppTextField(
                     hint: 'PKR',
                     controller: _offeredRateCtrl,
@@ -1137,12 +1217,17 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   ),
                   const SizedBox(height: 4),
                   AppText(
-                    t('p4Customer.book.offeredRateRange', {
-                      'min':
-                          '${((profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit) / 100).round()}',
-                      'max':
-                          '${((profile.caregiver.maxRatePerVisit ?? profile.caregiver.ratePerVisit) / 100).round()}',
-                    }),
+                    profile.caregiver.maxRatePerVisit != null
+                        ? t('p4Customer.book.offeredRateRange', {
+                            'min':
+                                '${((profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit) / 100).round()}',
+                            'max':
+                                '${(profile.caregiver.maxRatePerVisit! / 100).round()}',
+                          })
+                        : t('p4Customer.book.offeredRateMinHint', {
+                            'min':
+                                '${((profile.caregiver.minRatePerVisit ?? profile.caregiver.ratePerVisit) / 100).round()}',
+                          }),
                     variant: TypeVariant.caption,
                     color: c.textMuted,
                   ),

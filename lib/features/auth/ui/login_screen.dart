@@ -206,14 +206,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         : joining
             ? t('mobile.login.caregiverTitle')
             : t('mobile.login.title');
-    final subtitle = _otpStep
-        ? t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164 ?? '')})
-        : t('mobile.login.description');
-
     return AuthScaffold(
       hero: AuthHero(
         title: title,
-        subtitle: subtitle,
+        subtitle: null,
         onBack: () {
           if (_otpStep) {
             setState(() => _otpStep = false);
@@ -239,13 +235,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             AppText(t('p4Auth.login.enterMobile'),
                 variant: TypeVariant.lead, weight: AppFontWeight.extrabold),
-            const SizedBox(height: Space.xs),
-            AppText(t('p4Auth.login.enterMobileSubtitle'),
-                variant: TypeVariant.small, color: c.textMuted),
             const SizedBox(height: Space.lg),
             AppTextField(
               label: t('shared.login.stepPhone'),
-              hint: '03xx xxxxxxx',
+              hint: '300 xxxxxxx',
               controller: _phone,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.done,
@@ -294,7 +287,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ]),
           ),
         ),
-        const TermsNote(),
       ],
     );
   }
@@ -307,10 +299,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       children: staggered([
         _FormCard(
           children: [
-            AppText(t('shared.login.stepVerify'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-                color: c.textMuted),
+            Row(
+              children: [
+                Expanded(
+                  child: AppText(t('shared.login.stepVerify'),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.semibold,
+                      color: c.textMuted),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _otpStep = false),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Space.xs, vertical: Space.xs),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.pencil,
+                            size: 13, color: c.primaryText),
+                        const SizedBox(width: 4),
+                        AppText(
+                          t('mobile.login.editNumber'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.primaryText,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: Space.md),
             OtpField(
               key: ValueKey(_otpGeneration),
@@ -342,24 +362,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _otpFooter(Translate t, CareColors c) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppButton(
-          label: t('shared.login.verify'),
-          block: true,
-          loading: _loading,
-          onPressed: _code.length == 6 ? () => _verify() : null,
-        ),
-        const SizedBox(height: Space.xs),
-        TextButton(
-          onPressed: () => setState(() => _otpStep = false),
-          child: AppText(t('mobile.login.editNumber'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.semibold,
-              color: c.primaryText),
-        ),
-      ],
+    return AppButton(
+      label: t('shared.login.verify'),
+      block: true,
+      loading: _loading,
+      onPressed: _code.length == 6 ? () => _verify() : null,
     );
   }
 }

@@ -408,6 +408,15 @@ class CaregiverApi implements NotificationPrefsApi {
         return PayoutRequestRow.fromJson(res.data!);
       });
 
+  /// POST /caregiver/payouts/withdraw — instant verified withdrawal (no admin approval).
+  Future<CaregiverPayoutRequest> withdrawInstant() => _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/caregiver/payouts/withdraw',
+          data: <String, dynamic>{},
+        );
+        return CaregiverPayoutRequest.fromJson(res.data!);
+      });
+
   /// POST /caregiver/payouts
   Future<PayoutRequestRow> requestPayout({
     required String payoutAccountId,

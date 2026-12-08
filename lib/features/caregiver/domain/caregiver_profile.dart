@@ -221,6 +221,9 @@ class MyCaregiverProfile {
     required this.acceptingImmediate,
     required this.availableNow,
     this.locationActive = false,
+    this.acceptingTeleconsult = false,
+    this.teleconsultRate,
+    this.teleconsultDurationMin = 20,
   });
 
   final CaregiverProfileRow profile;
@@ -239,6 +242,11 @@ class MyCaregiverProfile {
   /// Whether a live GPS location fix is currently active for the radar.
   final bool locationActive;
 
+  /// Doctor-only teleconsultation availability & settings.
+  final bool acceptingTeleconsult;
+  final int? teleconsultRate;
+  final int teleconsultDurationMin;
+
   factory MyCaregiverProfile.fromJson(Map<String, dynamic> j) =>
       MyCaregiverProfile(
         profile: CaregiverProfileRow.fromJson(j),
@@ -254,6 +262,10 @@ class MyCaregiverProfile {
         acceptingImmediate: j['acceptingImmediate'] as bool? ?? false,
         availableNow: j['availableNow'] as bool? ?? false,
         locationActive: j['locationActive'] as bool? ?? false,
+        acceptingTeleconsult: j['acceptingTeleconsult'] as bool? ?? false,
+        teleconsultRate: (j['teleconsultRate'] as num?)?.toInt(),
+        teleconsultDurationMin:
+            (j['teleconsultDurationMin'] as num?)?.toInt() ?? 20,
       );
 }
 

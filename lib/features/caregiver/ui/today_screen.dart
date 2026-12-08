@@ -5,12 +5,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
 import '../../../core/i18n/translate.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/premium.dart';
@@ -47,11 +45,6 @@ final caregiverTodayProvider = FutureProvider.autoDispose<_TodayData>((ref) asyn
   );
 });
 
-String _period() {
-  final h = ServerClock.pktNow().hour;
-  return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
-}
-
 const _activeStatuses = {
   VisitStatus.enRoute,
   VisitStatus.checkedIn,
@@ -75,48 +68,70 @@ String _service(Translate t, Specialty s) => switch (s) {
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
+  String _timeGreeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translateProvider);
-    final me = ref.watch(authControllerProvider.select((s) => s.me));
-    final full = me?.fullName.trim() ?? '';
+    final c = context.care;
     final async = ref.watch(caregiverTodayProvider);
     final unread = ref.watch(caregiverUnreadNotificationsProvider).value ?? 0;
-    final topPad = MediaQuery.of(context).padding.top;
+    final me = ref.watch(authControllerProvider.select((s) => s.me));
+    final firstName = (me?.fullName ?? '').trim().split(' ').first;
+    final todayVisits = async.value?.visits.length ?? 0;
+    final pendingReqs = async.value?.requestCount ?? 0;
+    final subtitle = todayVisits > 0 || pendingReqs > 0
+        ? [
+            if (todayVisits > 0)
+              '$todayVisits ${todayVisits == 1 ? 'visit' : 'visits'} today',
+            if (pendingReqs > 0)
+              '$pendingReqs pending ${pendingReqs == 1 ? 'request' : 'requests'}',
+          ].join(' · ')
+        : 'Ready for incoming care requests';
 
-    return RefreshIndicator(
-      color: context.care.brand(700),
-      onRefresh: () async {
-        ref.invalidate(caregiverTodayProvider);
-        ref.invalidate(caregiverRadarProvider);
-        ref.invalidate(caregiverHasLiveVisitProvider);
-        await ref.read(caregiverTodayProvider.future).catchError((_) => (
-              visits: <CaregiverVisitListItem>[],
-              requestCount: 0,
-              earnings: const Earnings(
-                availableAmount: 0,
-                availableCount: 0,
-                pendingAmount: 0,
-                pendingCount: 0,
-                lifetimeEarnings: 0,
-                lifetimeCommission: 0,
-                lifetimeVisits: 0,
-                recentPayoutRequests: [],
-              ),
-            ));
-      },
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          // The same shared header the customer role sees — one design, both roles.
-          HomeHeader(
-            name: full,
-            greeting: t('p4Caregiver.today.greeting', {'period': _period()}),
-            subtitle: t('p4Caregiver.today.subtitle'),
-            unreadCount: unread,
-            topPadding: topPad,
-            notificationRoute: '/caregiver/notifications',
-          ),
+    return ColoredBox(
+      color: c.headerBg,
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: c.bg,
+          child: RefreshIndicator(
+            color: c.brand(700),
+            onRefresh: () async {
+              ref.invalidate(caregiverTodayProvider);
+              ref.invalidate(caregiverRadarProvider);
+              ref.invalidate(caregiverHasLiveVisitProvider);
+              await ref.read(caregiverTodayProvider.future).catchError((_) => (
+                    visits: <CaregiverVisitListItem>[],
+                    requestCount: 0,
+                    earnings: const Earnings(
+                      availableAmount: 0,
+                      availableCount: 0,
+                      pendingAmount: 0,
+                      pendingCount: 0,
+                      lifetimeEarnings: 0,
+                      lifetimeCommission: 0,
+                      lifetimeVisits: 0,
+                      recentPayoutRequests: [],
+                    ),
+                  ));
+            },
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                // The same shared header the customer role sees — one design, both roles.
+                HomeHeader(
+                  name: firstName,
+                  greeting: _timeGreeting(),
+                  subtitle: subtitle,
+                  unreadCount: unread,
+                  topPadding: 0,
+                  notificationRoute: '/caregiver/notifications',
+                ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -131,6 +146,9 @@ class TodayScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+          ),
+        ),
       ),
     );
   }
@@ -161,20 +179,6 @@ class _TodayBody extends StatelessWidget {
       children: [
         const CaregiverRadarStatusCards(),
         const SizedBox(height: Space.lg),
-        Entrance(
-          child: _TodayOverviewCard(
-            t: t,
-            requestCount: data.requestCount,
-            todayVisitsCount: ordered.length,
-            earnings: data.earnings,
-            onOpenRequests: () =>
-                ref.read(caregiverTabProvider.notifier).select(1),
-            onOpenVisits: () =>
-                ref.read(caregiverTabProvider.notifier).select(2),
-            onOpenEarnings: () => context.push('/caregiver/earnings'),
-          ),
-        ),
-        const SizedBox(height: Space.lg),
         const CaregiverLiveRadarPanel(),
         const SizedBox(height: Space.xl),
         Entrance(
@@ -204,228 +208,6 @@ class _TodayBody extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-
-String _rupeesShort(int paisa) {
-  final r = (paisa / 100).round();
-  final s = r.abs().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-    buf.write(s[i]);
-  }
-  return 'Rs ${buf.toString()}';
-}
-
-String _todayShortDate() {
-  final now = ServerClock.pktNow();
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
-}
-
-/// Healthcare-service overview card matching the Customer Home card language:
-/// today's date + tiny earnings pill, pending requests & today's visits summary,
-/// and a single primary CTA.
-class _TodayOverviewCard extends StatelessWidget {
-  const _TodayOverviewCard({
-    required this.t,
-    required this.requestCount,
-    required this.todayVisitsCount,
-    required this.earnings,
-    required this.onOpenRequests,
-    required this.onOpenVisits,
-    required this.onOpenEarnings,
-  });
-
-  final Translate t;
-  final int requestCount;
-  final int todayVisitsCount;
-  final Earnings earnings;
-  final VoidCallback onOpenRequests;
-  final VoidCallback onOpenVisits;
-  final VoidCallback onOpenEarnings;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final hasRequests = requestCount > 0;
-    return Container(
-      padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.xl),
-        border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.calendarDays, size: 16, color: c.brand(700)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: AppText(
-                  _todayShortDate(),
-                  variant: TypeVariant.body,
-                  weight: AppFontWeight.extrabold,
-                  color: c.text,
-                  maxLines: 1,
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              PressScale(
-                onTap: onOpenEarnings,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: c.brand(50),
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.brand(200)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.wallet, size: 13, color: c.brand(700)),
-                      const SizedBox(width: 5),
-                      AppText(
-                        _rupeesShort(earnings.availableAmount),
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                        color: c.brand(700),
-                        numeric: true,
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(LucideIcons.chevronRight,
-                          size: 13, color: c.brand(700)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          Row(
-            children: [
-              Expanded(
-                child: _OverviewMetricTile(
-                  icon: LucideIcons.inbox,
-                  label: t('p4Caregiver.today.requests'),
-                  value: '$requestCount',
-                  tint: c.accent(600),
-                  bg: c.accent(50),
-                  onTap: onOpenRequests,
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: _OverviewMetricTile(
-                  icon: LucideIcons.stethoscope,
-                  label: t('p4Caregiver.today.todaysVisits'),
-                  value: '$todayVisitsCount',
-                  tint: c.brand(700),
-                  bg: c.brand(50),
-                  onTap: onOpenVisits,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          AppButton(
-            label: hasRequests
-                ? t('p4Caregiver.today.reviewRequests',
-                    {'count': '$requestCount'})
-                : t('p4Caregiver.today.viewSchedule'),
-            icon: hasRequests ? LucideIcons.inbox : LucideIcons.calendarDays,
-            block: true,
-            onPressed: hasRequests ? onOpenRequests : onOpenVisits,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OverviewMetricTile extends StatelessWidget {
-  const _OverviewMetricTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.tint,
-    required this.bg,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color tint;
-  final Color bg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    return PressScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(Space.md),
-        decoration: BoxDecoration(
-          color: c.surfaceMuted,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: Icon(icon, size: 17, color: tint),
-            ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(
-                    value,
-                    variant: TypeVariant.lead,
-                    weight: AppFontWeight.extrabold,
-                    numeric: true,
-                    maxLines: 1,
-                  ),
-                  AppText(
-                    label,
-                    variant: TypeVariant.caption,
-                    color: c.textMuted,
-                    maxLines: 1,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -796,22 +578,6 @@ class _NoVisits extends StatelessWidget {
               variant: TypeVariant.small,
               color: c.textMuted,
               align: TextAlign.center),
-          const SizedBox(height: Space.lg),
-          PressScale(
-            onTap: () => context.push('/caregiver/profile'),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: Space.lg, vertical: Space.sm + 2),
-              decoration: BoxDecoration(
-                color: CareColors.brandFixed(700),
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              child: AppText(t('p4Caregiver.today.setAvailability'),
-                  variant: TypeVariant.small,
-                  weight: AppFontWeight.bold,
-                  color: Colors.white),
-            ),
-          ),
         ],
       ),
     );

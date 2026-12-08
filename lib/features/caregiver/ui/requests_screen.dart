@@ -28,7 +28,6 @@ import '../../../shared/widgets/toast.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
-import 'caregiver_radar_panel.dart';
 
 /// Incoming bookings still awaiting the caregiver's response.
 final caregiverPendingRequestsProvider =
@@ -316,34 +315,15 @@ class _CombinedRequestsView extends ConsumerWidget {
         ? a.booking.createdAt.compareTo(b.booking.createdAt)
         : b.booking.createdAt.compareTo(a.booking.createdAt));
 
-    final radarAsync = ref.watch(caregiverRadarProvider);
-    final radarOnline = radarAsync.value?.online ?? false;
-    final radarCount = radarAsync.value?.items.length ?? 0;
-
     return RefreshIndicator(
       color: c.brand(700),
       onRefresh: () async {
         ref.invalidate(caregiverPendingRequestsProvider);
-        ref.invalidate(caregiverRadarProvider);
-        ref.invalidate(caregiverHasLiveVisitProvider);
       },
       child: ListView(
         padding: const EdgeInsets.only(bottom: Space.xl),
         children: [
-          const CaregiverRadarStatusCards(),
-          if (radarOnline) ...[
-            const SizedBox(height: Space.lg),
-            const CaregiverLiveRadarPanel(),
-          ],
-          const SizedBox(height: Space.lg),
           if (items.isNotEmpty) ...[
-            AppText(
-              t('p4Caregiver.radar.directRequestsTitle'),
-              variant: TypeVariant.small,
-              weight: AppFontWeight.bold,
-              color: c.textMuted,
-            ),
-            const SizedBox(height: Space.sm),
             for (var i = 0; i < items.length; i++) ...[
               if (i > 0) const SizedBox(height: Space.md),
               Entrance(
@@ -351,7 +331,7 @@ class _CombinedRequestsView extends ConsumerWidget {
                 child: _RequestCard(item: items[i]),
               ),
             ],
-          ] else if (radarCount == 0 || hasFilters) ...[
+          ] else ...[
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.lg,

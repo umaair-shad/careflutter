@@ -365,12 +365,14 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     final t = ref.watch(translateProvider);
     final b = detail.booking;
     final shownStatus = _displayStatus(b, detail.visits);
-    // Exact parity with web `hasCancellableVisits`: customer can cancel or
-    // reschedule while booking is REQUESTED or CONFIRMED and at least one visit
-    // has not started yet.
+    // Exact parity with web `hasCancellableVisits`: customer can cancel while
+    // booking is REQUESTED or CONFIRMED and visit has not checked in yet
+    // (REQUESTED, CONFIRMED, or EN_ROUTE).
     final canCancel = (b.status == 'REQUESTED' || b.status == 'CONFIRMED') &&
-        detail.visits
-            .any((v) => v.status == 'REQUESTED' || v.status == 'CONFIRMED');
+        detail.visits.any((v) =>
+            v.status == 'REQUESTED' ||
+            v.status == 'CONFIRMED' ||
+            v.status == 'EN_ROUTE');
     final activeVisit = _pickVisit(detail.visits);
     final canInteractVisit = activeVisit != null &&
         activeVisit.status != 'CANCELLED' &&

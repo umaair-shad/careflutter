@@ -53,7 +53,7 @@ class EmergencyScreen extends ConsumerWidget {
         child: CustomerLiveRadarSection(
           initialSpecialty: initialSpecialty,
           initialAddressId: initialAddressId,
-          initialUrgent: true,
+          initialUrgent: false,
         ),
       ),
     );

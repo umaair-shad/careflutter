@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:latlong2/latlong.dart' as ll;
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/i18n/messages_provider.dart';
@@ -21,6 +20,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../teleconsultation/data/teleconsult_api.dart';
 import '../data/caregiver_providers.dart';
 import '../domain/care_request.dart';
 import '../domain/enums.dart';
@@ -74,6 +74,32 @@ class _CaregiverRadarStatusCardsState
     extends ConsumerState<CaregiverRadarStatusCards> {
   bool _togglingActive = false;
   bool _togglingUrgent = false;
+  bool _togglingTeleconsult = false;
+  bool? _optimisticActive;
+  bool? _optimisticEmergency;
+  bool? _optimisticTeleconsult;
+  StreamSubscription<RealtimeEvent>? _rtSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _rtSub = ref.read(realtimeServiceProvider).events.listen((ev) {
+        if (!mounted) return;
+        if (ev.event == 'caregiver.presence') {
+          ref.invalidate(caregiverProfileProvider);
+          ref.invalidate(caregiverRadarProvider);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _rtSub?.cancel();
+    super.dispose();
+  }
 
   static const _cityCenters = <String, ({double lat, double lng})>{
     'Lahore': (lat: 31.5204, lng: 74.3587),
@@ -91,13 +117,26 @@ class _CaregiverRadarStatusCardsState
     return null;
   }
 
+  Future<void> _refreshRadarAndProfile() async {
+    await Future.wait<void>([
+      ref
+          .refresh(caregiverProfileProvider.future)
+          .then<void>((_) {})
+          .catchError((_) {}),
+      ref
+          .refresh(caregiverRadarProvider.future)
+          .then<void>((_) {})
+          .catchError((_) {}),
+    ]);
+  }
+
   Future<void> _goOnlineWithCoords(double lat, double lng) async {
     final t = ref.read(translateProvider);
     final api = ref.read(caregiverApiProvider);
     await api.updateLocation(lat, lng);
     if (!mounted) return;
-    ref.invalidate(caregiverProfileProvider);
-    ref.invalidate(caregiverRadarProvider);
+    await _refreshRadarAndProfile();
+    if (!mounted) return;
     AppToast.show(context, t('p4Caregiver.radar.onlineToast'));
   }
 
@@ -113,20 +152,24 @@ class _CaregiverRadarStatusCardsState
       return;
     }
 
-    setState(() => _togglingActive = true);
+    setState(() {
+      _togglingActive = true;
+      _optimisticActive = next;
+    });
     try {
       final api = ref.read(caregiverApiProvider);
       if (!next) {
         await api.stopLocation();
         if (!mounted) return;
-        ref.invalidate(caregiverProfileProvider);
-        ref.invalidate(caregiverRadarProvider);
+        await _refreshRadarAndProfile();
+        if (!mounted) return;
         AppToast.show(context, t('p4Caregiver.radar.offlineToast'));
       } else {
         LocationFailure? fail;
         final loc = await ref
             .read(locationServiceProvider)
-            .current(onError: (f) => fail = f);
+            .current(onError: (f) => fail = f)
+            .timeout(const Duration(seconds: 6), onTimeout: () => null);
         if (!mounted) return;
         if (loc == null) {
           final fallback = _fallbackCityCenter();
@@ -150,8 +193,11 @@ class _CaregiverRadarStatusCardsState
             );
             if (useCity == true && mounted) {
               await _goOnlineWithCoords(fallback.lat, fallback.lng);
+            } else if (mounted) {
+              setState(() => _optimisticActive = null);
             }
           } else {
+            if (mounted) setState(() => _optimisticActive = null);
             AppToast.show(
               context,
               fail?.message ?? t('p4Caregiver.radar.gpsRequired'),
@@ -163,9 +209,13 @@ class _CaregiverRadarStatusCardsState
         await _goOnlineWithCoords(loc.lat, loc.lng);
       }
     } on ApiError catch (e) {
-      if (mounted) AppToast.show(context, e.message, error: true);
+      if (mounted) {
+        setState(() => _optimisticActive = null);
+        AppToast.show(context, e.message, error: true);
+      }
     } catch (_) {
       if (mounted) {
+        setState(() => _optimisticActive = null);
         AppToast.show(
           context,
           ref.read(translateProvider)('p4Caregiver.radar.gpsRequired'),
@@ -173,22 +223,68 @@ class _CaregiverRadarStatusCardsState
         );
       }
     } finally {
-      if (mounted) setState(() => _togglingActive = false);
+      if (mounted) {
+        setState(() {
+          _togglingActive = false;
+          _optimisticActive = null;
+        });
+      }
     }
   }
 
   Future<void> _setEmergencyVisits(bool next) async {
     if (_togglingUrgent) return;
-    setState(() => _togglingUrgent = true);
+    setState(() {
+      _togglingUrgent = true;
+      _optimisticEmergency = next;
+    });
     try {
       await ref.read(caregiverApiProvider).setAvailableNow(next);
       if (!mounted) return;
-      ref.invalidate(caregiverProfileProvider);
-      ref.invalidate(caregiverRadarProvider);
+      await _refreshRadarAndProfile();
     } on ApiError catch (e) {
-      if (mounted) AppToast.show(context, e.message, error: true);
+      if (mounted) {
+        setState(() => _optimisticEmergency = null);
+        AppToast.show(context, e.message, error: true);
+      }
     } finally {
-      if (mounted) setState(() => _togglingUrgent = false);
+      if (mounted) {
+        setState(() {
+          _togglingUrgent = false;
+          _optimisticEmergency = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _setTeleconsult(bool next) async {
+    if (_togglingTeleconsult) return;
+    setState(() {
+      _togglingTeleconsult = true;
+      _optimisticTeleconsult = next;
+    });
+    try {
+      await ref
+          .read(caregiverTeleconsultApiProvider)
+          .updateAvailability(acceptingTeleconsult: next);
+      if (!mounted) return;
+      ref.invalidate(caregiverProfileProvider);
+      AppToast.show(
+        context,
+        next ? 'Teleconsultation enabled.' : 'Teleconsultation paused.',
+      );
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() => _optimisticTeleconsult = null);
+        AppToast.show(context, e.message, error: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _togglingTeleconsult = false;
+          _optimisticTeleconsult = null;
+        });
+      }
     }
   }
 
@@ -202,14 +298,19 @@ class _CaregiverRadarStatusCardsState
 
     final isApproved =
         profile?.profile.verificationStatus == VerificationStatus.approved;
-    final isActive = (radar?.online ?? false) || (profile?.locationActive ?? false);
-    final urgentOn = profile?.acceptingImmediate ?? false;
+    final isDoctor = profile?.profile.specialty == Specialty.doctor;
+    final isActive = _optimisticActive ??
+        ((radar?.online ?? false) || (profile?.locationActive ?? false));
+    final emergencyOn =
+        _optimisticEmergency ?? (profile?.acceptingImmediate ?? false);
+    final teleconsultOn =
+        _optimisticTeleconsult ?? (profile?.acceptingTeleconsult ?? false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(Space.md),
+          padding: const EdgeInsets.all(Space.sm + 4),
           decoration: BoxDecoration(
             color: c.surface,
             borderRadius: BorderRadius.circular(Radii.card),
@@ -221,28 +322,28 @@ class _CaregiverRadarStatusCardsState
               Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
                       color: isActive ? c.brand(700) : c.surfaceMuted,
-                      borderRadius: BorderRadius.circular(Radii.md),
+                      borderRadius: BorderRadius.circular(Radii.sm),
                     ),
                     child: Icon(
                       LucideIcons.radio,
-                      size: 18,
+                      size: 16,
                       color: isActive ? Colors.white : c.textMuted,
                     ),
                   ),
-                  const SizedBox(width: Space.md),
+                  const SizedBox(width: Space.sm + 2),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppText(
                           t('p4Caregiver.radar.activeNowTitle'),
+                          variant: TypeVariant.small,
                           weight: AppFontWeight.bold,
                         ),
-                        const SizedBox(height: 2),
                         AppText(
                           hasLiveVisit
                               ? t('p4Caregiver.radar.activeVisitLock')
@@ -251,15 +352,16 @@ class _CaregiverRadarStatusCardsState
                                   : t('p4Caregiver.radar.activeNowHint'),
                           variant: TypeVariant.caption,
                           color: c.textMuted,
+                          maxLines: 1,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: Space.sm),
+                  const SizedBox(width: Space.xs),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: 8,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: isActive
@@ -271,8 +373,8 @@ class _CaregiverRadarStatusCardsState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 7,
-                          height: 7,
+                          width: 6,
+                          height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isActive
@@ -280,7 +382,7 @@ class _CaregiverRadarStatusCardsState
                                 : c.textSubtle,
                           ),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         AppText(
                           isActive
                               ? t('p4Caregiver.radar.onlineBadge')
@@ -296,9 +398,10 @@ class _CaregiverRadarStatusCardsState
                   ),
                 ],
               ),
-              const SizedBox(height: Space.md),
+              const SizedBox(height: Space.sm + 2),
               CaregiverSlideToToggle(
                 active: isActive,
+                loading: _togglingActive,
                 disabled: _togglingActive || !isApproved,
                 lockedOffline: hasLiveVisit,
                 activateLabel: t('p4Caregiver.radar.slideToGoOnline'),
@@ -316,61 +419,152 @@ class _CaregiverRadarStatusCardsState
             ],
           ),
         ),
-        const SizedBox(height: Space.md),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.md,
-            vertical: Space.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(Radii.card),
-            border: Border.all(color: c.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
+        const SizedBox(height: Space.sm),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.sm + 2,
+                  vertical: Space.sm,
+                ),
                 decoration: BoxDecoration(
-                  color: urgentOn ? c.brand(50) : c.surfaceMuted,
-                  borderRadius: BorderRadius.circular(Radii.md),
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(Radii.card),
+                  border: Border.all(
+                    color: emergencyOn ? c.brand(300) : c.border,
+                  ),
                 ),
-                child: Icon(
-                  LucideIcons.zap,
-                  size: 18,
-                  color: urgentOn ? c.brand(700) : c.textMuted,
-                ),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppText(
-                      t('p4Caregiver.radar.emergencyTitle'),
-                      weight: AppFontWeight.bold,
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: emergencyOn ? c.brand(50) : c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(Radii.sm),
+                          ),
+                          child: Icon(
+                            LucideIcons.zap,
+                            size: 14,
+                            color: emergencyOn ? c.brand(700) : c.textMuted,
+                          ),
+                        ),
+                        const Spacer(),
+                        SizedBox(
+                          height: 28,
+                          child: Transform.scale(
+                            scale: 0.78,
+                            alignment: Alignment.centerRight,
+                            child: Switch.adaptive(
+                              value: emergencyOn,
+                              activeTrackColor: c.brand(700),
+                              onChanged: (_togglingUrgent || profile == null)
+                                  ? null
+                                  : _setEmergencyVisits,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 6),
+                    const AppText(
+                      'Emergency Visits',
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      maxLines: 1,
+                    ),
                     AppText(
-                      urgentOn
-                          ? t('p4Caregiver.radar.emergencyOn')
-                          : t('p4Caregiver.radar.emergencyOff'),
+                      emergencyOn ? 'Accepting ASAP' : 'Scheduled only',
                       variant: TypeVariant.caption,
                       color: c.textMuted,
+                      maxLines: 1,
                     ),
                   ],
                 ),
               ),
-              Switch.adaptive(
-                value: urgentOn,
-                activeTrackColor: c.brand(700),
-                onChanged: (_togglingUrgent || profile == null)
-                    ? null
-                    : _setEmergencyVisits,
+            ),
+            if (isDoctor) ...[
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.card),
+                  onTap: () => context.push('/caregiver/teleconsultations'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.sm + 2,
+                      vertical: Space.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(Radii.card),
+                      border: Border.all(
+                        color: teleconsultOn ? c.brand(300) : c.border,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: teleconsultOn
+                                    ? c.brand(50)
+                                    : c.surfaceMuted,
+                                borderRadius: BorderRadius.circular(Radii.sm),
+                              ),
+                              child: Icon(
+                                LucideIcons.video,
+                                size: 14,
+                                color: teleconsultOn
+                                    ? c.brand(700)
+                                    : c.textMuted,
+                              ),
+                            ),
+                            const Spacer(),
+                            SizedBox(
+                              height: 28,
+                              child: Transform.scale(
+                                scale: 0.78,
+                                alignment: Alignment.centerRight,
+                                child: Switch.adaptive(
+                                  value: teleconsultOn,
+                                  activeTrackColor: c.brand(700),
+                                  onChanged:
+                                      (_togglingTeleconsult || !isApproved)
+                                          ? null
+                                          : _setTeleconsult,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const AppText(
+                          'Teleconsultation',
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          maxLines: 1,
+                        ),
+                        AppText(
+                          teleconsultOn ? 'Available Â· View' : 'Tap to manage',
+                          variant: TypeVariant.caption,
+                          color: c.textMuted,
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
-          ),
+          ],
         ),
       ],
     );
@@ -382,6 +576,7 @@ class CaregiverSlideToToggle extends StatefulWidget {
   const CaregiverSlideToToggle({
     super.key,
     required this.active,
+    this.loading = false,
     required this.disabled,
     required this.lockedOffline,
     required this.activateLabel,
@@ -390,6 +585,7 @@ class CaregiverSlideToToggle extends StatefulWidget {
   });
 
   final bool active;
+  final bool loading;
   final bool disabled;
   final bool lockedOffline;
   final String activateLabel;
@@ -407,8 +603,8 @@ class _CaregiverSlideToToggleState extends State<CaregiverSlideToToggle> {
   Widget build(BuildContext context) {
     final c = context.care;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    const height = 46.0;
-    const knobSize = 38.0;
+    const height = 40.0;
+    const knobSize = 32.0;
     const pad = 4.0;
 
     return LayoutBuilder(
@@ -471,8 +667,11 @@ class _CaregiverSlideToToggleState extends State<CaregiverSlideToToggle> {
                         align: TextAlign.center,
                       ),
                     ),
-                    Positioned.directional(
-                      textDirection: Directionality.of(context),
+                    AnimatedPositionedDirectional(
+                      duration: _dragOffset == 0
+                          ? const Duration(milliseconds: 180)
+                          : Duration.zero,
+                      curve: Curves.easeOutCubic,
                       start: pad + visualPos,
                       top: (height - knobSize) / 2,
                       child: Container(
@@ -489,19 +688,27 @@ class _CaregiverSlideToToggleState extends State<CaregiverSlideToToggle> {
                             ),
                           ],
                         ),
-                        child: Icon(
-                          widget.lockedOffline
-                              ? LucideIcons.lock
-                              : widget.active
-                                  ? (isRtl
-                                      ? LucideIcons.chevronRight
-                                      : LucideIcons.chevronLeft)
-                                  : (isRtl
-                                      ? LucideIcons.chevronLeft
-                                      : LucideIcons.chevronRight),
-                          size: 16,
-                          color: c.brand(700),
-                        ),
+                        child: widget.loading
+                            ? Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: c.brand(700),
+                                ),
+                              )
+                            : Icon(
+                                widget.lockedOffline
+                                    ? LucideIcons.lock
+                                    : widget.active
+                                        ? (isRtl
+                                            ? LucideIcons.chevronRight
+                                            : LucideIcons.chevronLeft)
+                                        : (isRtl
+                                            ? LucideIcons.chevronLeft
+                                            : LucideIcons.chevronRight),
+                                size: 16,
+                                color: c.brand(700),
+                              ),
                       ),
                     ),
                   ],
@@ -589,9 +796,6 @@ class _CaregiverLiveRadarPanelState
           return const SizedBox.shrink();
         }
 
-        final cgLat = radar.caregiverLat;
-        final cgLng = radar.caregiverLng;
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -615,21 +819,6 @@ class _CaregiverLiveRadarPanelState
                 ],
               ),
               const SizedBox(height: Space.sm),
-            ],
-            if (cgLat != null && cgLng != null) ...[
-              _CaregiverRadarMap(
-                caregiverLat: cgLat,
-                caregiverLng: cgLng,
-                youLabel: t('p4Caregiver.radar.youOnline'),
-                pins: visible,
-                selectedId: _selectedId,
-                onSelectPin: (id) => setState(() => _selectedId = id),
-                recenterLabel: t('p4Caregiver.radar.recenter'),
-                countLabel: t('p4Caregiver.radar.requestsNearYou', {
-                  'count': '${visible.length}',
-                }),
-              ),
-              const SizedBox(height: Space.md),
             ],
             if (visible.isEmpty)
               Container(
@@ -675,249 +864,6 @@ class _CaregiverLiveRadarPanelState
           ],
         );
       },
-    );
-  }
-}
-
-class _CaregiverRadarMap extends StatefulWidget {
-  const _CaregiverRadarMap({
-    required this.caregiverLat,
-    required this.caregiverLng,
-    required this.youLabel,
-    required this.pins,
-    required this.selectedId,
-    required this.onSelectPin,
-    required this.recenterLabel,
-    required this.countLabel,
-  });
-
-  final double caregiverLat;
-  final double caregiverLng;
-  final String youLabel;
-  final List<CaregiverRadarRequest> pins;
-  final String? selectedId;
-  final ValueChanged<String> onSelectPin;
-  final String recenterLabel;
-  final String countLabel;
-
-  @override
-  State<_CaregiverRadarMap> createState() => _CaregiverRadarMapState();
-}
-
-class _CaregiverRadarMapState extends State<_CaregiverRadarMap> {
-  final _mapCtrl = MapController();
-
-  void _recenter() {
-    try {
-      _mapCtrl.move(ll.LatLng(widget.caregiverLat, widget.caregiverLng), 12.8);
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.care;
-    final center = ll.LatLng(widget.caregiverLat, widget.caregiverLng);
-    final urlTemplate = c.isDark
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.card),
-      child: Container(
-        height: 220,
-        decoration: BoxDecoration(
-          border: Border.all(color: c.border),
-          borderRadius: BorderRadius.circular(Radii.card),
-        ),
-        child: Stack(
-          children: [
-            FlutterMap(
-              mapController: _mapCtrl,
-              options: MapOptions(
-                initialCenter: center,
-                initialZoom: 12.8,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: urlTemplate,
-                  subdomains: c.isDark ? const ['a', 'b', 'c', 'd'] : const [],
-                  userAgentPackageName: 'pk.caresaath.careflutter',
-                ),
-                CircleLayer(
-                  circles: [
-                    CircleMarker(
-                      point: center,
-                      radius: 5000,
-                      useRadiusInMeter: true,
-                      color: c.brand(600).withValues(alpha: 0.08),
-                      borderColor: c.brand(600).withValues(alpha: 0.45),
-                      borderStrokeWidth: 1.5,
-                    ),
-                  ],
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: center,
-                      width: 110,
-                      height: 44,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.text,
-                              borderRadius: BorderRadius.circular(Radii.pill),
-                            ),
-                            child: Text(
-                              widget.youLabel,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: c.brand(700),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final req in widget.pins)
-                      Marker(
-                        point: ll.LatLng(req.lat, req.lng),
-                        width: 96,
-                        height: 44,
-                        child: GestureDetector(
-                          onTap: () => widget.onSelectPin(req.id),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius:
-                                      BorderRadius.circular(Radii.pill),
-                                  border: Border.all(
-                                    color: widget.selectedId == req.id
-                                        ? c.brand(700)
-                                        : c.border,
-                                    width:
-                                        widget.selectedId == req.id ? 2 : 1,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.14),
-                                      blurRadius: 6,
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  _formatPkr(req.offeredRate),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: c.brand(800),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: req.isUrgent
-                                      ? c.accent(600)
-                                      : c.brand(500),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1.8,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              top: 10,
-              start: 10,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: c.surface.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(Radii.pill),
-                  border: Border.all(color: c.border),
-                ),
-                child: AppText(
-                  widget.countLabel,
-                  variant: TypeVariant.caption,
-                  weight: AppFontWeight.bold,
-                ),
-              ),
-            ),
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              top: 10,
-              end: 10,
-              child: InkWell(
-                onTap: _recenter,
-                borderRadius: BorderRadius.circular(Radii.pill),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.surface.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(Radii.pill),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.crosshair, size: 13, color: c.text),
-                      const SizedBox(width: 4),
-                      AppText(
-                        widget.recenterLabel,
-                        variant: TypeVariant.caption,
-                        weight: AppFontWeight.bold,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1029,14 +975,14 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
     final when = req.isUrgent
         ? t('p4Caregiver.radar.nowLabel')
         : req.bookingType == 'RECURRING'
-            ? '${req.visitCount}x · ${start12.isNotEmpty ? start12 : req.scheduledDate}'
-            : [req.scheduledDate, start12].where((e) => e.isNotEmpty).join(' · ');
+            ? '${req.visitCount}x Â· ${start12.isNotEmpty ? start12 : req.scheduledDate}'
+            : [req.scheduledDate, start12].where((e) => e.isNotEmpty).join(' Â· ');
     final subParts = [
       if ((req.notes ?? '').trim().isNotEmpty) req.notes!.trim(),
       '$km km',
       if (req.addressPreview.isNotEmpty) req.addressPreview,
       when,
-    ].join(' · ');
+    ].join(' Â· ');
 
     final countdown = _countdownLabel(req.expiresAt);
     final initials = req.patientFirstName.isEmpty
@@ -1088,7 +1034,7 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           AppText(
-                            '${req.patientFirstName} · ${_specialtyLabel(t, req.specialty)}',
+                            '${req.patientFirstName} Â· ${_specialtyLabel(t, req.specialty)}',
                             weight: AppFontWeight.bold,
                           ),
                           Container(
@@ -1159,7 +1105,7 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                     ),
                     AppText(
                       req.visitCount > 1
-                          ? '/ visit · ${req.visitCount}x'
+                          ? '/ visit Â· ${req.visitCount}x'
                           : t('p4Caregiver.radar.offeredFee'),
                       variant: TypeVariant.caption,
                       color: c.textSubtle,
@@ -1227,24 +1173,16 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                     child: AppButton(
                       label: t('p4Caregiver.radar.decline'),
                       variant: ButtonVariant.secondary,
-                      onPressed:
-                          _sending ? null : widget.onDismiss,
+                      onPressed: _sending ? null : widget.onDismiss,
                     ),
                   ),
                   const SizedBox(width: Space.sm),
                   Expanded(
+                    flex: 2,
                     child: AppButton(
-                      label: t('p4Caregiver.radar.counter'),
-                      variant: ButtonVariant.secondary,
-                      onPressed: _sending
-                          ? null
-                          : () => _openCounterSheet(minAllowed, maxAllowed),
-                    ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: AppButton(
-                      label: t('p4Caregiver.radar.accept'),
+                      label: canDirectAccept
+                          ? 'Accept ${_formatPkr(req.offeredRate)}'
+                          : 'Offer Counter',
                       loading: _sending,
                       onPressed: _sending
                           ? null
@@ -1259,6 +1197,19 @@ class _RadarRequestCardState extends ConsumerState<_RadarRequestCard> {
                   ),
                 ],
               ),
+              if (canDirectAccept) ...[
+                const SizedBox(height: Space.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _sending
+                        ? null
+                        : () => _openCounterSheet(minAllowed, maxAllowed),
+                    icon: const Icon(LucideIcons.pencil, size: 14),
+                    label: const Text('Send Custom Offer'),
+                  ),
+                ),
+              ],
             ],
           ],
         ),

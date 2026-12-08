@@ -145,10 +145,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
     return AuthScaffold(
       hero: AuthHero(
-        title: _otpStep ? t('shared.login.checkPhone') : t('mobile.login.newAccount'),
-        subtitle: _otpStep
-            ? t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164 ?? '')})
-            : null,
+        title: _otpStep
+            ? t('shared.login.checkPhone')
+            : t('mobile.login.createAccount'),
+        subtitle: null,
         onBack: () => _otpStep
             ? setState(() => _otpStep = false)
             : (context.canPop() ? context.pop() : context.go('/welcome')),
@@ -188,7 +188,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             const SizedBox(height: Space.lg),
             AppTextField(
               label: t('shared.login.stepPhone'),
-              hint: '03xx xxxxxxx',
+              hint: '300 xxxxxxx',
               controller: _phone,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.done,
@@ -258,10 +258,38 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       children: staggered([
         _FormCard(
           children: [
-            AppText(t('shared.login.stepVerify'),
-                variant: TypeVariant.small,
-                weight: AppFontWeight.semibold,
-                color: c.textMuted),
+            Row(
+              children: [
+                Expanded(
+                  child: AppText(t('shared.login.stepVerify'),
+                      variant: TypeVariant.small,
+                      weight: AppFontWeight.semibold,
+                      color: c.textMuted),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _otpStep = false),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Space.xs, vertical: Space.xs),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.pencil,
+                            size: 13, color: c.primaryText),
+                        const SizedBox(width: 4),
+                        AppText(
+                          t('mobile.login.editNumber'),
+                          variant: TypeVariant.caption,
+                          weight: AppFontWeight.bold,
+                          color: c.primaryText,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: Space.md),
             OtpField(
               key: ValueKey(_otpGeneration),

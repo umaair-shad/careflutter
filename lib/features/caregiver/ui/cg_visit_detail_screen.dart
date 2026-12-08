@@ -33,6 +33,7 @@ import '../../calling/call_controller.dart';
 import '../data/caregiver_providers.dart';
 import 'add_prescription_sheet.dart';
 import 'cg_profile_screen.dart';
+import 'customer_rating_report_section.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
 import '../domain/medical_order.dart';
@@ -880,6 +881,14 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
               ),
               const SizedBox(height: Space.lg),
             ],
+            CustomerRatingReportSection(
+              customerId: detail.customer.id,
+              customerName: detail.customer.fullName,
+              visitId: _id,
+              canRate: v.status == VisitStatus.completed ||
+                  v.status == VisitStatus.checkedOut,
+            ),
+            const SizedBox(height: Space.lg),
             _MedicalOrders(
               visitId: _id,
               canAdd: isDoctor,
@@ -1081,6 +1090,15 @@ class _CgVisitDetailScreenState extends ConsumerState<CgVisitDetailScreen> {
             block: true,
             loading: _busy,
             onPressed: _busy ? null : _checkIn,
+          ),
+        );
+        buttons.add(
+          AppButton(
+            label: t('p4Caregiver.detail.cancelBookingAction'),
+            icon: LucideIcons.x,
+            variant: ButtonVariant.dangerOutline,
+            block: true,
+            onPressed: _busy ? null : () => _cancelConfirmedBooking(detail),
           ),
         );
       case VisitStatus.checkedIn:

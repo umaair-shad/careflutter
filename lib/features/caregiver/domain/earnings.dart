@@ -25,14 +25,15 @@ class PayoutAccount {
   final String updatedAt;
 
   factory PayoutAccount.fromJson(Map<String, dynamic> j) => PayoutAccount(
-        id: j['id'] as String,
-        caregiverId: j['caregiverId'] as String,
-        type: PayoutAccountType.fromWire(j['type'] as String),
-        provider: j['provider'] as String,
-        accountTitle: j['accountTitle'] as String,
+        id: j['id'] as String? ?? '',
+        caregiverId: j['caregiverId'] as String? ?? '',
+        type: PayoutAccountType.fromWire(
+            (j['type'] as String?) ?? 'MOBILE_WALLET'),
+        provider: j['provider'] as String? ?? '',
+        accountTitle: j['accountTitle'] as String? ?? '',
         accountNumber: j['accountNumber'] as String? ?? '',
-        createdAt: j['createdAt'] as String,
-        updatedAt: j['updatedAt'] as String,
+        createdAt: j['createdAt'] as String? ?? '',
+        updatedAt: j['updatedAt'] as String? ?? '',
       );
 }
 
@@ -43,6 +44,9 @@ class PayoutRequestRow {
     required this.caregiverId,
     required this.payoutAccountId,
     required this.amount,
+    this.grossAmount = 0,
+    this.commissionDeducted = 0,
+    this.isAutomatic = false,
     required this.status,
     required this.requestedAt,
     required this.processedAt,
@@ -59,6 +63,9 @@ class PayoutRequestRow {
   final String caregiverId;
   final String payoutAccountId;
   final int amount;
+  final int grossAmount;
+  final int commissionDeducted;
+  final bool isAutomatic;
   final PayoutStatus status;
   final String requestedAt;
   final String? processedAt;
@@ -79,12 +86,15 @@ class PayoutRequestRow {
   final String? note;
 
   factory PayoutRequestRow.fromJson(Map<String, dynamic> j) => PayoutRequestRow(
-        id: j['id'] as String,
-        caregiverId: j['caregiverId'] as String,
-        payoutAccountId: j['payoutAccountId'] as String,
-        amount: j['amount'] as int,
-        status: PayoutStatus.fromWire(j['status'] as String),
-        requestedAt: j['requestedAt'] as String,
+        id: j['id'] as String? ?? '',
+        caregiverId: j['caregiverId'] as String? ?? '',
+        payoutAccountId: j['payoutAccountId'] as String? ?? '',
+        amount: (j['amount'] as num?)?.toInt() ?? 0,
+        grossAmount: (j['grossAmount'] as num?)?.toInt() ?? 0,
+        commissionDeducted: (j['commissionDeducted'] as num?)?.toInt() ?? 0,
+        isAutomatic: j['isAutomatic'] as bool? ?? false,
+        status: PayoutStatus.fromWire((j['status'] as String?) ?? 'REQUESTED'),
+        requestedAt: j['requestedAt'] as String? ?? '',
         processedAt: j['processedAt'] as String?,
         transferredAt: j['transferredAt'] as String?,
         caregiverConfirmedAt: j['caregiverConfirmedAt'] as String?,
@@ -110,8 +120,9 @@ class CaregiverPayoutRequest {
   factory CaregiverPayoutRequest.fromJson(Map<String, dynamic> j) =>
       CaregiverPayoutRequest(
         request: PayoutRequestRow.fromJson(j),
-        payoutAccount:
-            PayoutAccount.fromJson(j['payoutAccount'] as Map<String, dynamic>),
+        payoutAccount: PayoutAccount.fromJson(
+          (j['payoutAccount'] as Map<String, dynamic>?) ?? const {},
+        ),
       );
 }
 
@@ -125,6 +136,11 @@ class Earnings {
     required this.lifetimeEarnings,
     required this.lifetimeCommission,
     required this.lifetimeVisits,
+    this.owedCommissionAmount = 0,
+    this.owedCommissionCount = 0,
+    this.cashCollectedAmount = 0,
+    this.cashCollectedCount = 0,
+    this.autoReleaseDelayMinutes = 15,
     required this.recentPayoutRequests,
   });
 
@@ -135,16 +151,27 @@ class Earnings {
   final int lifetimeEarnings;
   final int lifetimeCommission;
   final int lifetimeVisits;
+  final int owedCommissionAmount;
+  final int owedCommissionCount;
+  final int cashCollectedAmount;
+  final int cashCollectedCount;
+  final int autoReleaseDelayMinutes;
   final List<PayoutRequestRow> recentPayoutRequests;
 
   factory Earnings.fromJson(Map<String, dynamic> j) => Earnings(
-        availableAmount: j['availableAmount'] as int? ?? 0,
-        availableCount: j['availableCount'] as int? ?? 0,
-        pendingAmount: j['pendingAmount'] as int? ?? 0,
-        pendingCount: j['pendingCount'] as int? ?? 0,
-        lifetimeEarnings: j['lifetimeEarnings'] as int? ?? 0,
-        lifetimeCommission: j['lifetimeCommission'] as int? ?? 0,
-        lifetimeVisits: j['lifetimeVisits'] as int? ?? 0,
+        availableAmount: (j['availableAmount'] as num?)?.toInt() ?? 0,
+        availableCount: (j['availableCount'] as num?)?.toInt() ?? 0,
+        pendingAmount: (j['pendingAmount'] as num?)?.toInt() ?? 0,
+        pendingCount: (j['pendingCount'] as num?)?.toInt() ?? 0,
+        lifetimeEarnings: (j['lifetimeEarnings'] as num?)?.toInt() ?? 0,
+        lifetimeCommission: (j['lifetimeCommission'] as num?)?.toInt() ?? 0,
+        lifetimeVisits: (j['lifetimeVisits'] as num?)?.toInt() ?? 0,
+        owedCommissionAmount: (j['owedCommissionAmount'] as num?)?.toInt() ?? 0,
+        owedCommissionCount: (j['owedCommissionCount'] as num?)?.toInt() ?? 0,
+        cashCollectedAmount: (j['cashCollectedAmount'] as num?)?.toInt() ?? 0,
+        cashCollectedCount: (j['cashCollectedCount'] as num?)?.toInt() ?? 0,
+        autoReleaseDelayMinutes:
+            (j['autoReleaseDelayMinutes'] as num?)?.toInt() ?? 15,
         recentPayoutRequests:
             ((j['recentPayoutRequests'] as List<dynamic>?) ?? const [])
                 .map((e) => PayoutRequestRow.fromJson(e as Map<String, dynamic>))

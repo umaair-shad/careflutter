@@ -13,13 +13,14 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/util/time_format.dart';
 import '../../../shared/motion/press_scale.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/home_header.dart';
 import '../../../shared/widgets/states.dart';
 import '../../auth/state/auth_controller.dart';
 import '../data/customer_providers.dart';
+import '../domain/address.dart';
 import '../domain/booking.dart';
+import '../domain/customer_enums.dart';
 import '../domain/visit.dart';
 import '../domain/visit_location.dart';
 import 'customer_live_radar.dart';
@@ -29,43 +30,66 @@ import 'customer_live_radar.dart';
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
+  String _timeGreeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.care;
     final t = ref.watch(translateProvider);
-    final me = ref.watch(authControllerProvider.select((s) => s.me));
     final unread = ref.watch(customerUnreadCountProvider).value ?? 0;
     final activeRequest = ref.watch(customerActiveRequestProvider).value;
-    final firstName = (me?.fullName.trim() ?? '').split(' ').first;
+    final user = ref.watch(authControllerProvider).me;
+    final addresses =
+        ref.watch(customerAddressesProvider).value ?? const <Address>[];
+    final firstName = (user?.fullName ?? '').trim().split(' ').first;
+    final primaryAddr = addresses.isNotEmpty ? addresses.first : null;
+    final locationSubtitle = primaryAddr != null
+        ? [
+            if ((primaryAddr.label ?? '').trim().isNotEmpty)
+              primaryAddr.label!.trim(),
+            if (primaryAddr.city.trim().isNotEmpty) primaryAddr.city.trim(),
+          ].join(' · ')
+        : 'Verified home care at your doorstep';
 
-    return RefreshIndicator(
-      color: c.brand(700),
-      onRefresh: () async {
-        ref.invalidate(customerBookingsProvider);
-        ref.invalidate(customerActiveRequestProvider);
-        ref.invalidate(customerBookingGuardProvider);
-        ref.invalidate(customerAddressesProvider);
-        ref.invalidate(customerPatientsProvider);
-        ref.invalidate(customerUnreadCountProvider);
-        await Future.wait([
-          ref.read(authControllerProvider.notifier).reloadMe(),
-          ref
-              .read(customerBookingsProvider.future)
-              .catchError((_) => <CustomerBookingListItem>[]),
-        ]);
-      },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        children: [
-          HomeHeader(
-            name: firstName,
-            greeting: t('customerA.home.greeting', {'period': _period()}),
-            subtitle: '',
-            unreadCount: unread,
-            topPadding: MediaQuery.of(context).padding.top,
-            notificationRoute: '/customer/notifications',
-          ),
+    return ColoredBox(
+      color: c.headerBg,
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: c.bg,
+          child: RefreshIndicator(
+            color: c.brand(700),
+            onRefresh: () async {
+              ref.invalidate(customerBookingsProvider);
+              ref.invalidate(customerActiveRequestProvider);
+              ref.invalidate(customerBookingGuardProvider);
+              ref.invalidate(customerAddressesProvider);
+              ref.invalidate(customerPatientsProvider);
+              ref.invalidate(customerUnreadCountProvider);
+              await Future.wait([
+                ref.read(authControllerProvider.notifier).reloadMe(),
+                ref
+                    .read(customerBookingsProvider.future)
+                    .catchError((_) => <CustomerBookingListItem>[]),
+              ]);
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: [
+                HomeHeader(
+                  name: firstName,
+                  greeting: _timeGreeting(),
+                  subtitle: locationSubtitle,
+                  unreadCount: unread,
+                  topPadding: 0,
+                  notificationRoute: '/customer/notifications',
+                ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 Space.lg, Space.lg, Space.lg, Space.xxl),
@@ -79,6 +103,8 @@ class HomeScreen extends ConsumerWidget {
                 ],
                 _PrimaryRequestCta(t: t),
                 const SizedBox(height: Space.lg),
+                _SpecialtyQuickRow(t: t),
+                const SizedBox(height: Space.xl),
                 SectionHeader(
                   title: t('p4Customer.home.upcomingTitle'),
                   bottomPadding: 4,
@@ -100,13 +126,11 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+          ),
+        ),
+      ),
     );
   }
-}
-
-String _period() {
-  final h = DateTime.now().hour;
-  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
 }
 
 class _PrimaryRequestCta extends StatelessWidget {
@@ -119,29 +143,238 @@ class _PrimaryRequestCta extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Space.lg),
       decoration: BoxDecoration(
-        color: c.surface,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            CareColors.brandFixed(800),
+            CareColors.brandFixed(700),
+          ],
+        ),
         borderRadius: BorderRadius.circular(Radii.xl),
-        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.brand(900).withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.shieldCheck,
+                        size: 12, color: CareColors.brandFixed(200)),
+                    const SizedBox(width: 5),
+                    AppText(
+                      'PMDC & PNC Verified',
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.sm),
           AppText(
             t('p4Customer.home.quickCare.title'),
-            variant: TypeVariant.body,
+            variant: TypeVariant.h2,
             weight: AppFontWeight.extrabold,
+            color: Colors.white,
+          ),
+          const SizedBox(height: 4),
+          AppText(
+            'Find the nearest available caregiver starting from 500 m.',
+            variant: TypeVariant.small,
+            color: CareColors.brandFixed(100),
           ),
           const SizedBox(height: Space.md),
-          AppButton(
-            label: t.has('p4Customer.home.requestCareCta')
-                ? t('p4Customer.home.requestCareCta')
-                : t('p4Customer.home.quickCare.ctaSchedule'),
-            icon: LucideIcons.search,
-            block: true,
-            onPressed: () => context.push('/customer/emergency'),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: PressScale(
+                  onTap: () => context.push('/customer/emergency'),
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(LucideIcons.radio,
+                            size: 16, color: CareColors.brandFixed(800)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: AppText(
+                            t.has('p4Customer.home.requestCareCta')
+                                ? t('p4Customer.home.requestCareCta')
+                                : t('p4Customer.home.quickCare.ctaSchedule'),
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.extrabold,
+                            color: CareColors.brandFixed(900),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                flex: 2,
+                child: PressScale(
+                  onTap: () => context.push('/customer/teleconsults'),
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(LucideIcons.video,
+                            size: 15, color: Colors.white),
+                        const SizedBox(width: 6),
+                        const Flexible(
+                          child: AppText(
+                            'Video',
+                            variant: TypeVariant.small,
+                            weight: AppFontWeight.bold,
+                            color: Colors.white,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SpecialtyQuickRow extends ConsumerWidget {
+  const _SpecialtyQuickRow({required this.t});
+  final Translate t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.care;
+    final items = [
+      (
+        spec: Specialty.doctor,
+        label: t('p4Lists.findCare.filterDoctor'),
+        icon: LucideIcons.stethoscope,
+      ),
+      (
+        spec: Specialty.nursing,
+        label: t('p4Customer.findCare.filters.nursing'),
+        icon: LucideIcons.heartPulse,
+      ),
+      (
+        spec: Specialty.physiotherapy,
+        label: t('p4Customer.findCare.filters.physiotherapy'),
+        icon: LucideIcons.activity,
+      ),
+      (
+        spec: Specialty.postSurgeryCare,
+        label: t('p4Customer.findCare.filters.postSurgery'),
+        icon: LucideIcons.shieldCheck,
+      ),
+      (
+        spec: Specialty.elderlyCare,
+        label: t('p4Customer.findCare.filters.elderly'),
+        icon: LucideIcons.heartHandshake,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppText(
+          'Browse by specialty',
+          variant: TypeVariant.small,
+          weight: AppFontWeight.extrabold,
+          color: c.text,
+        ),
+        const SizedBox(height: Space.sm),
+        SizedBox(
+          height: 88,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return PressScale(
+                onTap: () {
+                  ref
+                      .read(customerSpecialtyFilterProvider.notifier)
+                      .select(item.spec);
+                  ref.read(customerTabProvider.notifier).select(1);
+                },
+                child: SizedBox(
+                  width: 78,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Icon(item.icon, size: 22, color: c.brand(700)),
+                      ),
+                      const SizedBox(height: 6),
+                      AppText(
+                        item.label,
+                        variant: TypeVariant.caption,
+                        weight: AppFontWeight.bold,
+                        color: c.text,
+                        align: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

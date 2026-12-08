@@ -117,14 +117,14 @@ class _FindCareScreenState extends ConsumerState<FindCareScreen> {
     final picked = await showAppSheet<String>(
       context: context,
       title: 'Filter by location',
-      subtitle: 'Show all Lahore caregivers or narrow to a saved address.',
+      subtitle: 'Show all available caregivers or narrow to a saved address.',
       body: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _AddressFilterTile(
             icon: LucideIcons.globe,
             title: 'All areas',
-            subtitle: 'Show all caregivers in Lahore',
+            subtitle: 'Show all available caregivers across all cities',
             selected: currentId == null,
             onTap: () => Navigator.of(ctx).pop(clearSentinel),
           ),
@@ -635,7 +635,7 @@ class _CaregiverCard extends StatelessWidget {
             ),
             const SizedBox(width: Space.sm),
             AppText(
-              'Rs $rate',
+              'PKR $rate',
               variant: TypeVariant.body,
               weight: AppFontWeight.extrabold,
               color: c.brand(700),
