@@ -8,7 +8,6 @@ import '../features/auth/ui/login_screen.dart';
 import '../features/auth/ui/onboarding_screen.dart';
 import '../features/auth/ui/signup_screen.dart';
 import '../features/auth/ui/splash_screen.dart';
-import '../features/auth/ui/welcome_screen.dart';
 import '../features/customer/domain/address.dart';
 import '../features/customer/domain/customer_enums.dart';
 import '../features/customer/domain/patient.dart';
@@ -44,11 +43,10 @@ import '../features/settings/ui/notification_prefs_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/support/ui/help_screen.dart';
 
-const _authRoutes = {'/onboarding', '/welcome', '/login', '/signup'};
+const _authRoutes = {'/onboarding', '/login', '/signup'};
 
 /// Pure redirect policy (unit-tested). Returns the location to redirect to, or
-/// null to stay. Signed out → the role-choice (Welcome) page; signed in → that
-/// role's app.
+/// null to stay. Signed out → the Sign-in page; signed in → that role's app.
 String? authRedirect({
   required AuthState state,
   required String location,
@@ -61,7 +59,7 @@ String? authRedirect({
     if (_authRoutes.contains(location) || location.startsWith('/legal')) {
       return null;
     }
-    return seenOnboarding ? '/welcome' : '/onboarding';
+    return seenOnboarding ? '/login' : '/onboarding';
   }
   // Shared signed-in routes (either role).
   if (location.startsWith('/settings') ||
@@ -99,7 +97,6 @@ GoRouter buildRouter(Ref ref) {
     routes: [
       GoRoute(path: '/splash', builder: (c, s) => const SplashScreen()),
       GoRoute(path: '/onboarding', builder: (c, s) => const OnboardingScreen()),
-      GoRoute(path: '/welcome', builder: (c, s) => const WelcomeScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/signup', builder: (c, s) => const SignupScreen()),
       GoRoute(path: '/customer', builder: (c, s) => const CustomerShell()),

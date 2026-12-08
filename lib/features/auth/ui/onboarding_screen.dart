@@ -32,10 +32,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _SlideContent(
       titleEn: 'Verified Healthcare\nat Your Doorstep',
       titleUr: 'گھر پر تصدیق شدہ\nطبی دیکھ بھال',
-      descEn:
-          'Compassionate clinical care by background-verified nurses, certified physiotherapists, and trained attendants.',
-      descUr:
-          'پی این سی سے تصدیق شدہ نرسز، ماہر فزیو تھراپسٹس اور تربیت یافتہ اٹینڈنٹس اب آپ کے گھر پر۔',
       heroIcon: LucideIcons.stethoscope,
       chip1Icon: LucideIcons.shieldCheck,
       chip1LabelEn: 'PNC Verified',
@@ -58,10 +54,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _SlideContent(
       titleEn: 'Live GPS Tracking\n& Real-Time ETA',
       titleUr: 'لائیو جی پی ایس ٹریکنگ\nاور لمحہ بہ لمحہ آگاہی',
-      descEn:
-          'Watch your caregiver arrive in real time, view step-by-step visit progress, and chat or call securely in-app.',
-      descUr:
-          'کیئر گیور کی روانگی سے لے کر آمد تک لائیو ٹریک کریں اور ایپ میں محفوظ چیٹ اور کال کریں۔',
       heroIcon: LucideIcons.navigation,
       chip1Icon: LucideIcons.mapPin,
       chip1LabelEn: 'Live ETA ~12m',
@@ -84,10 +76,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _SlideContent(
       titleEn: 'Safe & Transparent\nWith Upfront Pricing',
       titleUr: 'محفوظ اور شفاف سروس\nطے شدہ مناسب فیس',
-      descEn:
-          'No surprise charges. Pay after the visit with cash or digital payment, backed by 24/7 dedicated support.',
-      descUr:
-          'بغیر کسی اضافی چارجز کے طے شدہ فیس۔ وزٹ کے بعد کیش یا آن لائن ادائیگی۔',
       heroIcon: LucideIcons.heartHandshake,
       chip1Icon: LucideIcons.wallet,
       chip1LabelEn: 'Cash on Visit',
@@ -125,7 +113,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/welcome');
+      context.go('/login');
     }
   }
 
@@ -253,8 +241,6 @@ class _SlideContent {
   const _SlideContent({
     required this.titleEn,
     required this.titleUr,
-    required this.descEn,
-    required this.descUr,
     required this.heroIcon,
     required this.chip1Icon,
     required this.chip1LabelEn,
@@ -277,8 +263,6 @@ class _SlideContent {
 
   final String titleEn;
   final String titleUr;
-  final String descEn;
-  final String descUr;
   final IconData heroIcon;
   final IconData chip1Icon;
   final String chip1LabelEn;
@@ -415,16 +399,6 @@ class _SlideView extends StatelessWidget {
               weight: AppFontWeight.extrabold,
               align: TextAlign.center,
               color: c.text,
-            ),
-            const SizedBox(height: Space.xs + 2),
-
-            // Description
-            AppText(
-              isUrdu ? data.descUr : data.descEn,
-              variant: TypeVariant.body,
-              color: c.textMuted,
-              align: TextAlign.center,
-              maxLines: 3,
             ),
             const SizedBox(height: Space.lg),
 

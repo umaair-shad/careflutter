@@ -209,16 +209,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthScaffold(
       hero: AuthHero(
         title: title,
-        subtitle: null,
-        onBack: () {
-          if (_otpStep) {
-            setState(() => _otpStep = false);
-          } else if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/welcome');
-          }
-        },
+        subtitle: _otpStep ? null : t('mobile.login.description'),
+        badge: _otpStep ? null : t('p4Auth.login.doorstepBadge'),
+        badgeIcon: _otpStep ? null : LucideIcons.home,
+        onBack: _otpStep
+            ? () => setState(() => _otpStep = false)
+            : (context.canPop() ? () => context.pop() : null),
       ),
       body: _otpStep ? _otpBody(t, c) : _phoneBody(t, c),
       footer: _otpStep ? _otpFooter(t, c) : _phoneFooter(t, c),
@@ -371,8 +367,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// The white form panel the auth fields sit in: a bordered surface, no shadow
-/// (the teal hero above is the screen's only filled element).
+/// The white form panel the auth fields sit in: a bordered surface with a
+/// soft lift shadow (the teal hero above is the screen's only filled element).
 class _FormCard extends StatelessWidget {
   const _FormCard({required this.children});
   final List<Widget> children;
@@ -386,6 +382,13 @@ class _FormCard extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
