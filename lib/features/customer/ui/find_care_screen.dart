@@ -538,112 +538,122 @@ class _CaregiverCard extends StatelessWidget {
         ? item.serviceArea.cities.first
         : null;
 
+    // Mirrors the booking card: avatar + title, tier badge pinned top-right,
+    // reviews underneath, and the price at the end of the footer.
     return PressScale(
       onTap: () => context.push('/customer/caregiver/${item.id}'),
       scale: 0.985,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: Space.md, vertical: 14),
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.xl),
+          borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.04),
-              blurRadius: 14,
+              color: c.isDark
+                  ? Colors.black.withValues(alpha: 0.28)
+                  : c.cardShadow,
+              blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Avatar(
-              name: name,
-              photoUrl: item.photoUrl,
-              size: 52,
-              colorful: true,
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText(
-                    name,
-                    variant: TypeVariant.body,
-                    weight: AppFontWeight.extrabold,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  AppText(
-                    '${_specialtyLabel(item.specialty)} · ${t('p4Customer.findCare.years', {'n': exp})}',
-                    variant: TypeVariant.small,
-                    color: c.textMuted,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Avatar(
+                  name: name,
+                  photoUrl: item.photoUrl,
+                  size: 46,
+                  colorful: true,
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.star_rounded,
-                              size: 14, color: c.accent(500)),
-                          const SizedBox(width: 2),
-                          AppText(
-                            item.ratingAverage,
-                            variant: TypeVariant.caption,
-                            weight: AppFontWeight.bold,
-                          ),
-                          const SizedBox(width: 2),
-                          AppText(
-                            '(${item.ratingCount})',
-                            variant: TypeVariant.caption,
-                            color: c.textMuted,
-                          ),
-                        ],
+                      AppText(
+                        name,
+                        variant: TypeVariant.body,
+                        weight: AppFontWeight.extrabold,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      if (city != null)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.mapPin,
-                                size: 12, color: c.brand(700)),
-                            const SizedBox(width: 2),
-                            AppText(
-                              city,
-                              variant: TypeVariant.caption,
-                              weight: AppFontWeight.semibold,
-                              color: c.textMuted,
-                              maxLines: 1,
-                            ),
-                          ],
-                        ),
-                      if (item.badge != null)
-                        _TierBadge(t: t, badge: item.badge!),
+                      const SizedBox(height: 2),
+                      AppText(
+                        '${_specialtyLabel(item.specialty)} · ${t('p4Customer.findCare.years', {'n': exp})}',
+                        variant: TypeVariant.small,
+                        color: c.textMuted,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
+                ),
+                if (item.badge != null) ...[
+                  const SizedBox(width: Space.sm),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: _TierBadge(t: t, badge: item.badge!),
+                  ),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(width: Space.sm),
-            AppText(
-              'PKR $rate',
-              variant: TypeVariant.body,
-              weight: AppFontWeight.extrabold,
-              color: c.brand(700),
-              numeric: true,
-              maxLines: 1,
+            const SizedBox(height: Space.sm + 2),
+            Row(
+              children: [
+                Icon(Icons.star_rounded, size: 14, color: c.accent(500)),
+                const SizedBox(width: 4),
+                AppText(
+                  item.ratingAverage,
+                  variant: TypeVariant.caption,
+                  weight: AppFontWeight.bold,
+                ),
+                const SizedBox(width: 3),
+                AppText(
+                  '(${item.ratingCount})',
+                  variant: TypeVariant.caption,
+                  color: c.textMuted,
+                ),
+              ],
             ),
-            const SizedBox(width: 4),
-            Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
+            const SizedBox(height: Space.sm + 2),
+            Divider(height: 1, color: c.border),
+            const SizedBox(height: Space.sm + 2),
+            Row(
+              children: [
+                if (city != null) ...[
+                  Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: AppText(
+                      city,
+                      variant: TypeVariant.caption,
+                      weight: AppFontWeight.semibold,
+                      color: c.textMuted,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                AppText(
+                  'PKR $rate',
+                  variant: TypeVariant.body,
+                  weight: AppFontWeight.extrabold,
+                  color: c.brand(700),
+                  numeric: true,
+                  maxLines: 1,
+                ),
+                const SizedBox(width: 6),
+                Icon(LucideIcons.chevronRight, size: 16, color: c.textSubtle),
+              ],
+            ),
           ],
         ),
       ),

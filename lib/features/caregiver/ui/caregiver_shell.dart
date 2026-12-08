@@ -15,6 +15,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/toast.dart';
 import '../../chat/data/chat_providers.dart';
 import '../../teleconsultation/data/teleconsult_api.dart';
+import '../../teleconsultation/ui/livekit_call_screen.dart';
 import '../data/caregiver_providers.dart';
 import 'cg_messages_screen.dart';
 import 'more_screen.dart';
@@ -42,6 +43,7 @@ class _CaregiverShellState extends ConsumerState<CaregiverShell> {
 
   StreamSubscription<RealtimeEvent>? _rtSub;
   final Set<String> _shownTeleconsultIds = {};
+  String? _activeCallAlertId;
 
   @override
   void initState() {
@@ -60,6 +62,99 @@ class _CaregiverShellState extends ConsumerState<CaregiverShell> {
 
   void _onRealtimeEvent(RealtimeEvent event) {
     if (!mounted) return;
+    if (event.event == 'teleconsult.call_started') {
+      final data = event.data is Map
+          ? Map<String, dynamic>.from(event.data as Map)
+          : const <String, dynamic>{};
+      final id = data['teleconsultationId']?.toString();
+      if (id == null || id.isEmpty || _activeCallAlertId == id) return;
+      _activeCallAlertId = id;
+      final peerName = data['joinedByName']?.toString() ?? 'Patient';
+      showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (ctx) {
+          final c = ctx.care;
+          return AlertDialog(
+            backgroundColor: c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.xl),
+            ),
+            title: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: c.brand(50),
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                  child: Icon(LucideIcons.video, color: c.brand(700), size: 22),
+                ),
+                const SizedBox(width: Space.sm),
+                const Expanded(
+                  child: AppText(
+                    'Incoming Video Call',
+                    variant: TypeVariant.title,
+                    weight: AppFontWeight.extrabold,
+                  ),
+                ),
+              ],
+            ),
+            content: AppText(
+              '$peerName joined the video consultation room. Tap Answer to join now.',
+              variant: TypeVariant.body,
+              color: c.text,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  _activeCallAlertId = null;
+                  Navigator.of(ctx).pop();
+                },
+                child: const Text('Decline'),
+              ),
+              AppButton(
+                label: 'Answer & Join',
+                icon: LucideIcons.video,
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  try {
+                    final creds = await ref
+                        .read(caregiverTeleconsultApiProvider)
+                        .getVideoToken(id);
+                    if (!mounted) return;
+                    final url = creds['url']?.toString() ?? '';
+                    final token = creds['token']?.toString() ?? '';
+                    if (url.isNotEmpty && token.isNotEmpty) {
+                      await Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute<void>(
+                          fullscreenDialog: true,
+                          builder: (_) => LiveKitTeleconsultCallScreen(
+                            serverUrl: url,
+                            token: token,
+                            peerName: peerName,
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      AppToast.show(context, e.toString(), error: true);
+                    }
+                  } finally {
+                    _activeCallAlertId = null;
+                  }
+                },
+              ),
+            ],
+          );
+        },
+      ).then((_) {
+        if (_activeCallAlertId == id) _activeCallAlertId = null;
+      });
+      return;
+    }
     if (event.event != 'teleconsult.requested') return;
     final data = event.data is Map
         ? Map<String, dynamic>.from(event.data as Map)

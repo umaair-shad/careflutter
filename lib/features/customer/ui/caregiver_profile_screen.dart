@@ -805,7 +805,7 @@ class _TeleconsultDoctorCard extends ConsumerWidget {
                       ],
                     ),
                     AppText(
-                      '${target.teleconsultDurationMin} min video call · digital prescription',
+                      'Teleconsultation · digital prescription',
                       variant: TypeVariant.caption,
                       color: c.textMuted,
                     ),

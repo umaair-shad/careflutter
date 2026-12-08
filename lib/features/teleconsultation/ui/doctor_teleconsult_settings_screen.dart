@@ -16,8 +16,8 @@ import '../../caregiver/ui/cg_profile_screen.dart';
 import '../data/teleconsult_api.dart';
 
 /// Dedicated Teleconsultation Settings page (synced with Home toggle via
-/// `caregiverProfileProvider`): On-demand availability switch, read-only
-/// Admin-fixed platform fee, and session duration. No weekly slot management.
+/// `caregiverProfileProvider`): On-demand availability switch and the
+/// read-only Admin-fixed platform fee. No session time limit, no slots.
 class DoctorTeleconsultSettingsScreen extends ConsumerStatefulWidget {
   const DoctorTeleconsultSettingsScreen({super.key});
 
@@ -30,9 +30,7 @@ class _DoctorTeleconsultSettingsScreenState
     extends ConsumerState<DoctorTeleconsultSettingsScreen> {
   bool _saving = false;
   bool? _optimisticAccepting;
-  bool _hydrated = false;
 
-  final _durationCtrl = TextEditingController(text: '20');
   Timer? _heartbeat;
 
   @override
@@ -51,7 +49,6 @@ class _DoctorTeleconsultSettingsScreenState
   @override
   void dispose() {
     _heartbeat?.cancel();
-    _durationCtrl.dispose();
     super.dispose();
   }
 
@@ -60,7 +57,6 @@ class _DoctorTeleconsultSettingsScreenState
         (ref.read(caregiverProfileProvider).value?.acceptingTeleconsult ??
             false);
     final acceptingVal = nextAccepting ?? currentOn;
-    final duration = int.tryParse(_durationCtrl.text.trim()) ?? 20;
     setState(() {
       _saving = true;
       _optimisticAccepting = acceptingVal;
@@ -68,7 +64,6 @@ class _DoctorTeleconsultSettingsScreenState
     try {
       await ref.read(caregiverTeleconsultApiProvider).updateAvailability(
             acceptingTeleconsult: acceptingVal,
-            teleconsultDurationMin: duration.clamp(10, 60),
           );
       if (!mounted) return;
       ref.invalidate(caregiverProfileProvider);
@@ -92,10 +87,6 @@ class _DoctorTeleconsultSettingsScreenState
   Widget build(BuildContext context) {
     final c = context.care;
     final profile = ref.watch(caregiverProfileProvider).value;
-    if (profile != null && !_hydrated) {
-      _hydrated = true;
-      _durationCtrl.text = '${profile.teleconsultDurationMin}';
-    }
     final accepting =
         _optimisticAccepting ?? (profile?.acceptingTeleconsult ?? false);
     final fixedPkr =
