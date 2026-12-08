@@ -134,6 +134,7 @@ class _DoctorTeleconsultDetailScreenState
         MaterialPageRoute<void>(
           fullscreenDialog: true,
           builder: (_) => LiveKitTeleconsultCallScreen(
+            teleconsultationId: tc.id,
             serverUrl: url,
             token: token,
             peerName: tc.patientName,

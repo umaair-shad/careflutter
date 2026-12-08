@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -67,9 +68,25 @@ class _CaregiverShellState extends ConsumerState<CaregiverShell> {
           ? Map<String, dynamic>.from(event.data as Map)
           : const <String, dynamic>{};
       final id = data['teleconsultationId']?.toString();
-      if (id == null || id.isEmpty || _activeCallAlertId == id) return;
+      if (id == null ||
+          id.isEmpty ||
+          _activeCallAlertId == id ||
+          activeLiveKitTeleconsultId == id) {
+        return;
+      }
       _activeCallAlertId = id;
       final peerName = data['joinedByName']?.toString() ?? 'Patient';
+      unawaited(HapticFeedback.heavyImpact());
+      final vibeTimer = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => HapticFeedback.heavyImpact(),
+      );
+      var dialogOpen = true;
+      final autoDismiss = Timer(const Duration(seconds: 55), () {
+        if (dialogOpen && mounted) {
+          Navigator.of(context, rootNavigator: true).maybePop();
+        }
+      });
       showDialog<void>(
         context: context,
         barrierDismissible: true,
@@ -131,12 +148,18 @@ class _CaregiverShellState extends ConsumerState<CaregiverShell> {
                         MaterialPageRoute<void>(
                           fullscreenDialog: true,
                           builder: (_) => LiveKitTeleconsultCallScreen(
+                            teleconsultationId: id,
                             serverUrl: url,
                             token: token,
                             peerName: peerName,
                           ),
                         ),
                       );
+                      try {
+                        await ref
+                            .read(caregiverTeleconsultApiProvider)
+                            .endCall(id);
+                      } catch (_) {}
                     }
                   } catch (e) {
                     if (mounted) {
@@ -151,6 +174,9 @@ class _CaregiverShellState extends ConsumerState<CaregiverShell> {
           );
         },
       ).then((_) {
+        dialogOpen = false;
+        vibeTimer.cancel();
+        autoDismiss.cancel();
         if (_activeCallAlertId == id) _activeCallAlertId = null;
       });
       return;

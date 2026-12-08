@@ -4,24 +4,30 @@ import 'package:flutter/material.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/theme/care_colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/premium.dart';
+import '../../../shared/widgets/toast.dart';
 
-/// Full-screen LiveKit teleconsultation room for both Customer & Doctor.
-/// Replaces raw Socket WebRTC for reliable NAT traversal, HD video, and
-/// true hardware-releasing camera ON/OFF toggling.
+/// Tracks which teleconsultation LiveKit room is currently open so global
+/// incoming-call listeners never echo-ring on top of an active call.
+String? activeLiveKitTeleconsultId;
+
+/// Full-screen LiveKit video consultation room for both Customer & Doctor.
 class LiveKitTeleconsultCallScreen extends StatefulWidget {
   const LiveKitTeleconsultCallScreen({
     super.key,
+    this.teleconsultationId,
     required this.serverUrl,
     required this.token,
     required this.peerName,
   });
 
+  final String? teleconsultationId;
   final String serverUrl;
   final String token;
   final String peerName;
@@ -36,26 +42,36 @@ class _LiveKitTeleconsultCallScreenState
   Room? _room;
   EventsListener<RoomEvent>? _listener;
   bool _connecting = true;
+  bool _reconnecting = false;
+  bool _hadRemoteParticipant = false;
+  bool _leaving = false;
   String? _error;
   bool _micOn = true;
   bool _camOn = true;
   bool _speakerOn = true;
   bool _frontCamera = true;
   bool _busyCam = false;
+  bool _busyMic = false;
   int _elapsedSec = 0;
   Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
+    if (widget.teleconsultationId != null) {
+      activeLiveKitTeleconsultId = widget.teleconsultationId;
+    }
+    unawaited(WakelockPlus.enable().catchError((_) {}));
     _connect();
   }
 
   Future<void> _connect() async {
+    Room? room;
+    EventsListener<RoomEvent>? listener;
     try {
       await [Permission.microphone, Permission.camera].request();
 
-      final room = Room(
+      room = Room(
         roomOptions: const RoomOptions(
           adaptiveStream: true,
           dynacast: true,
@@ -69,21 +85,43 @@ class _LiveKitTeleconsultCallScreenState
         ),
       );
 
-      final listener = room.createListener();
+      listener = room.createListener();
       listener
         ..on<RoomDisconnectedEvent>((_) {
-          if (mounted) Navigator.of(context).maybePop();
+          if (!_leaving && mounted) {
+            _leaving = true;
+            Navigator.of(context).maybePop();
+          }
         })
-        ..on<ParticipantConnectedEvent>((_) => _refresh())
+        ..on<RoomReconnectingEvent>((_) {
+          if (mounted) setState(() => _reconnecting = true);
+        })
+        ..on<RoomReconnectedEvent>((_) {
+          if (mounted) setState(() => _reconnecting = false);
+        })
+        ..on<ParticipantConnectedEvent>((_) {
+          _hadRemoteParticipant = true;
+          _refresh();
+        })
         ..on<ParticipantDisconnectedEvent>((_) => _refresh())
-        ..on<TrackSubscribedEvent>((_) => _refresh())
+        ..on<TrackSubscribedEvent>((_) {
+          _hadRemoteParticipant = true;
+          _refresh();
+        })
         ..on<TrackUnsubscribedEvent>((_) => _refresh())
         ..on<TrackMutedEvent>((_) => _refresh())
         ..on<TrackUnmutedEvent>((_) => _refresh())
         ..on<LocalTrackPublishedEvent>((_) => _refresh())
         ..on<LocalTrackUnpublishedEvent>((_) => _refresh());
 
+      // Assign before awaiting connect so dispose() always cleans up on early exit.
+      _room = room;
+      _listener = listener;
+
       await room.connect(widget.serverUrl, widget.token);
+      if (room.remoteParticipants.isNotEmpty) {
+        _hadRemoteParticipant = true;
+      }
       await AudioManager.instance
           .setSpeakerOutputPreferred(true)
           .catchError((_) {});
@@ -100,18 +138,24 @@ class _LiveKitTeleconsultCallScreenState
       }
 
       if (!mounted) {
+        await listener.dispose();
         await room.disconnect();
         await room.dispose();
+        _room = null;
+        _listener = null;
         return;
       }
 
-      _room = room;
-      _listener = listener;
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _elapsedSec++);
       });
       setState(() => _connecting = false);
     } catch (e) {
+      await listener?.dispose();
+      await room?.disconnect().catchError((_) {});
+      await room?.dispose().catchError((_) => false);
+      if (_room == room) _room = null;
+      if (_listener == listener) _listener = null;
       if (!mounted) return;
       setState(() {
         _connecting = false;
@@ -126,12 +170,19 @@ class _LiveKitTeleconsultCallScreenState
 
   @override
   void dispose() {
+    if (widget.teleconsultationId != null &&
+        activeLiveKitTeleconsultId == widget.teleconsultationId) {
+      activeLiveKitTeleconsultId = null;
+    }
+    unawaited(WakelockPlus.disable().catchError((_) {}));
     _ticker?.cancel();
-    _listener?.dispose();
+    final l = _listener;
+    _listener = null;
+    if (l != null) unawaited(l.dispose());
     final r = _room;
     _room = null;
     if (r != null) {
-      unawaited(r.disconnect().then((_) => r.dispose()));
+      unawaited(r.disconnect().then((_) => r.dispose()).catchError((_) => false));
     }
     super.dispose();
   }
@@ -162,10 +213,20 @@ class _LiveKitTeleconsultCallScreenState
 
   Future<void> _toggleMic() async {
     final lp = _room?.localParticipant;
-    if (lp == null) return;
-    final next = !_micOn;
-    await lp.setMicrophoneEnabled(next);
-    if (mounted) setState(() => _micOn = next);
+    if (lp == null || _busyMic) return;
+    _busyMic = true;
+    try {
+      final next = !_micOn;
+      await lp.setMicrophoneEnabled(next);
+      if (mounted) setState(() => _micOn = next);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, 'Microphone permission or device unavailable.',
+            error: true);
+      }
+    } finally {
+      _busyMic = false;
+    }
   }
 
   Future<void> _toggleCamera() async {
@@ -176,6 +237,11 @@ class _LiveKitTeleconsultCallScreenState
       final next = !_camOn;
       await lp.setCameraEnabled(next);
       if (mounted) setState(() => _camOn = next);
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(context, 'Camera permission or device unavailable.',
+            error: true);
+      }
     } finally {
       _busyCam = false;
     }
@@ -204,11 +270,17 @@ class _LiveKitTeleconsultCallScreenState
   }
 
   Future<void> _leave() async {
+    if (_leaving) return;
+    _leaving = true;
+    // Dispose listener BEFORE disconnect so RoomDisconnectedEvent cannot double-pop.
+    final l = _listener;
+    _listener = null;
+    await l?.dispose();
     final r = _room;
     _room = null;
     if (r != null) {
-      await r.disconnect();
-      await r.dispose();
+      await r.disconnect().catchError((_) {});
+      await r.dispose().catchError((_) => false);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -217,6 +289,16 @@ class _LiveKitTeleconsultCallScreenState
     final m = (_elapsedSec ~/ 60).toString().padLeft(2, '0');
     final s = (_elapsedSec % 60).toString().padLeft(2, '0');
     return '$m:$s';
+  }
+
+  String get _statusText {
+    if (_error != null) return _error!;
+    if (_connecting) return 'Connecting to video room…';
+    if (_reconnecting) return 'Reconnecting…';
+    final hasRemote = (_room?.remoteParticipants.isNotEmpty ?? false);
+    if (hasRemote) return 'Connected · Peer camera is off';
+    if (_hadRemoteParticipant) return 'Other participant left the call';
+    return 'Connected · Waiting for other participant to join…';
   }
 
   @override
@@ -257,11 +339,7 @@ class _LiveKitTeleconsultCallScreenState
                     ),
                     const SizedBox(height: Space.sm),
                     AppText(
-                      _error != null
-                          ? _error!
-                          : _connecting
-                              ? 'Connecting to video room…'
-                              : 'Connected · Waiting for video…',
+                      _statusText,
                       variant: TypeVariant.small,
                       color: _error != null
                           ? const Color(0xFFFCA5A5)

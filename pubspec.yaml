@@ -65,6 +65,7 @@ dependencies:
   latlong2: ^0.10.1
   local_auth: ^3.0.2
   livekit_client: ^2.15.0
+  wakelock_plus: ^1.8.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

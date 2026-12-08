@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/i18n/messages_provider.dart';
@@ -65,9 +66,25 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
         ? Map<String, dynamic>.from(event.data as Map)
         : const <String, dynamic>{};
     final id = data['teleconsultationId']?.toString();
-    if (id == null || id.isEmpty || _activeAlertId == id) return;
+    if (id == null ||
+        id.isEmpty ||
+        _activeAlertId == id ||
+        activeLiveKitTeleconsultId == id) {
+      return;
+    }
     _activeAlertId = id;
     final peerName = data['joinedByName']?.toString() ?? 'Doctor';
+    unawaited(HapticFeedback.heavyImpact());
+    final vibeTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => HapticFeedback.heavyImpact(),
+    );
+    var dialogOpen = true;
+    final autoDismiss = Timer(const Duration(seconds: 55), () {
+      if (dialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).maybePop();
+      }
+    });
 
     showDialog<void>(
       context: context,
@@ -130,6 +147,7 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
                       MaterialPageRoute<void>(
                         fullscreenDialog: true,
                         builder: (_) => LiveKitTeleconsultCallScreen(
+                          teleconsultationId: id,
                           serverUrl: url,
                           token: token,
                           peerName: peerName,
@@ -150,6 +168,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
         );
       },
     ).then((_) {
+      dialogOpen = false;
+      vibeTimer.cancel();
+      autoDismiss.cancel();
       if (_activeAlertId == id) _activeAlertId = null;
     });
   }
