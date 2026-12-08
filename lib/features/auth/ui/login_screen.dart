@@ -209,9 +209,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthScaffold(
       hero: AuthHero(
         title: title,
-        subtitle: _otpStep ? null : t('mobile.login.description'),
-        badge: _otpStep ? null : t('p4Auth.login.doorstepBadge'),
-        badgeIcon: _otpStep ? null : LucideIcons.home,
+        subtitle: _otpStep
+            ? (_e164 == null
+                ? null
+                : t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164!)}))
+            : t('mobile.login.description'),
         onBack: _otpStep
             ? () => setState(() => _otpStep = false)
             : (context.canPop() ? () => context.pop() : null),

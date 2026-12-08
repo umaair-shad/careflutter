@@ -150,9 +150,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         title: _otpStep
             ? t('shared.login.checkPhone')
             : t('mobile.login.createAccount'),
-        subtitle: null,
-        badge: _otpStep ? null : t('p4Auth.signup.securityBadge'),
-        badgeIcon: _otpStep ? null : LucideIcons.shieldCheck,
+        subtitle: _otpStep
+            ? (_e164 == null
+                ? null
+                : t('p4Auth.login.sentTo', {'phone': PkPhone.format(_e164!)}))
+            : t('mobile.signup.description'),
         onBack: _otpStep
             ? () => setState(() => _otpStep = false)
             : (context.canPop() ? () => context.pop() : null),
